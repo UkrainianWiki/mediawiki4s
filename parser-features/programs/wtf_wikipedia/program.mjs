@@ -75,8 +75,35 @@ const tables = asked => read(asked).tables().map(table => table.json('xl'))
 const lists = asked => read(asked).lists().flatMap(list =>
 	list.items().map(item => ['ul', 1, item.text()]));
 
+/** The texts of a page and the lists in each, also in the cells of its tables and the values of its
+ * calls. */
+const blocksOf = asked => {
+	const inPart = {
+		paragraph: part => part.sentences(),
+		list: part => part.items(),
+		table: part => part.cells(),
+		template: part => Object.keys(part.json('md').data ?? {}).map(key => part.get(key)),
+		image: () => [],
+	};
+	return read(asked).sections().flatMap(section => {
+		const kinds = section.order();
+		return section.parts().flatMap((part, at) => inPart[kinds[at]](part));
+	}).filter(Boolean);
+};
+
+/** An address without brackets is words to it. */
+const weblinks = asked => blocksOf(asked).flatMap(block => block.links())
+	.filter(link => link.type() === 'external').map(link => [link.href(), link.text() || null]);
+
+/** Of each it tells where in the text it stands. */
+const emphasis = asked => blocksOf(asked).flatMap(block => [
+	...block.bolds().map(one => ['bold', one]), ...block.italics().map(one => ['italic', one]),
+].sort(([, one], [, other]) => one.start - other.start || other.end - one.end))
+	.map(([kind, {text}]) => [kind, text]);
+
 const ROWS = {read: ['value', value], tree: ['tree', tree],
-	tables: ['tables', tables], lists: ['lists', lists]};
+	tables: ['tables', tables], lists: ['lists', lists],
+	weblinks: ['weblinks', weblinks], emphasis: ['emphasis', emphasis]};
 
 serve(() => {}, asked => {
 	if (!Object.hasOwn(ROWS, asked.row)) {

@@ -22,8 +22,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 RUN, SAYS, TESTS = "run", "says", "tests"
 # What the count of a cell that comes from a documentation or a source was made by.
 WORDS = "words"
-# An address of a program's source, where nobody says it but we read it so.
-SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|pyx?|rs|scala|toml|ts)(?:#.*)?")
+# An address of a program's source, a file or a folder at a commit, where nobody says it but we read
+# it so.
+SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|pyx?|rs|scala|toml|ts)(?:#.*)?"
+                    r"|[^?#]+/tree/[0-9a-f]+/[^?#]+")
 
 KINDS = ("tag", "call", "switch", "cases")
 # The group whose names may stand in another group too.
@@ -540,19 +542,26 @@ def runs_section(cases, wanted, parsers):
         "**What a program does with a parser.** For each parser that has something to call we "
         "wrote a small [program](../parser-features/programs/README.md) as its documentation "
         "shows it, and asked all the same small pages: to change, add or remove a value of a "
-        "call, to read one, to give the tree, the cells of tables and the items of lists. "
+        "call, to read one, to give the tree, the cells of tables, the items of lists, the links "
+        "to the web, the tags of HTML, and the bold and italic text. "
         "mediawiki4s's authors made the pages, 81 of them with their right answers before any "
         "parser was run, mediawiki4s too. Three, `run-tree-13` to `run-tree-15`, came after a "
         "first look at four parsers: each of the first twelve trees had a template call, so a "
         "parser that expands calls before it makes its tree could show nothing of what it has. "
         "All were asked them. mwlib, Bliki and XOWA have three right pages more by them, and "
-        "mediawiki4s has all three wrong. The pages stand in "
-        "[runs.jsonl](../parser-features/cases/runs.jsonl). MediaWiki was asked whether these are "
-        "right: a changed call has to give the new value there, and the cells, items and elements "
-        "are those of its page. In a change neither the blanks beside the marks of a call count "
-        "nor how many blanks stand outside of it; in \"all but the change as it was\" every "
-        "character does. Tables and lists are those of the page with its templates put in, for "
-        "whoever can expand them. \"–\": the parser has nothing to call for it.",
+        "mediawiki4s has all three wrong. The 36 of `run-weblinks`, `run-tags` and `run-emphasis` "
+        "came on 2027-01-01, **after mediawiki4s had learned these three**: its authors knew the "
+        "rules by then, so that it has them all right says less than of another parser. Nine of "
+        "each twelve are the forms on the most pages, in 225 articles of nine wikis and 1,563 "
+        "project pages, and three are rules that change what is found. All were written before "
+        "any other parser was asked them, and count only among the parsers that read or change wikitext. "
+        "The pages stand in [runs.jsonl](../parser-features/cases/runs.jsonl). MediaWiki was "
+        "asked whether these are right: a changed call has to give the new value there, and the "
+        "cells, items, links, tags, texts and elements are those of its page. In a change neither "
+        "the blanks beside the marks of a call count nor how many blanks stand outside of it; in "
+        "\"all but the change as it was\" every character does. But for the trees and the calls, "
+        "a page is asked of with its templates put in, by whoever can expand them. \"–\": the "
+        "parser has nothing to call for it.",
         "**Who keeps the blanks around a value** that is changed: mwparserfromhell, "
         "wikitextparser (and wikitexthtml by it), Parsoid and mediawiki4s do by themselves. In "
         "the trees of Classic, wikiparser-node, Sweble, wikitextprocessor, XOWA and "
@@ -1133,8 +1142,11 @@ SHOWN = (OUTPUT, TEMPLATES, EDITING)
 
 
 def narrower_table(names, by_name, found):
-    """A row for each parser that was run and stands in no first table."""
-    groups = {one["group"]: one["cells"] for one in glance(found, by_name.values())
+    """A row for each parser that was run and stands in no first table. Each group goes by the rows
+    of the table that it decides of (`DECIDING`), so a row of Output that is of who changes wikitext
+    alone counts only there."""
+    rows = [one for one in found if one["group"] == EDITING or PAGE in one["tables"]]
+    groups = {one["group"]: one["cells"] for one in glance(rows, by_name.values())
               if one["group"] in SHOWN}
 
     def told_share(cell):

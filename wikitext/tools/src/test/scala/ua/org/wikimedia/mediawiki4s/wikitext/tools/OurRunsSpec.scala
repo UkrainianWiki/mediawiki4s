@@ -57,6 +57,34 @@ class OurRunsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  "Those of links to the web" should "have their addresses and labels, also in a template's page" in {
+    asked(
+      "weblinks",
+      "[https://example.org/?a&amp;b ''c'' d] {{Li|https://example.org/e}}.",
+      "pages" -> ujson.Obj("Шаблон:Li" -> "{{{1}}}")
+    )("weblinks") shouldBe ujson.Arr(
+      ujson.Arr("https://example.org/?a&b", "c d"),
+      ujson.Arr("https://example.org/e", ujson.Null)
+    )
+  }
+
+  "Those of tags" should "have each that opens or stands alone, with its attributes" in {
+    asked("tags", "<span class='a' TITLE=b>c<br/></span><nowiki><b></nowiki>")("tags") shouldBe
+      ujson.Arr(
+        ujson.Arr("span", ujson.Obj("class" -> "a", "title" -> "b")),
+        ujson.Arr("br", ujson.Obj())
+      )
+  }
+
+  "Those of bold and italic text" should "have both kinds of one that is both" in {
+    asked("emphasis", "'''a ''b'' c''' '''''d'''''")("emphasis") shouldBe ujson.Arr(
+      ujson.Arr("bold", "a ''b'' c"),
+      ujson.Arr("italic", "b"),
+      ujson.Arr("bold", "d"),
+      ujson.Arr("italic", "d")
+    )
+  }
+
   "A value" should "be read, or null where the call lacks it" in {
     def read(name: String) = asked("read", "{{A|b= 1 }}", "call" -> "A", "name" -> name)("value")
     read("b") shouldBe ujson.Str("1")

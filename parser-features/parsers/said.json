@@ -66,6 +66,18 @@
         "answer": "no",
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/BlockLevelPass.php#L189",
         "note": "the class that makes lists is internal and writes HTML as one text. The right answers of these pages were confirmed with that HTML, so a mark for reading it there would be near to a given"
+      },
+      {
+        "row": "tags of HTML",
+        "answer": "no",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Sanitizer.php#L317-L319",
+        "note": "the function that reads tags is internal and writes HTML as one text. The right answers of these pages were confirmed with that HTML, so a mark for reading it there would be near to a given"
+      },
+      {
+        "row": "bold and italic text",
+        "answer": "no",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1908-L1926",
+        "note": "the functions for the marks write HTML as one text. The right answers of these pages were confirmed with that HTML, so a mark for reading it there would be near to a given"
       }
     ],
     "remarks": [
@@ -80,6 +92,12 @@
           "change, add, remove a value of a template call"
         ],
         "note": "the nodes of a page cannot be changed; our program gives a frame (`PPFrame`) the parts of the call with the new one among them, and the frame writes it"
+      },
+      {
+        "rows": [
+          "links to the web"
+        ],
+        "note": "its hook `LinkerMakeExternalLink`, which has a label as HTML"
       }
     ]
   },
@@ -138,7 +156,7 @@
     "url": "https://github.com/UkrainianWiki/mediawiki4s",
     "purpose": "Scala modules that read and change wikitext, expand templates and Lua modules and write HTML",
     "language": "Scala",
-    "changed": "2026-12-31",
+    "changed": "2027-01-01",
     "told": [
       "the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), its own texts of some messages and the rules of its links",
       "the pages of the case, and its files, through its `PageSource`",

@@ -82,6 +82,25 @@ def lists(page, _):
     return found
 
 
+def weblinks(page, _):
+    return [[one.url, one.text] for one in page.external_links]
+
+
+def tags(page, _):
+    """`<nowiki>` is a tag for it like those of HTML."""
+    return [[one.name, one.attrs] for one in sorted(page.get_tags(), key=lambda one: one.span)
+            if one.name != "nowiki"]
+
+
+def emphasis(page, _):
+    some = [*(("bold", one) for one in page.get_bolds()),
+            *(("italic", one) for one in page.get_italics())]
+    return [[kind, one.text] for kind, one in
+            sorted(some, key=lambda one: (one[1].span[0], -one[1].span[1]))]
+
+
 # For each row the key of its answer, and what gives it from a tree and the case.
 ROWS = {"read": ("value", read), "change": ("text", changed), "stays": ("text", changed),
-        "tree": ("tree", tree), "tables": ("tables", tables), "lists": ("lists", lists)}
+        "tree": ("tree", tree), "tables": ("tables", tables), "lists": ("lists", lists),
+        "weblinks": ("weblinks", weblinks), "tags": ("tags", tags),
+        "emphasis": ("emphasis", emphasis)}

@@ -179,6 +179,16 @@
       "answer": "no",
       "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/source.rs#L25-L32",
       "note": "a program gives it the pages, from where it likes"
+    },
+    {
+      "row": "tags of HTML",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386"
+    },
+    {
+      "row": "bold and italic text",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386"
     }
   ],
   "remarks": [

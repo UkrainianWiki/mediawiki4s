@@ -17,6 +17,7 @@ require_once __DIR__ . '/Protocol.php';
 
 class Program extends Protocol {
     private const LISTS = ['ul', 'ol', 'dl'];
+    private const ADDED = ['data-parsoid', 'data-mw', 'typeof', 'about'];
 
     protected function answer($case) {
         $services = MediaWikiServices::getInstance();
@@ -32,6 +33,12 @@ class Program extends Protocol {
                 return ['tables' => $this->tables($body)];
             case 'lists':
                 return ['lists' => $this->lists($body)];
+            case 'weblinks':
+                return ['weblinks' => $this->webLinks($body)];
+            case 'tags':
+                return ['tags' => $this->tags($body)];
+            case 'emphasis':
+                return ['emphasis' => $this->emphasis($body)];
         }
         [$element, $said, $at] = $this->call($body, $case['call']);
         $params = $said->parts[$at]->template->params;
@@ -180,6 +187,47 @@ class Program extends Protocol {
                 }
             }
             $found[] = $rows;
+        }
+        return $found;
+    }
+
+    /** An address without a label has a class that tells so. */
+    private function webLinks($body) {
+        $found = [];
+        foreach (DOMCompat::querySelectorAll($body, 'a[rel~="mw:ExtLink"]') as $link) {
+            $classes = explode(' ', $link->getAttribute('class') ?? '');
+            $found[] = [$link->getAttribute('href'),
+                in_array('text', $classes, true) ? $this->own($link, []) : null];
+        }
+        return $found;
+    }
+
+    /** An element says of itself that the page has it as a tag; what the parser adds is left out. */
+    private function tags($body) {
+        $found = [];
+        foreach (DOMCompat::querySelectorAll($body, '[data-parsoid]') as $element) {
+            $said = json_decode($element->getAttribute('data-parsoid'));
+            if (($said->stx ?? null) !== 'html') {
+                continue;
+            }
+            $attributes = [];
+            foreach ($element->attributes as $one) {
+                if (!in_array($one->name, self::ADDED, true)) {
+                    $attributes[$one->name] = $one->value;
+                }
+            }
+            $found[] = [strtolower($element->nodeName), (object)$attributes];
+        }
+        return $found;
+    }
+
+    private function emphasis($body) {
+        $found = [];
+        foreach (DOMCompat::querySelectorAll($body, '*') as $element) {
+            $kind = ['b' => 'bold', 'i' => 'italic'][strtolower($element->nodeName)] ?? null;
+            if ($kind !== null) {
+                $found[] = [$kind, $this->own($element, [])];
+            }
         }
         return $found;
     }

@@ -117,6 +117,24 @@
       "row": "a dump",
       "answer": "yes",
       "url": "https://github.com/WikiExtractor/wikiextractor/blob/eeaae048eaa3057c9cd5dfb992eb42104a7a5174/wikiextractor/WikiExtractor.py#L415"
+    },
+    {
+      "row": "links to the web",
+      "answer": "no",
+      "url": "https://github.com/WikiExtractor/wikiextractor/blob/eeaae048eaa3057c9cd5dfb992eb42104a7a5174/wikiextractor/extract.py#L464-L633",
+      "note": "it changes the text step by step, by patterns, and keeps no tree"
+    },
+    {
+      "row": "tags of HTML",
+      "answer": "no",
+      "url": "https://github.com/WikiExtractor/wikiextractor/blob/eeaae048eaa3057c9cd5dfb992eb42104a7a5174/wikiextractor/extract.py#L464-L633",
+      "note": "it changes the text step by step, by patterns, and keeps no tree"
+    },
+    {
+      "row": "bold and italic text",
+      "answer": "no",
+      "url": "https://github.com/WikiExtractor/wikiextractor/blob/eeaae048eaa3057c9cd5dfb992eb42104a7a5174/wikiextractor/extract.py#L464-L633",
+      "note": "it changes the text step by step, by patterns, and keeps no tree"
     }
   ]
 }
