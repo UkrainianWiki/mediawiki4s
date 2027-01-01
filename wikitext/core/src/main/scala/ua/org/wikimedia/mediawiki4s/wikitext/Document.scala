@@ -160,6 +160,18 @@ final class Document private[wikitext] (
     */
   lazy val tags: Vector[HtmlTag] = TagReader.read(this)
 
+  /** The bold and italic texts that `''`, `'''` and `'''''` make, at any depth and in the order of
+    * the text, a wider one before those in it. They are read when they are first asked for.
+    *
+    * MediaWiki reads each line by itself, and so each cell, each label of a link, each caption and
+    * each value of a call. A mark without an end is given too, often with an empty `content`, for
+    * which the page shows nothing. `<b>` and `<i>` are among [[tags]].
+    */
+  lazy val emphasis: Vector[Emphasis] = EmphasisReader.read(this)
+
+  /** Where the apostrophes stand that make these. */
+  private[wikitext] lazy val marks: Places = EmphasisReader.marksIn(this)
+
   /** What `link`, one of this page's, leads to, as MediaWiki reads it: without comments, and with
     * its characters that are written as codes decoded ([[CharacterReferences.decodedInTarget]]).
     * Blanks, a `:` at its beginning and a part after `#` stay, and so does a call in it, as it is

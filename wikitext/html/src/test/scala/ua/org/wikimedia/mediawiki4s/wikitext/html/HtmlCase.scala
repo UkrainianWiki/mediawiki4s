@@ -256,6 +256,9 @@ object HtmlCases:
   /** Pages of tags of HTML. */
   lazy val tags: HtmlCases = savedIn("html/tags.jsonl")
 
+  /** Pages with bold and italic texts. */
+  lazy val emphasis: HtmlCases = savedIn("html/emphasis.jsonl")
+
   /** Pages with functions that write nothing. */
   lazy val silent: HtmlCases = savedIn("html/silent.jsonl")
 

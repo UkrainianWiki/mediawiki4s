@@ -543,6 +543,38 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
           nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
       }
 
+  /** Pages with bold and italic texts made to be slow, and how many each has. */
+  private val quotes = Vector(
+    "marks in one line" -> (times("''a ") * 2, Times),
+    "marks in a line each" -> (times("''a\n") * 2, Times * 2),
+    "marks of both" -> (times("'''''a ") * 2, Times),
+    "texts that cross" -> (times("''a'''b''c'''"), Times * 2),
+    "apostrophes" -> (times("''''''''''"), 1),
+    // One bold mark is an apostrophe and an italic one: 50,000 bold texts and one italic.
+    "bold marks behind letters, which are uneven" ->
+      (times("'''a b") + "'''c''", Times / 2 + 1),
+    "a mark of comments" -> (times("'<!--a-->"), 1),
+    "marks in labels" -> (times("[[a|''b]]"), Times),
+    "marks in cells" -> ("{|" + times("\n| ''a") + "\n|}", Times),
+    "marks in calls in calls" -> (deep("{{t|''", "}}"), DeepTimes),
+    "footnotes in one text" -> ("''" + times("<ref>''</ref>"), Times + 1)
+  )
+
+  behavior of "Document.emphasis"
+
+  quotes.foreach:
+    case (what, (text, count)) =>
+      it should s"read $what without looking at the rest again and again" in {
+        val page = SmallStack(Wikitext.parse(text, syntax))
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          page.emphasis.size shouldBe count
+          threads.getCurrentThreadCpuTime - before
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }
+
   /** Pages with links to the web made to be slow, and how many each has. */
   private val webLinks = Vector(
     "brackets that never close" -> (times("[https://a ") * 2, Times * 2),

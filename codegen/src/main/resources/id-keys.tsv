@@ -59,6 +59,7 @@ query+prefixsearch	title	PageTitle
 query+projectpages	title	PageTitle
 query+proofreadpagesinindex	title	PageTitle
 query+protectedtitles	title	PageTitle
+query+querypage	results[].title	PageTitle
 query+random	title	PageTitle
 query+recentchanges	old_revid	RevisionId
 query+recentchanges	rcid	RecentChangeId

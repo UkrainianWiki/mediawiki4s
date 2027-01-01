@@ -271,8 +271,10 @@ object IdKeyCheck:
   )
 
   /** The nested key paths of id-keys.tsv, each read by a model's own reader inside one selection,
-    * where the selection's reflection cannot see it: (module, path, the reader).
+    * where the selection's reflection cannot see it, or by no binding yet: (module, path, the
+    * reader or why there is none).
     */
   val Nested: Vector[(String, String, String)] = Vector(
-    ("query+globaluserinfo", "merged[].id", "wikimedia.model.MergedAccount's reader")
+    ("query+globaluserinfo", "merged[].id", "wikimedia.model.MergedAccount's reader"),
+    ("query+querypage", "results[].title", "no binding yet: apidocs' link graph (mwx's chains)")
   )

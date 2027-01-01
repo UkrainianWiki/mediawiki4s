@@ -93,7 +93,10 @@ object SwebleSuite:
       "addresses" -> nodes
         .filter(it => it.kind == "WtUrl" && !options.contains(it))
         .map(it => Piece("address", addressOf(it))),
-      "elements" -> all("WtXmlElement").flatMap(elementOf(_).pieces)
+      "elements" -> all("WtXmlElement").flatMap(elementOf(_).pieces),
+      "emphasis" -> all("WtItalics", "WtBold").map(it =>
+        Constructs.Emphasised(it.kind == "WtBold", plainText(Some(it))).piece
+      )
     )
 
   private def elementOf(tree: Tree): Constructs.HtmlElement =
@@ -168,7 +171,10 @@ object SwebleSuite:
         .filterNot(tag =>
           tag.isEnd || unread.exists(it => it.start <= tag.span.start && tag.span.end <= it.end)
         )
-        .flatMap(Constructs.HtmlElement.of(_).pieces)
+        .flatMap(Constructs.HtmlElement.of(_).pieces),
+      "emphasis" -> page.emphasis
+        .filterNot(one => unread.exists(it => it.start <= one.span.start && one.span.end <= it.end))
+        .flatMap(Constructs.Emphasised.of(page, _).map(_.piece))
     )
 
   /** The nodes that are in none of the spans that `left` tells. */
@@ -219,8 +225,7 @@ object SwebleSuite:
 
   private val StageOf: Map[String, Int] =
     words(
-      """WtXmlAttribute WtXmlAttributeGarbage WtXmlEntityRef WtXmlCharRef
-        |WtBold WtItalics"""
+      """WtXmlAttribute WtXmlAttributeGarbage WtXmlEntityRef WtXmlCharRef"""
     ).map(_ -> 2).toMap ++
       words(
         """WtTable WtTableRow WtTableCell WtTableHeader WtTableCaption WtTableImplicitTableBody
@@ -234,7 +239,8 @@ object SwebleSuite:
       |WtTemplate WtTemplateArguments WtTemplateArgument WtTemplateParameter WtSection WtHeading
       |WtInternalLink WtImageLink WtPageName WtLinkTarget WtLinkTitle WtLinkOptions
       |WtLinkOptionKeyword WtLinkOptionResize WtLinkOptionAltText WtLinkOptionLinkTarget
-      |WtLinkOptionGarbage WtRedirect WtXmlElement WtXmlEndTag WtUrl WtExternalLink WtTagExtension WtTagExtensionBody WtXmlComment WtIgnored"""
+      |WtLinkOptionGarbage WtRedirect WtXmlElement WtXmlEndTag WtUrl WtExternalLink WtBold WtItalics
+      |WtTagExtension WtTagExtensionBody WtXmlComment WtIgnored"""
   ).toSet
 
   /** What no stage reads: paragraphs are not a goal, and the variants of a language, behaviour

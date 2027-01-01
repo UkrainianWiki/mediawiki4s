@@ -7,8 +7,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Document;
 
 /**
  * A part of a page with its place: a {@link Node}, a {@link Node.Part} or {@link Node.Argument} of
- * one, a {@link Table} or a {@link WikiList} and what they are made of, a {@link WebLink} or an
- * {@link HtmlTag}. {@link Page#text(Piece)} gives its text. Only this library makes new kinds.
+ * one, a {@link Table} or a {@link WikiList} and what they are made of, a {@link WebLink}, an
+ * {@link HtmlTag} or an {@link Emphasis}. {@link Page#text(Piece)} gives its text. Only this library
+ * makes new kinds.
  *
  * <p>Two are equal when they are of the same kind and at the same place of the same page: what they
  * hold follows from that, so comparing them takes no stack, however deep a page nests.

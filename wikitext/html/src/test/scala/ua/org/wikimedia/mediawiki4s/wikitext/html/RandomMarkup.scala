@@ -291,4 +291,20 @@ object RandomMarkup:
       val length = 2 + random.nextInt(if random.nextInt(4) == 0 then 40 else 14)
       Vector.fill(length)(one(random, OfTags)).mkString
 
+  private val OfEmphasis =
+    Vector.fill(4)(Vector("''", "'''", "'''''", "a", "b c", " ")).flatten ++
+      Vector("'", "''''", "'''''''", "ї", "\n", "\n", "\n\n", "'<!--d-->'", "<!--e-->") ++
+      Vector("[[f]]", "[[g|", "[[File:h.jpg|thumb|", "[[Category:I|", "]]", "]]", "|", "{{T}}") ++
+      Vector("<ref>", "</ref>", "<b>", "</b>", "<i>", "</i>", "<br>", "<span title=\"", "\">") ++
+      Vector("<nowiki>", "</nowiki>", "https://example.org/j", "[https://example.org ", "]") ++
+      Vector("\n{|\n|", "\n|-\n|", "\n|+ ", "\n! ", "||", "!!", "\n|}\n", "\n== ", " ==\n") ++
+      Vector("\n* ", "\n# ", "\n; ", " : ", "\n: ")
+
+  /** `count` texts with bold and italic, in which no call has an argument. */
+  def emphasis(seed: Long, count: Int): Vector[String] =
+    val random = Random(seed)
+    Vector.fill(count):
+      val length = 2 + random.nextInt(if random.nextInt(4) == 0 then 40 else 14)
+      Vector.fill(length)(one(random, OfEmphasis)).mkString
+
   private def one(random: Random, all: Vector[String]): String = all(random.nextInt(all.size))
