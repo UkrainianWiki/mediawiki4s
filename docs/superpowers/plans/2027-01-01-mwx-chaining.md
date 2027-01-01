@@ -25,10 +25,10 @@ lack are added first, in a pull request of generated code of their own.
   1. **PR 1 (branch `mwx-chaining`, Task 1):** the design, the research note, this plan and the
      answer keys, with the regenerated `docs.json` files (generated code in a pull request of
      its own, the root `CLAUDE.md`).
-  2. **PR 2 (branch `mwx-chaining-stdin`, Tasks 2–4):** placeholders from stdin, after PR 1 lands.
-  3. **PR 3 (branch `mwx-chaining-then`, Tasks 5–7):** `--then`, the link graph, `--cache`.
+  2. **PR 2 (branch `mwx-chaining-stdin`, Tasks 2–5):** placeholders from stdin, after PR 1 lands.
+  3. **PR 3 (branch `mwx-chaining-then`, Tasks 6–8):** `--then`, the link graph, `--cache`.
 - All of `cli.mwx` stays `private[mediawiki4s]`; a new public method of `apidocs` is only
-  `Links.otherWiki` (Task 6).
+  `Links.otherWiki` (Task 7).
 - Reads only: a step whose request writes (`request.write`) is refused as a usage error (2).
 - A placeholder is `{}` or `{field}`; a field's path is segments `[A-Za-z][A-Za-z0-9_]*`, each
   optionally followed by `[]`, joined by `.` (`revid`, `merged[].id`, `revisions[].revid`).
@@ -56,12 +56,15 @@ lack are added first, in a pull request of generated code of their own.
 - **A stdin value holding `|`** (`A|B` into `titles={}`) must be one value, sent in MediaWiki's
   U+001F form, never split into two titles. Test in Task 3.
 - **The same value twice, across batches** (stdin `A`, …, `A` 60 lines later) is sent once. Test
-  in Task 4.
+  in Task 5.
+- **A large input** must not be held: stdin is read only as far as the batch being filled, and
+  nothing but the record of values sent grows. Test in Task 5 (the lines read when the chain
+  stops after its first answer).
 - **Stdout closed in the middle** (`| head -1`) ends the chain at once: no further request is
-  sent. Test in Task 4.
+  sent. Test in Task 5.
 - **A page row without the field a bare parameter takes** (a `missing` page of `prop=revisions`,
   which has no `revisions`) is left out and counted, not a stop; a named `{field}` missing stops
-  (ruling of this plan: the user did not choose a bare parameter's field). Test in Task 6.
+  (ruling of this plan: the user did not choose a bare parameter's field). Test in Task 7.
 - **Wikitext in a text parameter** (`text={{Cite web|title={x}}}`) is sent as written, even in
   a step that has placeholders elsewhere. Test in Task 3.
 
@@ -215,7 +218,7 @@ it should "keep runs of braces, an escaped brace and a brace of no placeholder l
   `ParamReader.layout`, `Requests.build`.
 - Produces:
   - `enum Fill { case Written(template: Template); case Linked(paths: Vector[FieldPath], condition: Option[LinkCondition], kind: AnswerKind) }`
-    (`Linked` is made by Task 6; here only `Written`).
+    (`Linked` is made by Task 7; here only `Written`).
   - `final case class Hole(param: String, multi: Boolean, fill: Fill)`
   - `enum Row { case Line(text: String, number: Int); case Json(value: ujson.Value, number: Int) }`
   - `final case class Filled(values: Map[String, Vector[String]])`: one row's value(s) for each
@@ -271,7 +274,58 @@ it should "send a text parameter's braces as written beside a hole" in {
 
 ---
 
-### Task 4: The chain over stdin (PR 2)
+### Task 4: The record of values sent (PR 2)
+
+**Files:**
+- Create: `api/cli/src/main/scala/ua/org/wikimedia/mediawiki4s/cli/mwx/SentValues.scala`
+- Test: `api/cli/src/test/scala/ua/org/wikimedia/mediawiki4s/cli/mwx/SentValuesSpec.scala`
+
+**Interfaces:**
+- Produces: `final class SentValues` (mutable, one thread) with
+  `add(values: Vector[String]): Boolean` (true the first time this tuple of a unit's values is
+  added, false after) and `size: Int`; `SentValues()`.
+
+How it is kept (the design's option A): a tuple of one value in canonical decimal form (`0`, or
+digits without a leading zero, at most 18) goes to an open-addressed `Array[Long]` hash table
+(linear probing, doubled when more than half full; the empty slot marked without taking an id,
+as `0` is one). Any other tuple is encoded as each value's UTF-8 length (a varint) then its
+bytes, appended to a byte buffer in chunks (no single array over 64 MB), with an open-addressed
+table of where each entry starts (a `Long`) and its 32-bit hash; a lookup compares the whole
+encoded entry. No library: the class is about a hundred lines.
+
+- [ ] **Step 1: Write the failing tests** (`SentValuesSpec`):
+
+```scala
+"SentValues" should "add a value once" in {
+  val sent = SentValues()
+  sent.add(Vector("12")) shouldBe true
+  sent.add(Vector("12")) shouldBe false
+  sent.add(Vector("Kyiv")) shouldBe true
+  sent.add(Vector("Kyiv")) shouldBe false
+  sent.size shouldBe 2
+}
+it should "tell apart values that only a lax reading would join" in {
+  val sent = SentValues()
+  Vector(Vector("7"), Vector("007"), Vector("0"), Vector("a\u001fb"), Vector("a", "b"),
+    Vector("ab"), Vector(""), Vector("", "")).foreach(v => sent.add(v) shouldBe true)
+}
+it should "keep a million ids and as many titles through its growth" in {
+  val sent = SentValues()
+  (1 to 1000000).foreach(i => sent.add(Vector(i.toString)) shouldBe true)
+  (1 to 1000000).foreach(i => sent.add(Vector(s"Title $i")) shouldBe true)
+  (1 to 1000000 by 997).foreach(i => sent.add(Vector(i.toString)) shouldBe false)
+  sent.size shouldBe 2000000
+}
+```
+
+- [ ] **Step 2: Run them.** `SBT_OPTS=-Xmx5g sbt "cli/testOnly ua.org.wikimedia.mediawiki4s.cli.mwx.SentValuesSpec"`. Expected: compile error.
+- [ ] **Step 3: Implement** `SentValues` as above.
+- [ ] **Step 4: Run them.** Expected: PASS.
+- [ ] **Step 5: Commit** "mwx: the compact record of values sent".
+
+---
+
+### Task 5: The chain over stdin (PR 2)
 
 **Files:**
 - Create: `api/cli/src/main/scala/ua/org/wikimedia/mediawiki4s/cli/mwx/Chain.scala`
@@ -284,14 +338,15 @@ it should "send a text parameter's braces as written beside a hole" in {
   resume or code of a chain)
 
 **Interfaces:**
-- Consumes: Task 3's `StepTemplate`, `Row`, `Filled`, `RowProblem`; `Rows.read`, `Rows.mode`,
+- Consumes: Task 3's `StepTemplate`, `Row`, `Filled`, `RowProblem`; Task 4's `SentValues`;
+  `Rows.read`, `Rows.mode`,
   `Extent`, `ResumeToken.Read`, `StopSignal`.
 - Produces:
   - `final case class StepCount(step: Int, action: String, requests: Int, rows: Int, leftOut: Int)`
   - `enum ChainEnd { case Complete; case Cut; case Stopped; case OutputLost; case Failed(step: Int, error: Throwable, sent: ApiRequest); case BadRow(step: Int, problem: RowProblem) }`
   - `Chain.run(wiki: Wiki[Identity], steps: Vector[StepTemplate], input: Option[Iterator[Row]], extent: Extent, stop: StopSignal, readAs: ApiRequest => ResumeToken.Read, emit: ujson.Value => Unit, io: Io): (ChainEnd, Vector[StepCount])`
     (return a small case class instead of a tuple if scalafix asks for it): `input` feeds the
-    first step; `None` when the first step has no hole (Task 5's plain first step, read once).
+    first step; `None` when the first step has no hole (Task 6's plain first step, read once).
   - `Io.stdinTerminal: Boolean`, in `Io.system` true when stdin is a terminal (decided as
     `terminal` is, by `Console.isTerminal` where the JDK has it, else by `System.console()`).
 
@@ -302,7 +357,8 @@ each row to the next step; the last step's read takes the chain's extent, narrow
 already printed (`Extent.Rows(n - printed)`), and `FirstAnswer` for its first request only.
 When the last step has what its bound asks, a private control exception unwinds the reads above
 it, so nothing more is sent; `Cut` is returned when input or a continuation was left, `Complete`
-when none was. A value (the tuple of a unit's values) already sent in the step is not sent again.
+when none was. A value (the tuple of a unit's values) already sent in the step is not sent again
+(`SentValues`, one per step). The units that fed a request are kept only while it is read.
 
 - [ ] **Step 1: Write the failing tests** (`ChainSpec`, with `ScriptedBackend.sync` steps as
   `RunSpec` writes them, the info answer `{"batchcomplete":true,"query":{"pages":[{"pageid":1,"ns":0,"title":"A"}]}}`):
@@ -317,6 +373,10 @@ when none was. A value (the tuple of a unit's values) already sent in the step i
 it should "send a value once across batches" in { /* A, 49 others, A again: A only in batch 1 */ }
 it should "stop after the last step's first answer and say it was cut" in {
   // 60 lines, no --rows or --all: one request sent, ChainEnd.Cut
+}
+it should "read stdin only as far as the batch it fills" in {
+  // an input iterator of 10 000 lines that counts what it gave; no --rows or --all:
+  // one request, and at most 51 lines taken from it
 }
 it should "send no request for empty stdin" in { /* ChainEnd.Complete, StepCount(1, "query", 0, 0, 0) */ }
 it should "stop when stdout fails, sending nothing more" in {
@@ -366,7 +426,7 @@ it should "name the step and its values when a request fails" in {
 
 ---
 
-### Task 5: `--then` on the line (PR 3)
+### Task 6: `--then` on the line (PR 3)
 
 Branch `mwx-chaining-then` from `origin/main` once PR 2 has landed.
 
@@ -376,7 +436,7 @@ Branch `mwx-chaining-then` from `origin/main` once PR 2 has landed.
 - Test: `CommandLineSpec.scala`, `RunSpec.scala`, `CompleteSpec.scala`, `HelpSpec.scala`
 
 **Interfaces:**
-- Consumes: Task 4's `Running.chain`, `Chain.run(…, input = None, …)`.
+- Consumes: Task 5's `Running.chain`, `Chain.run(…, input = None, …)`.
 - Produces: `Command.Chain(first: Command.Action, rest: Vector[Command.Action])`;
   `CommandLine.ThenWord: String = "--then"`.
 
@@ -416,7 +476,7 @@ it should "complete an action after --then" in { /* candidates include "query" *
 
 ---
 
-### Task 6: Bare parameters by the link graph (PR 3)
+### Task 7: Bare parameters by the link graph (PR 3)
 
 **Files:**
 - Create: `api/cli/src/main/scala/ua/org/wikimedia/mediawiki4s/cli/mwx/RowSource.scala`,
@@ -498,7 +558,7 @@ it should "say which fields name a thing of another wiki" in {
 
 ---
 
-### Task 7: `--cache` (PR 3)
+### Task 8: `--cache` (PR 3)
 
 **Files:**
 - Modify: `build.sbt` (`cli` depends on `cache`), `Options.scala`, `CommandLine.scala`,

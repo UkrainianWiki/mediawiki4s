@@ -29,6 +29,8 @@ supports). What they cannot do is the rest:
   `jq`, or plain lines from any tool.
 - The link graph chooses the field where one fits, and its conditions are applied.
 - Values are batched by the wiki's limit, or sent one per request, without the user asking.
+- Memory does not grow with the input (rows stream from step to step, a step holds one batch),
+  except for the record of the values a step has sent, which is kept compact.
 
 ## Non-goals (for this step)
 
@@ -73,6 +75,9 @@ The owner's other decisions:
 - **The placeholder is `{name}`** (the owner), chosen over `-name`, `@-`, `%name`, `<`, `$` and an
   option, since `-` reads as "left out".
 - **Joins are the next step, behind an option,** not the default.
+- **Memory** (the owner): the compact record of values sent now; a record that spills to disk
+  (sorted files, as an external sort) comes with the dumps step, where inputs of a dump's size
+  arrive.
 - **Caching in two kinds** (the owner): `--cache` in this step, with `api/cache`'s `AnswerCache`;
   a cache per value after joins, where `api/cache` is an option for where it lives.
 
@@ -135,7 +140,11 @@ cut -f2 pages.tsv | mwx query prop=info titles={}
   or 500 with `apihighlimits`), and each batch is one read.
 - **One per row:** when a placeholder is in a single-value parameter, each row is one read.
 - **Once:** a value already sent in the step is not sent again; a row whose values were all sent
-  is skipped.
+  is skipped. The record of values sent is compact (the owner took option A): ids in one array of
+  longs used as a hash table (12–16 bytes each), other values as UTF-8 bytes in one buffer with
+  an array of where each starts (their length and 8–12 bytes). A value counts as sent only when
+  the whole of it matches, never by its hash alone. Ten million ids take about 130 MB, ten million
+  titles about 400 MB, against about 1 GB each in an ordinary set.
 - **Paced by the last step** (the owner took my pick): the last step's bound sets how far the
   whole chain reads, with a single read's defaults. Without `--rows` or `--all` the chain stops
   once the last step has printed its first answer; with `--rows N`, after N rows; with `--all`,
@@ -234,8 +243,8 @@ fed it:
 - **Clashing names** are named by their step's module (`recentchanges.title`).
 - **One request per row** is matched by the request itself.
 
-This step keeps, for each request, which rows fed it (it needs that for "once" and for a failed
-batch's values), in a form a join can use.
+This step keeps, for the request being read, which rows fed it (it needs that for a failed
+batch's values), in a form a join can use, and drops it once the request has been read.
 
 ### After joins: a cache per value
 
@@ -265,7 +274,8 @@ request, so other kinds of step can come later (the owner, 2027-01-01). In this 
    kinds (a link's target a title, a user link a user) go to the link graph.
 2. **Dumps:** the SQL tables, page texts, the category graph, Wikidata items and page views in.
    Their columns are generated and typed (the dump tables' title columns), so their kinds can be
-   recorded as the answer keys are.
+   recorded as the answer keys are. Inputs of this size need the record of values sent to spill
+   to disk past a size (option B), which the cache per value can share.
 3. **Replicas:** the same tables queried live, and a tool's own database (`database`) as an
    output; Toolforge only, with its credentials under the rules for secrets.
 
