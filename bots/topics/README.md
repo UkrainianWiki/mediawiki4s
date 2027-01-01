@@ -67,7 +67,10 @@ A User-Agent set without a contact is refused.
 | `--wikitext` | `discuss` | as a wiki table to paste |
 | `--graph-only` | `prepare` | make the graph alone: no statements, and no rulebook is needed |
 | `--article TITLE` | `explain` | the article |
-| `--most N` | `explain`, `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `discuss` | at most so many ways, findings or topics of a link (10) |
+| `--most N` | `explain`, `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `discuss`, `diff` | at most so many ways, findings or topics of a link (10), or links in each part of a `diff` (20) |
+| `--reason TEXT` | `accept`, `reject` | why, in one line, for the rulebook's log; `reject` needs it |
+| `--all` | `test` | [every entry of the rulebook](#several-at-once), each alone, as a table |
+| `--blame` | `diff` | also the links behind what the subjects gain and lose |
 
 All but `prepare` and `list` answer on the standard output. What a person should know as a command runs
 goes to the standard error. Control and format characters in a title or a reason are shown there, and
@@ -76,7 +79,7 @@ in the file about a list, as escapes such as `\u202e`; a list itself keeps title
 Exit statuses:
 
 - 0: done;
-- 2: a wrong option, a `MEDIAWIKI4S_DUMPS` that names no folder, a `MEDIAWIKI4S_REPLICA_TUNNEL` that does not read or has no account, a mistake in the rulebook, a topic, article or run that is not there, a wiki
+- 2: a wrong option, a `MEDIAWIKI4S_DUMPS` that names no folder, a `MEDIAWIKI4S_REPLICA_TUNNEL` that does not read or has no account, a mistake in the rulebook, an entry that `accept` does not take, a topic, article or run that is not there, a wiki
   without a complete run, a graph or statements that must be prepared first, or a statements' file that
   is damaged, of an older form or another wiki's;
 - 1: a dump, the service's answer or the reading or writing of a file failed (the line names the file
@@ -221,6 +224,34 @@ and **decides** those where it is the one named; several entries often select on
 the version: twelve digits that change with any file of the rulebook. `cache` is what is [kept of the
 rules](#what-is-kept-where). Notes at the end name what the
 rulebook speaks of and the graph or the statements lack.
+
+### rules
+
+Which rules overlap, which contradict each other, and which are of no use any more:
+
+```text
+rule                  says    selects  decides    alone  alone in topics  contested alone
+--------------------  ------  -------  -------  -------  ---------------  ---------------
+head-follow           follow  215,999  190,612   51,674              509              750
+occupation-follow     follow      691      284      279                0                0
+…
+
+every rule decides a link that the others leave otherwise, or shows that one is contested
+
+rule                  other rule            both select  of the rule's  of the other's  they say
+--------------------  --------------------  -----------  -------------  --------------  ------------
+head-follow           split-follow               92,065          42.6%           31.5%  follow
+split-follow          time-stop                   2,468           0.8%           19.4%  the opposite
+…
+40 pairs of rules with no link in common
+```
+
+**alone** is how many links would be in another state without the rule: undecided instead of followed, say, or followed instead of stopped.
+**alone in topics** counts the links for which that is so only for a subject or a topic with a file. **contested alone** counts the other
+links that only the rule shows to be contested, or keeps from being so. A rule with 0 in all three changes nothing for the wiki, the subjects and the topics with a file, and is named below the table; when not
+all the statements that it asks for were fetched, nothing is known of it, which is said instead. Of two rules that say the same neither is needed while the other is
+there, so take out one and look again. The second table has every pair that selects links in common, the most first. It counts what
+the rules select without a topic, so `NOT EXISTS` about `?topic` keeps nothing out there.
 
 ### list
 
@@ -419,7 +450,8 @@ A finding may end with a line for the rulebook, as it stands in the file, with t
 link	follow	Category:Абстрактні поняття	Category:Переконання	brings to Філософія: 27 belong, 9 clearly wrong, 2 differ, 21 not judged; was stopped by lock Абстрактні поняття
 ```
 
-To take it, write it into that file by hand; `Category:` is understood on every wiki. A terminal may copy the tabs as spaces, so take the line from an
+To take one for `marks.tsv`, give it to `test` and then to `accept` ([how](#test-accept-and-reject)); one for a topic's own file is written there by hand.
+`Category:` is understood on every wiki. A terminal may copy the tabs as spaces, so take the line from an
 output that was written to a file (`> cuts.txt`). A topic's new file begins with its `topic` line ([a rulebook](#a-rulebook)).
 
 - **What it promises:** the line is offered by numbers that hold when it is taken alone. A finding's links are found one after another, and the first numbers
@@ -482,6 +514,165 @@ topic: no topic comes to its category, or other ways bring the same articles as 
 wiki page: an `http` or `https` address in a question is a link there, and everything else of it plain text; the headers are English. What `--most` leaves out
 of it, and that there is no link to discuss, is told on the standard error, so the table stays clean. The tool posts nothing.
 
+### test, accept and reject
+
+They try one **entry** of the rulebook: a rule, given as its `.rq` file, or a line of `marks.tsv`, in quotes and with ` | `
+or tabs between its cells. `test` writes nothing:
+
+```bash
+java -Xmx4g -jar "$JAR" test --wiki uk.wikipedia 'link | stop | Методологія філософії | Аналіз | leads out of the topic'
+```
+
+```text
+would be accepted: possible overlap falls and hardly anything is lost
+entry       link stop Методологія філософії > Аналіз
+
+it speaks of 1 link and decides 1 of them, 1 of which nothing else decides
+no other entry says the opposite of one of its links
+…
+articles of  certain  come  go  with undecided   come       go
+-----------  -------  ----  --  --------------  -----  -------
+Філософія      5,545     0   0       1,034,514      0  -17,193
+23 subjects without a change
+…
+certain and undecided articles: 0 come and 17,193 go
+  links by closing take away 17,193:
+  1. Методологія філософії > Аналіз: 17,193 (100.0% so far)
+     of Філософія 17,193
+     way: Філософія > Методологія філософії > Аналіз
+…
+```
+
+The first line is the answer, by the measures. Below it stand the numbers, what each subject gains and loses, what the judges say of
+the articles that come or go, the links that caused it, each counted with those above it done, and 20 of the entry's links to read, always the same ones for the same entry and run. The
+rulebook without the entry is compared with the rulebook that has it, so an entry that is there already
+can be tried too. An entry may take the place of another: a rule of the one of its name, a `link` of the same one with another word, a
+`share` of the one of the same pair with another percentage. `test` then says `replaces: …` with the old reason, and `accept` needs
+`--reason`. A rule's numbers are then of the
+rulebook without either text and with the new one, which `test` says; the two texts are compared by `diff`.
+
+**How much is judged.** An entry may move articles that no judge speaks of, and then its answer rests on few. So `test` counts them, for the
+certain lists and for those with the undecided:
+
+```text
+what the judges say of the articles that come or go, all subjects together:
+  certain, 141 come: 7 belong, 4 differ between the wikis, 0 clearly wrong, 130 not judged
+```
+
+When under a tenth is judged, a sentence below the answer says so, in the table of several and in the log too: `of the certain articles that come or go only 11
+of 141 are judged: the numbers say little`. It bars nothing: look at the links yourself.
+
+**From a finding to an entry.** A finder prints a [line](#the-lines-that-are-offered) as it stands in the file. Write its output to a file, and give the line by its
+number there, in double quotes, which keep its tabs and an apostrophe:
+
+```bash
+java -Xmx4g -jar "$JAR" cuts Філософія --wiki uk.wikipedia > cuts.txt
+grep -nP '^(link|lock|share)\t' cuts.txt
+java -Xmx4g -jar "$JAR" test --wiki uk.wikipedia "$(sed -n 12p cuts.txt)"
+```
+
+`test` and `accept` put it into `marks.tsv`, where it holds for every topic, while `cuts`, `wrongs` and `overlaps` counted one topic or two. So `test` may say something
+else of it. A line for one topic alone goes into the topic's own file by hand, which no command tries; `diff now {folder}` with a changed copy of the rulebook does.
+
+**Links to discuss.** What is behind them is judged on neither side, and `test` tells for which topics and how many articles. Leaving
+them out moves the numbers by itself, so scores with links to discuss are not to be compared with scores without them, or with others: biology's
+`score` is 0.329 with six such lines and 0.209 without them, and its list is no better for it. An entry can open or close another way to such
+articles. Then a `warning:` says how many of the articles that come or go nobody has judged, a line below the table says it by
+subject, and `accept` needs `--reason`.
+
+| Answer | Meaning | `accept` |
+|---|---|---|
+| accepted | it does what it is for, and harms nothing; a `warning:` below names a subject that falls all the same | writes it |
+| left out | it harms nothing, or little, and gains too little | writes it only with `--reason` |
+| rejected | its own measure or the score falls | writes it only with `--reason` |
+| refused | it adds a loop, or puts two subjects above the share they may have in common, or a line of `marks.tsv` forbids it | never writes it |
+| no verdict | a `share`, `nested` or `avoid` line, which decides no link: what it changes is told | writes it; its own reason goes into the log |
+| no verdict | a `link`, `discuss` line: no number judges a question of scope; what is behind the link is told | writes it; its question goes into the log |
+
+#### Several at once
+
+`test` takes any number of entries, or `--all` for every one of the rulebook, and then gives a table with a line for each:
+
+```bash
+java -Xmx4g -jar "$JAR" test --wiki uk.wikipedia --all
+```
+
+```text
+173 entries, each tried alone against today's rulebook: one that is in it by taking it out. After an accept or a reject try the rest again, …
+…
+entry         verdict   by                                                          right           found           score           come  go  first link behind it
+------------  --------  ----------------------------------------------------------  --------------  --------------  --------------  ----  --  --------------------
+lock Процеси  accepted  possible overlap falls and hardly anything is lost          0.944 (0.0000)  0.525 (0.0000)  0.752 (0.0000)     0   0  Процеси > Процеси за природою -241,297
+…
+```
+
+- Each line says what `test` of that one entry says, which has all the rest: the numbers with their intervals, the subjects, every link behind
+  the change. A long reason is cut in the table. What was rejected before, replaces another, or has a `warning:` is told below it.
+- **The entries are tried each alone, not one after another**, against the rulebook as it is now. Two that do the same can both be told as of no
+  use, for each is tried while the other is there. So accept or reject one, then try the rest again.
+- The rules come first, then the lines of `marks.tsv`, in the files' order. One that names what the run lacks is `not tried`, and one that
+  the rulebook's own lines forbid is `refused`; both say why.
+- It loads once and shares what all the trials need. Several are tried at once, as many as the
+  memory has room for; the answers are the same with any number. Nothing is written.
+
+`accept` writes the entry into the rulebook, a rule under the name of its file, and a line into the
+rulebook's log, `log.tsv`. When one cannot be written, as on a full disk, neither is changed. A program that is killed between the two leaves the entry without its
+line in the log, and both files whole: the same `accept` again writes the line. An entry that is there already gets only the line in the log, and keeps the reason it has.
+The old text of a rule that it replaces is kept in `rejected/`, as by `reject`, and the answer and the log say under which name.
+When it does not accept, it says why, writes nothing and ends with status 2. Whatever keeps it from writing is told
+after `nothing is written:`, such as a file that is read-only or that somebody changed while the entry was tried.
+
+`reject ENTRY --reason TEXT` takes the entry out of the rulebook when it is there, and writes the line into the log. A
+rule's file is not deleted but moved to `rejected/` in the rulebook's folder, where no command looks for rules, with the day in its
+name when one of that name is there already; the reason that a line of `marks.tsv` had goes into the log. The next
+`test` of the same entry begins with that line. An entry that names what the run lacks is rejected too, but not tried, which the answer and the log say. A rule counts as the same when its text is, a mark when it
+says the same, whatever its reason and the order of a `share`'s pair.
+
+Two commands never write to one rulebook at a time: one waits, up to 30 seconds, until the other is done. The file
+`.lock` that is left in the folder means nothing by itself and is not in the repository.
+
+`log.tsv` has a line for each entry accepted or rejected, and none is ever changed: `date`, `run`, `rulebook` (the
+version it was tried on), `verdict`, `entry`, `sha256`, then `right`, `found`, `score`, `reach`, `overlap` and `settled`, each
+without the entry and with it, `left_out`, how many judged articles of the general topics are behind links to discuss and so left out of `right`, `found` and
+`score` (lines with another number there are not to be compared), and `reason`: yours, what the entry replaced or where it was moved to, what the numbers said, and the first three links behind the
+change, with the count of all that are decided otherwise. The
+log is in the repository, so name nobody in a reason.
+
+### diff
+
+`diff A B` compares two rules or two rulebooks, and writes nothing. Each of the two is a rule's `.rq` file, a rulebook's
+folder, or `now`, the rulebook as it is. Here a stop rule that lacks one line is compared with the one
+that has it:
+
+```bash
+java -Xmx4g -jar "$JAR" diff wide.rq bots/topics/rules/uk.wikipedia/rules/event-stop.rq --blame --wiki uk.wikipedia
+```
+
+```text
+A selects 6,437 links that B does not, and B selects no link that A does not; both select 19,454
+A  wide.rq
+B  bots/topics/rules/uk.wikipedia/rules/event-stop.rq
+
+only in A, 20 of 6,437 links, drawn at random and the same each time:
+  Бог у християнстві > Трійця: now undecided
+  Освіта в Європі > Освіта у Фінляндії: now followed by head-follow
+…
+certain and undecided articles: 1,164,386 come and 0 go
+  links by opening bring 1,164,386, each counted with those above it done:
+  1. Сприйняття > Спостереження: 182,656 (15.7% so far)
+…
+```
+
+- Of two rules it tells the links that only one selects, in SPARQL `A MINUS { B }` and the other way round,
+  without a topic.
+- Of two rulebooks it tells the links that are followed or stopped in only one of them, and by what in each; the lists that
+  differ, of the subjects and of every topic that has a file in either, by a link or by an `inside` or `outside` line; and
+  every line and rule that only one of them has, also one that changes neither. A
+  rule beside a rulebook stands for the rulebook as it is now with that rule.
+- What only one side names and the run lacks is told as a warning, for a mistyped category changes no link either.
+- `--blame` tells which links move the most articles on the way from A to B. Two rules are each put into
+  the rulebook as it is now, without the other, and their lists are compared too.
+
 ## What the words mean
 
 | Word | Of | Meaning |
@@ -514,6 +705,8 @@ tables and the first of each rule file, and nothing else is done until they are 
 | `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `link`, `discuss`, parent, child, question: it stops until the wiki has decided ([links to discuss](#links-to-discuss)). `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: what two subjects may have in common, for `overlaps` and the judges. `avoid`, property, reason: no rule may use it |
 | `subjects.tsv` | `general` or `local`, category: the topics that the [finders](#wrongs-leaks-gaps-overlaps-and-cuts) look at; `overlaps` compares the `general` ones alone. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
+| `log.tsv` | what was accepted and rejected; written by the tool alone |
+| `rejected/{name}.rq` | rules that `reject` took out, and old texts that `accept` replaced; not read |
 | `ratings.tsv` | how the wiki names the categories of the articles that its projects have rated: `project`, the word before a project's name; `kind`, `level` and `importance`, each with a grade's word, or `-` for none, and how a name begins or ends. The best grade comes first, `kind` and `level` in one order. A wiki without the file has no ratings |
 | `foreign.tsv` | subject, category plainly not of it: for `leaks` |
 | `concepts.tsv` | for the judge that asks Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
@@ -730,8 +923,6 @@ the dumps' site instead, it makes that graph again from checked files.
 
 ## What is not there yet
 
-- The commands that try an entry and write it into the rulebook (`test`, `accept`, `reject`), that compare two rulebooks (`diff`) or the rules
-  of one (`rules`), and the log of what was tried. The measures that they will rest on are in the engine.
 - `split` of `wiki.tsv` is read and checked, and changes no answer.
 - This repository's rulebook for ukwiki has no `concepts.tsv` and no `foreign.tsv`. So `leaks` finds nothing with it, and Wikidata's judge
   takes some things for a subject's that are not.

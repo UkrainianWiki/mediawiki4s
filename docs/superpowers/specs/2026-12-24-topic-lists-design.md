@@ -272,8 +272,9 @@ topic	Категорія:Астрономія	out	Q22719	spaceflight: engineerin
 **The log** has a line for every entry accepted or rejected: the date, the dump, the entry with its text's SHA-256, the
 verdict, and the metrics before and after. The rulebook stays short and the evidence is not lost. A rejected rule is
 in `rejected/`, which no reader takes as rules, and in the log, which `test` looks into before it tries one again. Its reason holds the person's words, the verdict of the numbers and
-the first three links behind the change, and the old reason of a mark that was replaced or taken out. What the numbers would leave
-out, and what takes the place of another entry, needs a person's reason as a rejected entry does. `accept` and `reject` write the entry's file and the log together, or neither, and none when the
+the first three links behind the change, that few of the articles that move are judged when it is so, and the old reason of a mark that was replaced or taken out. What the numbers would leave
+out, and what takes the place of another entry, needs a person's reason as a rejected entry does. `accept` and `reject` write the entry's file and then the log; when one fails the other is taken back. Only a program killed between the two
+leaves an entry without its line, which the same command again writes. They write neither when the
 rulebook could not be read with the change, nor when somebody changed it since the entry was tried; a line added to the log
 since then is kept. A lock of the operating system keeps two of them from writing at once.
 
@@ -294,7 +295,7 @@ since then is kept. A lock of the operating system keeps two of them from writin
    rule from facts that a group shares, a model's suggestion with its reason. All in the same form.
 3. **Test.** `test` shows, before anything changes: how many links the entry decides, how many of these were
    undecided, which `link` entries it contradicts, which other rules it disagrees with, what each topic's
-   certain part gains and loses, the change of the metrics with its interval, and 20 of its links drawn at random for a person to look at.
+   certain part gains and loses, what the judges say of the articles that come or go and how many they judge, the change of the metrics with its interval, and 20 of its links drawn at random for a person to look at.
 4. **Decide.** The metrics propose a verdict (see "Measuring and tuning") and a person confirms it; every verdict
    goes to the log with its numbers. The 20 links are there for whoever wants to look: what a
    person says of one is kept as a `link` entry.
@@ -684,8 +685,7 @@ studies every physical object.
 - else **silent**: no statement is no evidence.
 
 **The two together.** Wikidata's word counts, and the vote's where Wikidata is silent. An article that is in by one and clearly
-wrong by the other, or out and belonging, is **contradicted**: Wikidata counts, the scores tell how many there are, and
-each can be shown with both reasons, a find for whoever edits either. **Clearly wrong** is what is out by Wikidata, or
+wrong by the other, or out and belonging, is **contradicted**, and Wikidata counts; the tool does not list these. **Clearly wrong** is what is out by Wikidata, or
 silent there and clearly wrong by the vote. A topic is judged when the judges judge 100 articles or more
 for it and one is in; that does not depend on the rulebook, so two rulebooks are always judged in the same topics. A verdict prints
 the numbers of each judge alone beside the joined ones.
@@ -779,7 +779,7 @@ the topic for a rule that joins `?topic` to the link, the graph's file, the stat
 other links than before. So nothing old can be found, and nothing has to be compared. A file that is cut or changed has another sum and is made again.
 
 The command `rules` sets these sets beside each other: how many links each two rules both select, whether they agree, and which
-rules could go without a link changing its state.
+rules could go without a link changing its state for the wiki, a subject or a topic with a file. Of a rule whose statements were not all fetched it says that nothing is known.
 
 **The overlap that judges a stop** is the articles in two or more general topics as a share of **all the wiki's
 articles**. As a share of the articles in any topic (the tables above) it can rise when links are cut: a lock
