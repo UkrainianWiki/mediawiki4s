@@ -12,7 +12,8 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.publicdomain.*
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, SafeError, Shown, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.Http
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.ItemLinks
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, Http}
 import ua.org.wikimedia.mediawiki4s.pageviews.PageviewsApi
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
 
@@ -121,8 +122,11 @@ object Main:
     decisions(asked.decisions, wiring.tell) match
       case None        => ExitStatus.Usage
       case Some(lines) =>
+        // Before the network, so that a wrong folder costs no reading.
+        val dump = asked.wikidata.map(folder => ItemLinks.open(existing(folder)))
         val prepared = Prepare.run(
           wiring.network(userAgent),
+          dump,
           asked.year,
           lines.map(_.decision),
           wiring.clock,
@@ -132,6 +136,10 @@ object Main:
         Prepared.save(prepared, file)
         wiring.stdout(s"kept in ${file.toString}\n")
         ExitStatus.Ok
+
+  private def existing(folder: Path): Path =
+    if !Files.isDirectory(folder) then throw UsageError(s"no such folder: ${folder.toString}")
+    folder
 
   private def list(asked: Invocation.ListOf, wiring: Wiring): ExitStatus =
     decisions(asked.decisions, wiring.tell) match
@@ -222,8 +230,8 @@ object Main:
       tell(text)
       status
     error match
-      case usage: UsageError => ended(usage.render, ExitStatus.Usage)
-      case e: OutputLost     => ended(e.getMessage, ExitStatus.Failed)
+      case usage: UsageError                     => ended(usage.render, ExitStatus.Usage)
+      case e: (OutputLost | DumpError | CutDump) => ended(e.getMessage, ExitStatus.Failed)
       case e: FileSystemException if Option(e.getFile).isDefined =>
         ended(
           s"a file could not be read or written: ${e.getFile} (${SafeError.describe(e)})",

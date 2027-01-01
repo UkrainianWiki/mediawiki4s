@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.publicdomain
 
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -209,6 +209,20 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
 
   it should "show the years of death of a row for review" in {
     line(Outputs.reviewTsv(Rows, Run), "Q104").split("\t") should contain("1956, 1957")
+  }
+
+  it should "say why Wikidata's dump named a candidate" in {
+    val source = Source.WikidataDump(LocalDate.of(2026, 12, 21), 1956, Vector(Tie.Born, Tie.Died))
+    val run = Run.copy(people =
+      Vector(person(108, "Приклад Восьмий", Vector(1956), sources = Vector(source)))
+    )
+    val rows = Outputs.rows(run, Vector.empty)
+    line(Outputs.reviewTsv(rows, run), "Q108") should include(
+      "Wikidata, the dump of 2026-12-21: died in 1956 (born in Ukraine, died in Ukraine)"
+    )
+    Outputs.reviewWiki(rows, run, Uk) should include(
+      "Вікідані, дамп від 2026-12-21: смерть у 1956 році (місце народження в Україні, "
+    )
   }
 
   it should "link Open List for the rehabilitated only" in {

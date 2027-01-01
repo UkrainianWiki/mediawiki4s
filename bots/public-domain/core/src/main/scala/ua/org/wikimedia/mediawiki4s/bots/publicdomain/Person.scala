@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.publicdomain
 
+import java.time.LocalDate
+
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
@@ -57,11 +59,22 @@ final case class Person(
     sources: Vector[Source]
 )
 
+/** Why one of the year's dead on Wikidata is a candidate: an article in uk.wikipedia, a birth or a
+  * death in Ukraine, its citizenship, or Ukrainian or Crimean Tatar as a language.
+  */
+enum Tie:
+  case Article, Born, Died, Citizen, Language
+
 /** Where a candidate, or a fact of one, comes from. */
 enum Source:
 
   /** uk.wikipedia's `Категорія:Померли {year}`. */
   case DiedCategory(year: Int)
+
+  /** Wikidata's dump of the day `dump`, by which the person died in `year`. It names a candidate
+    * and is no source of the year: that is asked of the item as it is now.
+    */
+  case WikidataDump(dump: LocalDate, year: Int, ties: Vector[Tie])
 
   /** uk.wikipedia's `Категорія:Посмертно реабілітовані`. */
   case PosthumouslyRehabilitated

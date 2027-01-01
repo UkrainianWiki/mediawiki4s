@@ -68,7 +68,7 @@ The bot is `bots/public-domain`, split as the others: `botsPublicDomain` (`core/
 
 Two commands:
 
-- **`prepare --year Y [--decisions FILE]`** reads the sources and keeps what it read in `$XDG_CACHE_HOME/mediawiki4s/public-domain/{Y}/prepared.json` (else `~/.cache/…`), with the time it started inside; the next run of the year replaces it (changed while building, 2026-12-31). The file holds the people, and beside them what gives no row: the pages without an item, the uk.wikisource hits that their text does not confirm, the items that give no person, the Commons leads and the requests that could not be read. It is the only command that uses the network.
+- **`prepare --year Y [--decisions FILE] [--wikidata DIR]`** reads the sources and keeps what it read in `$XDG_CACHE_HOME/mediawiki4s/public-domain/{Y}/prepared.json` (else `~/.cache/…`), with the time it started inside; the next run of the year replaces it (changed while building, 2026-12-31). The file holds the people, and beside them what gives no row: the pages without an item, the uk.wikisource hits that their text does not confirm, the items that give no person, the Commons leads and the requests that could not be read. It is the only command that uses the network.
 - **`list --year Y [--decisions FILE] [--top N] [--out DIR]`** applies the rules and a person's decisions to a prepared run and writes the outputs. It is offline and gives the same files for the same run and decisions.
 
 ### Candidates (prepare)
@@ -76,7 +76,7 @@ Two commands:
 Each candidate keeps every source that named it, so differences between sources are shown and never merged away.
 
 1. **uk.wikipedia, `Категорія:Померли {Y − 71}`:** its members (articles), joined to their items. A member whose item does not date its death to that year is a review reason. The category and Wikidata agreed to 1% in 2026 (637 and 644).
-2. **Wikidata, died in Y − 71, later step:** humans with P570 in that year whose article is not in the category, and those without a uk.wikipedia article but with a tie to Ukraine (P19 or P20 in Ukraine, P27 Ukraine or the Ukrainian SSR, P1412 Ukrainian or Crimean Tatar; citizenship alone finds 9 of 765). This needs a query service client outside the topics tool, whose `StatementSource` reads only links between items; it is the first later step, and until then a known gap in DECISIONS.md.
+2. **Wikidata, died in Y − 71** (`--wikidata`, built 2027-01-01)**:** humans with P570 in that year whose article is not in the category, and those without a uk.wikipedia article but with a tie to Ukraine (P19 or P20 in Ukraine, P27 Ukraine or the Ukrainian SSR, P1412 Ukrainian or Crimean Tatar; citizenship alone finds 9 of 765). They are read from the prepared Wikidata facts, the folder of links and dates of a dump; of 1956 the dump of 2026-12-21 has 644 with an article and 121 without one and with a tie.
 3. **uk.wikisource, rehabilitated in Y − 71:** the pages of the `Автор` namespace (102) whose template `автор` has `реабілітація = Y − 71`, found by a phrase search (`insource:"реабілітація Y−71"`, 29 hits for 1956 on 2026-12-31) and confirmed by reading the template's field with `wikitext` `Fields`, so a match in other text is not taken; joined to their items by the page's `wikibase_item`.
 4. **uk.wikipedia, posthumously rehabilitated:** the members of `Категорія:Посмертно реабілітовані`, each with the years its text gives beside a word of rehabilitation (a pattern over the article's text). This is a **hint**, never a source of the year: it opens a review reason that a person closes with a source, when it comes after the death and in Y − 71, or in any year for one who died in Y − 71 (changed while building, 2026-12-31).
 5. **A person's decisions:** a row the file adds.
@@ -140,7 +140,6 @@ Texts are Ukrainian, with English beside them, in `i18n/{uk,en,qqq}.json` throug
 
 ## Later steps
 
-- The Wikidata candidates (source 2 above), read from the prepared Wikidata facts once they hold dates (`docs/superpowers/specs/2026-12-31-wikidata-facts-design.md`, "Open, for the owner"): who died in a year is then a lookup, not a pass over the dump (owner, 2026-12-31: no half-hour pass per run).
 - Saving the list page with `--publish-list --confirm`, keeping the text around the markers.
 - Confirmed rehabilitation years added to Wikidata as P793 = Q705943 with P585 and a reference, by a person, so that any Listeria list gains from them.
 - Monuments: the authors of each monument of the Wiki Loves Monuments lists from its item (P170, P84), so the undeletion leads come from the lists and not from names in text.

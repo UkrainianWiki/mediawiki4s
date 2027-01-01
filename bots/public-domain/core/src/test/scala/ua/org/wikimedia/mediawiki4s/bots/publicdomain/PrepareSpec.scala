@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.publicdomain
 
 import java.nio.charset.StandardCharsets.UTF_8
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 
 import scala.collection.mutable
 
@@ -11,7 +11,9 @@ import sttp.client4.testing.{BackendStub, ResponseStub}
 import sttp.client4.{Backend, GenericRequest, UriContext}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.dumps.Http
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.ItemLinks
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.pageviews.PageviewsApi
 import ua.org.wikimedia.mediawiki4s.testkit.*
@@ -140,10 +142,10 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
   private val DiedSitelinks =
     s"""{"ukwikisource":{"site":"ukwikisource","title":"$DiedAuthor","badges":[]}}"""
 
-  private val Wikidata = Vector(
+  private def wikidata(ids: String*)(more: String*): Vector[Step] = Vector(
     Step.api(
       "action" -> "wbgetentities",
-      "ids" -> "Q101|Q102|Q103|Q104|Q105",
+      "ids" -> ids.mkString("|"),
       "languages" -> "uk|en|ru",
       "props" -> "aliases|claims|descriptions|labels|sitelinks"
     )(
@@ -154,7 +156,7 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
           entity("Q103", "Приклад Третій"),
           entity("Q104", "Приклад Четвертий"),
           """"Q105":{"id":"Q105","missing":""}"""
-        ).mkString("""{"entities":{""", ",", """},"success":1}""")
+        ).appendedAll(more).mkString("""{"entities":{""", ",", """},"success":1}""")
       )
     )
   )
@@ -180,22 +182,28 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
     Decision.Exclude(item(106), "made up")
   )
 
-  "Prepare.run" should "join the four sources and keep what gives no person" in {
-    val forWikipedia = ScriptedBackend.sync(Wikipedia*)
-    val forWikisource = ScriptedBackend.sync(Wikisource*)
-    val forWikidata = ScriptedBackend.sync(Wikidata*)
-    val forCommons = ScriptedBackend.sync(Commons*)
+  private def reading(
+      dump: Option[ItemLinks],
+      answers: Vector[Step],
+      tell: String => Unit
+  ): Prepared =
+    val scripts = Vector(Wikipedia, Wikisource, answers, Commons)
+    val backends = scripts.map(steps => ScriptedBackend.sync(steps*))
+    val opened = backends.map(backend => Wiki(TestWiki.config, backend))
     val wikis = new Wikis:
-      val wikipedia: Wiki[Identity] = Wiki(TestWiki.config, forWikipedia)
-      val wikisource: Wiki[Identity] = Wiki(TestWiki.config, forWikisource)
-      val wikidata: Wiki[Identity] = Wiki(TestWiki.config, forWikidata)
-      val commons: Wiki[Identity] = Wiki(TestWiki.config, forCommons)
+      val wikipedia: Wiki[Identity] = opened(0)
+      val wikisource: Wiki[Identity] = opened(1)
+      val wikidata: Wiki[Identity] = opened(2)
+      val commons: Wiki[Identity] = opened(3)
       val views: PageviewsApi = PrepareSpec.this.views
+    val prepared = Prepare.run(wikis, dump, Year, decisions, () => Made, tell)
+    backends.foreach(_.assertExhausted())
+    prepared
+
+  "Prepare.run" should "join the four sources and keep what gives no person" in {
     val told = mutable.Buffer.empty[String]
+    val prepared = reading(None, wikidata("Q101", "Q102", "Q103", "Q104", "Q105")(), told += _)
 
-    val prepared = Prepare.run(wikis, Year, decisions, () => Made, told += _)
-
-    Vector(forWikipedia, forWikisource, forWikidata, forCommons).foreach(_.assertExhausted())
     prepared.year shouldBe Year
     prepared.made shouldBe Made
     prepared.people.map(p => (p.item, p.sources, p.views)) shouldBe Vector(
@@ -231,6 +239,7 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
     prepared.unread shouldBe Vector(PageTitle(Gone))
     told.toVector shouldBe Vector(
       "uk.wikipedia, died in 1956: 1 items, 1 pages without an item",
+      "Wikidata's dump, died in 1956: not read, give its folder with --wikidata",
       "uk.wikisource, rehabilitated in 1956: 1 items, 0 pages without an item, 1 unconfirmed",
       "uk.wikipedia, posthumously rehabilitated: 1 items, 1 pages without an item",
       "decisions, include: 2 items",
@@ -239,3 +248,32 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
       "Commons: 2 leads, 1 requests unread"
     )
   }
+
+  it should "add the year's dead of Wikidata's dump, and judge them by the item of today" in
+    temporary { root =>
+      val dump = ItemLinks.open(MadeDump.in(root))
+      val added = Vector("Q110", "Q111", "Q112", "Q113", "Q114")
+      val asked = "Q101" +: added :++ Vector("Q102", "Q103", "Q104", "Q105")
+      val told = mutable.Buffer.empty[String]
+      val prepared =
+        reading(
+          Some(dump),
+          wikidata(asked*)(added.map(id => entity(id, s"Приклад $id"))*),
+          told += _
+        )
+      told should contain(
+        "Wikidata's dump of 2026-12-21, died in 1956: 1 with a uk.wikipedia article, " +
+          "5 without one and tied to Ukraine"
+      )
+      def source(ties: Tie*) =
+        Source.WikidataDump(LocalDate.of(2026, 12, 21), 1956, ties.toVector)
+      prepared.people.map(_.item) shouldBe
+        Vector(101, 110, 111, 112, 113, 114, 102, 103, 104).map(item)
+      prepared.people.head.sources.take(2) shouldBe
+        Vector(Source.DiedCategory(1956), source(Tie.Article, Tie.Born))
+      val born = prepared.people(1)
+      born.sources shouldBe Vector(source(Tie.Born, Tie.Died))
+      // Today's item has no date of death: the dump's word alone lists nobody.
+      Term.verdict(born, Vector.empty, Year).status shouldBe
+        Status.Review(Vector(Reason.NoDeathDate))
+    }

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.publicdomain
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 import java.util.Comparator
 
 import scala.jdk.CollectionConverters.*
@@ -42,6 +42,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers with EitherValues:
     views = 12345L,
     sources = Vector(
       Source.DiedCategory(1956),
+      Source.WikidataDump(LocalDate.of(2026, 12, 21), 1956, Tie.values.toVector),
       Source.PosthumouslyRehabilitated,
       Source.WikisourceAuthor(Author, Some(1956)),
       Source.WikipediaHint(Article, 1956),

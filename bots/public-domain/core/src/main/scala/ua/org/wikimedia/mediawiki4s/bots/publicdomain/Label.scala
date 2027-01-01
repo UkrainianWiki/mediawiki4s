@@ -56,6 +56,12 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case ReasonUnconfirmed extends Label("publicdomain-reason-unconfirmed")
   case ReasonNotRead extends Label("publicdomain-reason-not-read")
   case SourceDiedCategory extends Label("publicdomain-source-died-category", Text)
+  case SourceWikidataDump extends Label("publicdomain-source-wikidata-dump", Text, Text, Text)
+  case TieArticle extends Label("publicdomain-tie-article")
+  case TieBorn extends Label("publicdomain-tie-born")
+  case TieDied extends Label("publicdomain-tie-died")
+  case TieCitizen extends Label("publicdomain-tie-citizen")
+  case TieLanguage extends Label("publicdomain-tie-language")
   case SourcePosthumouslyRehabilitated
       extends Label("publicdomain-source-posthumously-rehabilitated")
   case SourceWikisource extends Label("publicdomain-source-wikisource", Text, Text)

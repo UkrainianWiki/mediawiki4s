@@ -4,7 +4,7 @@ import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
 import java.nio.file.{Files, Path}
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 
 import scala.util.control.NonFatal
 
@@ -51,6 +51,9 @@ object Prepared:
     readwriter[String].bimap[Instant](_.toString, Instant.parse(_))
   private given ReadWriter[Named] = macroRW
   private given ReadWriter[DeathDate] = macroRW
+  private given ReadWriter[LocalDate] =
+    readwriter[String].bimap[LocalDate](_.toString, LocalDate.parse(_))
+  private given ReadWriter[Tie] = ReadWriter.derived
   private given ReadWriter[Source] = ReadWriter.derived
   private given ReadWriter[Person] = macroRW
   private given ReadWriter[LeadKind] = ReadWriter.derived

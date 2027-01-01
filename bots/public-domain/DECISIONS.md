@@ -8,6 +8,7 @@ A new decision or gap goes here.
 - **No red link is made of a label.** An author without a uk.wikipedia article is written as their label, in plain text, with a link to their item. A red link waits for a check in `prepare` that the title is free, a later step: a public list must never point to a namesake, a disambiguation page or a redirect.
 
 - **uk.wikisource's field is read for every candidate, whatever year it gives** (2026-12-31). After Wikidata, `prepare` reads the author page of each candidate who has one (the item's sitelink, else the page that named them) and adds the first year of each `реабілітація` field as a source, so that one who died in Y − 71 and was rehabilitated after death later is not listed by the death. A field that writes no year holds a death in Y − 71 for review, as the category `Посмертно реабілітовані` does.
+- **Wikidata's dump names candidates and is no source of a fact** (2027-01-01). The year of death that counts is that of the item as `prepare` reads it, so one whose date was taken away since is held for review, and one whose year was changed is under that year. Each such candidate says why they are one. A folder of a dump that was cut is refused: the people of its end would be missing without a word.
 - **uk.wikipedia's hints are kept for every year the text gives.** A hint counts only when it comes after the death and may free the works in the list's year: in Y − 71, or in any year for one who died in Y − 71. The others would put thousands of rows of other years up for review. A hint that counts and disagrees with uk.wikisource's year holds the row (`RehabilitationsDisagree`, both years) until a `Rehabilitated` decision settles it.
 - **A rehabilitation in the year of the death has no "in life" note.** The sources cannot tell whether it came before or after the death; both count from that year, so the year of the row is the same.
 
@@ -17,7 +18,8 @@ A new decision or gap goes here.
 
 ## Known gaps
 
-- **Wikidata's own candidates are not read:** those who died in the year and have no article in the uk.wikipedia category, or no article at all but a tie to Ukraine. It is the design's first later step.
+- **Wikidata's dead are read only with `--wikidata`,** from a dump some days old: one whose item was made or dated since is missed. A tie to Ukraine is what Wikidata says: a place of birth or death whose item has no country, or whose best country is another one, ties nobody.
+- **No occupation is asked for.** Everyone who died in the year is a candidate, also those who were no authors (athletes, soldiers), from Wikidata as from uk.wikipedia's category; `exclude` leaves one out.
 - **An author template called through a redirect is not read.** The year is read from the calls of `{{автор}}` by that name; a search hit without such a call that gives a year is `unconfirmed`, for a person to read.
 - **The hint of uk.wikipedia reads only words that start with «реабілітов».** «Посмертна реабілітація — 1956» or «реабілітували 1956 року» give no hint; the person is listed as posthumously rehabilitated all the same.
 - **A lead on Commons is found by a name as written.** A request's title and text are read, and a name counts only as whole words in the order of the label or alias: an inflected form (the genitive of a Ukrainian name), another order, another transliteration or a surname alone names nobody. Subcategories are read one level down, and a request that is a redirect is not followed. An undelete request is listed all the same; a request of the freedom of panorama category is then missed.

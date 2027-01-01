@@ -140,6 +140,17 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.told.toVector shouldBe Vector(s"$bad, line 2: unknown kind 'born'")
   }
 
+  it should "refuse a folder of Wikidata that is not there or cannot be read" in fixture { fx =>
+    val gone = fx.folder.resolve("gone").toString
+    fx.run(Vector("prepare", "--year", "2027", "--wikidata", gone)) shouldBe ExitStatus.Usage
+    fx.told.toVector shouldBe Vector(s"no such folder: $gone")
+    val empty = Files.createDirectory(fx.folder.resolve("empty"))
+    Files.writeString(empty.resolve("links.bin"), "not ours"): Unit
+    fx.run(Vector("prepare", "--year", "2027", "--wikidata", empty.toString)) shouldBe
+      ExitStatus.Failed
+    fx.told.mkString should include("links.bin")
+  }
+
   "list" should "write the six files from a kept run" in fixture { fx =>
     fx.keep()
     fx.list() shouldBe ExitStatus.Ok

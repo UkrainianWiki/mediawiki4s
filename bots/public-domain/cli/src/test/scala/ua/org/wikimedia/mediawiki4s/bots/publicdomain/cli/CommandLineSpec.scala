@@ -19,9 +19,12 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
   private val file = Some(Path.of("decisions.tsv"))
 
   "The command line" should "read prepare" in {
-    read("prepare", "--year", "2027") shouldBe Right(Invocation.Prepare(2027, None))
+    read("prepare", "--year", "2027") shouldBe Right(Invocation.Prepare(2027, None, None))
     read("prepare", "--year", "2027", "--decisions", "decisions.tsv") shouldBe
-      Right(Invocation.Prepare(2027, file))
+      Right(Invocation.Prepare(2027, file, None))
+    read("prepare", "--year", "2027", "--wikidata", "links") shouldBe
+      Right(Invocation.Prepare(2027, None, Some(Path.of("links"))))
+    refusal("list", "--year", "2027", "--wikidata", "links") should include("--wikidata")
     refusal("prepare") should include("--year")
     refusal("prepare", "--year", "2027", "--top", "3") should include("--top")
   }
@@ -36,7 +39,7 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
     Vector("prepare", "list").foreach { command =>
       refusal(command, "--year", "1899") should include("--year is at least 1900")
     }
-    read("prepare", "--year", "1900") shouldBe Right(Invocation.Prepare(1900, None))
+    read("prepare", "--year", "1900") shouldBe Right(Invocation.Prepare(1900, None, None))
   }
 
   it should "default top to 40" in {

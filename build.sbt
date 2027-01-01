@@ -1267,6 +1267,7 @@ lazy val botsPublicDomain = project
   .in(file("bots/public-domain/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
+    dumpsWikidata % "compile->compile;test->test",
     extWikibase,
     pageviews,
     tablesCore,

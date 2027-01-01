@@ -4,6 +4,7 @@ import java.time.Instant
 
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.ItemLinks
 import ua.org.wikimedia.mediawiki4s.pageviews.PageviewsApi
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
@@ -21,11 +22,13 @@ trait Wikis:
 object Prepare:
 
   /** Reads the candidates of the list of `year`, what is said of them, and the leads of Commons;
-    * `tell` is given one line for each step. Only the `Include` decisions count here: they add
-    * their items to the candidates.
+    * `dump` is the folder of Wikidata's links and dates, without which the year's dead are only
+    * those of uk.wikipedia's category; `tell` is given one line for each step. Only the `Include`
+    * decisions count here: they add their items to the candidates.
     */
   def run(
       wikis: Wikis,
+      dump: Option[ItemLinks],
       year: Int,
       decisions: Vector[Decision],
       clock: () => Instant,
@@ -37,6 +40,8 @@ object Prepare:
 
     val died = WikiCandidates.died(wikis.wikipedia, counted)
     tell(s"uk.wikipedia, died in $counted: ${tally(died)}")
+    val inDump = dump.fold(Vector.empty)(DumpCandidates.died(_, counted))
+    tell(s"Wikidata's dump${dumpTally(dump, counted, inDump)}")
     val rehabilitated = WikiCandidates.rehabilitated(wikis.wikisource, counted)
     tell(
       s"uk.wikisource, rehabilitated in $counted: ${tally(rehabilitated)}, " +
@@ -50,7 +55,7 @@ object Prepare:
     tell(s"decisions, include: ${included.size} items")
 
     val read = Vector(died, rehabilitated, hinted)
-    val found = read.flatMap(_.found) ++ included
+    val found = died.found ++ inDump ++ rehabilitated.found ++ hinted.found ++ included
     val facts = Facts.people(wikis.wikidata, wikis.views, found, year)
     tell(s"Wikidata: ${facts.people.size} people, ${facts.missing.size} items missing")
     val people = facts.copy(people = withAuthorFields(wikis, facts.people, tell))
@@ -89,6 +94,16 @@ object Prepare:
         fields.getOrElse(page, Vector.empty).map(Source.WikisourceAuthor(page, _))
       }
       person.copy(sources = (person.sources ++ stated).distinct)
+    }
+
+  private def dumpTally(dump: Option[ItemLinks], year: Int, found: Vector[Found]): String =
+    dump.fold(s", died in $year: not read, give its folder with --wikidata") { links =>
+      val (here, tied) = found.partition(_.sources.exists {
+        case Source.WikidataDump(_, _, ties) => ties.contains(Tie.Article)
+        case _                               => false
+      })
+      s" of ${links.about.dump.toString}, died in $year: ${here.size} with a uk.wikipedia article, " +
+        s"${tied.size} without one and tied to Ukraine"
     }
 
   private def tally(candidates: Candidates): String =

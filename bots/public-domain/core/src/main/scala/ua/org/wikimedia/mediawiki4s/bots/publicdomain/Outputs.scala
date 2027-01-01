@@ -7,9 +7,9 @@ import java.util.Locale
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.item.TimePrecision
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv, WikiTable}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.item.TimePrecision
 
 /** A candidate, the verdict on them for the list's year and the decisions about them. */
 final case class Row(person: Person, verdict: Verdict, decisions: Vector[Decision]):
@@ -37,7 +37,7 @@ final case class Row(person: Person, verdict: Verdict, decisions: Vector[Decisio
       case Source.PosthumouslyRehabilitated | Source.WikisourceAuthor(_, _) |
           Source.WikipediaHint(_, _) =>
         true
-      case Source.DiedCategory(_) | Source.Decided => false
+      case Source.DiedCategory(_) | Source.WikidataDump(_, _, _) | Source.Decided => false
     } || decisions.exists {
       case Decision.Rehabilitated(_, _, _) => true
       case _                               => false
@@ -287,13 +287,23 @@ object Outputs:
   private val AsText = Writing(identity, identity)
 
   private def sourceText(source: Source, m: Messages, w: Writing): String = source match
-    case Source.DiedCategory(year)           => m(Label.SourceDiedCategory, year.toString)
+    case Source.DiedCategory(year)             => m(Label.SourceDiedCategory, year.toString)
+    case Source.WikidataDump(dump, year, ties) =>
+      val told = ties.map(tie => m(tieLabel(tie))).mkString(", ")
+      m(Label.SourceWikidataDump, dump.toString, year.toString, told)
     case Source.PosthumouslyRehabilitated    => m(Label.SourcePosthumouslyRehabilitated)
     case Source.WikisourceAuthor(page, year) =>
       m(Label.SourceWikisource, w.text(page.value), year.fold(Unknown)(_.toString))
     case Source.WikipediaHint(article, year) =>
       m(Label.SourceHint, w.text(article.value), year.toString)
     case Source.Decided => m(Label.SourceDecided)
+
+  private def tieLabel(tie: Tie): Label = tie match
+    case Tie.Article  => Label.TieArticle
+    case Tie.Born     => Label.TieBorn
+    case Tie.Died     => Label.TieDied
+    case Tie.Citizen  => Label.TieCitizen
+    case Tie.Language => Label.TieLanguage
 
   private def decisionText(decision: Decision, m: Messages, w: Writing): Option[String] =
     decision match

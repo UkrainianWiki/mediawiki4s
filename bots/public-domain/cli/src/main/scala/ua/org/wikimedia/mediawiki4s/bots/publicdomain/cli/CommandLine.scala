@@ -9,9 +9,10 @@ import com.monovore.decline.{Command, Opts}
 enum Invocation:
 
   /** Read the sources for the list of `year` and keep what was read; the `Include` lines of
-    * `decisions` add their items.
+    * `decisions` add their items, and `wikidata`, the folder of the links and dates of Wikidata's
+    * dump, the year's dead that uk.wikipedia's category lacks.
     */
-  case Prepare(year: Int, decisions: Option[Path])
+  case Prepare(year: Int, decisions: Option[Path], wikidata: Option[Path])
 
   /** Write the list of `year` and what goes with it into `out`, the press sheet with the first
     * `top` rows.
@@ -51,6 +52,15 @@ object CommandLine:
   private val decisions: Opts[Option[Path]] =
     Opts.option[Path]("decisions", "what a person has decided, a TSV file").orNone
 
+  private val wikidata: Opts[Option[Path]] =
+    Opts
+      .option[Path](
+        "wikidata",
+        "the folder of the links and dates of a dump of Wikidata: adds the year's dead who have " +
+          "an article in uk.wikipedia or a tie to Ukraine"
+      )
+      .orNone
+
   private val top: Opts[Int] =
     Opts
       .option[Int](
@@ -68,7 +78,7 @@ object CommandLine:
     Opts.subcommand(
       "prepare",
       "read uk.wikipedia, uk.wikisource, Wikidata and Commons for a year's list, and keep it"
-    )((year, decisions).mapN(Invocation.Prepare(_, _)))
+    )((year, decisions, wikidata).mapN(Invocation.Prepare(_, _, _)))
 
   private val list: Opts[Invocation] =
     Opts.subcommand(
