@@ -1,6 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
+import java.nio.file.Paths
+import java.util.concurrent.TimeUnit
+
 import scala.annotation.tailrec
+import scala.concurrent.duration.FiniteDuration
 
 import cats.syntax.all.*
 import com.monovore.decline.{Command as DeclineCommand, Opts}
@@ -69,6 +73,8 @@ private[mediawiki4s] object CommandLine:
       unknown: Boolean,
       help: Boolean,
       version: Boolean,
+      cache: Option[String],
+      cacheAge: Option[String],
       words: List[String]
   )
 
@@ -111,6 +117,8 @@ private[mediawiki4s] object CommandLine:
         flag(Options.Unknown),
         flag(Options.Help),
         flag(Options.Version),
+        valued(Options.Cache),
+        valued(Options.CacheAge),
         words
       ).mapN(Given.apply)
     )
@@ -244,6 +252,7 @@ private[mediawiki4s] object CommandLine:
         case Some(n) if n < MinRows => Left(UsageError("--rows takes a number of 1 or more"))
         case Some(_) if read.all    => Left(UsageError("--rows and --all exclude each other"))
         case other                  => Right(other)
+      (cache, cacheAge) <- cacheOf(read)
       printCode <- read.printCode.traverse {
         case None                  => Right(Help.CodeOptions)
         case Some(Options.RawCode) => Right(Help.RawCodeOptions)
@@ -273,8 +282,37 @@ private[mediawiki4s] object CommandLine:
       noLogin = read.noLogin,
       unknown = read.unknown,
       help = read.help,
-      version = read.version
+      version = read.version,
+      cache = cache.map(Paths.get(_)),
+      cacheAge = cacheAge
     )
+
+  /** The units of `--cache-age`, by their letter. */
+  private val AgeUnits: Map[Char, TimeUnit] =
+    Map('d' -> TimeUnit.DAYS, 'h' -> TimeUnit.HOURS, 'm' -> TimeUnit.MINUTES)
+
+  /** `--cache` and `--cache-age`, each refused without the other; the age a whole number of 1 or
+    * more and `d`, `h` or `m`.
+    */
+  private def cacheOf(read: Given): Either[UsageError, (Option[String], Option[FiniteDuration])] =
+    (read.cache, read.cacheAge) match
+      case (None, None)    => Right((None, None))
+      case (Some(_), None) =>
+        Left(UsageError(s"${Options.Cache.flag} needs ${Options.CacheAge.flag}"))
+      case (None, Some(_)) =>
+        Left(UsageError(s"${Options.CacheAge.flag} needs ${Options.Cache.flag}"))
+      case (Some(folder), Some(age)) =>
+        val amount = age.dropRight(1).toLongOption.filter(_ > 0)
+        val unit = age.lastOption.flatMap(AgeUnits.get)
+        amount
+          .zip(unit)
+          .map((n, u) => (Some(folder), Some(FiniteDuration(n, u))))
+          .toRight(
+            UsageError(
+              s"${Options.CacheAge.flag} takes a whole number and d, h or m (1d, 12h, 30m), " +
+                s"not $age"
+            )
+          )
 
   private def commandOf(
       words: Vector[String],

@@ -1,6 +1,6 @@
 # api/cli
 
-`mediawiki4s-cli`, main class `cli.mwx.Main`: the command line `mwx` and the layer it is built on ([README](README.md); decisions and gaps in [DECISIONS.md](DECISIONS.md)). It depends on `core`, `apidocs`, the three packs, `tables-csv` and `tables-json` (its output formats) and decline (its options), and is written in direct style on `Wiki[Identity]`.
+`mediawiki4s-cli`, main class `cli.mwx.Main`: the command line `mwx` and the layer it is built on ([README](README.md); decisions and gaps in [DECISIONS.md](DECISIONS.md)). It depends on `core`, `apidocs`, `cache` (`--cache`), the three packs, `tables-csv` and `tables-json` (its output formats) and decline (its options), and is written in direct style on `Wiki[Identity]`.
 
 - **Package `cli`** is the reusable layer, public under the binary rule: `Terminal`, `Masking`, `CtrlC`, `StopSignal`, `ExitStatus`, `UsageError`, `Suggest`, `HelpLayout` and `Completion` (with `Span` and `Shell`). The bots use it too.
 - **Package `cli.mwx`** is the tool. All of it is `private[mediawiki4s]`, outside both compatibility gates, but `Main` and `Mwx.run`, the tool as a call, which `smoke/` uses.

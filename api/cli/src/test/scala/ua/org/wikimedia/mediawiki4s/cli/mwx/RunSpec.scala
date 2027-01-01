@@ -331,6 +331,25 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.io.errText.mkString should include("{} takes stdin's lines")
   }
 
+  it should "answer a read run again from the cache, sending nothing" in {
+    val folder = homeFolder.resolve("answers").toString
+    val args = Vector("--cache", folder, "--cache-age", "1h", "query", "list=allpages", "--trace")
+    val first = ScriptedBackend.sync(
+      Step.api("action" -> "query", "list" -> "allpages", "maxlag" -> "5")(
+        Reply.status(200, allPages, Seq("Content-Type" -> "application/json; charset=utf-8"))
+      )
+    )
+    val sent = run(anonymous, first, args*)
+    first.assertExhausted()
+    val again = ScriptedBackend.sync()
+    val kept = run(anonymous, again, args*)
+    withClue(kept.io.errText.mkString("\n"))(kept.status shouldBe ExitStatus.Ok)
+    kept.io.outText shouldBe sent.io.outText
+    sent.io.errText.exists(_.startsWith("→ ")) shouldBe true
+    kept.io.errText.filter(_.startsWith("→ ")) shouldBe empty
+    again.assertExhausted()
+  }
+
   it should "refuse a placeholder while stdin is a terminal, sending nothing" in {
     val io = new RecordingIo(Vector.empty, false, Io.DefaultWidth, stdinTerminal = true)
     val status =

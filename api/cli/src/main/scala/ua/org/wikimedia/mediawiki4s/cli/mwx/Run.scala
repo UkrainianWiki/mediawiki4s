@@ -12,6 +12,7 @@ import sttp.model.Uri
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiRuntime, ParamValue}
+import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.*
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
@@ -580,13 +581,18 @@ private[mediawiki4s] object Run:
       maxLag.fold(base)(seconds => base.copy(maxLag = Some(seconds)))
 
     /** The backend, wrapped in a [[TraceBackend]] writing to stderr with `--trace`, timed by the
-      * runtime's clock.
+      * runtime's clock, and with `--cache` in an [[AnswerCache]] over that, so that an answer kept
+      * is not traced as sent.
       */
     private def traced: Backend[Identity] =
-      if options.trace == TraceLevel.Off then backend
-      else
-        val runtime = summon[ApiRuntime[Identity]]
-        TraceBackend(backend, options.trace, facts, io.err, () => runtime.monotonic.toMillis)
+      val seen =
+        if options.trace == TraceLevel.Off then backend
+        else
+          val runtime = summon[ApiRuntime[Identity]]
+          TraceBackend(backend, options.trace, facts, io.err, () => runtime.monotonic.toMillis)
+      options.cache
+        .zip(options.cacheAge)
+        .fold(seen)((folder, age) => AnswerCache(folder, age).over(seen))
 
     /** The findings of the request against the recorded docs ([[Diagnose.before]]), on stderr, with
       * the high limits only with `--high-limits` (nothing logs in); exit 1 when the wiki would

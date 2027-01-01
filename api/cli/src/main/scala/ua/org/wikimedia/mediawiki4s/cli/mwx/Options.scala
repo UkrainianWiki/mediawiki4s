@@ -1,6 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
+import java.nio.file.Path
 import java.util.Locale
+
+import scala.concurrent.duration.FiniteDuration
 
 import ua.org.wikimedia.mediawiki4s.apidocs.SnippetOptions
 
@@ -48,7 +51,9 @@ private[mediawiki4s] final case class Options(
     noLogin: Boolean,
     unknown: Boolean,
     help: Boolean,
-    version: Boolean
+    version: Boolean,
+    cache: Option[Path],
+    cacheAge: Option[FiniteDuration]
 )
 
 /** A tool option as help and completion show it: its long name, its short one, the form of its
@@ -86,7 +91,9 @@ private[mediawiki4s] object Options:
     noLogin = false,
     unknown = false,
     help = false,
-    version = false
+    version = false,
+    cache = None,
+    cacheAge = None
   )
 
   val Wiki: ToolOption = ToolOption(
@@ -158,6 +165,14 @@ private[mediawiki4s] object Options:
     None,
     "send parameters and values the recorded docs do not know (a newer wiki, an extension)"
   )
+  val Cache: ToolOption = ToolOption(
+    "cache",
+    None,
+    Some("{folder}"),
+    "keep the answers to reads in the folder, and answer a read asked again from it"
+  )
+  val CacheAge: ToolOption =
+    ToolOption("cache-age", None, Some("{age}"), "how long a kept answer is given: 1d, 12h, 30m")
   val Then: ToolOption = ToolOption(
     "then",
     None,
@@ -185,6 +200,8 @@ private[mediawiki4s] object Options:
     Confirm,
     NoLogin,
     Unknown,
+    Cache,
+    CacheAge,
     Then,
     Help,
     Version

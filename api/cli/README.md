@@ -37,6 +37,9 @@ mwx examples query+allpages --print-code
 # always over the generated params classes: QueryParams.meta.request(…)
 mwx query list=allpages aplimit=5 --print-code=raw
 
+# keep the answers to reads in a folder for a day: the same read run again sends nothing
+mwx query list=allpages aplimit=5 --cache=answers --cache-age=1d
+
 # replay a request from a log's query string
 mwx request 'action=query&list=allpages&aplimit=5'
 ```
