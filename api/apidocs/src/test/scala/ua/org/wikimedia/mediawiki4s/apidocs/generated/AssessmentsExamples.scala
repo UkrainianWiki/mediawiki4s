@@ -4,6 +4,7 @@ package ua.org.wikimedia.mediawiki4s.apidocs.generated
 
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.modules.PageSelection
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated.PageAssessmentsParams
@@ -23,7 +24,7 @@ object AssessmentsExamples:
       () =>
         QueryParams()
           .prop("pageassessments")
-          .titles(PageTitle("Apple"), PageTitle("Pear"))
+          .pages(PageSelection.Titles(Seq(PageTitle("Apple"), PageTitle("Pear"))))
           .param("formatversion", ParamValue.Single("2"))
           .toRequest
     ),
@@ -31,7 +32,11 @@ object AssessmentsExamples:
       "query+pageassessments",
       1,
       "action=query&prop=pageassessments&titles=Apple",
-      () => QueryParams().prop("pageassessments").titles(PageTitle("Apple")).toRequest
+      () =>
+        QueryParams()
+          .prop("pageassessments")
+          .pages(PageSelection.Titles(Seq(PageTitle("Apple"))))
+          .toRequest
     ),
     (
       "query+pageassessments",
@@ -41,7 +46,7 @@ object AssessmentsExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop("pageassessments")
-            .titles(PageTitle("Apple"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Apple"))))
             .toParams ++ PageAssessmentsParams()
             .param("pasubprojects", ParamValue.Single("true"))
             .toParams

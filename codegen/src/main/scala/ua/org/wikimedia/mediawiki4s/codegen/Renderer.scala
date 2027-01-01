@@ -526,13 +526,19 @@ object Renderer:
   /** The `i`th type parameter of `apply`: `A`, `B`, … */
   private def typeParameter(i: Int): String = ('A' + i).toChar.toString
 
-  /** The scaladoc of `apply(required…)`, with a `@param` line for each argument the help describes.
+  /** The scaladoc of `apply(required…)`: the help of a sum's members, then a `@param` line for each
+    * argument the help describes.
     */
   private def applyDoc(arguments: Vector[ApplyArgument]): String =
     val head = "The required parameters; the others are set by the methods of the class."
+    val body = (head +: arguments.flatMap(_.help)).mkString("\n\n")
     val params = arguments.flatMap(_.doc)
-    if params.isEmpty then s"  /** $head */"
-    else ScalaText.doc("  ", head + "\n\n" + params.mkString("\n"))
+    if params.isEmpty && body == head then s"  /** $head */"
+    else
+      ScalaText.doc(
+        "  ",
+        (body +: Option.when(params.nonEmpty)(params.mkString("\n")).toVector).mkString("\n\n")
+      )
 
   private def group(group: ApiGroup): String = group match
     case ApiGroup.Other(name) => s"ModuleGroup.Other(${Naming.stringLiteral(name)})"

@@ -190,7 +190,9 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
 
   it should "accept a value the params name in their own prop, and still send the selection" in {
     val selection = Users.identity ++ Users.editcount ++ extension
-    val named = UsersParams().param("usprop", Multi(Seq("exampleext"))).users("ExampleUser")
+    val named = UsersParams()
+      .param("usprop", Multi(Seq("exampleext")))
+      .which(UsersParams.Which.Names(Seq("ExampleUser")))
     propParameter(UsersParams.meta, selection, named.toParams) shouldBe Vector(
       "usprop" -> Multi(Seq("editcount", "exampleext")),
       "ususers" -> Multi(Seq("ExampleUser"))
@@ -199,7 +201,11 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     propParameter(UsersParams.meta, selection, single.toParams) shouldBe
       Vector("usprop" -> Multi(Seq("editcount", "exampleext")))
     an[IllegalArgumentException] should be thrownBy
-      propParameter(UsersParams.meta, selection, UsersParams().users("ExampleUser").toParams)
+      propParameter(
+        UsersParams.meta,
+        selection,
+        UsersParams().which(UsersParams.Which.Names(Seq("ExampleUser"))).toParams
+      )
   }
 
   it should "accept any value of an open prop" in {
@@ -243,7 +249,9 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       "revisions" -> (() => wiki.pager(Revisions.history(PageTitle("A"), bogus)).all),
       "imageinfo" -> (() => wiki.pager(ImageInfo.history(File("A.png"), bogus)).all),
       "users" -> (() => wiki.pager(Users.byNames(Seq(UserName("ExampleUser")), bogus)).all),
-      "users" -> (() => wiki.pager(Users(bogus, UsersParams().userids(UserId(1)))).all),
+      "users" -> (() =>
+        wiki.pager(Users(bogus, UsersParams().which(UsersParams.Which.Ids(Seq(UserId(1)))))).all
+      ),
       "allusers" -> (() => wiki.pager(AllUsers(bogus)).all),
       "allusers" -> (() => wiki.pager(AllUsers.active(bogus)).all),
       "usercontribs" -> (() => wiki.pager(UserContribs.byUser(UserName("ExampleUser"), bogus)).all)

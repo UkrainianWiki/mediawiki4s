@@ -45,21 +45,23 @@ final class UsersParams private (private val underlying: Vector[(String, ParamVa
   def attachedwiki(value: String): UsersParams =
     withParam("usattachedwiki", ParamValue.Single(value))
 
-  /** A list of users to obtain information for.
+  /** Sets `ususers`, `ususerids`: the case given sends its own, and the others are taken out.
+    *
+    * A list of users to obtain information for.
     *
     * `ususers`: string, multi-value; at most 50 values (500 with `apihighlimits`).
-    */
-  @varargs
-  def users(values: String*): UsersParams = withParam("ususers", ParamValue.Multi(values))
-
-  /** A list of user IDs to obtain information for.
+    *
+    * A list of user IDs to obtain information for.
     *
     * `ususerids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
     * `UserId`.
     */
-  @varargs
-  def userids(values: UserId*): UsersParams =
-    withParam("ususerids", ParamValue.Multi(values.map(_.value.toString)))
+  def which(value: UsersParams.Which): UsersParams =
+    new UsersParams(
+      ParamsSupport.dropAll(underlying, Vector("ususers", "ususerids")) ++ UsersParams.whichPairs(
+        value
+      )
+    )
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
   def param(wireName: String, value: ParamValue): UsersParams = withParam(wireName, value)
@@ -181,3 +183,17 @@ object UsersParams:
         "rights",
         "tempexpired"
       )
+
+  /** What `which` takes: each case sends its parameters. */
+  enum Which:
+    /** Sends `ususerids`. */
+    case Ids(userids: Seq[UserId])
+
+    /** Sends `ususers`. */
+    case Names(users: Seq[String])
+
+  /** The parameters each case of `UsersParams.Which` sends. */
+  private def whichPairs(value: UsersParams.Which): Vector[(String, ParamValue)] = value match
+    case c: Which.Ids =>
+      Vector("ususerids" -> ParamValue.Multi(c.userids.map(v => v.value.toString)))
+    case c: Which.Names => Vector("ususers" -> ParamValue.Multi(c.users.map(v => v)))

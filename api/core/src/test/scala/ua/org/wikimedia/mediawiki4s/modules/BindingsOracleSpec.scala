@@ -348,7 +348,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
             .dir(LogEventsParams.Dir.Newer)
             .start(start)
             .user(UserName("ExampleUser"))
-            .title(PageTitle("Example page"))
+            .page(LogEventsParams.Page.Title(PageTitle("Example page")))
             .`type`(LogEventsParams.Type.Move)
         ).request,
         "logevents"
@@ -394,7 +394,10 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       (
         AllRevisions(
           Revisions.ids,
-          AllRevisionsParams().user(UserName("ExampleUser")).generatetitles().limit(5)
+          AllRevisionsParams()
+            .users(UserFilter.Only(UserName("ExampleUser")))
+            .generatetitles()
+            .limit(5)
         ).generatorParams,
         "allrevisions"
       )
@@ -420,7 +423,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Parse(
         everyParseField,
         ParseParams()
-          .oldid(RevisionId(5001))
+          .source(ParseParams.Source.Revision(RevisionId(5001)))
           .section("1")
           .disableeditsection()
           .useskin("vector-2022")
@@ -481,7 +484,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .namespace(Namespace.Main, Namespace.User)
           .start(start)
           .dir(AllRevisionsParams.Dir.Newer)
-          .excludeuser(UserName("ExampleBot"))
+          .users(UserFilter.Except(UserName("ExampleBot")))
       ).request,
       AllRevisions(Revisions.ids).request.continued(c("arvcontinue"))
     )
@@ -758,11 +761,9 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     check(
       asSent(
         Block(
-          BlockParams()
-            .user(UserName("A"))
+          BlockParams(BlockParams.Target.Reblock(UserName("A")))
             .expiry("infinite")
             .hidename()
-            .reblock()
             .nocreate()
             .autoblock()
             .reason("r")
@@ -869,9 +870,15 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .cascade()
           .watchlist(ProtectParams.Watchlist.Nochange)
       ).request -> "protect",
-      Purge(PurgeParams().titles(PageTitle("A")).forcelinkupdate()).request -> "purge",
-      Purge(PurgeParams().pageids(PageId(1)).forcerecursivelinkupdate()).request -> "purge",
-      Purge(PurgeParams().revids(RevisionId(1)).redirects().converttitles()).request -> "purge",
+      Purge(
+        PurgeParams().pages(PageSelection.titles(PageTitle("A"))).forcelinkupdate()
+      ).request -> "purge",
+      Purge(
+        PurgeParams().pages(PageSelection.Ids(Seq(PageId(1)))).forcerecursivelinkupdate()
+      ).request -> "purge",
+      Purge(
+        PurgeParams().pages(PageSelection.Revisions(Seq(RevisionId(1)))).redirects().converttitles()
+      ).request -> "purge",
       Purge.titles(Seq(PageTitle("A"), PageTitle("B"))).request -> "purge"
     )
     requests.foreach((r, m) => withClue(r)(check(asSent(r), m) shouldBe empty))

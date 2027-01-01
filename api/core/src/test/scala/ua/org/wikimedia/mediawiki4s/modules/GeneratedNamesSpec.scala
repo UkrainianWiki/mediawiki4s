@@ -95,7 +95,7 @@ class GeneratedNamesSpec extends AnyFlatSpec with Matchers:
         write = true,
         token = Some("csrf")
       )
-    ParseParams().text("x").toRequest.post shouldBe false
+    ParseParams().source(ParseParams.Source.Text("x", None, None)).toRequest.post shouldBe false
     LoginParams().password("x").toRequest.post shouldBe true
     val u =
       UploadParams()

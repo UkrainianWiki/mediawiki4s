@@ -32,7 +32,9 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           Block(
-            BlockParams().user(UserTarget.Ip("192.0.2.5")).expiry("3 days").reason("First strike")
+            BlockParams(BlockParams.Target.User(UserTarget.Ip("192.0.2.5")))
+              .expiry("3 days")
+              .reason("First strike")
           )
         )
     ),
@@ -178,7 +180,12 @@ object CoreTypedExamples:
       "purge",
       0,
       "action=purge&titles=Main%20Page|API",
-      wiki => wiki.call(Purge(PurgeParams().titles(PageTitle("Main Page"), PageTitle("API"))))
+      wiki =>
+        wiki.call(
+          Purge(
+            PurgeParams().pages(PageSelection.Titles(Seq(PageTitle("Main Page"), PageTitle("API"))))
+          )
+        )
     ),
     (
       "query+allpages",
@@ -520,7 +527,12 @@ object CoreTypedExamples:
       "action=query&list=usercontribs&ucuser=Example",
       wiki =>
         wiki
-          .pager(UserContribs(UserContribs.default, UserContribsParams().user(UserName("Example"))))
+          .pager(
+            UserContribs(
+              UserContribs.default,
+              UserContribsParams(UserContribsParams.By.Users(Seq(UserName("Example"))))
+            )
+          )
           .all
     ),
     (
@@ -529,7 +541,12 @@ object CoreTypedExamples:
       "action=query&list=usercontribs&ucuserprefix=192.0.2.",
       wiki =>
         wiki
-          .pager(UserContribs(UserContribs.default, UserContribsParams().userprefix("192.0.2.")))
+          .pager(
+            UserContribs(
+              UserContribs.default,
+              UserContribsParams(UserContribsParams.By.Prefix("192.0.2."))
+            )
+          )
           .all
     ),
     (
@@ -547,7 +564,7 @@ object CoreTypedExamples:
           .pager(
             Users(
               Users.identity ++ Users.groups ++ Users.editcount ++ Users.gender,
-              UsersParams().users("Example")
+              UsersParams().which(UsersParams.Which.Names(Seq("Example")))
             )
           )
           .all

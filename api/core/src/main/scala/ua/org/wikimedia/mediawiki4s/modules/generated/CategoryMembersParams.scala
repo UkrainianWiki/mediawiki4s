@@ -179,6 +179,15 @@ object CategoryMembersParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * Which category to enumerate (required). Must include the `Category:` prefix. Cannot be used
+    * together with `cmpageid`.
+    *
+    * `cmtitle`: string; title form `category-title`.
+    *
+    * Page ID of the category to enumerate. Cannot be used together with `cmtitle`.
+    *
+    * `cmpageid`: integer; a `PageId`.
+    *
     * @param category
     *   sets `cmtitle`, `cmpageid`: the case given sends its own.
     */

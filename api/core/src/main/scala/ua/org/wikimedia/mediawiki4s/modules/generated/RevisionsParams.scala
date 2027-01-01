@@ -122,7 +122,14 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
     */
   def section(value: String): RevisionsParams = withParam("rvsection", ParamValue.Single(value))
 
-  /** Sets `rvdiffto`: the case given sends its own, and the others are taken out. */
+  /** Sets `rvdiffto`: the case given sends its own, and the others are taken out.
+    *
+    * Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
+    * performance reasons, if this option is used, `rvlimit` is enforced to 50.
+    *
+    * `rvdiffto`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def diffto(value: DiffTo): RevisionsParams =
     new RevisionsParams(
@@ -161,43 +168,48 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def contentformat(value: String | RevisionsParams.Contentformat): RevisionsParams =
     withParam("rvcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** Start enumeration from the timestamp of the revision with this ID. The revision must exist,
+  /** Sets `rvstart`, `rvstartid`: the case given sends its own, and the others are taken out.
+    *
+    * From which revision timestamp to start enumeration.
+    *
+    * `rvstart`: timestamp.
+    *
+    * May only be used with a single page (mode #2).
+    *
+    * Start enumeration from the timestamp of the revision with this ID. The revision must exist,
     * but need not belong to this page.
     *
     * `rvstartid`: integer; a `RevisionId`.
     *
     * May only be used with a single page (mode #2).
     */
-  def startid(value: RevisionId): RevisionsParams =
-    withParam("rvstartid", ParamValue.Single(value.value.toString))
+  def start(value: RevisionsParams.Start): RevisionsParams =
+    new RevisionsParams(
+      ParamsSupport.dropAll(underlying, Vector("rvstart", "rvstartid")) ++ RevisionsParams
+        .startPairs(value)
+    )
 
-  /** Stop enumeration at the timestamp of the revision with this ID. The revision must exist, but
+  /** Sets `rvend`, `rvendid`: the case given sends its own, and the others are taken out.
+    *
+    * Enumerate up to this timestamp.
+    *
+    * `rvend`: timestamp.
+    *
+    * May only be used with a single page (mode #2).
+    *
+    * Stop enumeration at the timestamp of the revision with this ID. The revision must exist, but
     * need not belong to this page.
     *
     * `rvendid`: integer; a `RevisionId`.
     *
     * May only be used with a single page (mode #2).
     */
-  def endid(value: RevisionId): RevisionsParams =
-    withParam("rvendid", ParamValue.Single(value.value.toString))
-
-  /** From which revision timestamp to start enumeration.
-    *
-    * `rvstart`: timestamp.
-    *
-    * May only be used with a single page (mode #2).
-    */
-  def start(value: Instant): RevisionsParams =
-    withParam("rvstart", ParamValue.Single(ParamsSupport.instant(value)))
-
-  /** Enumerate up to this timestamp.
-    *
-    * `rvend`: timestamp.
-    *
-    * May only be used with a single page (mode #2).
-    */
-  def end(value: Instant): RevisionsParams =
-    withParam("rvend", ParamValue.Single(ParamsSupport.instant(value)))
+  def end(value: RevisionsParams.End): RevisionsParams =
+    new RevisionsParams(
+      ParamsSupport.dropAll(underlying, Vector("rvend", "rvendid")) ++ RevisionsParams.endPairs(
+        value
+      )
+    )
 
   /** In which direction to enumerate.
     *
@@ -208,23 +220,25 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def dir(value: RevisionsParams.Dir): RevisionsParams =
     withParam("rvdir", ParamValue.Single(value.wire))
 
-  /** Only include revisions made by user.
+  /** Sets `rvuser`, `rvexcludeuser`: the case given sends its own, and the others are taken out.
+    *
+    * Only include revisions made by user.
     *
     * `rvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     *
     * May only be used with a single page (mode #2).
-    */
-  def user(value: UserName | UserTarget.Actor | UserTarget.Id): RevisionsParams =
-    withParam("rvuser", ParamValue.Single(UserTarget.wire(value)))
-
-  /** Exclude revisions made by user.
+    *
+    * Exclude revisions made by user.
     *
     * `rvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     *
     * May only be used with a single page (mode #2).
     */
-  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): RevisionsParams =
-    withParam("rvexcludeuser", ParamValue.Single(UserTarget.wire(value)))
+  def users(value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]): RevisionsParams =
+    new RevisionsParams(
+      ParamsSupport.dropAll(underlying, Vector("rvuser", "rvexcludeuser")) ++ RevisionsParams
+        .usersPairs(value)
+    )
 
   /** Only list revisions tagged with this tag.
     *
@@ -600,3 +614,38 @@ object RevisionsParams:
     case DiffTo.Prev         => Vector("rvdiffto" -> ParamValue.Single("prev"))
     case DiffTo.Next         => Vector("rvdiffto" -> ParamValue.Single("next"))
     case DiffTo.Cur          => Vector("rvdiffto" -> ParamValue.Single("cur"))
+
+  /** What `end` takes: each case sends its parameters. */
+  enum End:
+    /** Sends `rvend`. */
+    case At(end: Instant)
+
+    /** Sends `rvendid`. */
+    case To(endid: RevisionId)
+
+  /** The parameters each case of `RevisionsParams.End` sends. */
+  private def endPairs(value: RevisionsParams.End): Vector[(String, ParamValue)] = value match
+    case c: End.At => Vector("rvend" -> ParamValue.Single(ParamsSupport.instant(c.end)))
+    case c: End.To => Vector("rvendid" -> ParamValue.Single(c.endid.value.toString))
+
+  /** What `start` takes: each case sends its parameters. */
+  enum Start:
+    /** Sends `rvstart`. */
+    case At(start: Instant)
+
+    /** Sends `rvstartid`. */
+    case From(startid: RevisionId)
+
+  /** The parameters each case of `RevisionsParams.Start` sends. */
+  private def startPairs(value: RevisionsParams.Start): Vector[(String, ParamValue)] = value match
+    case c: Start.At   => Vector("rvstart" -> ParamValue.Single(ParamsSupport.instant(c.start)))
+    case c: Start.From => Vector("rvstartid" -> ParamValue.Single(c.startid.value.toString))
+
+  /** The parameters each case of `UserFilter[UserName | UserTarget.Actor | UserTarget.Id]` sends.
+    */
+  private def usersPairs(
+      value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]
+  ): Vector[(String, ParamValue)] = value match
+    case UserFilter.Only(user)   => Vector("rvuser" -> ParamValue.Single(UserTarget.wire(user)))
+    case UserFilter.Except(user) =>
+      Vector("rvexcludeuser" -> ParamValue.Single(UserTarget.wire(user)))

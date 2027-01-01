@@ -96,12 +96,23 @@ final class ImportParams private (
   def templates(on: Boolean): ImportParams =
     if on then withParam("templates", ParamValue.Flag) else without("templates")
 
-  /** Import to this namespace. Cannot be used together with `rootpage`.
+  /** Sets `namespace`, `rootpage`: the case given sends its own, and the others are taken out.
+    *
+    * Import to this namespace. Cannot be used together with `rootpage`.
     *
     * `namespace`: namespace.
+    *
+    * Import as subpage of this page. Cannot be used together with `namespace`.
+    *
+    * `rootpage`: string.
     */
-  def namespace(value: Namespace): ImportParams =
-    withParam("namespace", ParamValue.Single(value.value.toString))
+  def into(value: ImportParams.Into): ImportParams =
+    new ImportParams(
+      ParamsSupport.dropAll(underlying, Vector("namespace", "rootpage")) ++ ImportParams.intoPairs(
+        value
+      ),
+      fileParts
+    )
 
   /** Assign edits to local users where the named user exists locally.
     *
@@ -112,12 +123,6 @@ final class ImportParams private (
   /** `assignknownusers` when `on`, else left out. */
   def assignknownusers(on: Boolean): ImportParams =
     if on then withParam("assignknownusers", ParamValue.Flag) else without("assignknownusers")
-
-  /** Import as subpage of this page. Cannot be used together with `namespace`.
-    *
-    * `rootpage`: string.
-    */
-  def rootpage(value: String): ImportParams = withParam("rootpage", ParamValue.Single(value))
 
   /** Change tags to apply to the entry in the import log and to the dummy revision on the imported
     * pages.
@@ -211,3 +216,16 @@ object ImportParams:
       Vector()
     def of(value: String): Tags =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** What `into` takes: each case sends its parameters. */
+  enum Into:
+    /** Sends `namespace`. */
+    case InNamespace(namespace: Namespace)
+
+    /** Sends `rootpage`. */
+    case Root(rootpage: String)
+
+  /** The parameters each case of `ImportParams.Into` sends. */
+  private def intoPairs(value: ImportParams.Into): Vector[(String, ParamValue)] = value match
+    case c: Into.InNamespace => Vector("namespace" -> ParamValue.Single(c.namespace.value.toString))
+    case c: Into.Root        => Vector("rootpage" -> ParamValue.Single(c.rootpage))

@@ -129,7 +129,8 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         "usprop" -> Multi(Seq("editcount", "gender")),
         "ususers" -> Multi(Seq("A"))
       )
-    val ignored = UsersParams().users("A").prop(UsersParams.Prop.Rights)
+    val ignored =
+      UsersParams().which(UsersParams.Which.Names(Seq("A"))).prop(UsersParams.Prop.Rights)
     Users(Users.identity, ignored).request.params.map((name, _) => name) should not contain "usprop"
   }
 
@@ -535,7 +536,9 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       .map((name, _) => name) shouldBe
       Vector("list", "ucuser", "uclimit")
     val ignored =
-      UserContribsParams().user(UserName("A")).limit(5).prop(UserContribsParams.Prop.Tags)
+      UserContribsParams(UserContribsParams.By.Users(Seq(UserName("A"))))
+        .limit(5)
+        .prop(UserContribsParams.Prop.Tags)
     UserContribs(UserContribs.user ++ UserContribs.ids, ignored).request.params shouldBe
       Vector(
         "list" -> Single("usercontribs"),
