@@ -111,7 +111,7 @@ public final class FieldReader<A> {
       return new Right<>(requireNonNull(change.apply(value), "a reader made null of a value"));
     } catch (IllegalArgumentException | DateTimeException refused) {
       String reason = refused.getMessage();
-      return new Left<>(reason == null ? refused.getClass().getSimpleName() : reason);
+      return new Left<>(reason == null || reason.isBlank() ? refused.getClass().getSimpleName() : reason);
     }
   }
 

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.caller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,8 @@ import static ua.org.wikimedia.caller.Refusals.refusal;
 
 import java.math.BigDecimal;
 import java.time.Year;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,6 +22,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.FieldReader;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.FieldsException;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.FieldsResult;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.RecordReader;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Table;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.TableCell;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.TableRecord;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Template;
@@ -235,5 +239,64 @@ class FieldsTest {
     assertRefusesNull("reader", () -> SITE.reading(String.class, null));
     assertRefusesNull("rows", () -> SITE.unseen(null));
     assertRefusesNull("change", () -> FieldReader.text().map(null));
+  }
+
+  record Tags(List<String> tags) {}
+
+  @Test
+  void tellsThatATypeWithTypesOfItsOwnIsNotRead() {
+    RecordReader<Tags> reader =
+        RecordReader.of(Tags.class)
+            .reading(List.class, FieldReader.text().map(text -> List.of(text.split(","))));
+    String told = refusal(() -> call("{{t|tags=a,b}}").to(reader));
+    assertTrue(told.contains("no reader can be given for a type with types of its own"), told);
+    assertTrue(told.contains("tags (java.util.List<java.lang.String>)"), told);
+  }
+
+  @Test
+  void rowsAndErrorsAreEqualByWhatTheyHave() {
+    String source = "{|\n! a !! b\n|-\n| 1 || x\n|-\n| 1 || x\n|}";
+    Table table = Wiki.english().parse(source).tables().getFirst();
+    List<TableRecord> once = table.records().orElseThrow();
+    List<TableRecord> again = table.records().orElseThrow();
+    assertEquals(once, again);
+    assertEquals(once.hashCode(), again.hashCode());
+    assertNotEquals(once.get(0), once.get(1));
+    assertEquals("TableRecord(2 cells)", once.get(0).toString());
+
+    Template call = call("{{Row|ID=new|name=a}}");
+    List<FieldError> errors = call.to(SITE).errors();
+    assertEquals(errors, call.to(SITE).errors());
+    assertEquals(errors.hashCode(), call.to(SITE).errors().hashCode());
+    assertNotEquals(errors, call("{{Row|ID=old|name=a}}").to(SITE).errors());
+    assertEquals("FieldsResult(errors: 1)", call.to(SITE).toString());
+    assertEquals(
+        "FieldsResult(a record)", call("{{Row|ID=1|name=secret}}").to(SITE).toString());
+  }
+
+  record Empty(String a) {}
+
+  @Test
+  void anEmptyMessageIsNoReason() {
+    RecordReader<Empty> reader =
+        RecordReader.of(Empty.class)
+            .reading(
+                String.class,
+                FieldReader.text()
+                    .map(
+                        text -> {
+                          throw new IllegalArgumentException(" ");
+                        }));
+    assertEquals(
+        List.of("a: IllegalArgumentException: 1"), messages(call("{{t|a=1}}").to(reader)));
+  }
+
+  @Test
+  void refusesWhatIsNoRecordAndNamesWhatIsNull() {
+    assertTrue(refusal(() -> RecordReader.of(Record.class)).contains("type"));
+    Map<String, String> names = new HashMap<>();
+    names.put("id", null);
+    assertRefusesNull("name", () -> SITE.named(names));
+    assertRefusesNull("row", () -> SITE.unseen(Arrays.asList(call("{{t}}"), null)));
   }
 }

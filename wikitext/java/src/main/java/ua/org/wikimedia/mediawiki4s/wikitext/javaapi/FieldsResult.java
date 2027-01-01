@@ -59,4 +59,14 @@ public final class FieldsResult<A> {
     }
     return value;
   }
+
+  /**
+   * Whether there is a record, or how many errors, and nothing of the page.
+   *
+   * @return a short text for a log
+   */
+  @Override
+  public String toString() {
+    return "FieldsResult(" + (value == null ? "errors: " + errors.size() : "a record") + ")";
+  }
 }

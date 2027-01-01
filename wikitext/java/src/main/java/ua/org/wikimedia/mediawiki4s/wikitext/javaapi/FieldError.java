@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.javaapi;
 
 import java.io.Serializable;
+import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import scala.jdk.javaapi.OptionConverters;
@@ -63,6 +64,30 @@ public final class FieldError implements Serializable {
    */
   public String message() {
     return message;
+  }
+
+  /**
+   * Whether it is the same fault: the same name, text and reason.
+   *
+   * @param other what it is compared with
+   * @return whether the two are equal
+   */
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return other instanceof FieldError error
+        && name.equals(error.name)
+        && Objects.equals(text, error.text)
+        && reason.equals(error.reason);
+  }
+
+  /**
+   * A number by the name, the text and the reason.
+   *
+   * @return the same number for equal errors
+   */
+  @Override
+  public int hashCode() {
+    return Objects.hash(name, text, reason);
   }
 
   /**

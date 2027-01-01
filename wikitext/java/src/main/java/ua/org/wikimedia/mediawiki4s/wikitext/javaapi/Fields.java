@@ -26,6 +26,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Document;
  * <p>The names are those of the record's components, or as a {@link RecordReader} tells; a parameter
  * without a name has its number. The text of a parameter is what {@link Template#value(String)}
  * gives, links and calls as they are written, and that of a cell its {@link TableCell#words()}.
+ *
+ * <p>What the record's own constructor throws comes out as it is, and is none of the errors, since it
+ * is of no one field. To refuse a value as an error, refuse it in {@link FieldReader#map}.
  */
 public abstract sealed class Fields permits Template, TableRecord {
 

@@ -95,9 +95,13 @@ public final class RecordReader<A extends Record> {
    * @param type the record's class
    * @param <A> the record
    * @return the reader
+   * @throws IllegalArgumentException for {@code Record} itself
    */
   public static <A extends Record> RecordReader<A> of(Class<A> type) {
-    return new RecordReader<>(requireNonNull(type, "type"), Map.of(), KNOWN);
+    if (!requireNonNull(type, "type").isRecord()) {
+      throw new IllegalArgumentException("the type is no record: " + type.getName());
+    }
+    return new RecordReader<>(type, Map.of(), KNOWN);
   }
 
   /**
@@ -122,7 +126,10 @@ public final class RecordReader<A extends Record> {
    */
   public RecordReader<A> named(Map<String, String> names) {
     Map<String, String> all = new HashMap<>(named);
-    all.putAll(requireNonNull(names, "names"));
+    requireNonNull(names, "names")
+        .forEach(
+            (component, name) ->
+                all.put(requireNonNull(component, "component"), requireNonNull(name, "name")));
     List<String> unknown = new ArrayList<>(all.keySet());
     unknown.removeAll(Arrays.stream(components).map(RecordComponent::getName).toList());
     if (!unknown.isEmpty()) {
@@ -136,7 +143,10 @@ public final class RecordReader<A extends Record> {
    * The same with a reader for all components of one type, and for those that are an {@code Optional}
    * of it. It takes the place of the one that is there.
    *
-   * @param type the type of the components, one without types of its own such as {@code List<String>}
+   * <p>None can be given for a type with types of its own, such as {@code List<String>}: make a record
+   * or a class that holds the list.
+   *
+   * @param type the type of the components
    * @param reader its reader
    * @param <B> the type
    * @return the new reader
@@ -159,7 +169,7 @@ public final class RecordReader<A extends Record> {
   public Set<String> unseen(Collection<? extends Fields> rows) {
     List<ua.org.wikimedia.mediawiki4s.wikitext.Fields> all = new ArrayList<>();
     for (Fields row : requireNonNull(rows, "rows")) {
-      all.add(row.fields());
+      all.add(requireNonNull(row, "row").fields());
     }
     return Set.copyOf(CollectionConverters.asJava(names.unseen(Scala.vector(all))));
   }
@@ -189,15 +199,19 @@ public final class RecordReader<A extends Record> {
   /** Refuses components without a reader, or only those of them that have a name. */
   private void refuseUnread(boolean isOnlyNamed) {
     List<String> unread = new ArrayList<>();
+    boolean isGeneric = false;
     for (int i = 0; i < components.length; i++) {
       String name = components[i].getName();
       if (own[i] == null && (!isOnlyNamed || named.containsKey(name))) {
         unread.add(name + " (" + components[i].getGenericType().getTypeName() + ")");
+        isGeneric |= !(components[i].getGenericType() instanceof Class<?>);
       }
     }
     if (!unread.isEmpty()) {
       throw new IllegalArgumentException(
-          "there is no reader for the type of the component: " + told(unread));
+          "there is no reader for the type of the component: "
+              + told(unread)
+              + (isGeneric ? "; no reader can be given for a type with types of its own" : ""));
     }
   }
 

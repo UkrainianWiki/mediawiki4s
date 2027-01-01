@@ -117,7 +117,8 @@ for (Template row : sites.templates("Row")) {
 }
 ```
 
-- **Types:** `String`, `int`, `long`, `BigDecimal`, `TableCell`, and an `Optional` of any. For others make a reader of a function: `.reading(Year.class, FieldReader.text().map(Year::parse))`.
+- **Types:** `String`, `int`, `long`, `BigDecimal`, `TableCell`, and an `Optional` of any. For others make a reader of a function: `.reading(Year.class, FieldReader.text().map(Year::parse))`. A type with types of its own, such as `List<String>`, cannot be read. In Kotlin a data class needs `@JvmRecord`.
+- **Checks:** what the record's own constructor throws comes out of `to` and ends your loop. Check a value in the function of its reader, so that it is one of the errors.
 - **An absent, empty or blank parameter** is an empty `Optional`, and an error for any other type. All the errors of a call are told at once; `orElseThrow()` makes them an exception.
 - **`over`** puts what the page tells over a record that you have, for the components that `named` names, and `others` gives the parameters that it does not name.
 - **`unseen`** tells the names that no row has, such as a mistyped one, which an `Optional` would hide.

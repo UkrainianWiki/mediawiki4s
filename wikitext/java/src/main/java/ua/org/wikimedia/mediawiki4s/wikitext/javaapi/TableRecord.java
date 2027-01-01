@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import scala.jdk.javaapi.CollectionConverters;
 import ua.org.wikimedia.mediawiki4s.wikitext.Document;
 
@@ -56,5 +57,37 @@ public final class TableRecord extends Fields {
    */
   public Map<String, TableCell> cells() {
     return cells;
+  }
+
+  /**
+   * Whether it is the same row: the same cells under the same headings. {@link Table#records()} makes
+   * them anew each time.
+   *
+   * @param other what it is compared with
+   * @return whether the two are equal
+   */
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return other instanceof TableRecord row && cells.equals(row.cells);
+  }
+
+  /**
+   * A number by the headings and the cells.
+   *
+   * @return the same number for equal rows
+   */
+  @Override
+  public int hashCode() {
+    return cells.hashCode();
+  }
+
+  /**
+   * How many cells it has, and nothing of the page.
+   *
+   * @return a short text for a log
+   */
+  @Override
+  public String toString() {
+    return "TableRecord(" + cells.size() + " cells)";
   }
 }
