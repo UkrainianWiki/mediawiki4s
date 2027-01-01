@@ -93,12 +93,15 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     entryPoints shouldBe Vector(
       ("query+allusers", OracleModules.Active, None),
       ("query+backlinks", OracleModules.ThroughRedirects, None),
+      ("query+categoryinfo", OracleModules.ByNames, None),
       ("query+search", OracleModules.Answers, None)
     )
     def sent(path: String, label: String, name: String) =
       byPath(path).units(seeded).find(_.label == label).flatMap(_.request.params.toMap.get(name))
     sent("query+allusers", OracleModules.Active, "auactiveusers") shouldBe defined
     sent("query+backlinks", OracleModules.ThroughRedirects, "blredirect") shouldBe defined
+    sent("query+categoryinfo", OracleModules.ByNames, "titles").map(BindingValues.of) shouldBe
+      Some(Seq(FullCategory.replace(":O", ":o")))
     sent("query+search", OracleModules.Answers, "srsearch").map(BindingValues.of) shouldBe
       Some(Seq(Prefix))
   }

@@ -64,6 +64,8 @@ final case class Tag(
   * @param disambiguations
   *   the pages of which a module asked whether they are of disambiguation, the page itself too:
   *   MediaWiki counts the others among its templates
+  * @param categories
+  *   the categories that the page asked the size of, whether it was told or not
   * @param clockOffset
   *   how far the wiki's clocks were from UTC, when the page tells the time at which a page was
   *   saved: that is written by the clocks as they are set at the expansion, so it changes with
@@ -83,6 +85,7 @@ final case class Used(
     guarded: Set[PageTitle],
     readsNumbers: Boolean,
     disambiguations: Set[PageTitle],
+    categories: Set[PageTitle],
     clockOffset: Option[ZoneOffset]
 )
 

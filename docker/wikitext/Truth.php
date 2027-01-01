@@ -39,6 +39,9 @@
 //            without "expiry" for one that has no end; "revisions" when the pages were saved and by
 //            whom, {"title": {"time","user"}}, null for a user that is hidden; and "numbers" what the
 //            wiki counts, {"pages","articles","edits","files","users","activeUsers","inGroups"}.
+//            "categories" has what the wiki counts in categories, with a page of their own or without,
+//            {"name": {"all","subcategories","files"}}, any other is empty; a category is of one case
+//            alone, as MediaWiki keeps what it has read of it as long as the process runs.
 //            "saved":true makes the page the revision that "pages" has by its title.
 //            "disambiguations" names the pages, there or not, that have the switch of Disambiguator, in
 //            a wiki that has the extension ("silent" of every line)
@@ -147,6 +150,9 @@ class Truth extends Maintenance {
     // Texts of the interface that the case has, of its own or as pages of the namespace MediaWiki, by the
     // names of these pages.
     private $messages = [];
+
+    // The categories of the cases so far.
+    private $categories = [];
 
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
     private const TAGS = [
@@ -1191,6 +1197,7 @@ class Truth extends Maintenance {
         $this->makeFiles($case['files'] ?? []);
         $this->protect($case['protections'] ?? []);
         $this->count($case['numbers'] ?? null);
+        $this->haveCategories($case['categories'] ?? []);
         $options = ParserOptions::newFromAnon();
         $options->setRemoveComments(true);
         $options->setTimestamp(self::TIME);
@@ -1280,6 +1287,30 @@ class Truth extends Maintenance {
         (new ReflectionProperty(WANObjectCache::class, 'processCaches'))->setValue($cache, []);
         foreach ($numbers['inGroups'] ?? [] as $group => $count) {
             $cache->set($cache->makeKey('SiteStats', 'groupcounts', $group), $count);
+        }
+    }
+
+    // Makes the sizes of the case those of the wiki, in a table of this process alone, as
+    // saveForDisambiguator does. Its index is for MediaWiki's own recount of a category with a page.
+    private function haveCategories($categories) {
+        if (!$categories && !$this->categories) {
+            return;
+        }
+        $again = array_intersect_key($categories, $this->categories);
+        if ($again) {
+            throw new Exception('categories of an earlier case: ' . implode(', ', array_keys($again)));
+        }
+        $this->categories += $categories;
+        $db = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
+        $db->query('DROP TABLE IF EXISTS temp.category', __METHOD__);
+        $db->query('CREATE TEMPORARY TABLE category AS SELECT * FROM main.category WHERE 0', __METHOD__);
+        $db->query('CREATE UNIQUE INDEX temp.sizes_of_case ON category (cat_title)', __METHOD__);
+        $id = 0;
+        foreach ($categories as $name => $size) {
+            $db->newInsertQueryBuilder()->insertInto('category')->row([
+                'cat_id' => ++$id, 'cat_title' => strtr($name, ' ', '_'), 'cat_pages' => $size['all'],
+                'cat_subcats' => $size['subcategories'], 'cat_files' => $size['files'],
+            ])->caller(__METHOD__)->execute();
         }
     }
 

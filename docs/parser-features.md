@@ -324,7 +324,7 @@ What each feature holds:
 | --- | --- | --- | --- | --- | --- |
 | **Classic** | [yes](#the-probes) | [yes](#conditions-and-calculation) | [yes](#text) | [yes](#dates-and-times) | [yes (4 not measured)](#addresses-and-links) |
 | **Parsoid** | [yes](#the-probes) | [yes](#conditions-and-calculation) | [yes](#text) | [yes](#dates-and-times) | [partly, 65 of 68 (3 in part, 6 not measured)](#the-page-and-its-revision) |
-| mediawiki4s | [yes](#the-probes) | [tests 100 %](#the-official-tests) | [2 of 8 tests](#the-official-tests) | [tests 100 %](#the-official-tests) | [partly, 41 of 72 (16 in part, 2 not measured)](#expansion-titles-and-namespaces) |
+| mediawiki4s | [yes](#the-probes) | [tests 100 %](#the-official-tests) | [2 of 8 tests](#the-official-tests) | [tests 100 %](#the-official-tests) | [partly, 41 of 71 (16 in part, 3 not measured)](#expansion-titles-and-namespaces) |
 | XOWA | [partly, 3 of 4](#expansion-text) | [tests 67 %](#the-official-tests) | [4 of 8 tests](#the-official-tests) | [tests 41 %](#the-official-tests) | [partly, 12 of 66 (30 in part, 8 not measured)](#expansion-addresses-and-links) |
 | wikitext&#8203;processor | [yes](#the-probes) | [tests 78 %](#the-official-tests) | [5 of 8 tests](#the-official-tests) | [tests 35 %](#the-official-tests) | [partly, 0 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) |
 | wikiparser-java | [yes](#the-probes) | [tests 50 %](#the-official-tests) | [1 of 8 tests](#the-official-tests) | [tests 35 %](#the-official-tests) | [partly, 0 of 68 (26 in part, 6 not measured)](#expansion-addresses-and-links) |
@@ -834,7 +834,7 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
 
 ### The pages of our tests
 
-The tests of mediawiki4s have 8986 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 5593 do. The 3393 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
+The tests of mediawiki4s have 9089 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 5690 do. The 3399 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
@@ -869,7 +869,7 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 | `basepagenamee` | partly 8/9, **silent** | `call-basepagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `fullpagename` | partly 15/16, **silent** | `call-fullpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `fullpagenamee` | partly 10/11, **silent** | `call-fullpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
-| `invoke` | partly 1092/1110, **silent** | `table-of-commons-88`, `table-of-commons-89` | Two pages read a table of Commons with comments in its JSON, which Commons does not keep when a table is saved: no wiki can have such a page. |
+| `invoke` | partly 1124/1142, **silent** | `table-of-commons-88`, `table-of-commons-89` | Two pages read a table of Commons with comments in its JSON, which Commons does not keep when a table is saved: no wiki can have such a page. |
 | `pagename` | partly 22/23, **silent** | `call-pagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `pagenamee` | partly 11/12, **silent** | `call-pagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `rootpagename` | partly 7/8, **silent** | `call-rootpagename-2` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
@@ -927,7 +927,6 @@ So for a switch the count is near the truth, and for a function in a template it
 | Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What it tells |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `pages` | tag | – | – | 95% (533,506, frwikisource) | – | 7 | no, says so | `NoTag:pages` |
-| `pagesincategory` | function or variable | 31% (452,287, ukwiki) | 0.3% (20,788, frwiktionary) | 11% (2,475, bnwikisource) | 92% (32,333, enwikivoyage) | 22 | no | `NoFunction:pagesincategory` |
 | `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | no | `NoTag:source` |
 | `templatedata` | tag | 71% (292,538, hewiki) | – | <0.1% (251, hewikisource) | – | 14 | no | `NoTag:templatedata` |
 | `section` | tag | 0.5% (37,156, enwiki) | <0.1% (526, enwiktionary) | 63% (355,147, frwikisource) | – | 23 | no, says so | `NoTag:section` |
@@ -1004,7 +1003,7 @@ So for a switch the count is near the truth, and for a function in a template it
 
 | Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What it tells |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `invoke` | function or variable | >99.9% (1,341,134, arwiki) | 100% (10,486,259, enwiktionary) | 100% (23,378, bnwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 1092/1110, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
+| `invoke` | function or variable | >99.9% (1,341,134, arwiki) | 100% (10,486,259, enwiktionary) | 100% (23,378, bnwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 1124/1142, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
 | `pagename` | function or variable | >99.9% (711,668, srwiki) | >99.9% (1,277,125, dewiktionary) | 91% (363,701, ukwikisource) | 94% (32,795, enwikivoyage) | 30 | partly 22/23, **silent** | – |
 | `int` | function or variable | 90% (1,201,733, arwiki) | >99.9% (846,716, plwiktionary) | 95% (88,763, arwikisource) | 83% (28,952, enwikivoyage) | 27 | partly 36/37 | `MessageNotKnown:немає_такого` |
 | `mw.wikibase` | Lua library | 99.4% (7,231,437, enwiki) | >99.9% (1,276,778, dewiktionary) | 99.9% (703,657, enwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 551/553, **silent** | – |
@@ -1036,8 +1035,8 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 
 | Wiki | Pages | Gaps |
 | --- | --- | --- |
-| ukwiki | 1,444,946 | `pagesincategory` 31%, `timeline` 4.9%, `categorytree` 0.4%, `syntaxhighlight` <0.1%, `lsth` <0.1% |
-| enwiki | 7,272,048 | `lst` 1.6%, `pagesincategory` 1.4%, `timeline` 1.1%, `syntaxhighlight` 0.6%, `phonos` 0.5% |
+| ukwiki | 1,444,946 | `timeline` 4.9%, `categorytree` 0.4%, `syntaxhighlight` <0.1%, `lsth` <0.1%, `phonos` <0.1% |
+| enwiki | 7,272,048 | `lst` 1.6%, `timeline` 1.1%, `syntaxhighlight` 0.6%, `phonos` 0.5%, `section` 0.5% |
 | dewiki | 3,168,425 | `phonos` 1.2%, `pageid` 0.8%, `timeline` 0.4%, `lst` 0.4%, `syntaxhighlight` 0.1% |
 | hewiki | 409,911 | `templatedata` 71%, `phonos` 0.4%, `pagelanguage` 0.4%, `timeline` 0.2%, `chart` 0.1% |
 | arwiki | 1,341,135 | `source` 85%, `score` 3.8%, `timeline` 0.3%, `section` 0.1%, `hiero` <0.1% |
@@ -1052,20 +1051,20 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 | kawiki | 202,490 | `hiero` 0.2%, `lsth` <0.1%, `timeline` <0.1%, `source` <0.1%, `syntaxhighlight` <0.1% |
 | crhwiki | 29,977 | `graph` 5.8%, `timeline` <0.1%, `inputbox` <0.1%, `score` <0.1% |
 | ukwiktionary | 63,593 | `syntaxhighlight` <0.1%, `inputbox` <0.1%, `notalk` <0.1% |
-| plwiktionary | 846,750 | `phonos` 39%, `isbn` 24%, `inputbox` <0.1%, `pagesincategory` <0.1%, `timeline` <0.1% |
+| plwiktionary | 846,750 | `phonos` 39%, `isbn` 24%, `inputbox` <0.1%, `timeline` <0.1%, `hiero` <0.1% |
 | jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `hiero` <0.1%, `score` <0.1%, `inputbox` <0.1% |
 | dewiktionary | 1,277,130 | `isbn` 14%, `hiero` <0.1% |
 | zhwiktionary | 2,949,176 | `syntaxhighlight` 13%, `categorytree` <0.1%, `hiero` <0.1%, `score` <0.1% |
-| frwiktionary | 7,062,584 | `pagesincategory` 0.3%, `inputbox` <0.1%, `hiero` <0.1%, `score` <0.1%, `categorytree` <0.1% |
-| enwiktionary | 10,486,259 | `syntaxhighlight` 4.5%, `source` 0.2%, `lsth` 0.2%, `categorytree` 0.2%, `pagesincategory` <0.1% |
+| frwiktionary | 7,062,584 | `inputbox` <0.1%, `hiero` <0.1%, `score` <0.1%, `categorytree` <0.1%, `categorytree` <0.1% |
+| enwiktionary | 10,486,259 | `syntaxhighlight` 4.5%, `source` 0.2%, `lsth` 0.2%, `categorytree` 0.2%, `section` <0.1% |
 | ukwikisource | 397,513 | `pages` 35%, `section` 34%, `pageid` 0.6%, `lst` 0.5%, `expectwithoutscans` 0.3% |
 | arwikisource | 93,375 | `pages` 11%, `section` 9.6%, `dir` 0.6%, `source` 0.1%, `mw.ext.proofreadPage` <0.1% |
-| bnwikisource | 23,378 | `pages` 87%, `section` 45%, `pagesincategory` 11%, `inputbox` 3.0%, `pageid` 0.2% |
+| bnwikisource | 23,378 | `pages` 87%, `section` 45%, `inputbox` 3.0%, `pageid` 0.2%, `score` <0.1% |
 | hewikisource | 277,841 | `קטע` 62%, `lst` 50%, `lstx` 1.4%, `pages` 1.1%, `categorytree` 0.5% |
 | dewikisource | 312,742 | `lst` 33%, `section` 30%, `expectwithoutscans` 2.8%, `pages` 0.4%, `abschnitt` 0.1% |
 | frwikisource | 561,665 | `pages` 95%, `section` 63%, `score` 0.8%, `lst` 0.7%, `inputbox` 0.6% |
 | enwikisource | 704,429 | `pages` 68%, `section` 45%, `expectwithoutscans` 1.1%, `lst` 0.7%, `score` 0.3% |
-| enwikivoyage | 34,980 | `pagesincategory` 92%, `categorytree` <0.1%, `inputbox` <0.1%, `lsth` <0.1%, `phonos` <0.1% |
+| enwikivoyage | 34,980 | `categorytree` <0.1%, `inputbox` <0.1%, `lsth` <0.1%, `phonos` <0.1% |
 
 ### Why these wikis
 
@@ -1461,7 +1460,7 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `numberoffiles` | uk | 3 | yes | yes | no, says so | no, says so | no | no, says so | no | no, says so | no, 3 failed | no, says so | no | no, says so | no, says so |
 | `numberofpages` | uk | 3 | yes | yes | no | no, says so | no | no, says so | no | no, says so | no, 3 failed | no, says so | no | no, says so | no, says so |
 | `numberofusers` | uk | 3 | yes | yes | no, says so | no, says so | no | no, says so | no | no, says so | no, 3 failed | no, says so | no | no, says so | no, says so |
-| `pagesincategory` | uk | 3 | no, says so | yes, tells nothing | no, says so | no | no | no, says so | yes, tells nothing | no, says so | no, says so | no, says so | no | no, says so | no, says so |
+| `pagesincategory` | uk | 3 | yes, tells nothing | yes, tells nothing | no, says so | no | no | no, says so | yes, tells nothing | no, says so | no, says so | no, says so | no | no, says so | no, says so |
 | `sitename` | uk, en | 6 | yes | partly 5/6 | no, says so | no | no | partly 5/6 | no, says so | no, says so | no | no, says so | no | no, says so | no, says so |
 
 ### Expansion: Conditions and calculation
@@ -1889,9 +1888,9 @@ The states of mediawiki4s:
 
 | State | Names | Meaning |
 | --- | --- | --- |
-| yes | 135 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
+| yes | 136 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
 | partly n/m | 24 | n of m answers are |
-| no | 26 | none is |
+| no | 25 | none is |
 | no, says so | 37 | the judge lacks the name, so nothing was compared; mediawiki4s tells that it lacks it |
 | not measured | 7 | no judge and it tells nothing, or fewer than 3 cases |
 
@@ -2135,7 +2134,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `numberoffiles` | 33 | <0.1% (141, fawiki) | judge | same | yes |
 | `numberofpages` | 33 | <0.1% (5,595, enwiki) | judge | same | yes |
 | `numberofusers` | 33 | <0.1% (141, fawiki) | judge | same | yes |
-| `pagesincategory` | 33 | 92% (32,333, enwikivoyage) | judge | same | no |
+| `pagesincategory` | 33 | 92% (32,333, enwikivoyage) | judge | same | yes |
 | `sitename` | 33 | 0.8% (55,928, enwiki) | judge | same | yes |
 
 ### Conditions and calculation
@@ -2154,7 +2153,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 
 | Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
-| `invoke` | 33 | 100% (10,486,259, enwiktionary) | judge | same | partly 1092/1110, **silent** |
+| `invoke` | 33 | 100% (10,486,259, enwiktionary) | judge | same | partly 1124/1142, **silent** |
 | `property` | 33 | >99.9% (34,967, enwikivoyage) | judge | not measured | yes |
 | `statements` | 33 | 36% (516,275, ukwiki) | judge | not measured | yes |
 | `wbreponame` | 33 | – | judge | not measured | not measured |

@@ -2,7 +2,12 @@ package ua.org.wikimedia.mediawiki4s.api
 
 import ua.org.wikimedia.mediawiki4s.{ApiMessage, DecodeError}
 
-/** Every key of the response's top-level `continue` object, fed back unchanged. */
+/** Every key of the response's top-level `continue` object, fed back unchanged. One that a pager of
+  * a `Wiki` hands out also holds the address of the wiki, under the key `mediawiki4s-wiki`, which
+  * is never sent: it resumes on any `Wiki` of that address, however it is spelled, and another
+  * refuses it. One without the key, as the server's own object in [[ApiResponse.continuation]], is
+  * taken unchecked.
+  */
 opaque type Continuation = Map[String, String]
 
 object Continuation:
@@ -16,7 +21,17 @@ object Continuation:
         case other        => ujson.write(other))
     }.toMap
 
-  extension (c: Continuation) def params: Map[String, String] = c
+  /** What the library's own keys start with: the wiki's address ([[WikiMark.Key]]) and the place in
+    * a page set (`query.QueryRun.ChunkKey`).
+    */
+  private val OwnPrefix = "mediawiki4s-"
+
+  extension (c: Continuation)
+    def params: Map[String, String] = c
+
+    /** The server's keys alone, which a request may carry. */
+    private[mediawiki4s] def sent: Map[String, String] =
+      c.filterNot((key, _) => key.startsWith(OwnPrefix))
 
 final case class ApiResponse(
     body: ujson.Value,
