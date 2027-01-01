@@ -4,7 +4,7 @@ The third of the four pieces that follow the [response-metadata design](2026-12-
 [the link graph](2027-01-01-link-graph-design.md) joins answer fields with parameters by their
 kinds, and a user is no kind yet.
 
-Status: waits for the owner's approval.
+Status: approved by the owner on 2027-01-01, without timestamps and tags.
 
 ## Why
 
