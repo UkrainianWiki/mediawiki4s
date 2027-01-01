@@ -9,7 +9,7 @@ import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.model.Protection
+import ua.org.wikimedia.mediawiki4s.model.{CategoryInfo as CategoryCounts, Protection}
 import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, InfoParams, QueryParams}
 import ua.org.wikimedia.mediawiki4s.modules.{Templates, *}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBatch, QueryBuilder}
@@ -120,6 +120,7 @@ final class LiveWiki private (
 
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
   private val guarded = Kept[PageTitle, Vector[OwnProtection]](clock)(protectionsOf)
+  private val categories = Kept[PageTitle, CategorySize](clock)(categorySizesOf)
 
   /** What the wiki counts, on a shelf for one. */
   private val counted =
@@ -142,6 +143,8 @@ final class LiveWiki private (
     override def protections(
         titles: Vector[PageTitle]
     ): Map[PageTitle, Vector[OwnProtection]] = guarded(titles)
+    override def categorySizes(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
+      categories(titles)
     override def disambiguations(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
       for
         (title, state) <- states(titles)
@@ -290,6 +293,33 @@ final class LiveWiki private (
         val all = page("protection").arr.map(upickle.default.read[Protection](_))
         PageTitle(page("title").str) -> all.toVector.flatMap(ownOf)
       .toMap
+
+  /** No pages in a category that the wiki does not know. */
+  private def categorySizesOf(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
+    val asked = for
+      title <- titles
+      category <- wiki.site.titleCodec.asCategory(title)
+    yield title -> category
+    val told = asked
+      .map((_, category) => category)
+      .distinct
+      .grouped(wiki.multiValueLimit)
+      .flatMap(some => wiki.pager(CategoryInfo.byNames(some)).all)
+      .toMap
+    asked
+      .map: (title, category) =>
+        title -> told
+          .get(category)
+          .fold(CategorySize.Empty)(sizeOf)
+      .toMap
+
+  /** A wiki's counts can be wrong, even below 0, and the API tells them as they are. MediaWiki's
+    * own pages raise them (`Category::initialize`).
+    */
+  private def sizeOf(told: CategoryCounts): CategorySize =
+    val subcategories = told.subcats.max(0)
+    val files = told.files.max(0)
+    CategorySize(told.size.max(subcategories + files), subcategories, files)
 
   private def filesOf(names: Vector[FileName]): Map[FileName, FileAnswer] =
     val found = for

@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{FileArchiveId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.{
+  CategoryName,
   Category,
   File,
   FileName,
@@ -194,6 +195,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       .head
       .continued(c("cicontinue"))
     check(categoryInfoCall, "query", "categoryinfo") shouldBe empty
+    val sizesCall = CategoryInfo.byNames(Seq(CategoryName("A"))).request
+    check(sizesCall, "query", "categoryinfo") shouldBe empty
     val pagePropsCall = wiki.query
       .titles(Seq(PageTitle("A")))
       .prop(PageProps(PagePropsParams().prop("wikibase_item", "displaytitle")))

@@ -27,11 +27,11 @@ private[mediawiki4s] object QueryRun:
 
   /** The continuation key holding the position in an explicit page set; it is never sent to the
     * server, and with it a continuation is a complete resume token: a pager built again from an
-    * equal query resumes from it. The position does not depend on the limit. `{offset}` is the
-    * number of values that earlier chunks have finished; the next chunk is cut from there with the
-    * limit current then. `{offset}:{size}` names the chunk in progress, whose server continuation
-    * the same continuation carries; a resume sends exactly those values. Absent means offset 0; a
-    * generator's position is always 0.
+    * equal query, on any `Wiki` of the same address ([[api.WikiMark]]), resumes from it. The
+    * position does not depend on the limit. `{offset}` is the number of values that earlier chunks
+    * have finished; the next chunk is cut from there with the limit current then. `{offset}:{size}`
+    * names the chunk in progress, whose server continuation the same continuation carries; a resume
+    * sends exactly those values. Absent means offset 0; a generator's position is always 0.
     *
     * A continuation that `fragments` takes from a response that did not complete its batch carries
     * the suffix [[PartialMarker]] (`0:2/partial`, `0/partial`): it resumes `fragments` only, and
@@ -117,14 +117,14 @@ private[mediawiki4s] final class QueryRun[F[_], R, P](
   private val props = modules.map(_.asInstanceOf[PropModule[?, Any, Any]])
 
   /** One item per complete batch: the step's requests are followed until `batchcomplete`. */
-  def batches: Pager[F, QueryBatch[R, P]] = Pager.fromStep(monad, wiki.runtime)(batchStep)
+  def batches: Pager[F, QueryBatch[R, P]] = wiki.ownPager(batchStep)
 
   /** Complete pages, one batch per step. */
   def pages: Pager[F, PageResult[R, P]] = collect { case page => page }
 
   /** Complete pages that `pf` is defined at, one batch per step. */
   def collect[B](pf: PartialFunction[PageResult[R, P], B]): Pager[F, B] =
-    Pager.fromStep(monad, wiki.runtime) { continuation =>
+    wiki.ownPager { continuation =>
       monad.map(batchStep(continuation)) { batch =>
         Batch(batch.items.flatMap(_.pages).collect(pf), batch.next, batch.warnings)
       }
@@ -135,7 +135,7 @@ private[mediawiki4s] final class QueryRun[F[_], R, P](
     * `fragments` only.
     */
   def fragments: Pager[F, PageFragment[P]] =
-    Pager.fromStep(monad, wiki.runtime) { continuation =>
+    wiki.ownPager { continuation =>
       prepared(continuation, insideBatch = true) {
         case (None, _)             => monad.unit(Batch(Vector.empty, None, Nil))
         case (Some(chunk), server) =>

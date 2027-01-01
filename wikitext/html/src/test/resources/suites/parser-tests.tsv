@@ -1,5 +1,4 @@
 file	test	reason
-catAndLangLinks	PAGESINCATEGORY invalid title fatal (r33546 fix)	calls
 definitionLists	Parser function inside dl-dt list should be tokenized correctly	calls
 extLinks	Extlink with templated url terminating chars	tags
 extTags	Extension tags in extension attributes: <pre>	tags

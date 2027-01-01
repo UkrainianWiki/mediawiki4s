@@ -18,7 +18,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   * footnotes that are not among them; of any other nothing is known. `models` has the content
   * models of pages whose titles do not tell them; without one a page holds wikitext. `isSaved`
   * tells whether the page is the one of its title in `pages`. `disambiguations` has the pages with
-  * the switch of Disambiguator, there or not.
+  * the switch of Disambiguator, there or not, and `categories` how many pages are in the categories
+  * of these names; any other is empty.
   */
 final case class PageCase(
     id: String,
@@ -32,7 +33,8 @@ final case class PageCase(
     revisions: Map[PageTitle, LastRevision] = Map.empty,
     numbers: Option[SiteInfo.Numbers] = None,
     isSaved: Boolean = false,
-    disambiguations: Set[PageTitle] = Set.empty
+    disambiguations: Set[PageTitle] = Set.empty,
+    categories: Map[String, CategorySize] = Map.empty
 ):
 
   /** The page as the revision that its wiki has of it, or as one that nobody has saved. */
@@ -88,6 +90,12 @@ final case class PageCase(
       override def disambiguations(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
         titles.map(title => title -> isDisambiguation(title)).toMap
       override def numbers: Option[SiteInfo.Numbers] = PageCase.this.numbers
+      override def categorySizes(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
+        titles
+          .map: title =>
+            val name = title.value.substring(title.value.indexOf(':') + 1)
+            title -> categories.getOrElse(name, CategorySize.Empty)
+          .toMap
       override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
         names.map(name => name -> PageCase.this.files.contains(name)).toMap
       override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] =
@@ -172,8 +180,17 @@ object PageCase:
     json.obj.get("saved").exists(_.bool),
     json.obj
       .get("disambiguations")
-      .fold(Set.empty)(_.arr.map(title => PageTitle(title.str)).toSet)
+      .fold(Set.empty)(_.arr.map(title => PageTitle(title.str)).toSet),
+    // MediaWiki writes `[]` when there are none.
+    json.obj
+      .get("categories")
+      .flatMap(_.objOpt)
+      .fold(Map.empty)(_.view.mapValues(categorySize).toMap)
   )
+
+  private def categorySize(json: ujson.Value): CategorySize =
+    def of(name: String) = json(name).num.toLong
+    CategorySize(of("all"), of("subcategories"), of("files"))
 
   private val Redirect = "^#[^ ]+ \\[\\[([^\\]#]+)".r
 

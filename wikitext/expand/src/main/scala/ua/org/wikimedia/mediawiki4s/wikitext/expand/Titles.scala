@@ -51,6 +51,12 @@ private[wikitext] final class Titles private (
   def readPlain(name: String): Option[Title] =
     Option.unless(name.contains(NoCharacter))(name).flatMap(named(_, Namespace.Main))
 
+  /** The title `name` in `namespace`, whose own prefix, should it have one, is a part of the name
+    * (`Title::makeTitleSafe`).
+    */
+  def inNamespace(namespace: Namespace, name: String): Option[Title] =
+    readPlain(prefix(namespace) + name)
+
   /** What a title has as one space: blanks of every kind, and underscores. */
   private val Blank = "[\\p{Zs}\\x{2028}\\x{2029}_]++".r
 

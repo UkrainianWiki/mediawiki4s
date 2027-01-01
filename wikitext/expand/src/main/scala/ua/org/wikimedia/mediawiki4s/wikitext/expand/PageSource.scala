@@ -100,6 +100,15 @@ trait PageSource:
     */
   def numbers: Option[SiteInfo.Numbers] = None
 
+  /** How many pages are in each of the categories `titles`, which need no page of their own, for
+    * `{{PAGESINCATEGORY:…}}` and modules (`mw.site.stats.pagesInCategory`): none in one that the
+    * wiki does not know. A module needs the [[numbers]] too, since `mw.site` gives all of
+    * `mw.site.stats` or nothing. Most pages have their categories from templates, so the texts of
+    * the pages do not tell it. One the source does not know about is left out, and so is every one
+    * unless a source says otherwise.
+    */
+  def categorySizes(@unused titles: Vector[PageTitle]): Map[PageTitle, CategorySize] = Map.empty
+
   /** What each of `titles`, the pages that a page has links to, is. One the source does not know
     * about is left out, and so is every one unless a source says otherwise.
     */
@@ -150,6 +159,21 @@ final case class OwnProtection(action: String, level: String, expiry: Option[Ins
 
 /** When a revision was saved, and by whom, `None` when that is hidden. */
 final case class LastRevision(at: Instant, user: Option[UserTarget.Actor])
+
+/** How many pages a category has.
+  *
+  * @param all
+  *   with its `subcategories` and `files`
+  */
+final case class CategorySize(all: Long, subcategories: Long, files: Long):
+
+  /** Those that are neither categories nor files. */
+  def pages: Long = all - subcategories - files
+
+object CategorySize:
+
+  /** That of a category with nothing in it. */
+  val Empty: CategorySize = CategorySize(0, 0, 0)
 
 /** What a [[PageSource]] knows about a message. */
 enum MessageAnswer:

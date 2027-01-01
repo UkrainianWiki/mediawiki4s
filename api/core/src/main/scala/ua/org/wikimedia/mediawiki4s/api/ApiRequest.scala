@@ -50,9 +50,12 @@ final case class ApiRequest(
   def flag(name: String, on: Boolean): ApiRequest =
     if on then param(name, ParamValue.Flag) else this
 
-  /** Sets every key of the continuation as a single-valued parameter. */
+  /** Sets every key of the continuation as a single-valued parameter, but the library's own, which
+    * are never sent. Only a pager reads those: a request continued by hand is not checked to be of
+    * the continuation's wiki, and the place in a page set is lost.
+    */
   def continued(continuation: Continuation): ApiRequest =
-    continuation.params.foldLeft(this) { case (request, (key, value)) =>
+    continuation.sent.foldLeft(this) { case (request, (key, value)) =>
       request.param(key, ParamValue.Single(value))
     }
 
