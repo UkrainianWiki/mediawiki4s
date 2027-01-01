@@ -50,7 +50,7 @@ private[wikidata] final class SizedFrames(
     val head = ByteBuffer.wrap(bytes(HeadLength))
     val size = head.getInt
     val length = head.getInt
-    require(size > 0 && size <= most && length > 0 && length <= 2L * most * longest)
+    require(size > 0 && size <= most && length > 0 && length <= MostGrowth * most * longest)
     val text = BlockFrame.unpacked(bytes(length))
     require(text.isDefined)
     val unpacked = ByteBuffer.wrap(text.get)
@@ -71,6 +71,9 @@ private[wikidata] object SizedFrames:
 
   /** Two numbers before each frame. */
   private val HeadLength = 2 * Integer.BYTES
+
+  /** More than a frame grows by numbers that do not pack at all. */
+  private val MostGrowth = 2L
 
   /** Writes a block of `size` numbers, which stand in `text` up to its position, and tells how many
     * bytes that took.

@@ -190,7 +190,7 @@ private[wikidata] object LineLinks:
     /** Whether the statement tells its circumstances. */
     private def isUncertain: Boolean =
       var isTold = false // scalafix:ok DisableSyntax.var
-      for walk <- qualifiers do
+      for walk <- qualifiers.filter(_.isObject) do
         walk.fields: () =>
           if walk.isWord(Circumstances) then isTold = true
           walk.skip()
@@ -206,28 +206,27 @@ private[wikidata] object LineLinks:
           walk.readWord()
           isForItems = walk.isWord(ItemType)
           isForDates = walk.isWord(Time)
-        else if walk.isWord(DataValue) then
-          readValue()
-          hasData = true
+        else if walk.isWord(DataValue) && walk.isObject then hasData = readValue()
         else walk.skip()
       if !hasKind || (kind == Kind.Value && !hasData && !isForDates) then throw JsonWalk.noJson()
 
-    private def readValue(): Unit =
+    /** Whether it says of what type it is, without which it is nothing that can be read. */
+    private def readValue(): Boolean =
       isItem = false
       var hasType, isTime = false // scalafix:ok DisableSyntax.var
       // The type, which mostly comes after the value, tells how to read it
       var value = Option.empty[JsonWalk] // scalafix:ok DisableSyntax.var
       walk.fields: () =>
         if walk.isWord(Value) then value = Some(walk.later())
-        else if walk.isWord(Type) then
+        else if walk.isWord(Type) && walk.isText then
           walk.readWord()
           isEntity = walk.isWord(EntityType)
           isTime = walk.isWord(Time)
           hasType = true
         else walk.skip()
-      if !hasType then throw JsonWalk.noJson()
       if isEntity then readEntity(value.getOrElse(throw JsonWalk.noJson()))
       else if isTime then time = value
+      hasType
 
     /** The id goes before the number, which not every kind of entities has. */
     private def readEntity(value: JsonWalk): Unit =

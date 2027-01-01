@@ -71,6 +71,16 @@ class TimeValueSpec extends AnyFlatSpec with Matchers:
     for text <- texts do withClue(s"$text: ")(parsed(text) shouldBe None)
   }
 
+  it should "know no month or day that is written as none, whatever the precision" in {
+    val bare = parsed("+1956-00-00T00:00:00Z").get
+    (bare.yearKnown, bare.monthKnown, bare.dayKnown) shouldBe (true, false, false)
+    val month = parsed("+1956-11-00T00:00:00Z").get
+    (month.monthKnown, month.dayKnown) shouldBe (true, false)
+    // They are written differently within their precision, so they are two dates
+    bare.sameDate(month) shouldBe false
+    month.sameDate(bare) shouldBe false
+  }
+
   "sameDate" should "tell two calendars and two precisions apart" in {
     val day = parsed("+1956-11-25T00:00:00Z").get
     day.sameDate(day) shouldBe true

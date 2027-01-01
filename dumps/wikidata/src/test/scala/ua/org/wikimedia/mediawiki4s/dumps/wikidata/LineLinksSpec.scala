@@ -278,6 +278,35 @@ class LineLinksSpec extends AnyFlatSpec with Matchers:
     read(withClaims(1, Vector(570 -> claims))) shouldBe (Vector.empty, LeftOut())
   }
 
+  it should "be counted whatever whole JSON stands in its place" in {
+    val value = """{"time":"+1956-00-00T00:00:00Z","precision":9}"""
+    val data = Vector(
+      "null",
+      "[]",
+      "[1]",
+      """"x"""",
+      "7",
+      "{}",
+      s"""{"value":$value}""",
+      s"""{"value":$value,"type":7}""",
+      """{"value":null,"type":"time"}""",
+      """{"type":"time"}"""
+    )
+    for one <- data do
+      val snak = s"""{"snaktype":"value","datavalue":$one,"datatype":"time"}"""
+      withClue(s"$one: "):
+        datesOf(570 -> Seq(statement(snak), statement(In1956))) shouldBe
+          (Vector((570, year(1956), true, false)), Map(570 -> DateCounts(unreadable = 1)))
+      // A link without its data or its type is damage
+      if !one.contains(""""type":"time"""") then
+        val link = snak.replace(""""datatype":"time"""", """"datatype":"wikibase-item"""")
+        a[DamagedLine] should be thrownBy read(withClaims(1, Vector(31 -> Seq(statement(link)))))
+    for one <- Vector("null", "[]", "7") do
+      withClue(s"qualifiers $one: "):
+        datesOf(570 -> Seq(statement(In1956, more = s""","qualifiers":$one""")))(0) shouldBe
+          Vector((570, year(1956), true, false))
+  }
+
   "Fields of a date that Wikibase does not use" should "be counted, and the date kept" in {
     val used = In1956
       .replace(""""before":0""", """"before":1""")

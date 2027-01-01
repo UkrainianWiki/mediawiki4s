@@ -156,7 +156,7 @@ private[wikidata] final class DateReader(
     require(text.remaining == size * ByteColumns)
     for at <- 0 until size do
       def byte(column: Int): Int = JByte.toUnsignedInt(text.get(columns + column * size + at))
-      val (month, day, flags) = (byte(0), byte(1), byte(2))
+      val (month, day, flags) = (byte(MonthColumn), byte(DayColumn), byte(FlagsColumn))
       rests(at) = DateRecord.of(items(at), month, day, flags)
       require(DateRecord.isValid(rests(at)) && isYear(years(at)))
       require(years(at) > lastYear || (years(at) == lastYear && rests(at) > lastRest))
@@ -226,7 +226,10 @@ private[wikidata] object DateBlocks:
 
   private[wikidata] val NoDates = Block(Array.emptyLongArray, Array.emptyLongArray)
 
-  /** The month, the day and the flags. */
+  /** The columns that have a byte for each date, in their order. */
+  private[wikidata] val MonthColumn = 0
+  private[wikidata] val DayColumn = 1
+  private[wikidata] val FlagsColumn = 2
   private[wikidata] val ByteColumns = 3
 
   /** The most bytes of a date. */

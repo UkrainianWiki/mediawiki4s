@@ -24,13 +24,14 @@ import scala.annotation.tailrec
 final case class TimeValue(year: Long, month: Int, day: Int, precision: Int, calendar: Calendar):
 
   def yearKnown: Boolean = precision >= TimePrecision.Year
-  def monthKnown: Boolean = precision >= TimePrecision.Month
-  def dayKnown: Boolean = precision >= TimePrecision.Day
+  def monthKnown: Boolean = precision >= TimePrecision.Month && month > 0
+  def dayKnown: Boolean = precision >= TimePrecision.Day && day > 0
 
   /** Whether both say the same: month and day count only as far as the precision reaches. */
   def sameDate(other: TimeValue): Boolean =
     year == other.year && precision == other.precision && calendar == other.calendar &&
-      (!monthKnown || month == other.month) && (!dayKnown || day == other.day)
+      (precision < TimePrecision.Month || month == other.month) &&
+      (precision < TimePrecision.Day || day == other.day)
 
 object TimeValue:
 
@@ -49,8 +50,8 @@ object TimeValue:
       if dash > 1 && dash - 1 <= YearDigits && isRest(time, dash)
       sign <- signOf(time.charAt(0))
       year <- number(time, 1, dash)
-      month <- number(time, dash + MonthAt, dash + MonthAt + 2)
-      day <- number(time, dash + DayAt, dash + DayAt + 2)
+      month <- number(time, dash + MonthAt, dash + MonthAt + Digits)
+      day <- number(time, dash + DayAt, dash + DayAt + Digits)
       if month <= Months && day <= Days && (month > 0 || day == 0)
     yield TimeValue(sign * year, month.toInt, day.toInt, precision, calendar)
 
@@ -78,6 +79,9 @@ object TimeValue:
   private val Rest = "-00-00T00:00:00Z"
   private val MonthAt = 1
   private val DayAt = 4
+
+  /** Of a month or a day. */
+  private val Digits = 2
   private val YearDigits = 16
   private val Months = 12
   private val Days = 31
