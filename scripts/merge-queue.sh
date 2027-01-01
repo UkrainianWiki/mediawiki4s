@@ -7,7 +7,7 @@
 # worktree, in the background, and only for pull requests that the owner has approved by number.
 # It needs a clean worktree of the pull request's branch, and stops at a conflict, a failed check, an
 # open review thread or a push by somebody else. The slow build for Apple silicon is not waited for.
-# CONTRIBUTING.md, "Pull requests".
+# It needs `flock`, so Linux. CONTRIBUTING.md, "Pull requests".
 set -uo pipefail
 [ $# -gt 0 ] || { sed -n '2,3p' "$0" >&2; exit 2; }
 for number in "$@"; do [[ "$number" =~ ^[0-9]+$ ]] || { echo "not a number: $number" >&2; exit 2; }; done
@@ -46,8 +46,11 @@ land() {
       '[.state, .mergeStateStatus, .headRefOid] | join(" ")') || continue
     [ "$state" = OPEN ] || stop "#$number is $state"
     [ "$at" = "$head" ] || stop "#$number has a push from elsewhere"
-    checks=$(gh pr checks "$number" 2>/dev/null | cut -f1,2 | grep -vi 'macos\|apple\|aarch64')
-    grep -qP '\tfail' <<<"$checks" && stop "#$number has a failed check"
+    # An answer without checks is no answer. The exit status tells pending and failed ones too.
+    checks=$(gh pr checks "$number" 2>/dev/null | cut -f1,2)
+    [ -n "$checks" ] || continue
+    checks=$(grep -vi -e macos -e apple -e aarch64 <<<"$checks")
+    [[ "$checks" == *$'\t'fail* ]] && stop "#$number has a failed check"
     case "$merge" in
       BEHIND) return 1 ;;
       DIRTY) stop "#$number has a conflict" ;;
@@ -55,7 +58,7 @@ land() {
         threads=$(open_threads "$number") || continue
         [ "$threads" = 0 ] || stop "#$number has open review threads: $threads"
         [ "$merge" = BLOCKED ] && continue
-        grep -qP '\tpending' <<<"$checks" && continue
+        [[ "$checks" == *$'\t'pending* ]] && continue
         gh pr merge "$number" --squash --match-head-commit "$head" >/dev/null 2>&1
         [ "$(view "$number" state .state)" = MERGED ] && return 0
         ;;
