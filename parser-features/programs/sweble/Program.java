@@ -1,6 +1,8 @@
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.sweble.wikitext.engine.ExpansionCallback;
@@ -16,7 +18,9 @@ import org.sweble.wikitext.parser.nodes.WtBold;
 import org.sweble.wikitext.parser.nodes.WtDefinitionList;
 import org.sweble.wikitext.parser.nodes.WtDefinitionListDef;
 import org.sweble.wikitext.parser.nodes.WtDefinitionListTerm;
+import org.sweble.wikitext.parser.nodes.WtExternalLink;
 import org.sweble.wikitext.parser.nodes.WtInternalLink;
+import org.sweble.wikitext.parser.nodes.WtItalics;
 import org.sweble.wikitext.parser.nodes.WtListItem;
 import org.sweble.wikitext.parser.nodes.WtNode;
 import org.sweble.wikitext.parser.nodes.WtOrderedList;
@@ -30,7 +34,9 @@ import org.sweble.wikitext.parser.nodes.WtTemplate;
 import org.sweble.wikitext.parser.nodes.WtTemplateArgument;
 import org.sweble.wikitext.parser.nodes.WtTemplateParameter;
 import org.sweble.wikitext.parser.nodes.WtUnorderedList;
+import org.sweble.wikitext.parser.nodes.WtUrl;
 import org.sweble.wikitext.parser.nodes.WtValue;
+import org.sweble.wikitext.parser.nodes.WtXmlAttribute;
 import org.sweble.wikitext.parser.nodes.WtXmlComment;
 import org.sweble.wikitext.parser.nodes.WtXmlElement;
 import org.sweble.wikitext.parser.utils.StringConversionException;
@@ -77,6 +83,21 @@ public final class Program {
         List<Object> found = new ArrayList<>();
         lists(expanded(id, text, asked), 0, "", found);
         answer.put("lists", found);
+      }
+      case "weblinks" -> {
+        List<Object> found = new ArrayList<>();
+        weblinks(expanded(id, text, asked), found);
+        answer.put("weblinks", found);
+      }
+      case "tags" -> {
+        List<Object> found = new ArrayList<>();
+        tags(expanded(id, text, asked), found);
+        answer.put("tags", found);
+      }
+      case "emphasis" -> {
+        List<Object> found = new ArrayList<>();
+        emphasis(expanded(id, text, asked), found);
+        answer.put("emphasis", found);
       }
       default -> {
         return false;
@@ -263,6 +284,50 @@ public final class Program {
       else if (is(child, "td", "th")) cells.add(own(((WtXmlElement) child).getBody(), true));
       else if (!isTable(child)) cells(child, cells);
     }
+  }
+
+  /** The scheme of an address stands apart in it, without its colon. */
+  private static String address(WtUrl url) {
+    return url.getProtocol().isEmpty() ? url.getPath() : url.getProtocol() + ":" + url.getPath();
+  }
+
+  private static void weblinks(WtNode node, List<Object> found) {
+    for (WtNode child : node) {
+      if (child instanceof WtExternalLink link)
+        found.add(Arrays.asList(
+            address(link.getTarget()), link.hasTitle() ? inside(link.getTitle()) : null));
+      else if (child instanceof WtUrl url) found.add(Arrays.asList(address(url), null));
+      else weblinks(child, found);
+    }
+  }
+
+  private static void tags(WtNode node, List<Object> found) {
+    for (WtNode child : node) {
+      if (child instanceof WtXmlElement element) {
+        Map<String, String> attributes = new HashMap<>();
+        for (WtNode one : element.getXmlAttributes())
+          if (one instanceof WtXmlAttribute attribute)
+            attributes.put(name(attribute.getName()),
+                attribute.hasValue() ? name(attribute.getValue()) : "");
+        found.add(List.of(element.getName(), attributes));
+      }
+      tags(child, found);
+    }
+  }
+
+  private static void emphasis(WtNode node, List<Object> found) {
+    for (WtNode child : node) {
+      if (child instanceof WtBold) found.add(List.of("bold", inside(child)));
+      if (child instanceof WtItalics) found.add(List.of("italic", inside(child)));
+      emphasis(child, found);
+    }
+  }
+
+  /** What stands in a node, without its marks. */
+  private static String inside(WtNode node) {
+    StringBuilder all = new StringBuilder();
+    for (WtNode one : node) all.append(print(one));
+    return all.toString();
   }
 
   private static boolean isList(WtNode node) {

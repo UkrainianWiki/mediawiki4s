@@ -1,5 +1,5 @@
 # The probes of runs.py with WikiCloth: see ../README.md. It asks a program for each template that a
-# page calls, and tells it the values of the call: that is all that it tells of a page's parts.
+# page calls, with the values of the call, and for each link to the web, with its address and label.
 require_relative 'wiki'
 require 'wikicloth'
 
@@ -10,7 +10,14 @@ class Noting < WikiCloth::Parser
     @options[:pages][name].to_s
   end
 
+  external_link do |address, label|
+    weblinks << [address, label.to_s.empty? ? nil : label]
+    label.to_s
+  end
+
   def calls = @calls ||= []
+
+  def weblinks = @weblinks ||= []
 end
 
 def value_of(values, name)
@@ -20,11 +27,13 @@ def value_of(values, name)
 end
 
 serve(->(_) {}, 'program') do |asked|
-  next { cannot: asked['row'] } unless asked['row'] == 'read'
+  next { cannot: asked['row'] } unless %w[read weblinks].include?(asked['row'])
 
   pages = asked['pages'].transform_keys { |title| title.partition(':').last }
   page = Noting.new(data: asked['text'], pages: pages)
   page.to_html
+  next { weblinks: page.weblinks } if asked['row'] == 'weblinks'
+
   _, values = page.calls.find { |name, _| name == asked['call'] }
   raise NotFound, 'the parser found no such call' unless values
 

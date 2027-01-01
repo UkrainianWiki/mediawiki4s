@@ -62,6 +62,15 @@ Lines.Serve(_ => { }, (asked, said) =>
         case "lists":
             said["lists"] = Listed.Lists(Page());
             break;
+        case "weblinks":
+            said["weblinks"] = Inlines.WebLinks(Page());
+            break;
+        case "tags":
+            said["tags"] = Inlines.Tags(Page());
+            break;
+        case "emphasis":
+            said["emphasis"] = Inlines.Emphasis(Page());
+            break;
         case var row:
             said["cannot"] = row;
             break;
@@ -176,6 +185,61 @@ static class Listed
             }
         }
         Walk(page, 0, "ul");
+        return found;
+    }
+}
+
+/// <summary>Links to the web, tags, and bold and italic texts.</summary>
+static class Inlines
+{
+    static JsonArray All(IEnumerable<JsonArray> some) => new(some.ToArray<JsonNode>());
+
+    public static JsonArray WebLinks(Node page) =>
+        All(page.EnumDescendants().OfType<ExternalLink>().Select(one =>
+            new JsonArray($"{one.Target}", one.Brackets ? one.Text?.ToString() : null)));
+
+    public static JsonArray Tags(Node page) =>
+        All(page.EnumDescendants().OfType<HtmlTag>().Select(one =>
+        {
+            var attributes = new JsonObject();
+            foreach (var each in one.Attributes)
+            {
+                attributes[$"{each.Name}"] = $"{each.Value}";
+            }
+            return new JsonArray(one.Name, attributes);
+        }));
+
+    /// <summary>The parser has a node for the marks where a text begins and where it ends: the
+    /// text is what stands between them. Where the second is missing, the parser does not tell
+    /// that the line ends it.</summary>
+    public static JsonArray Emphasis(Node page)
+    {
+        var found = new JsonArray();
+        void Walk(Node node)
+        {
+            var inside = node.EnumChildren().ToList();
+            var (bold, italic) = (false, false);
+            for (var at = 0; at < inside.Count; at++)
+            {
+                if (inside[at] is FormatSwitch mark)
+                {
+                    bold = Turned("bold", mark.SwitchBold, bold, one => one.SwitchBold);
+                    italic = Turned("italic", mark.SwitchItalics, italic, one => one.SwitchItalics);
+                }
+                Walk(inside[at]);
+
+                bool Turned(string kind, bool turns, bool was, Func<FormatSwitch, bool> ends)
+                {
+                    if (turns && !was)
+                    {
+                        found.Add(new JsonArray(kind, string.Concat(inside.Skip(at + 1)
+                            .TakeWhile(one => one is not FormatSwitch other || !ends(other)))));
+                    }
+                    return was != turns;
+                }
+            }
+        }
+        Walk(page);
         return found;
     }
 }

@@ -117,4 +117,4 @@
 {"id": "run/emphasis-9", "case": "f71bf096", "html": "<ul><li><b><a rel=\"nofollow\" class=\"external text\" href=\"https://example.org/a\">Назва</a></b>, 2020</li></ul>"}
 {"id": "run/emphasis-10", "case": "42e4af32", "html": "<p>Це <b>слово і ще</b>\nдругий <i>рядок</i> тут.\n</p>"}
 {"id": "run/emphasis-11", "case": "666b42ea", "html": "<p>Це l'<i>Київ</i> тут.\n</p>"}
-{"id": "run/emphasis-12", "case": "085928af", "html": "<p><b>Київ <i>або</i> так</b> і <i><b>обоє</b></i>.\n</p>"}
+{"id": "run/emphasis-12", "case": "53b15321", "html": "<p><b>Київ <i>або</i> так</b> і <i><b>обоє</b></i>.\n</p>"}

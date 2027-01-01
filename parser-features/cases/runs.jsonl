@@ -117,4 +117,4 @@
 {"id": "run/emphasis-9", "row": "emphasis", "title": "Зразок", "text": "* '''[https://example.org/a Назва]''', 2020", "pages": {}, "expect": [["bold", "Назва"]], "sources": {"Назва": ["[https://example.org/a Назва]"]}}
 {"id": "run/emphasis-10", "row": "emphasis", "title": "Зразок", "text": "Це '''слово і ще\nдругий ''рядок'' тут.", "pages": {}, "expect": [["bold", "слово і ще"], ["italic", "рядок"]]}
 {"id": "run/emphasis-11", "row": "emphasis", "title": "Зразок", "text": "Це l'''Київ'' тут.", "pages": {}, "expect": [["italic", "Київ"]]}
-{"id": "run/emphasis-12", "row": "emphasis", "title": "Зразок", "text": "'''Київ ''або'' так''' і '''''обоє'''''.", "pages": {}, "expect": [["bold", "Київ або так"], ["italic", "або"], ["bold", "обоє"], ["italic", "обоє"]], "sources": {"Київ або так": ["Київ ''або'' так"]}}
+{"id": "run/emphasis-12", "row": "emphasis", "title": "Зразок", "text": "'''Київ ''або'' так''' і '''''обоє'''''.", "pages": {}, "expect": [["bold", "Київ або так"], ["italic", "або"], ["bold", "обоє"], ["italic", "обоє"]], "sources": {"Київ або так": ["Київ ''або'' так"], "обоє": ["''обоє''", "'''обоє'''"]}}
