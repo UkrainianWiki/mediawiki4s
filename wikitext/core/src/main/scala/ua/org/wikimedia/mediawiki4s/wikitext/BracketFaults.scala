@@ -71,13 +71,13 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
 
     def withoutBraces(run: Span): Open =
       val closed = Closing(braces, run.length, Vector.empty).done
-      copy(braces = closed.open).strayed(run, closed.left)
+      copy(braces = closed.open).strayed(PairedMark.Call, run, closed.left)
 
     def withoutSquares(run: Span): Open =
       val closed = Closing(squares, run.length, Vector.empty).done
       closed.halves
         .foldLeft(copy(squares = closed.open))(_.and(FaultKind.UnclosedLink, _))
-        .strayed(run, closed.left)
+        .strayed(PairedMark.Link, run, closed.left)
 
     def faults: Vector[Fault] = if squares.isEmpty then found else unclosed
 
@@ -89,9 +89,9 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
     /** Of `run` so many are `left` that closed nothing. One of three is one too many, but one of
       * two is a half of an end.
       */
-    private def strayed(run: Span, left: Int): Open =
-      if left >= Shortest then and(FaultKind.StrayEnd, Span(run.end - left, run.end))
-      else if left > 0 && run.length == Shortest then and(FaultKind.StrayEnd, run)
+    private def strayed(mark: PairedMark, run: Span, left: Int): Open =
+      if left >= Shortest then and(FaultKind.StrayEnd(mark), Span(run.end - left, run.end))
+      else if left > 0 && run.length == Shortest then and(FaultKind.StrayEnd(mark), run)
       else this
 
     private def and(kind: FaultKind, span: Span): Open =

@@ -1,11 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.tools
 
-import java.util.Locale
-
 import scala.util.hashing.MurmurHash3
 
 import ua.org.wikimedia.mediawiki4s.dumps.pages.{PageFile, PageHead, PageText}
-import ua.org.wikimedia.mediawiki4s.wikitext.{Fault, FaultKind, Span, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Fault, FaultKind, PairedMark, Span, Wikitext}
 
 /** A kind of faults, with the markup that is meant as its `detail`. */
 final case class FaultName(kind: String, detail: String)
@@ -113,7 +111,7 @@ final class CountFaults(wiki: CountedWiki, threads: Int, every: Int, drawn: Int,
     else
       val found = faults.map: fault =>
         DrawnFault(
-          nameOf(fault, page.text),
+          nameOf(fault),
           page.id.value,
           page.title.value,
           fault.span,
@@ -162,18 +160,18 @@ object CountFaults:
       sample: Map[String, Vector[DrawnFault]]
   )
 
-  /** How a fault of `source` is called in the count: only the markup, and no word of the page. The
-    * ends are four kinds here, since each has mistakes of its own.
+  /** How a fault is called in the count: only the markup, and no word of the page. The ends are four
+    * kinds here, since each has mistakes of its own.
     */
-  private def nameOf(fault: Fault, source: String): FaultName = fault.kind match
+  private def nameOf(fault: Fault): FaultName = fault.kind match
     case FaultKind.UnclosedTag(name)           => FaultName("UnclosedTag", s"<$name>")
     case FaultKind.DoubledParameter(_, isSame) =>
       FaultName("DoubledParameter", if isSame then "same value" else "other value")
-    case FaultKind.StrayEnd => nameOfEnd(fault.span.in(source))
-    case kind               => FaultName(kind.toString, "")
+    case FaultKind.StrayEnd(of) => nameOfEnd(of)
+    case kind                   => FaultName(kind.toString, "")
 
-  private def nameOfEnd(written: String): FaultName =
-    if written.startsWith("</") then
-      FaultName("StrayEnd of a tag", written.toLowerCase(Locale.ROOT).filterNot(_.isWhitespace))
-    else if written.startsWith("-") then FaultName(s"StrayEnd $written", "")
-    else FaultName(s"StrayEnd ${written.take("}}".length)}", "")
+  private def nameOfEnd(mark: PairedMark): FaultName = mark match
+    case PairedMark.Tag(name) => FaultName("StrayEnd of a tag", s"</$name>")
+    case PairedMark.Call      => FaultName("StrayEnd }}", "")
+    case PairedMark.Link      => FaultName("StrayEnd ]]", "")
+    case PairedMark.Comment   => FaultName("StrayEnd -->", "")

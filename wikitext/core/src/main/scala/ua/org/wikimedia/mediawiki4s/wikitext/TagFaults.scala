@@ -109,7 +109,8 @@ private[wikitext] final class TagFaults(
       // A mark has its last character, and a span the place behind it.
       span = Span(text.start + mark.span.start, text.start + mark.span.end + 1)
       if mark.name != CommentEnd || !isArrow(span)
-    yield Fault(FaultKind.StrayEnd, span, Vector.empty)
+      ended = if mark.name == CommentEnd then PairedMark.Comment else PairedMark.Tag(mark.name)
+    yield Fault(FaultKind.StrayEnd(ended), span, Vector.empty)
 
   /** Whether the end of a comment at `span` is an arrow of the prose, as in `a --> b`: something
     * stands before and behind it in its line. What is left of a comment is at an end of the line or

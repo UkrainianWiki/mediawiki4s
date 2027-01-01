@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.title.TitleCodec
 
 import FaultKind.*
+import PairedMark.{Call, Comment, Link, Tag}
 
 /** What is told to be broken in a page. */
 class FaultsSpec extends AnyFlatSpec with Matchers:
@@ -29,19 +30,19 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be told when it ends nothing" in {
-    faults("a}}") shouldBe Vector(StrayEnd -> "}}")
-    faults("a]]") shouldBe Vector(StrayEnd -> "]]")
-    faults("{{a}}}}") shouldBe Vector(StrayEnd -> "}}")
-    faults("[[a]] b]]") shouldBe Vector(StrayEnd -> "]]")
+    faults("a}}") shouldBe Vector(StrayEnd(Call) -> "}}")
+    faults("a]]") shouldBe Vector(StrayEnd(Link) -> "]]")
+    faults("{{a}}}}") shouldBe Vector(StrayEnd(Call) -> "}}")
+    faults("[[a]] b]]") shouldBe Vector(StrayEnd(Link) -> "]]")
   }
 
   it should "be told when one of its two ends is missing" in {
     faults("{{a|b}") shouldBe Vector(UnclosedCall -> "{{")
     faults("[[a] b") shouldBe Vector(UnclosedLink -> "[[")
     faults("[[a]b]") shouldBe Vector(UnclosedLink -> "[[")
-    faults("[a]]") shouldBe Vector(StrayEnd -> "]]")
-    faults("[[[a]], b]]") shouldBe Vector(StrayEnd -> "]]")
-    faults("{a|b}}") shouldBe Vector(StrayEnd -> "}}")
+    faults("[a]]") shouldBe Vector(StrayEnd(Link) -> "]]")
+    faults("[[[a]], b]]") shouldBe Vector(StrayEnd(Link) -> "]]")
+    faults("{a|b}}") shouldBe Vector(StrayEnd(Call) -> "}}")
   }
 
   it should "be told when a link keeps a call open" in {
@@ -50,29 +51,29 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be looked for in each part of the page by itself" in {
-    faults("{{a|[[b|c=d]]}} {{a|b]]=c}}") shouldBe Vector(StrayEnd -> "]]")
-    faults("{{a|b|c]]|d=e]]}}") shouldBe Vector(StrayEnd -> "]]", StrayEnd -> "]]")
-    faults("{{{a|b]]}}}") shouldBe Vector(StrayEnd -> "]]")
-    faults("== a]] ==\nb") shouldBe Vector(StrayEnd -> "]]")
-    faults("<ref>[[a</ref> b]]") shouldBe Vector(UnclosedLink -> "[[", StrayEnd -> "]]")
+    faults("{{a|[[b|c=d]]}} {{a|b]]=c}}") shouldBe Vector(StrayEnd(Link) -> "]]")
+    faults("{{a|b|c]]|d=e]]}}") shouldBe Vector(StrayEnd(Link) -> "]]", StrayEnd(Link) -> "]]")
+    faults("{{{a|b]]}}}") shouldBe Vector(StrayEnd(Link) -> "]]")
+    faults("== a]] ==\nb") shouldBe Vector(StrayEnd(Link) -> "]]")
+    faults("<ref>[[a</ref> b]]") shouldBe Vector(UnclosedLink -> "[[", StrayEnd(Link) -> "]]")
   }
 
   it should "be told where the lists of monuments have them" in {
-    faults("{{Row|photo=A.jpg|100px]]}}") shouldBe Vector(StrayEnd -> "]]")
+    faults("{{Row|photo=A.jpg|100px]]}}") shouldBe Vector(StrayEnd(Link) -> "]]")
     faults("{{Row{{Row|a=b}}") shouldBe Vector(UnclosedCall -> "{{")
-    faults("{{Row|a=b}}\n|gallery=\n}}") shouldBe Vector(StrayEnd -> "}}")
+    faults("{{Row|a=b}}\n|gallery=\n}}") shouldBe Vector(StrayEnd(Call) -> "}}")
     // A call may hold its like, so only who knows that rows never do can tell this one.
     sound("{{Row|a=b\n{{Row|a=c}}\n}}")
   }
 
   it should "be told for a bracket that is meant to be alone" in {
     faults("[[a|[0, 1)]]") shouldBe Vector(UnclosedLink -> "[[")
-    faults("<nowiki>[[</nowiki>1, 2]]") shouldBe Vector(StrayEnd -> "]]")
+    faults("<nowiki>[[</nowiki>1, 2]]") shouldBe Vector(StrayEnd(Link) -> "]]")
   }
 
   it should "be told in the order of the text" in {
     faults("a]] {{b|c]]}} [[d") shouldBe
-      Vector(StrayEnd -> "]]", StrayEnd -> "]]", UnclosedLink -> "[[")
+      Vector(StrayEnd(Link) -> "]]", StrayEnd(Link) -> "]]", UnclosedLink -> "[[")
   }
 
   it should "be sound in pairs" in {
@@ -89,7 +90,7 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
       "{|\n| a\n|}}",
       "{{b}}\n| a\n |}}"
     )
-    faults("{|\n| a\n|}\nb}}") shouldBe Vector(StrayEnd -> "}}")
+    faults("{|\n| a\n|}\nb}}") shouldBe Vector(StrayEnd(Call) -> "}}")
   }
 
   it should "be sound around a link that is none for its name" in {
@@ -140,14 +141,14 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be told when it ends nothing" in {
-    faults("a</ref>") shouldBe Vector(StrayEnd -> "</ref>")
-    faults("<ref>a</ref>b</REF >") shouldBe Vector(StrayEnd -> "</REF >")
-    faults("a -->") shouldBe Vector(StrayEnd -> "-->")
-    faults("<!-- a --> b -->") shouldBe Vector(StrayEnd -> "-->")
-    faults("a <!-- <!-- b --> --> c") shouldBe Vector(StrayEnd -> "-->")
-    faults("a\n --> b") shouldBe Vector(StrayEnd -> "-->")
-    faults("{{a|b=c --> |d=e -->}}") shouldBe Vector(StrayEnd -> "-->", StrayEnd -> "-->")
-    faults("[[a|b -->]]") shouldBe Vector(StrayEnd -> "-->")
+    faults("a</ref>") shouldBe Vector(StrayEnd(Tag("ref")) -> "</ref>")
+    faults("<ref>a</ref>b</REF >") shouldBe Vector(StrayEnd(Tag("ref")) -> "</REF >")
+    faults("a -->") shouldBe Vector(StrayEnd(Comment) -> "-->")
+    faults("<!-- a --> b -->") shouldBe Vector(StrayEnd(Comment) -> "-->")
+    faults("a <!-- <!-- b --> --> c") shouldBe Vector(StrayEnd(Comment) -> "-->")
+    faults("a\n --> b") shouldBe Vector(StrayEnd(Comment) -> "-->")
+    faults("{{a|b=c --> |d=e -->}}") shouldBe Vector(StrayEnd(Comment) -> "-->", StrayEnd(Comment) -> "-->")
+    faults("[[a|b -->]]") shouldBe Vector(StrayEnd(Comment) -> "-->")
   }
 
   it should "be told at the first of two when it takes the end of the next" in {

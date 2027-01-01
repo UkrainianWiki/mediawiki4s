@@ -1,10 +1,44 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
-/** Something broken in a page, of the sort `kind`. `span` is the piece to show, and `related` are
-  * the others that belong to it, in the order of the text; [[FaultKind]] tells which. No text of
-  * the page is in it but the name of a tag or of a parameter.
+/** Something broken in a page, of the sort `kind`; only [[Document.faults]] makes one. `span` is
+  * the piece to show, and `related` are the others that belong to it, in the order of the text;
+  * [[FaultKind]] tells which. No text of the page is in it but the name of a tag or of a parameter.
+  * Two with the same of all this are equal.
   */
-final case class Fault(kind: FaultKind, span: Span, related: Vector[Span])
+final class Fault private[wikitext] (
+    val kind: FaultKind,
+    val span: Span,
+    val related: Vector[Span]
+):
+
+  override def equals(other: Any): Boolean = other match
+    case that: Fault => kind == that.kind && span == that.span && related == that.related
+    case _           => false
+
+  override def hashCode: Int = (kind, span, related).hashCode
+
+  override def toString: String = s"Fault($kind, $span, $related)"
+
+/** What stands in pairs in wikitext, of which one may be missing. More cases may come in any
+  * release, so a `match` needs a last `case _`.
+  */
+enum PairedMark:
+
+  /** `{{` and `}}`. */
+  case Call
+
+  /** `[[` and `]]`. */
+  case Link
+
+  /** `<!--` and `-->`. */
+  case Comment
+
+  /** The tags of an extension, such as `<ref>` and `</ref>`.
+    *
+    * @param name
+    *   the tag's, in lower case
+    */
+  case Tag(name: String)
 
 /** What may be broken in a page. More cases may come in any release, so a `match` needs a last
   * `case _`.
@@ -19,10 +53,13 @@ enum FaultKind:
   /** `[[` without its `]]`, or with single ones only, as in `[[a]b]`. */
   case UnclosedLink
 
-  /** An end without a beginning, or with a half of one, as in `[a]]`: `}}`, `]]`, `</ref>` and its
-    * like, or `-->`. A `-->` with a text before and behind it in its line is an arrow, and none.
+  /** An end without a beginning, or with a half of one, as in `[a]]`. A `-->` with a text before and
+    * behind it in its line is an arrow, and none.
+    *
+    * @param of
+    *   what it would end: `}}`, `]]`, `-->`, or `</ref>` and its like
     */
-  case StrayEnd
+  case StrayEnd(of: PairedMark)
 
   /** A tag of an extension, such as `<ref>`, without its closing one or without its own `>`. It may
     * have taken the end of the next one of its name, and all that stands between them: then it is
