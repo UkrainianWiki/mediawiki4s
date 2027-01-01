@@ -390,6 +390,7 @@ lazy val core = project
     compatSettings,
     integrationSettings,
     styleChecks,
+    apiChecks,
     name := "mediawiki4s-core",
     description := "MediaWiki Action API client for Scala 3: request pipeline, query engine, session and typed module bindings",
     // sbt forbids core(test) -> testkit -> core, so core's tests compile the kit's sources
@@ -492,6 +493,7 @@ lazy val extWikibase = project
     compatSettings,
     integrationSettings,
     styleChecks,
+    apiChecks,
     name := "mediawiki4s-ext-wikibase",
     description := "Wikibase modules for mediawiki4s, generated from a wikidata.org snapshot",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
@@ -504,6 +506,7 @@ lazy val extWikimedia = project
     compatSettings,
     integrationSettings,
     styleChecks,
+    apiChecks,
     name := "mediawiki4s-ext-wikimedia",
     description := "Wikimedia extension modules for mediawiki4s, generated from snapshots of commons.wikimedia.org and en.wikipedia.org",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
@@ -516,6 +519,7 @@ lazy val extWikisource = project
     compatSettings,
     integrationSettings,
     styleChecks,
+    apiChecks,
     name := "mediawiki4s-ext-wikisource",
     description := "Wikisource's ProofreadPage modules for mediawiki4s, generated from an en.wikisource.org snapshot",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
@@ -668,7 +672,8 @@ lazy val examples = project
 // compiler's, fatal, on main code all of them, on tests those that ScalaTest's matchers and DSL do
 // not trip (an assertion is a value, and a spec's registrations are not transitively initialised);
 // and SemanticDB for scalafix's semantic rules. Every project but the aggregates uses them;
-// `examples` leaves its main code out of Scalafix, and the bots add their own (`botsChecks`).
+// `examples` leaves its main code out of Scalafix, and the bots (`botsChecks`), core
+// and the packs (`apiChecks`) add their own.
 lazy val styleChecks = Seq(
   semanticdbEnabled := true,
   Compile / scalacOptions ++= Seq(
@@ -702,6 +707,12 @@ lazy val botsChecks = Seq(
   Compile / scalacOptions += "-Wtostring-interpolated",
   // Tests interpolate endpoints and values freely, as in every other project.
   Test / scalacOptions -= "-Wtostring-interpolated"
+)
+
+// Core's and the packs' own rule on their main code, beside Scalafix's shared file: no id, namespace
+// or title read from an answer by hand.
+lazy val apiChecks = Seq(
+  Compile / scalafixConfig := Some((ThisBuild / baseDirectory).value / "api" / ".scalafix.conf")
 )
 
 // The reusable command-line layer (terminal, masking, signals, exit statuses) and the mwx tool, a raw

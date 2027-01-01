@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{MoveResult, SubpageMove, SubpageMoves, TalkMove}
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 import BindingSupport.*
@@ -24,13 +25,32 @@ export generated.MoveParams
   */
 object Move:
 
+  /** The arrays of the moved subpages, the page's and its talk page's. */
+  private val Subpages = "subpages"
+  private val TalkSubpages = "subpages-talk"
+
+  private[mediawiki4s] val FromKey: DeclaredKey[PageTitle] = DeclaredKey[PageTitle]("from")
+  private[mediawiki4s] val ToKey: DeclaredKey[PageTitle] = DeclaredKey[PageTitle]("to")
+  private[mediawiki4s] val TalkFromKey: DeclaredKey[PageTitle] =
+    DeclaredKey[PageTitle]("talkfrom")
+  private[mediawiki4s] val TalkToKey: DeclaredKey[PageTitle] = DeclaredKey[PageTitle]("talkto")
+
+  private[mediawiki4s] val SubpageKeys: Vector[DeclaredKey[?]] =
+    for
+      array <- Vector(Subpages, TalkSubpages)
+      key <- Vector(FromKey, ToKey)
+    yield inArray(key, array)
+
+  private def inArray(key: DeclaredKey[PageTitle], array: String): DeclaredKey[PageTitle] =
+    key.at(s"$array[]")
+
   def apply(params: MoveParams): ApiCall[MoveResult] =
     new ApiCall[MoveResult]:
       def request: ApiRequest = params.toRequest
 
       def decode(response: ApiResponse): MoveResult =
         if response.isDryRun then MoveResult.DryRun(request)
-        else read(answerOf(response, "move"))
+        else readAnswer(response, "move")(read)
 
       override def mapError(error: WikiError): WikiError =
         MoveError.from(error, singleValue(params.toParams, wireName(MoveParams.meta, "from")))
@@ -43,23 +63,23 @@ object Move:
 
   private def read(move: ujson.Obj): MoveResult =
     MoveResult.Moved(
-      requiredKey[PageTitle](move, "move", "from"),
-      requiredKey[PageTitle](move, "move", "to"),
+      FromKey.required(move),
+      ToKey.required(move),
       flagOf(move, "redirectcreated"),
       flagOf(move, "moveoverredirect"),
       talk(move),
-      subpages(move, "subpages"),
-      subpages(move, "subpages-talk")
+      subpages(move, Subpages),
+      subpages(move, TalkSubpages)
     )
 
   private def talk(move: ujson.Obj): Option[TalkMove] =
     if move.value.contains("talkmove-errors") then
       Some(TalkMove.Failed(Pipeline.messages(move.value.get("talkmove-errors"))))
-    else if move.value.contains("talkfrom") then
+    else if move.value.contains(TalkFromKey.key) then
       Some(
         TalkMove.Moved(
-          requiredKey[PageTitle](move, "move", "talkfrom"),
-          requiredKey[PageTitle](move, "move", "talkto"),
+          TalkFromKey.required(move),
+          TalkToKey.required(move),
           flagOf(move, "talkmoveoverredirect")
         )
       )
@@ -79,10 +99,10 @@ object Move:
         )
 
   private def subpage(page: ujson.Obj, key: String): SubpageMove =
-    val from = requiredKey[PageTitle](page, key, "from")
+    val from = inArray(FromKey, key).required(page)
     if page.value.contains("errors") then
       SubpageMove.Failed(from, Pipeline.messages(page.value.get("errors")))
-    else SubpageMove.Moved(from, requiredKey[PageTitle](page, key, "to"))
+    else SubpageMove.Moved(from, inArray(ToKey, key).required(page))
 
 /** What `action=move` can fail with, beyond the errors every request has. Each case keeps the
   * original error as its cause.

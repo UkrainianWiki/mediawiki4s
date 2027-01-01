@@ -177,8 +177,16 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   it should "fail loudly, naming the key, on an answer without a required key" in {
     val reply = """{"move":{"from":"Example one","reason":"r","redirectcreated":true}}"""
     val e = intercept[DecodeError](run(mv, mvStep(json(reply))))
-    e.getMessage should include("to")
-    e.getMessage should include("move")
+    e.getMessage should include("move: key to is absent in {\"from\":\"Example one\"")
+  }
+
+  it should "name the module, the key's path and the row for a mistyped value, a subpage's too" in {
+    val title = intercept[DecodeError](run(mv, mvStep(json("""{"move":{"from":{},"to":"B"}}"""))))
+    title.getMessage should (include("move: key from: ") and include("""in {"from":{},"to":"B"}"""))
+    val subpage = intercept[DecodeError](
+      run(mv, mvStep(json("""{"move":{"from":"A","to":"B","subpages":[{"from":"A/x"}]}}""")))
+    )
+    subpage.getMessage should include("""move: key subpages[].to is absent in {"from":"A/x"}""")
   }
 
   it should "map each API code to its MoveError" in {

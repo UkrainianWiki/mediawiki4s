@@ -5,6 +5,7 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, KeyFailure}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikibase.model.{WbSearchHit, WbSearchPage}
 
@@ -36,6 +37,10 @@ export generated.WbSearchEntitiesParams
   */
 object WbSearchEntities:
 
+  private[mediawiki4s] val PageIdKey: DeclaredKey[PageId] = DeclaredKey[PageId]("search[].pageid")
+  private[mediawiki4s] val TitleKey: DeclaredKey[PageTitle] =
+    DeclaredKey[PageTitle]("search[].title")
+
   private val meta = WbSearchEntitiesParams.meta
 
   /** The first page of hits for `search` in `language`. */
@@ -54,7 +59,7 @@ object WbSearchEntities:
   private def decode(response: ApiResponse): WbSearchPage =
     val body = objectOf(response.body, meta.name)
     val hits = body.value.get("search") match
-      case Some(ujson.Arr(items)) => items.iterator.map(hit).toVector
+      case Some(ujson.Arr(items)) => KeyFailure.within(meta.name)(items.iterator.map(hit).toVector)
       case Some(other)            =>
         throw IllegalArgumentException(s"search is not an array: ${ApiResponse.shown(other)}")
       case None =>
@@ -68,8 +73,8 @@ object WbSearchEntities:
     val matched = objectOf(requiredKey[ujson.Value](hit, "search", "match"), "search match")
     WbSearchHit(
       id = requiredKey[String](hit, "search", "id"),
-      title = requiredKey[PageTitle](hit, "search", "title"),
-      pageId = optionalKey[Long](hit, "search", "pageid").filter(_ != 0L).map(PageId(_)),
+      title = TitleKey.required(hit),
+      pageId = PageIdKey.optionalId(hit),
       conceptUri = requiredKey[String](hit, "search", "concepturi"),
       url = requiredKey[String](hit, "search", "url"),
       label = optionalKey[String](hit, "search", "label"),

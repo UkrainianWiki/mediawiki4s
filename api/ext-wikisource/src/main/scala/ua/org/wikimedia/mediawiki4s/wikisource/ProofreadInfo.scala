@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, KeyFailure}
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace}
 import ua.org.wikimedia.mediawiki4s.wikisource.model.ProofreadSetup
 
@@ -28,28 +29,38 @@ object ProofreadInfo:
 
   private val Namespaces = "proofreadnamespaces"
   private val Levels = "proofreadqualitylevels"
+  private val PageNamespace = "page"
+  private val WorkNamespace = "index"
+
+  private[mediawiki4s] val PageNamespaceKey: DeclaredKey[Namespace] =
+    DeclaredKey[Namespace](s"$Namespaces.$PageNamespace.id")
+  private[mediawiki4s] val WorkNamespaceKey: DeclaredKey[Namespace] =
+    DeclaredKey[Namespace](s"$Namespaces.$WorkNamespace.id")
+  private[mediawiki4s] val CategoryKey: DeclaredKey[CategoryName] =
+    DeclaredKey[CategoryName](s"$Levels[].category")
 
   def apply(): ApiCall[ProofreadSetup] =
     import ProofreadInfoParams.Prop
     val meta = ProofreadInfoParams.meta
     val params = ProofreadInfoParams().prop(Prop.Namespaces, Prop.Qualitylevels).toParams
-    ApiCall(ApiRequest("query", ("meta" -> Single(meta.name)) +: params))(decode)
+    ApiCall(ApiRequest("query", ("meta" -> Single(meta.name)) +: params))(response =>
+      KeyFailure.within(meta.name)(decode(response))
+    )
 
   private def decode(response: ApiResponse): ProofreadSetup =
     ModuleUnavailable.check(ProofreadInfoParams.meta, response)
     val query = answerOf(response, "query")
     val namespaces = objectOf(requiredKey[ujson.Value](query, "query", Namespaces), Namespaces)
-    def namespace(of: String): Namespace =
-      val row = objectOf(requiredKey[ujson.Value](namespaces, Namespaces, of), of)
-      requiredKey[Namespace](row, of, "id")
+    def namespace(of: String, id: DeclaredKey[Namespace]): Namespace =
+      id.required(objectOf(requiredKey[ujson.Value](namespaces, Namespaces, of), of))
     val levels = requiredKey[ujson.Value](query, "query", Levels) match
       case ujson.Arr(items) => items.toVector.map(objectOf(_, Levels))
       case _                => throw IllegalArgumentException(s"$Levels is not an array")
     ProofreadSetup(
-      pageNamespace = namespace("page"),
-      workNamespace = namespace("index"),
+      pageNamespace = namespace(PageNamespace, PageNamespaceKey),
+      workNamespace = namespace(WorkNamespace, WorkNamespaceKey),
       categories = levels.map { row =>
         requiredKey[PageLevel](row, Levels, "id") ->
-          requiredKey[CategoryName](row, Levels, "category")
+          CategoryKey.required(row)
       }.toMap
     )

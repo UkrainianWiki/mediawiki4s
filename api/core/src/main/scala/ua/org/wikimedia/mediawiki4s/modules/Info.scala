@@ -6,8 +6,8 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.Protection
+import ua.org.wikimedia.mediawiki4s.query.*
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf, SliceOf}
 import ua.org.wikimedia.mediawiki4s.record.PageRecord
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 
@@ -32,6 +32,9 @@ export generated.InfoParams
   * }}}
   */
 object Info:
+
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =
+    Protection.keys.map(_.at("protection[]"))
 
   /** Always sent. `newpage` reads the key `new`.
     *
@@ -147,6 +150,7 @@ object Info:
         propParameter(InfoParams.meta, fields, options.toParams)
       )
 
-    def decode(page: ujson.Obj): RowOf[N, V] = fields.decode(page)
+    def decode(page: ujson.Obj): RowOf[N, V] = KeyFailure.within(name)(fields.decode(page))
 
-    def decodeSlice(page: ujson.Obj): SliceOf[N, V] = fields.decodeSlice(page)
+    def decodeSlice(page: ujson.Obj): SliceOf[N, V] =
+      KeyFailure.within(name)(fields.decodeSlice(page))
