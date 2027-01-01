@@ -75,6 +75,14 @@ private[wikidata] final class JsonWalk(text: Array[Byte], from: Int, until: Int)
     skipPlain()
     numberIn(start, at)
 
+  /** Goes over any value, and gives its number when it is an integer that a `Long` holds. */
+  def integer(): Option[Long] =
+    val start = at
+    skip()
+    // A text that is a number is none
+    if text(start) == '"' then None
+    else String(text, start, at - start, US_ASCII).toLongOption
+
   /** The value that is next, to be gone over later; it is passed over now. */
   def later(): JsonWalk =
     val value = JsonWalk(text, at, until)
@@ -82,6 +90,8 @@ private[wikidata] final class JsonWalk(text: Array[Byte], from: Int, until: Int)
     value
 
   def isText: Boolean = peek() == '"'
+
+  def isObject: Boolean = peek() == '{'
 
   /** Goes over any value. */
   def skip(): Unit = peek() match

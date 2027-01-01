@@ -7,7 +7,9 @@ import scala.util.Random
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ItemLinks.LeftOut
+import ua.org.wikimedia.mediawiki4s.item.{Calendar, TimePrecision, TimeValue}
+
+import ItemLinks.{DateCounts, LeftOut}
 import MadeClaims.*
 import MadeItems.item
 
@@ -15,15 +17,41 @@ class LineLinksSpec extends AnyFlatSpec with Matchers:
 
   private type Link = (Int, Int, Boolean)
 
+  /** The property, the date, whether it is one of the best, and whether it is uncertain. */
+  private type Dated = (Int, TimeValue, Boolean, Boolean)
+
+  private final class Seen extends LineFound:
+    val links = Vector.newBuilder[Link]
+    val dates = Vector.newBuilder[Dated]
+    val leftOut = Vector.newBuilder[(Int, DateCounts)]
+    def link(property: Int, value: Int, isBest: Boolean): Unit =
+      links += ((property, value, isBest))
+    def date(property: Int, value: TimeValue, isBest: Boolean, isUncertain: Boolean): Unit =
+      dates += ((property, value, isBest, isUncertain))
+    def datesLeftOut(property: Int, counts: DateCounts): Unit = leftOut += property -> counts
+
   private def line(text: String): ItemLine =
     val bytes = s"$text,\nafter".getBytes(UTF_8)
     ItemLine.of(bytes, 0, bytes.length - "\nafter".length).get
 
   private def read(text: String): (Vector[Link], LeftOut) =
-    val found = Vector.newBuilder[Link]
-    val left =
-      LineLinks.of(line(text))((property, value, isBest) => found += ((property, value, isBest)))
-    (found.result(), left)
+    val seen = Seen()
+    val left = LineLinks.of(line(text), seen)
+    (seen.links.result(), left)
+
+  /** The dates of an item with these statements, and what of them was left out. */
+  private def datesOf(claims: (Int, Seq[String])*): (Vector[Dated], Map[Int, DateCounts]) =
+    datesIn(withClaims(1, claims))
+
+  private def datesIn(text: String): (Vector[Dated], Map[Int, DateCounts]) =
+    val seen = Seen()
+    LineLinks.of(line(text), seen): Unit
+    val left = seen.leftOut.result()
+    left.map(_(0)).distinct.size shouldBe left.size
+    (seen.dates.result(), left.toMap)
+
+  private def year(number: Long, month: Int = 0, day: Int = 0): TimeValue =
+    TimeValue(number, month, day, TimePrecision.Year, Calendar.Gregorian)
 
   private def linksOf(claims: (Int, Seq[String])*): Vector[Link] =
     read(withClaims(1, claims))(0)
@@ -170,6 +198,174 @@ class LineLinksSpec extends AnyFlatSpec with Matchers:
       withClue(s"$made: "):
         links.toSet shouldBe byTree(made)
         links.distinct shouldBe links
+  }
+
+  private val In1956 = time("+1956-00-00T00:00:00Z", TimePrecision.Year)
+  private val In1955 = time("+1955-00-00T00:00:00Z", TimePrecision.Year)
+
+  "The dates of an item" should "be the best where they are preferred, or where none is" in {
+    datesOf(570 -> Seq(statement(In1955), statement(In1956, "preferred")))(0).toSet shouldBe
+      Set((570, year(1956), true, false), (570, year(1955), false, false))
+    datesOf(570 -> Seq(statement(In1955, "preferred"), statement(In1956, "preferred")))(0) shouldBe
+      Vector((570, year(1955), true, false), (570, year(1956), true, false))
+    datesOf(569 -> Seq(statement(In1955)), 570 -> Seq(statement(In1956)))(0) shouldBe
+      Vector((569, year(1955), true, false), (570, year(1956), true, false))
+  }
+
+  they should "be there once" in {
+    datesOf(570 -> Seq(statement(In1956), statement(In1956)))(0) shouldBe
+      Vector((570, year(1956), true, false))
+    datesOf(570 -> Seq(statement(In1956), statement(In1956, "preferred")))(0) shouldBe
+      Vector((570, year(1956), true, false))
+    val first = time("+1956-01-01T00:00:00Z", TimePrecision.Year)
+    datesOf(570 -> Seq(statement(first), statement(In1956)))(0) shouldBe
+      Vector((570, year(1956, 1, 1), true, false))
+    val day = Calendar.values.toVector.map(time("+1956-11-25T00:00:00Z", TimePrecision.Day, _))
+    datesOf(570 -> day.map(statement(_)))(0).map(_(1).calendar) shouldBe
+      Vector(Calendar.Gregorian, Calendar.Julian)
+  }
+
+  they should "have no best one beside a preferred unknown value" in {
+    val unknown = statement(without("somevalue", "time"), "preferred")
+    datesOf(570 -> Seq(statement(In1956), unknown)) shouldBe
+      (Vector((570, year(1956), false, false)), Map(570 -> DateCounts(unknown = 1)))
+  }
+
+  they should "say whether a P1480 makes them uncertain" in {
+    def isUncertain(statements: String*): Vector[Boolean] =
+      datesOf(570 -> statements)(0).map(_(3))
+    val inReference = s""","references":[{"snaks":{"P1480":[${text("x")}]}}]"""
+    val inText = s""","qualifiers":{"P1":[${text(""""P1480":[]""")}]}"""
+    isUncertain(statement(In1956, more = Uncertain)) shouldBe Vector(true)
+    isUncertain(statement(In1956, more = inReference)) shouldBe Vector(false)
+    isUncertain(statement(In1956, more = inText)) shouldBe Vector(false)
+    isUncertain(statement(In1956, more = ""","qualifiers":[]""")) shouldBe Vector(false)
+    isUncertain(statement(In1956, more = Uncertain), statement(In1955)) shouldBe
+      Vector(true, false)
+    // Of one date it is enough that one statement says it
+    isUncertain(statement(In1956), statement(In1956, more = Uncertain)) shouldBe Vector(true)
+    // The qualifiers may come first
+    isUncertain(s"""{${Uncertain.drop(1)},"rank":"normal","mainsnak":$In1956}""") shouldBe
+      Vector(true)
+  }
+
+  "What is no date" should "be counted by property" in {
+    val lacking = """{"snaktype":"value","property":"P1","datatype":"time"}"""
+    val otherCalendar = In1956.replace("Q1985727", "Q12138")
+    val claims = Vector(
+      statement(In1956, "deprecated"),
+      statement(without("somevalue", "time")),
+      statement(without("novalue", "time")),
+      statement(otherCalendar),
+      statement(time("+1956-00-00T00:00:00Z", 12)),
+      statement(time("soon", TimePrecision.Year)),
+      statement(lacking),
+      statement(timeOf(""""soon"""")),
+      statement(timeOf("""{"time":1956,"precision":"9"}""")),
+      statement(text("x").replace(""""datatype":"string"""", """"datatype":"time""""))
+    )
+    val (dates, left) = datesOf(570 -> claims)
+    dates shouldBe Vector.empty
+    left shouldBe Map(
+      570 -> DateCounts(
+        deprecated = 1,
+        unknown = 1,
+        noValue = 1,
+        otherCalendar = 1,
+        unreadable = 6
+      )
+    )
+    read(withClaims(1, Vector(570 -> claims))) shouldBe (Vector.empty, LeftOut())
+  }
+
+  "Fields of a date that Wikibase does not use" should "be counted, and the date kept" in {
+    val used = In1956
+      .replace(""""before":0""", """"before":1""")
+      .replace(""""after":0""", """"after":2""")
+      .replace(""""timezone":0""", """"timezone":-60""")
+    datesOf(570 -> Seq(statement(used)), 569 -> Seq(statement(In1955))) shouldBe (
+      Vector((570, year(1956), true, false), (569, year(1955), true, false)),
+      Map(570 -> DateCounts(before = 1, after = 1, timezone = 1))
+    )
+  }
+
+  "A calendar" should "be known with its slashes escaped or not" in {
+    for calendar <- Calendar.values do
+      val escaped = time("+1956-00-00T00:00:00Z", TimePrecision.Year, calendar)
+      escaped should include("\\/")
+      for snak <- Vector(escaped, escaped.replace("\\/", "/")) do
+        datesOf(570 -> Seq(statement(snak)))(0).map(_(1).calendar) shouldBe Vector(calendar)
+  }
+
+  "A datatype of time" should "mislead nobody inside a text or a reference" in {
+    val inReference = s""","references":[{"snaks":{"P2":[$In1956]}}]"""
+    val made = withClaims(1, Vector(31 -> Seq(link(5, more = inReference))))
+      .replace("Зразок 1", """\"datatype\":\"time\"""")
+    datesIn(made) shouldBe (Vector.empty, Map.empty)
+    read(made)(0) shouldBe Vector((31, 5, true))
+  }
+
+  /** The dates that a reader of the whole JSON finds, as [[LineLinks]] should. */
+  private def datesByTree(text: String): Set[Dated] =
+    val found =
+      for
+        (name, all) <- ujson.read(text)("claims").obj.toVector
+        kept = all.arr.toVector.filter(_("rank").str != "deprecated")
+        isAnyPreferred = kept.exists(_("rank").str == "preferred")
+        dated =
+          for
+            one <- kept
+            snak = one("mainsnak")
+            if snak("datatype").str == "time" && snak("snaktype").str == "value"
+            value = snak("datavalue")("value")
+            date <- TimeValue.parse(
+              value("time").str,
+              value("precision").num.toInt,
+              value("calendarmodel").str
+            )
+          yield (
+            date,
+            !isAnyPreferred || one("rank").str == "preferred",
+            one.obj.get("qualifiers").exists(_.obj.contains("P1480"))
+          )
+        (first, _, _) <- dated.filter((date, _, _) =>
+          dated.find(_(0).sameDate(date)).exists(_(0) eq date)
+        )
+        same = dated.filter(_(0).sameDate(first))
+      yield (name.drop(1).toInt, first, same.exists(_(1)), same.exists(_(2)))
+    found.toSet
+
+  "The dates of 1,000 items" should "be those of a reader of the whole JSON" in {
+    val random = Random(3)
+    def one(): String =
+      val rank = Vector("normal", "normal", "normal", "preferred", "deprecated")(random.nextInt(5))
+      val year = f"${random.nextInt(4) - 2}%+05d"
+      val precision = TimePrecision.Century + random.nextInt(5)
+      val calendar = Calendar.fromOrdinal(random.nextInt(2))
+      val more = if random.nextInt(4) == 0 then Uncertain else ""
+      random.nextInt(8) match
+        case 0 => statement(without("somevalue", "time"), rank, more)
+        case 1 => link(3, rank, more)
+        case _ =>
+          val day = f"$year-${1 + random.nextInt(2)}%02d-${1 + random.nextInt(2)}%02dT00:00:00Z"
+          statement(time(day, precision, calendar), rank, more)
+    for number <- 1 to 1000 do
+      val claims = (1 to random.nextInt(5)).map(at => at -> Seq.fill(1 + random.nextInt(8))(one()))
+      val made = withClaims(number, claims)
+      val (dates, _) = datesIn(made)
+      withClue(s"$made: "):
+        dates.toSet shouldBe datesByTree(made)
+        dates.distinct shouldBe dates
+        read(made)(0).toSet shouldBe byTree(made)
+  }
+
+  "A date that is no JSON" should "be damaged, and no value of it be told" in {
+    val whole = withClaims(1, Vector(570 -> Seq(statement(In1956, more = Uncertain))))
+    val from = whole.indexOf(""""claims":""") + 9
+    val until = whole.indexOf(""","sitelinks":""")
+    for cut <- from + 2 until until by 7 do
+      withClue(s"cut at $cut: "):
+        the[DamagedLine].thrownBy(datesIn(whole.take(cut) + "}")).what shouldBe ItemDump.NoJson
   }
 
   "A line that is no JSON" should "be damaged, and no value of it be told" in {

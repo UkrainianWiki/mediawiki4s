@@ -147,6 +147,42 @@ object ItemLinks:
       otherEntities + more.otherEntities
     )
 
+  /** How many statements whose property is for dates are no dates here, by the reason, and how many
+    * dates are kept without a field of theirs.
+    *
+    * @param deprecated
+    *   of the deprecated rank, whatever they say
+    * @param unknown
+    *   "unknown value", and `noValue` "no value"
+    * @param otherCalendar
+    *   dates of another calendar than the Gregorian and the Julian
+    * @param unreadable
+    *   values that are no date as Wikibase writes it
+    * @param before
+    *   kept dates with a number in their field `before` other than 0, which Wikibase does not use;
+    *   so for `after` and `timezone`
+    */
+  final case class DateCounts(
+      deprecated: Long = 0,
+      unknown: Long = 0,
+      noValue: Long = 0,
+      otherCalendar: Long = 0,
+      unreadable: Long = 0,
+      before: Long = 0,
+      after: Long = 0,
+      timezone: Long = 0
+  ):
+    private[wikidata] def and(more: DateCounts): DateCounts = DateCounts(
+      deprecated + more.deprecated,
+      unknown + more.unknown,
+      noValue + more.noValue,
+      otherCalendar + more.otherCalendar,
+      unreadable + more.unreadable,
+      before + more.before,
+      after + more.after,
+      timezone + more.timezone
+    )
+
   /** How far the links are. */
   enum Progress:
 

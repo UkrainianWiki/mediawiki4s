@@ -8,29 +8,41 @@ import java.time.LocalDate
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.dumps.Interruptible
+import ua.org.wikimedia.mediawiki4s.item.TimeValue
 
-import ItemLinks.{About, LeftOut}
+import ItemLinks.{About, DateCounts, LeftOut}
 
 /** The links and the pages of the items in a part of a dump, in the order of its lines. */
-private[wikidata] final class LinksOfPart:
+private[wikidata] final class LinksOfPart extends LineFound:
 
   private val codes = mutable.LinkedHashSet.empty[Int]
   private val keys = mutable.ArrayBuilder.ofLong()
   private val pairs = mutable.ArrayBuilder.ofLong()
   private val sites = mutable.LinkedHashMap.empty[String, Int]
-  private var left = LeftOut() // scalafix:ok DisableSyntax.var
+  // scalafix:off DisableSyntax.var
+  private var left = LeftOut()
+  private var item = 0
+  // scalafix:on DisableSyntax.var
 
   /** Adds what `line` has, unless the part has had its entity already. */
   def add(line: ItemLine): LinksOfPart =
     val code = EntityCode.of(line.id)
     if codes.add(code) && !line.id.isProperty then
-      left = left.and(LineLinks.of(line): (property, value, isBest) =>
-        keys += LinksOfPart.keyOf(property, isBest)
-        pairs += ItemPairs.of(code, value))
+      item = code
+      left = left.and(LineLinks.of(line, this))
       LineLinks.sites(line): site =>
         keys += -1L - sites.getOrElseUpdate(LinksOfPart.named(site), sites.size)
         pairs += ItemPairs.of(code, 0)
     this
+
+  /** Keeps a link of the item whose line is being added, as the two after it keep its dates. */
+  def link(property: Int, value: Int, isBest: Boolean): Unit =
+    keys += LinksOfPart.keyOf(property, isBest)
+    pairs += ItemPairs.of(item, value)
+
+  def date(property: Int, value: TimeValue, isBest: Boolean, isUncertain: Boolean): Unit = ()
+
+  def datesLeftOut(property: Int, counts: DateCounts): Unit = ()
 
   /** Its different entities. */
   def entities: Iterator[Int] = codes.iterator

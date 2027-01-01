@@ -27,7 +27,7 @@ Of P570's values: 53% have the precision of a year, 45% of a day, 1% of a month 
 
 **Size**, reckoned by packing made-up dates in the layout below (the sample's values, items spread over the whole dump's numbers, blocks of 65,536, zstd level 3): 2.64 bytes a date, 11 MB for P570 and 18 MB for P569; all time properties some 200 to 300 MB, if P577's days pack as these do, a tenth of the links' 2.1 GB.
 
-**Time** added to the pass: the walk reaches each time value already and skips it; reading one is a short text and three numbers, 79 million of them beside 888 million links. It is measured on one frame, as the links' walk was, before the plan's second task.
+**Time** added to the pass: the walk reaches each time value already and skips it; reading one is a short text and three numbers, 79 million of them beside 888 million links. Measured on 2027-01-01 on 150 MB from ten places of the sample (8,016 items, 4,529 dates), one thread, in turns with the walk without dates on a computer with other work: 543 to 684 MB/s with dates and 607 to 670 without, which is no difference that can be told.
 
 ## Approaches
 
