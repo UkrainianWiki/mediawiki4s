@@ -40,7 +40,7 @@ if Explain.refusals(request, docs).isEmpty then
 
 ## Which answers feed which requests
 
-`Links` tells which field of an answer can fill which parameter of a request: an id, a namespace or a title, by the kinds `id-keys.tsv` gives the answers' keys and the generated setters give the parameters. It joins every set of the `ApiDocs` it is given.
+`Links` tells which field of an answer can fill which parameter of a request: an id, a namespace, a title or a user, by the kinds `id-keys.tsv` gives the answers' keys and the generated setters give the parameters. It joins every set of the `ApiDocs` it is given.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, Links}
@@ -53,4 +53,4 @@ links.feeds("query+logevents", "logid").foreach { link =>
 links.fedBy("query", "revids").foreach(link => println(link.from.key.path))
 ```
 
-A log's `logid` feeds `tag`'s `logid`, and `revisiondelete`'s `ids` only in the case `Logging` of its `items`, which sends `type=logging` beside it (`CaseRef.fixed`); it does not feed `abusefiltercheckmatch`'s `logid`, an abuse log's id. A page's title feeds a category's title only when its namespace is Category (`LinkCondition`). Every link is on the answer's wiki but one from a global user id (`acrossWikis`). The keys of every answer (`pageid`, `ns`, `revid`, …) are `ApiDocs.sharedAnswerKeys`, and their links have `AnswerSource.Shared`.
+A log's `logid` feeds `tag`'s `logid`, and `revisiondelete`'s `ids` only in the case `Logging` of its `items`, which sends `type=logging` beside it (`CaseRef.fixed`); it does not feed `abusefiltercheckmatch`'s `logid`, an abuse log's id. A page's title feeds a category's title only when its namespace is Category (`LinkCondition`). An account's name (`query+users`' `name`) feeds every parameter that takes a user; whoever did something (`user` of `query+recentchanges`) may be an IP address or an imported author too, so a parameter that takes fewer forms is fed on the condition `UserForms`. Every link is on the answer's wiki but one from a global user id (`acrossWikis`). The keys of every answer (`pageid`, `ns`, `revid`, …) are `ApiDocs.sharedAnswerKeys`, and their links have `AnswerSource.Shared`.

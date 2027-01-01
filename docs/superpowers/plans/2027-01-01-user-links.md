@@ -44,12 +44,12 @@
 **Interfaces:**
 - Produces: kinds named `UserName` and `Actor` in `ValueKind`, `IdKeys.Kinds` and `AnswerKind`; `Fields.keyed(label, gate, keys)(read)(using ValueKind[…])` or a kind argument, so that an actor's field records `Actor` under the first of its keys.
 
-- [ ] **Step 1: Write the failing tests:** `IdKeys` takes a line of each new kind; `AnswerKind.of("Actor")` and `of("UserName")`; `ValueKind` of `UserName` and of `UserTarget.Actor`; `IdKeyCheck` reports a field of several keys (`user`, `anon`, `temp`) by its first key, and one without a line.
-- [ ] **Step 2: See them fail; Step 3: implement.** `DeclaredKey` reads the two kinds from a JSON string only, as it does titles.
-- [ ] **Step 4: Add the lines** that `IdKeyCheck` then asks for, among them `user` (`Actor`) of `query+recentchanges`, `query+revisions`, `query+logevents`, `query+usercontribs`, `query+imageinfo` and `query+abuselog`, `fromuser` and `touser` of `compare`, and `name` (`UserName`) of `query+users`, `query+allusers`, `query+userinfo` (an `Actor`: an anonymous reader's name is an address) and `query+globaluserinfo`. `blockedby` of `query+users` and `query+allusers` is an `Actor`: CentralAuth's suppression blocks by a user of another wiki (`CentralAuthUser::doLocalSuppression`, `UserIdentityValue::newExternal`). `UserBlock.by` stays a `UserName`.
-- [ ] **Step 5: Add the lines without a binding,** each checked in MediaWiki's source (REL1_43 and master) and named in `ReadOutside`: `query+blocks user` and `by`, `query+watchlist user`, `query+allimages user`, `query+filearchive user`, `query+protectedtitles user` (a `UserName`: it is read from the `user` table), and `revisions[].user` of `query+allrevisions` and `query+alldeletedrevisions` if no binding declares it. `blocks`' `user` may be a range: an `Actor` that is a range is left out by every condition and by Task 3's rule. A key found to differ is corrected here and in the design.
-- [ ] **Step 6: Regenerate and run:** `sbt generateModules coverageReport`, then the specs of `codegen`, `core`, `apidocs`, `cli`, the packs and `examples`. Expected: PASS, and `git diff --stat` shows no generated file but `docs.json`. `Links` gives the new kinds no link yet. In `mwx` only the design's refusals come already: a known `{user}` or `{name}` alone in a title's or an id's parameter, so its `kindName` says "a user" and "a user's name" here.
-- [ ] **Step 7: Commit:** `feat(codegen): users among the answer keys`
+- [x] **Step 1: Write the failing tests:** `IdKeys` takes a line of each new kind; `AnswerKind.of("Actor")` and `of("UserName")`; `ValueKind` of `UserName` and of `UserTarget.Actor`; `IdKeyCheck` reports a field of several keys (`user`, `anon`, `temp`) by its first key, and one without a line.
+- [x] **Step 2: See them fail; Step 3: implement.** `DeclaredKey` reads the two kinds from a JSON string only, as it does titles.
+- [x] **Step 4: Add the lines** that `IdKeyCheck` then asks for, among them `user` (`Actor`) of `query+recentchanges`, `query+revisions`, `query+logevents`, `query+usercontribs`, `query+imageinfo` and `query+abuselog`, `fromuser` and `touser` of `compare`, and `name` (`UserName`) of `query+users`, `query+allusers`, `query+userinfo` (an `Actor`: an anonymous reader's name is an address) and `query+globaluserinfo`. `blockedby` of `query+users` and `query+allusers` is an `Actor`: CentralAuth's suppression blocks by a user of another wiki (`CentralAuthUser::doLocalSuppression`, `UserIdentityValue::newExternal`). `UserBlock.by` stays a `UserName`.
+- [x] **Step 5: Add the lines without a binding,** each checked in MediaWiki's source (REL1_43 and master) and named in `ReadOutside`: `query+blocks user` and `by`, `query+watchlist user`, `query+allimages user`, `query+filearchive user`, `query+protectedtitles user` (a `UserName`: it is read from the `user` table), and `revisions[].user` of `query+allrevisions` and `query+alldeletedrevisions` if no binding declares it. `blocks`' `user` may be a range: an `Actor` that is a range is left out by every condition and by Task 3's rule. A key found to differ is corrected here and in the design.
+- [x] **Step 6: Regenerate and run:** `sbt generateModules coverageReport`, then the specs of `codegen`, `core`, `apidocs`, `cli`, the packs and `examples`. Expected: PASS, and `git diff --stat` shows no generated file but `docs.json`. `Links` gives the new kinds no link yet. In `mwx` only the design's refusals come already: a known `{user}` or `{name}` alone in a title's or an id's parameter, so its `kindName` says "a user" and "a user's name" here.
+- [x] **Step 7: Commit:** `feat(codegen): users among the answer keys`
 
 ---
 
@@ -74,14 +74,14 @@
 "setglobalaccountstatus" -> "user"        -> Set(Name)       // no temporary one on master (CentralAuthUser::applyLock)
 ```
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `fedBy("query+usercontribs", "ucuser")` holds `query+recentchanges user` without a condition (it takes name, IP, temporary and interwiki) and `query+users name`;
   - `fedBy("userrights", "user")` holds `query+recentchanges user` with `UserForms(Set(Name))`, and `query+users name` without a condition;
   - `fedBy("query+users", "ususers")` holds `query+recentchanges user` with `UserForms(Set(Name, Temp))`;
   - no user field feeds a title's or an id's parameter, and no title or id a user's;
   - every entry of `UserStrings` names a parameter of the docs of type `string`.
-- [ ] **Step 2: See them fail; Step 3: implement.** `UserForms` holds the forms of the parameter that an actor can have (`Name`, `Ip`, `Temp`, `Interwiki`); there is no condition when it has all four. The forms of the six are checked in the extensions' and MediaWiki's source; one found to differ is corrected, with the source in the table's comment.
-- [ ] **Step 4: See them pass. Step 5: Commit:** `feat(apidocs): users in the link graph`
+- [x] **Step 2: See them fail; Step 3: implement.** `UserForms` holds the forms of the parameter that an actor can have (`Name`, `Ip`, `Temp`, `Interwiki`); there is no condition when it has all four. The forms of the six are checked in the extensions' and MediaWiki's source; one found to differ is corrected, with the source in the table's comment.
+- [x] **Step 4: See them pass. Step 5: Commit:** `feat(apidocs): users in the link graph`
 
 ### Task 3: `mwx`
 
@@ -93,8 +93,8 @@
 - Consumes: `LinkCondition.UserForms`, `AnswerKind.UserName`, `AnswerKind.Actor`.
 - Produces: `Conditions` takes what stands beside the value (the `ns` of a title, the `temp` of a user), as one value or two, at the builder's choice.
 
-- [ ] **Step 1: List what every bare parameter takes now.** A throwaway spec, added with sbt's `set cli / Test / unmanagedSources += file(…)` from a folder outside the repository, runs `StepTemplate.of` for every source (each `query+` module as a list, a generator and a prop) and every parameter that `Links` or a user type marks, and writes what it takes or that it is refused. Keep the output of PR 1's code to compare with.
-- [ ] **Step 2: Write the failing tests:**
+- [x] **Step 1: List what every bare parameter takes now.** A throwaway spec, added with sbt's `set cli / Test / unmanagedSources += file(…)` from a folder outside the repository, runs `StepTemplate.of` for every source (each `query+` module as a list, a generator and a prop) and every parameter that `Links` or a user type marks, and writes what it takes or that it is refused. Keep the output of PR 1's code to compare with.
+- [x] **Step 2: Write the failing tests:**
   - after `list=recentchanges`, a bare `ucuser` takes `user`; of rows with `ExampleUser`, `192.0.2.1` with `anon`, `en>Example` with `anon`, and one without `user`, the first three are sent and the last is left out;
   - after the same, a bare `ususers` sends `ExampleUser` alone, and a name with `temp`;
   - after `list=usercontribs`, whose rows have no `anon`, a bare `ususers` leaves out `192.0.2.1`;
@@ -102,20 +102,20 @@
   - after `prop=revisions`, a bare `ucuser` takes `revisions[].user`, each revision's `temp` read beside its own `user`;
   - `Example|User` is sent as one value, in a batch too;
   - `ucuser={title}` and `titles={user}` are refused, naming the kind ("it holds a user"); `titles=User:{user}` and `rcuser=#{userid}` are not.
-- [ ] **Step 3: See them fail; Step 4: implement.** The form is read by `UserTarget.parse`, with `temp` of the row first; a range or an id is no actor and is left out. For a user parameter `name` counts as named like it beside `user`; if a row's source has both, the line is refused as today.
-- [ ] **Step 5: The help** words the condition, as "a name or a temporary account only", and names the kinds "a user's name" and "a user".
-- [ ] **Step 6: Run the list of Step 1 again and compare.** Expected: only parameters that take a user differ, and lines refused for a kind. Put the counts into the report; every other difference is a finding.
-- [ ] **Step 7: Run** `sbt cli/test apidocs/test`. **Commit:** `feat(mwx): a bare user parameter takes the step before's user`
+- [x] **Step 3: See them fail; Step 4: implement.** The form is read by `UserTarget.parse`, with `temp` of the row first; a range or an id is no actor and is left out. For a user parameter `name` counts as named like it beside `user`; if a row's source has both, the line is refused as today.
+- [x] **Step 5: The help** words the condition, as "a name or a temporary account only", and names the kinds "a user's name" and "a user".
+- [x] **Step 6: Run the list of Step 1 again and compare.** Expected: only parameters that take a user differ, and lines refused for a kind. Put the counts into the report; every other difference is a finding.
+- [x] **Step 7: Run** `sbt cli/test apidocs/test`. **Commit:** `feat(mwx): a bare user parameter takes the step before's user`
 
 ### Task 4: the rule and the documents
 
 **Files:**
 - Modify: `scalafix-rules/NoHandReadId.scala` (the names `UserName`, and an actor's parse of a key), `api/apidocs/DECISIONS.md` (the gap "users feed nothing" closes; timestamps and tags stay, with the design's reasons), `api/cli/README.md` and `DECISIONS.md` (the forms, the temporary account without `temp`), `api/core/CLAUDE.md` and `codegen/CLAUDE.md` where they list the kinds, `Links`' scaladoc
 
-- [ ] **Step 1: Extend the rule** to `UserName(x("…").str)` and its other forms; move each hit to a field or a `DeclaredKey`, or mark it with its true reason.
-- [ ] **Step 2: Write the documents,** within `DocumentsSpec`'s sizes.
-- [ ] **Step 3: Check:** `sbt scalafmtAll scalafmtSbt "scalafixAll --check" compatCheck` and the specs of `core`, `apidocs`, `cli`, the packs, `codegen` and `examples`; `sbt generateModules coverageReport` leaves no difference. Expected: all pass. CI runs the full suite.
-- [ ] **Step 4: Commit:** `docs: users in the link graph`
+- [x] **Step 1: Extend the rule** to `UserName(x("…").str)` and its other forms; move each hit to a field or a `DeclaredKey`, or mark it with its true reason.
+- [x] **Step 2: Write the documents,** within `DocumentsSpec`'s sizes.
+- [x] **Step 3: Check:** `sbt scalafmtAll scalafmtSbt "scalafixAll --check" compatCheck` and the specs of `core`, `apidocs`, `cli`, the packs, `codegen` and `examples`; `sbt generateModules coverageReport` leaves no difference. Expected: all pass. CI runs the full suite.
+- [x] **Step 4: Commit:** `docs: users in the link graph`
 
 ### Before each pull request
 

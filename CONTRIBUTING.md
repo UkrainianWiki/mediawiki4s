@@ -146,7 +146,7 @@ Tools check what they can, on the whole build;
   that is not the whole right-hand side of a `val`, in the expression of a capitalised `val` or an
   argument of an enum case's parent), `NoQualifiedName` (a name written from `java`, `javax`,
   `scala` or `ua` outside an import, export or package clause) and, for core and the packs,
-  `NoHandReadId` (an id, namespace or title read from an answer without a field or a `DeclaredKey`). Run `sbt "scalafixAll --check"`,
+  `NoHandReadId` (an id, namespace, title or user read from an answer without a field or a `DeclaredKey`). Run `sbt "scalafixAll --check"`,
   which CI's build job runs: every project's main code (`examples`' is the documents' code and
   left out) and, with the lighter `.scalafix-test.conf` (`DisableSyntax`, `NestedFlatMap` and
   `NoQualifiedName`), its tests; `sbt {project}/scalafix` applies what a rule can rewrite (imports,
