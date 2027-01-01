@@ -19,8 +19,15 @@ private[cli] object TestText:
     s"rejected before, on ${Kept.stamp(line.date)}, with the run ${Kept.stamp(line.run)}: " +
       line.reason
 
-  /** The answer of `test`. */
-  def would(verdict: Verdict): String = verdict match
+  /** The answer of `test`. With `unknown`, why nothing is known of the entry, no verdict is given
+    * but a refusal.
+    */
+  def would(verdict: Verdict, unknown: Option[String]): String = (verdict, unknown) match
+    case (Verdict.Refuse(reason, _), Some(why)) => s"would be refused: $reason; $why"
+    case (_, Some(why))                         => s"no verdict: $why"
+    case (_, None)                              => would(verdict)
+
+  private def would(verdict: Verdict): String = verdict match
     case Verdict.Accept(reason, _, _)   => s"would be accepted: $reason"
     case Verdict.Refuse(reason, _)      => s"would be refused: $reason"
     case Verdict.Reject(reason, _, _)   => s"would be rejected: $reason"
@@ -35,9 +42,11 @@ private[cli] object TestText:
     case Entry.OfMark(mark) => s"${VerdictLog.named(entry)}, with the reason: ${mark.reason}"
 
   /** The answer of `accept`, which `reason` may have brought about against the numbers. */
-  def accepted(verdict: Verdict, reason: Option[String]): String =
+  def accepted(verdict: Verdict, unknown: Option[String], reason: Option[String]): String =
     val said = reason.fold("")(text => s"; your reason: $text")
     verdict match
+      case _ if unknown.isDefined =>
+        s"accepted, without a verdict: ${unknown.mkString}$said"
       case Verdict.Accept(why, _, _) => s"accepted: $why$said"
       case Verdict.Unjudged(why)     =>
         s"accepted, without a verdict, since it decides no link: $why$said"
@@ -69,9 +78,15 @@ private[cli] object TestText:
   /** What the log keeps: what was `said`, the person's words first, the verdict and the first links
     * behind it, with the count of all that are decided otherwise.
     */
-  def logged(names: Names, tested: Tested, said: Vector[String]): String =
+  def logged(
+      names: Names,
+      tested: Tested,
+      unknown: Option[String],
+      said: Vector[String]
+  ): String =
     val verdict = tested.trial.verdict
     val by = verdict match
+      case _ if unknown.isDefined                  => would(verdict, unknown)
       case Verdict.Unjudged(_) | Verdict.ToDiscuss => would(verdict)
       case _                                       => s"by the numbers it ${would(verdict)}"
     val numbers = (by +: (verdict.note.toVector ++ thin(tested))).mkString("; ")

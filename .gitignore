@@ -55,6 +55,7 @@ research_notes/
 ### Topics rulebooks ###
 # The lock of accept and reject
 bots/topics/rules/*/.lock
+bots/topics/rules/**/.mediawiki4s-*.part
 
 ### The metrics bot's page ###
 node_modules/

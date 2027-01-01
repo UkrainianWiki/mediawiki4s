@@ -9,7 +9,7 @@ import java.util.Locale
 import scala.util.Try
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, Rulebook}
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Scores, Voted}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Measured, Scores, Trial, TrialNumbers}
 import ua.org.wikimedia.mediawiki4s.tables.*
 
 /** What a person decided of an entry. */
@@ -21,7 +21,10 @@ enum Ruling(val word: String):
   * `0.7120 to 0.7132`; empty where nothing is judged.
   *
   * @param right
-  *   the mean over the general topics that the judges judge, as `found` and `score` are
+  *   the mean over the general topics that have a judged certain article on both sides, as `test`
+  *   prints it ([[measure.Trial.numbers]])
+  * @param found
+  *   the mean over the general topics that the judges judge, as `score` is
   * @param reach
   *   the share of the articles that followed links reach from the main subjects, from the root when
   *   the rulebook has none
@@ -47,10 +50,12 @@ final case class LogNumbers(
 
 object LogNumbers:
 
-  def of(before: Scores, after: Scores): LogNumbers =
+  def of(trial: Trial): LogNumbers =
+    import trial.{after, before}
     def told(of: Scores => Option[Double]): String =
       of(before).zip(of(after)).fold("")((was, is) => s"${number(was)} to ${number(is)}")
-    def voted(of: Voted => Double): String = told(_.general.map(of))
+    def voted(of: TrialNumbers => Option[Measured]): String =
+      of(trial.numbers).fold("")(by => s"${number(by.was)} to ${number(by.now)}")
     LogNumbers(
       right = voted(_.right),
       found = voted(_.found),

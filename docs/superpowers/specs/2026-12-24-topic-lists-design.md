@@ -274,7 +274,8 @@ verdict, and the metrics before and after. The rulebook stays short and the evid
 in `rejected/`, which no reader takes as rules, and in the log, which `test` looks into before it tries one again. Its reason holds the person's words, the verdict of the numbers and
 the first three links behind the change, that few of the articles that move are judged when it is so, and the old reason of a mark that was replaced or taken out. What the numbers would leave
 out, and what takes the place of another entry, needs a person's reason as a rejected entry does. `accept` and `reject` write the entry's file and then the log; when one fails the other is taken back. Only a program killed between the two
-leaves an entry without its line, which the same command again writes. They write neither when the
+leaves an entry without its line. `accept` again writes it, without what the entry replaced and with numbers against no entry; a rule that
+`reject` had moved is given by its file in `rejected/`. They write neither when the
 rulebook could not be read with the change, nor when somebody changed it since the entry was tried; a line added to the log
 since then is kept. A lock of the operating system keeps two of them from writing at once.
 
@@ -812,7 +813,7 @@ certain and still of no size.
 | a stop or a lock: possible overlap falls, and possible reach and `kept` each lose less than a tenth of what overlap loses | accept |
 | a stop: `kept` of one general topic falls by more than 5 points; a follow entry: `wrong` of one rises by more than 5 points | leave out, the topic named, whatever the mean says |
 | `right` or `score` of one general topic falls by more than 0.05 | only a warning beside the verdict: categories may differ, but not bring what is clearly wrong (the owner's principle) |
-| nothing is harmed and nothing gained but `settled`, by 0.1 point or more | accept, "settles links only" |
+| no harm over the limits is seen and nothing gained but `settled`, by 0.1 point or more | accept, "settles links only" |
 | either makes its own metric worse, or `score` falls (by 0.002 or more, the 90% interval below 0) | reject |
 | anything else, no change at all among it | leave out, with the numbers: what cannot be shown to help is only something to maintain |
 

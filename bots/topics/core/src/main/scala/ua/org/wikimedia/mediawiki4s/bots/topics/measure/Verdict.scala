@@ -18,7 +18,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
   */
 enum Verdict(val reason: String, val numbers: Vector[String], val note: Option[String]):
 
-  /** It improves its own metric and harms no other. */
+  /** It improves its own metric, and no harm over the limits is seen. */
   case Accept(
       override val reason: String,
       override val numbers: Vector[String],
@@ -36,7 +36,7 @@ enum Verdict(val reason: String, val numbers: Vector[String], val note: Option[S
       override val note: Option[String]
   ) extends Verdict(reason, numbers, note)
 
-  /** It cannot be shown to help, and so is only something to maintain. */
+  /** It gains too little, or costs too much beside its gain. */
   case LeaveOut(
       override val reason: String,
       override val numbers: Vector[String],
@@ -87,9 +87,9 @@ object Verdict:
     * metric or the score made worse (rejected); then, each left out, one general topic that a stop
     * takes too much of what belongs from, or that a follow entry brings too much to that is clearly
     * wrong; more of the certain clearly wrong; one half of the topics helped and the other harmed;
-    * and no gain. An entry that gains nothing but settled links, and harms nothing, is accepted
-    * with a note. That `right` or the score of one topic falls only warns, in the note of whatever
-    * verdict but a refusal: the trees may differ, but not bring what is clearly wrong.
+    * and no gain. An entry that gains nothing but settled links, and does no harm over the limits,
+    * is accepted with a note. That `right` or the score of one topic falls only warns, in the note
+    * of whatever verdict but a refusal: the trees may differ, but not bring what is clearly wrong.
     *
     * A `share`, `nested` or `avoid` line has no verdict; whether the rulebook takes it is not said
     * here. Nor has a link to discuss.
@@ -126,6 +126,7 @@ object Verdict:
           else if rightFalls then Left("right falls")
           else if rises then
             Right(Gain("certain reach rises and right does not clearly fall", None))
+          // The limits of reach, right, the score and what is clearly wrong are checked above.
           else settles(true, "certain reach does not rise by over 0.01 points")
         }
 
@@ -172,7 +173,7 @@ object Verdict:
       */
     private def settles(harmless: Boolean, why: String): Either[String, Gain] =
       if harmless && Limit.isReached(compared.settled, Comparison.SettledStep) then
-        Right(Gain("more links are settled and nothing is harmed", Some(SettlesOnly)))
+        Right(Gain("more links are settled and no harm over the limits is seen", Some(SettlesOnly)))
       else Left(why)
 
     /** What holds for every entry that decides links, then the harm to `one` topic, then its `own`
@@ -217,18 +218,19 @@ final case class Trial(before: Scores, after: Scores, verdict: Verdict, unjudged
   def numbers: TrialNumbers =
     val compared = Comparison(before, after)
     def of(topics: Vector[Compared], number: Voted => Double, change: Option[Change]) =
-      Voted
-        .mean(topics.map(_.after))
-        .zip(change)
-        .map((is, by) => Measured(number(is), by.mean))
+      for
+        was <- Voted.mean(topics.map(_.before))
+        is <- Voted.mean(topics.map(_.after))
+        by <- change
+      yield Measured(number(was), number(is), by.mean)
     TrialNumbers(
       right = of(compared.general.filter(_.judgedBoth), _.right, compared.right),
       found = of(compared.general, _.found, compared.change(_.found)),
       score = of(compared.general, _.score, compared.score)
     )
 
-/** A mean over topics with an entry, and what the entry changes it by. */
-final case class Measured(now: Double, change: Double):
+/** A mean over topics without an entry and with it, and what the entry changes it by. */
+final case class Measured(was: Double, now: Double, change: Double):
 
   /** `0.867 (+0.0001)`, as a verdict's numbers are written. */
   def text: String = s"${ComparisonText.number(now)} (${ComparisonText.signed(change)})"

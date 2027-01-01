@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.title.CategoryName
 class TrialsTextSpec extends AnyFlatSpec with Matchers:
 
   private val numbers =
-    TrialNumbers(Some(Measured(0.8671, 0.00012)), None, Some(Measured(0.7, 0.0)))
+    TrialNumbers(Some(Measured(0.86698, 0.8671, 0.00012)), None, Some(Measured(0.7, 0.7, 0.0)))
   private val tried = TriedRow(
     "rules/light-stop.rq",
     "accepted",

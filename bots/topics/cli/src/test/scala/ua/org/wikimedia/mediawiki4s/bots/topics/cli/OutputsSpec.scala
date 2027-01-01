@@ -75,9 +75,67 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
           assume(!Files.isWritable(folder), "this account writes anywhere")
           throw IllegalStateException("refused")
         }
-      error.getMessage should startWith(s"$marks could not be put back")
+      error.getMessage should startWith(
+        "not all could be put back after this: IllegalStateException; "
+      )
+      error.getMessage should include(
+        s"$marks could not be put back: it still has the change, and its old text is in "
+      )
       val kept = error.getMessage.split("its old text is in ").last
       Files.readString(Path.of(kept)) shouldBe "old"
+    finally Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"))
+  }
+
+  it should "tell what failed first and what stays changed, whatever the cleaning up does" in
+    temporary { folder =>
+      val marks = Files.writeString(folder.resolve("marks"), "old")
+      val log = folder.resolve("log")
+      assume(ProcessBuilder("mkfifo", log.toString).start().waitFor() == 0, "no pipes here")
+      // The log is read to keep its text, and again when its turn comes, the marks being changed:
+      // then the folder is closed.
+      def sayLine(before: => Unit): Unit =
+        Using.resource(Files.newBufferedWriter(log)) { line =>
+          before
+          line.write("line")
+        }
+      val closing = Thread { () =>
+        sayLine(())
+        while Files.readString(marks) != "new" do Thread.onSpinWait()
+        sayLine {
+          Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"))
+        }
+      }
+      closing.setDaemon(true)
+      closing.start()
+      try
+        val changes = Vector(
+          Change(marks, Some("old"), Some("new")),
+          Change(log, Some("line"), Some("line, line"))
+        )
+        val error = the[Exception] thrownBy Outputs.together(changes)(())
+        closing.join()
+        assume(!Files.isWritable(folder), "this account writes anywhere")
+        error.getMessage should startWith(
+          s"not all could be put back after this: $log could not be written (AccessDenied"
+        )
+        error.getMessage should include(s"; $marks could not be put back: it still has the change")
+        Files.readString(marks) shouldBe "new"
+        val kept = error.getMessage.split("its old text is in ").last
+        Files.readString(Path.of(kept)) shouldBe "old"
+      finally Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"))
+    }
+
+  it should "end well when all is written and only the cleaning up fails" in temporary { folder =>
+    val marks = Files.writeString(folder.resolve("marks"), "old")
+    val gone = Files.writeString(folder.resolve("gone"), "old")
+    try
+      noException should be thrownBy Outputs.together(
+        Vector(Change(marks, Some("old"), Some("new")), Change(gone, Some("old"), None))
+      ) {
+        Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"))
+        assume(!Files.isWritable(folder), "this account writes anywhere")
+      }
+      Files.readString(marks) shouldBe "new"
     finally Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"))
   }
 

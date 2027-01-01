@@ -8,7 +8,7 @@ import java.time.LocalDate
 import scala.concurrent.duration.*
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, MarksText, Rulebook}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, MarksText, Note, Rulebook}
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Lacking
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Verdict
@@ -27,16 +27,19 @@ private[cli] object Barred:
 
   /** What bars an entry of the verdict `verdict`, which takes the place of `replaced`, and for
     * which a person gives `reason` or none. Of the articles that come or go with it `unjudged` are
-    * behind links to discuss, so the verdict does not speak of them.
+    * behind links to discuss, so the verdict does not speak of them. With `unknown`, why nothing is
+    * known of the entry, the numbers are not asked, but for a refusal.
     */
   def by(
       verdict: Verdict,
+      unknown: Option[String],
       unjudged: Int,
       replaced: Option[String],
       reason: Option[String]
   ): Option[String] =
     val against = verdict match
       case Verdict.Refuse(why, _)      => Some(s"the numbers refuse it: $why")
+      case _ if unknown.isDefined      => unknown
       case Verdict.Reject(why, _, _)   => Some(s"the numbers reject it: $why")
       case Verdict.LeaveOut(why, _, _) => Some(s"the numbers would leave it out: $why")
       case _                           => None
@@ -67,6 +70,7 @@ private[cli] final class Trying(
     val lines = logged(folder)
     val asked = read(work, typed)
     present(work, asked.entry)
+    unfetched(work, Vector(asked.entry))
     val earlier = VerdictLog.rejection(lines, asked.entry).toVector.map(TestText.before)
     val forbidden = work.book.refusals(asked.entry)
     if forbidden.nonEmpty then
@@ -75,10 +79,12 @@ private[cli] final class Trying(
       val tested = tried(work, asked.entry)
       val verdict = tested.trial.verdict
       answer(
-        (earlier :+ TestText.would(verdict)) ++ TestText.warning(tested) ++ about(asked) ++
+        (earlier :+ TestText.would(verdict, unknown(work, asked.entry))) ++ TestText.warning(
+          tested
+        ) ++ about(asked) ++
           TestText(Names(work.graph), tested)
       )
-    after(work, Vector(asked.entry))
+    after(work)
 
   /** Tries each of the entries that `typed` names on the rulebook as it is, and writes nothing. */
   def testEach(work: Opening#Work, folder: Path, typed: Vector[String]): Unit =
@@ -102,12 +108,14 @@ private[cli] final class Trying(
   private def table(work: Opening#Work, folder: Path, typed: Vector[(String, Asked)]): Unit =
     val asked = typed.map((_, of) => of)
     val lines = logged(folder)
+    unfetched(work, asked.map(_.entry).distinct)
     val barred = asked.map(of => of -> untried(work, of.entry))
     val trials = Trials(work.decider, work.judges, work.graph.date, ToRead)
     val names = Names(work.graph)
     // An entry that is typed twice is tried once.
     val open = barred.collect { case (of, None) => of.entry }.distinct
-    val tried = open.zip(trials.all(open)(TriedRow.of(names, _))).toMap
+    val rowOf = (of: Tested) => TriedRow.of(names, of, unknown(work, of.entry))
+    val tried = open.zip(trials.all(open)(rowOf)).toMap
     val rows = typed.zip(barred).map { case ((name, _), (of, why)) =>
       why.getOrElse(tried(of.entry)).copy(entry = name)
     }
@@ -117,7 +125,7 @@ private[cli] final class Trying(
       row.entry -> (earlier.toVector ++ replaced ++ compared(of) ++ unused(of) ++ row.notes)
     }
     answer(TrialsText(rows, notes.distinct))
-    after(work, asked.map(_.entry))
+    after(work)
 
   /** The row of an entry that no trial is made of, `None` for one to try. */
   private def untried(work: Opening#Work, entry: Entry): Option[TriedRow] =
@@ -144,17 +152,19 @@ private[cli] final class Trying(
     val log = needed(folder)
     val asked = read(work, typed)
     present(work, asked.entry)
+    unfetched(work, Vector(asked.entry))
     val forbidden = work.book.refusals(asked.entry)
     if forbidden.nonEmpty then
-      refuse(work, asked, Vector(s"not accepted: ${forbids(forbidden)}", named(asked.entry)))
+      refuse(work, Vector(s"not accepted: ${forbids(forbidden)}", named(asked.entry)))
     else
       val tested = tried(work, asked.entry)
       val verdict = tested.trial.verdict
       val text = TestText(Names(work.graph), tested)
       val old = asked.replaced.map(TestText.old)
-      Barred.by(verdict, tested.trial.unjudged, old, reason) match
+      val silent = unknown(work, asked.entry)
+      Barred.by(verdict, silent, tested.trial.unjudged, old, reason) match
         case Some(why) =>
-          refuse(work, asked, (s"not accepted: $why" +: about(asked)) ++ text)
+          refuse(work, (s"not accepted: $why" +: about(asked)) ++ text)
         case None =>
           val replaced = old.map(entry => s"replaced: $entry")
           val said = reason.getOrElse(unsaid(verdict, asked.entry))
@@ -178,12 +188,12 @@ private[cli] final class Trying(
             else
               s"written: $file, and a line in ${VerdictLog.Name}" +
                 plan.told.fold("")(told => s"; $told")
-          val took = TestText.accepted(verdict, reason) +: TestText.warning(tested)
+          val took = TestText.accepted(verdict, silent, reason) +: TestText.warning(tested)
           answer(
             (took :+ written) ++ replaced ++ compared(asked) ++
               (named(asked.entry) +: unused(asked).toVector) ++ text
           )
-          after(work, Vector(asked.entry))
+          after(work)
 
   /** Takes the entry out of the rulebook, when it is there, and writes a line into its log. A
     * rule's file is kept in a folder that no command reads.
@@ -191,6 +201,7 @@ private[cli] final class Trying(
   def reject(work: Opening#Work, folder: Path, typed: String, reason: String): Unit =
     val log = needed(folder)
     val asked = read(work, typed)
+    unfetched(work, Vector(asked.entry))
     val tested = tried(work, asked.entry)
     val date = today()
     val line = lineOf(work, asked, tested, Ruling.Rejected, date)(reason, _)
@@ -224,24 +235,40 @@ private[cli] final class Trying(
     val numbers = lacked(work, asked.entry) match
       case Some(why) => Vector(why, named(asked.entry))
       case None      =>
-        (s"the numbers: ${TestText.would(tested.trial.verdict)}" +: TestText.warning(tested)) ++
+        val would = TestText.would(tested.trial.verdict, unknown(work, asked.entry))
+        (s"the numbers: $would" +: TestText.warning(tested)) ++
           compared(asked) ++ (named(asked.entry) +: TestText(Names(work.graph), tested))
     answer(Vector(s"rejected: $reason", written) ++ had ++ numbers)
-    after(work, Vector(asked.entry))
+    after(work)
 
-  private def refuse(work: Opening#Work, asked: Asked, lines: Vector[String]): Unit =
+  private def refuse(work: Opening#Work, lines: Vector[String]): Unit =
     answer(lines)
-    after(work, Vector(asked.entry))
+    after(work)
     throw NotAccepted()
 
   private def answer(lines: Vector[String]): Unit = stdout(lines.mkString("", "\n", "\n"))
 
   /** What is told after the answer. */
-  private def after(work: Opening#Work, entries: Vector[Entry]): Unit =
+  private def after(work: Opening#Work): Unit =
     work.warn()
-    val rules = entries.collect { case Entry.OfRule(rule) => rule }
-    Lacking.rules(work.statements, rules).foreach(note => tell(s"warning: ${note.text}"))
     work.judgeNotes.foreach(tell)
+
+  /** Tells, before anything is tried or written, which statements the `entries` ask for that are
+    * not fetched.
+    */
+  private def unfetched(work: Opening#Work, entries: Vector[Entry]): Unit =
+    lacking(work, entries).foreach(note => tell(s"warning: ${note.text}"))
+
+  private def lacking(work: Opening#Work, entries: Vector[Entry]): Vector[Note] =
+    Lacking.rules(work.statements, entries.collect { case Entry.OfRule(rule) => rule })
+
+  /** Why nothing is known of an entry, when not all that it asks for is fetched. */
+  private def unknown(work: Opening#Work, entry: Entry): Option[String] =
+    val notes = lacking(work, Vector(entry)).map(_.message)
+    Option.when(notes.nonEmpty) {
+      "nothing is known of it, as not all the statements that it asks for are fetched " +
+        s"(${notes.mkString("; ")}); the numbers and links are without them"
+    }
 
   private def tried(work: Opening#Work, entry: Entry): Tested =
     Tested.of(work.decider, entry, work.judges, work.graph.date, ToRead)
@@ -334,7 +361,7 @@ private[cli] final class Trying(
       case error: IOException =>
         val why = SafeError.describe(error)
         val message = s"nothing is written: ${VerdictLog.Name} could not be read ($why)"
-        Left(Unread(why, Undone(message, error)))
+        Left(Unread(why, Undone(message, s"${VerdictLog.Name} could not be read ($why)", error)))
 
   /** The log for a command that writes to it. */
   private def needed(folder: Path): Log = logOf(folder).fold(unread => throw unread.error, identity)
@@ -357,10 +384,12 @@ private[cli] final class Trying(
       ruling = ruling,
       entry = VerdictLog.named(tested.entry),
       sha256 = VerdictLog.sha256(tested.entry),
-      numbers = LogNumbers.of(tested.trial.before, tested.trial.after),
+      numbers = LogNumbers.of(tested.trial),
       reason = lacked(work, asked.entry) match
         case Some(why) => (said :+ why).mkString(TestText.Between)
-        case None      => TestText.logged(Names(work.graph), tested, said ++ neither(asked))
+        case None      =>
+          val besides = said ++ neither(asked)
+          TestText.logged(Names(work.graph), tested, unknown(work, asked.entry), besides)
     )
 
   private def added(folder: Path, book: Rulebook, entry: Entry): Change = entry match
@@ -417,7 +446,7 @@ private[cli] final class Trying(
       Outputs.together(plan.changes :+ log.added(plan.line)) {
         Rulebook.read(folder).left.foreach { errors =>
           val why =
-            "the rulebook could not be read with this change, and the files are as they were"
+            "the rulebook could not be read with this change"
           throw NotWritten(why, errors.toList.toVector)
         }
       }

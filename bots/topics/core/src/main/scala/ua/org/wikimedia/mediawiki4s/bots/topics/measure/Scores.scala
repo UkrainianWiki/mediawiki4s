@@ -156,16 +156,9 @@ final case class Scores(
     perTopic: Vector[TopicScore]
 ):
 
-  /** The means over the general topics that the joined judges judge, `None` when they judge none. A
-    * topic none of whose certain articles is judged counts with a right of 0, unlike in the numbers
-    * of a [[Trial]], which compare two sides.
-    */
-  def general: Option[Voted] =
-    Voted.mean(perTopic.filterNot(_.local).flatMap(_.voted))
-
-  /** How many judged articles are left out of [[general]], being behind links to discuss, one for
-    * each general topic it is left out of. The numbers of two rulebooks are to be compared only
-    * when the same are left out of both, as [[Trial]] does.
+  /** How many judged articles are left out of the general topics' numbers, being behind links to
+    * discuss, one for each general topic it is left out of. The numbers of two rulebooks are to be
+    * compared only when the same are left out of both, as [[Trial]] does.
     */
   def leftOutJudged: Int = perTopic.filterNot(_.local).map(_.leftOutJudged).sum
 

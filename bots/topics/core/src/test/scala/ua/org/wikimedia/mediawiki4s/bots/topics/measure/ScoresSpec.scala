@@ -159,7 +159,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give the means over the topics that are judged" in {
-    val all = scores.general.get
+    val all = MadeTrial.general(scores).get
     all.right shouldBe ((2.0 / 3 + 0.4) / 2 +- Precision)
     all.score shouldBe ((2.0 / 3 + 10.0 / 23) / 2 +- Precision)
     all.kept shouldBe (2.5 / 3 +- Precision)
@@ -167,7 +167,6 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
 
   it should "have no means without a vote" in {
     val without = Scores.of(Decider(facts, book(marks, Vector.empty)), none)
-    without.general shouldBe None
     without.perTopic.map(_.voted) shouldBe Vector(None, None, None)
     without.perTopic.map(_.certain) shouldBe Vector(5, 6, 1)
   }

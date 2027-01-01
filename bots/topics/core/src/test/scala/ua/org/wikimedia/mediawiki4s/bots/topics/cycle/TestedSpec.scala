@@ -7,7 +7,13 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.State
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{MadeJudges, MadeTrial, Measured, Verdict}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
+  MadeJudges,
+  MadeTrial,
+  Measured,
+  Scores,
+  Verdict
+}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
@@ -65,14 +71,27 @@ class TestedSpec extends AnyFlatSpec with Matchers:
   it should "have the judges' numbers of the general topics and their changes" in {
     val trial = tested(lock).trial
     val numbers = trial.numbers
-    val scores = Vector(trial.before, trial.after).flatMap(_.general)
+    val scores = Vector(trial.before, trial.after)
+      .flatMap(MadeTrial.general)
     numbers.score.map(_.now) shouldBe scores.lastOption.map(_.score)
     numbers.found.map(_.change) shouldBe Some(scores.last.found - scores.head.found)
-    Measured(0.8671, 0.00012).text shouldBe "0.867 (+0.0001)"
-    Measured(0.8671, -0.00001).text shouldBe "0.867 (0.0000)"
+    Measured(0.86698, 0.8671, 0.00012).text shouldBe "0.867 (+0.0001)"
+    Measured(0.86711, 0.8671, -0.00001).text shouldBe "0.867 (0.0000)"
     Vector(numbers.right, numbers.score).flatten.foreach { of =>
       trial.verdict.numbers.mkString should include(of.text.dropRight(1))
     }
+  }
+
+  it should "have the same numbers in the log, a topic without a judged certain article left out" in {
+    val trial = tested(lock).trial
+    def unjudged(scores: Scores): Scores =
+      val topic = scores.perTopic.head
+      val none = topic.copy(judged = 0, voted = topic.voted.map(_.copy(right = 0.0)))
+      scores.copy(perTopic = scores.perTopic :+ none)
+    val more = trial.copy(before = unjudged(trial.before), after = unjudged(trial.after))
+    val right = more.numbers.right.get
+    LogNumbers.of(more).right should endWith(f" to ${right.now}%.4f".replace(',', '.'))
+    LogNumbers.of(more).right shouldBe LogNumbers.of(trial).right
   }
 
   it should "tell what each subject's list gains and loses" in {

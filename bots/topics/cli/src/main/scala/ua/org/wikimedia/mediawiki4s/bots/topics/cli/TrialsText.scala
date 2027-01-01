@@ -34,12 +34,14 @@ private[cli] final case class TriedRow(
 
 private[cli] object TriedRow:
 
-  def of(names: Names, tested: Tested): TriedRow =
+  /** The row of an entry that was tried; `unknown` is why nothing is known of it. */
+  def of(names: Names, tested: Tested, unknown: Option[String]): TriedRow =
     val verdict = tested.trial.verdict
+    val silent = unknown.filter(_ => word(verdict) != Refused)
     TriedRow(
       VerdictLog.named(tested.entry),
-      word(verdict),
-      verdict.reason,
+      silent.fold(word(verdict))(_ => NoVerdict),
+      silent.getOrElse(verdict.reason),
       Some(tested.trial.numbers),
       Some(tested.topics.map(_.certain.gained).sum),
       Some(tested.topics.map(_.certain.lost).sum),
@@ -47,19 +49,22 @@ private[cli] object TriedRow:
         val sign = if led.opened then "+" else "-"
         s"${names.link(led.cause.link)} $sign${Words.number(led.cause.articles)}"
       },
-      TestText.warning(tested)
+      unknown.toVector ++ TestText.warning(tested)
     )
 
   /** An entry of which no trial is made. */
   def untried(entry: Entry, verdict: String, why: String): TriedRow =
     TriedRow(VerdictLog.named(entry), verdict, why, None, None, None, None, Vector.empty)
 
+  private val Refused = "refused"
+  private val NoVerdict = "no verdict"
+
   private def word(verdict: Verdict): String = verdict match
     case Verdict.Accept(_, _, _)                 => "accepted"
-    case Verdict.Refuse(_, _)                    => "refused"
+    case Verdict.Refuse(_, _)                    => Refused
     case Verdict.Reject(_, _, _)                 => "rejected"
     case Verdict.LeaveOut(_, _, _)               => "left out"
-    case Verdict.Unjudged(_) | Verdict.ToDiscuss => "no verdict"
+    case Verdict.Unjudged(_) | Verdict.ToDiscuss => NoVerdict
 
 /** What `test` prints of several entries. */
 private[cli] object TrialsText:

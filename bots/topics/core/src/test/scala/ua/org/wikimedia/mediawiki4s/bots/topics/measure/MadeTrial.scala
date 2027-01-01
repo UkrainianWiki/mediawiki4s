@@ -13,3 +13,7 @@ object MadeTrial:
       entry,
       judges
     )
+
+  /** The means over the general topics that are judged. */
+  def general(scores: Scores): Option[Voted] =
+    Voted.mean(scores.perTopic.filterNot(_.local).flatMap(_.voted))

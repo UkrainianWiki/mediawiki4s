@@ -44,7 +44,7 @@ class TestTextSpec extends AnyFlatSpec with Matchers:
     val decider = made.decider(Vector.empty[Mark])
     val lock = Entry.OfMark(Mark.Lock(CategoryName("Light"), "made up"))
     val tested = Tested.of(decider, lock, made.judges, LocalDate.of(2026, 12, 1), 1)
-    TestText.logged(Names(decider.facts.graph), tested, Vector("my words"))
+    TestText.logged(Names(decider.facts.graph), tested, None, Vector("my words"))
 
   "The log" should "say of how many links decided otherwise it names three" in {
     logged(5) should endWith(

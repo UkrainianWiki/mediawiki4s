@@ -28,8 +28,12 @@ private[cli] final case class Output(file: Path, write: Writer => Unit)
   */
 private[cli] final case class Change(file: Path, was: Option[String], text: Option[String])
 
-/** Files could not be changed, or not be put back. */
-private[cli] final class Undone(message: String, cause: Throwable)
+/** Files could not be changed, or not be put back.
+  *
+  * @param what
+  *   what failed, without what became of the files
+  */
+private[cli] final class Undone(message: String, val what: String, cause: Throwable)
     extends RuntimeException(message, cause)
 
 private[cli] object Undone:
@@ -39,8 +43,8 @@ private[cli] object Undone:
     try run
     catch
       case error: IOException =>
-        val why = s"${file.toString} could not be written (${SafeError.describe(error)})"
-        throw Undone(s"nothing is written: $why, and the files are as they were", error)
+        val what = s"${file.toString} could not be written (${SafeError.describe(error)})"
+        throw Undone(s"nothing is written: $what, and the files are as they were", what, error)
 
 /** The rulebook does not take a change, `why` and by the errors it would have; the files are as
   * they were.
@@ -54,7 +58,8 @@ private[cli] object Outputs:
     * those made are taken back, and all files are as they were. Each file is replaced whole or not
     * at all, and keeps its permissions; one that is read-only, or that is not any more what the
     * change was made of, fails. A file that is a link stays one: what it leads to is changed. One
-    * that cannot be taken back is told, with the place where its old text is kept.
+    * that cannot be taken back is told with what failed first, and with the place where its old
+    * text is kept. A part that cannot be removed in the end changes neither.
     */
   def together(changes: Vector[Change])(check: => Unit): Unit =
     val steps = changes.map(change => Undone.unless(change.file)(Step(change)))
@@ -72,8 +77,16 @@ private[cli] object Outputs:
     catch
       case NonFatal(error) =>
         val left = done.reverse.flatMap(_.back())
-        if left.nonEmpty then throw Undone(left.mkString("; "), error)
+        if left.nonEmpty then
+          val what = failed(error)
+          val message = s"not all could be put back after this: $what; ${left.mkString("; ")}"
+          throw Undone(message, what, error)
         throw error
+
+  private def failed(error: Throwable): String = error match
+    case undone: Undone      => undone.what
+    case refused: NotWritten => refused.why
+    case other               => SafeError.describe(other)
 
   /** The text of `file`, `None` when there is none. */
   def textOf(file: Path): Option[String] =
@@ -95,8 +108,8 @@ private[cli] object Outputs:
     def prepare(): Unit =
       if held then
         if !Files.isWritable(file) then
-          val why = s"nothing is written: ${change.file.toString} is read-only"
-          throw Undone(why, AccessDeniedException(file.toString))
+          val what = s"${change.file.toString} is read-only"
+          throw Undone(s"nothing is written: $what", what, AccessDeniedException(file.toString))
         Files.copy(file, old.part, COPY_ATTRIBUTES): Unit
       change.text.foreach { text =>
         Files.writeString(part.part, text, CREATE_NEW, WRITE)
@@ -123,16 +136,25 @@ private[cli] object Outputs:
       catch
         case _: IOException =>
           stuck = true
-          val kept = if held then s"its old text is in ${old.part.toString}" else "it is new"
-          Some(s"${change.file.toString} could not be put back: $kept")
+          val now =
+            if !held then "it stays, and was not there before"
+            else
+              val is = if change.text.isDefined then "still has the change" else "stays removed"
+              s"it $is, and its old text is in ${old.part.toString}"
+          Some(s"${change.file.toString} could not be put back: $now")
 
+    /** Removes what is not needed any more, as far as it can be: what stays is read by nobody, and
+      * must not hide how the changes ended.
+      */
     def drop(): Unit =
-      part.drop()
-      if !stuck then old.drop()
+      cleaned(part.drop())
+      if !stuck then cleaned(old.drop())
       // A folder made for a file that is not there after all.
-      if made then
-        try Files.deleteIfExists(folder): Unit
-        catch case _: IOException => ()
+      if made then cleaned(Files.deleteIfExists(folder): Unit)
+
+    private def cleaned(run: => Unit): Unit =
+      try run
+      catch case _: IOException => ()
 
     def tried(run: => Unit): Unit = Undone.unless(change.file)(run)
 

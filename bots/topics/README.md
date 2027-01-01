@@ -590,10 +590,11 @@ subject, and `accept` needs `--reason`.
 
 | Answer | Meaning | `accept` |
 |---|---|---|
-| accepted | it does what it is for, and harms nothing; a `warning:` below names a subject that falls all the same | writes it |
-| left out | it harms nothing, or little, and gains too little | writes it only with `--reason` |
+| accepted | it does what it is for, and no harm over the limits is seen; a `warning:` below names a subject that falls all the same | writes it |
+| left out | it gains too little, or costs too much beside its gain: it cuts a subject, brings clearly wrong articles, or loses a tenth or more of what it gains. The answer says which | writes it only with `--reason` |
 | rejected | its own measure or the score falls | writes it only with `--reason` |
 | refused | it adds a loop, or puts two subjects above the share they may have in common, or a line of `marks.tsv` forbids it | never writes it |
+| no verdict | a rule whose statements are not all fetched: nothing is known of it, and the numbers are without them. `prepare` fetches them once the rule is in the rulebook | writes it only with `--reason` |
 | no verdict | a `share`, `nested` or `avoid` line, which decides no link: what it changes is told | writes it; its own reason goes into the log |
 | no verdict | a `link`, `discuss` line: no number judges a question of scope; what is behind the link is told | writes it; its question goes into the log |
 
@@ -625,7 +626,7 @@ lock Процеси  accepted  possible overlap falls and hardly anything is los
 
 `accept` writes the entry into the rulebook, a rule under the name of its file, and a line into the
 rulebook's log, `log.tsv`. When one cannot be written, as on a full disk, neither is changed. A program that is killed between the two leaves the entry without its
-line in the log, and both files whole: the same `accept` again writes the line. An entry that is there already gets only the line in the log, and keeps the reason it has.
+line in the log, and both files whole: the same `accept` again writes the line ([what it then lacks](#a-killed-command)). An entry that is there already gets only the line in the log, and keeps the reason it has.
 The old text of a rule that it replaces is kept in `rejected/`, as by `reject`, and the answer and the log say under which name.
 When it does not accept, it says why, writes nothing and ends with status 2. Whatever keeps it from writing is told
 after `nothing is written:`, such as a file that is read-only or that somebody changed while the entry was tried.
@@ -636,12 +637,22 @@ name when one of that name is there already; the reason that a line of `marks.ts
 `test` of the same entry begins with that line. An entry that names what the run lacks is rejected too, but not tried, which the answer and the log say. A rule counts as the same when its text is, a mark when it
 says the same, whatever its reason and the order of a `share`'s pair.
 
+##### A killed command
+
+`accept` and `reject` change the rulebook first and write the line of the log last. After a kill between the two the rulebook can be read, and only the line is missing:
+
+- **`accept`:** run it again, and it writes the line. When the entry had taken the place of another, the line lacks `replaced: … with the reason: …`, and for a line of `marks.tsv` its numbers are against no entry and not against the old one. So write in `--reason` what it replaced; `git diff` shows it, and the old text of a rule is in `rejected/`.
+- **`reject` of a line of `marks.tsv`:** run it again. The line of the log lacks the reason that the line had.
+- **`reject` of a rule:** its file is in `rejected/` already, so the same command finds none. Give it the file there: `reject …/rejected/{name}.rq --reason TEXT`. When it has a day in its name there, copy it elsewhere as `{name}.rq` and give that, since the log names a rule by its file.
+
+When the disk refuses more writes in the middle, so that the first file cannot be put back either, the command says so: what failed first, which file still has the change, and where its old text is.
+
 Two commands never write to one rulebook at a time: one waits, up to 30 seconds, until the other is done. The file
 `.lock` that is left in the folder means nothing by itself and is not in the repository. A killed command may leave files `.mediawiki4s-….part` there too, which nothing reads and which can be deleted.
 
 `log.tsv` has a line for each entry accepted or rejected, and none is ever changed: `date`, `run`, `rulebook` (the
 version it was tried on), `verdict`, `entry`, `sha256`, then `right`, `found`, `score`, `reach`, `overlap` and `settled`, each
-without the entry and with it, `left_out`, how many judged articles of the general topics are behind links to discuss and so left out of `right`, `found` and
+without the entry and with it (the first three are those of `test`: means over the general topics that are judged, `right` only over those that have a judged certain article on both sides), `left_out`, how many judged articles of the general topics are behind links to discuss and so left out of `right`, `found` and
 `score` (lines with another number there are not to be compared), and `reason`: yours, what the entry replaced or where it was moved to, what the numbers said, and the first three links behind the
 change, with the count of all that are decided otherwise. The
 log is in the repository, so name nobody in a reason.

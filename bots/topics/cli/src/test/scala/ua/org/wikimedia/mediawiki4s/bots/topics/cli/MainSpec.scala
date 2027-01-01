@@ -2301,6 +2301,33 @@ class MainSpec extends AnyFlatSpec with Matchers:
     log(fx).head.last should include(s"; $FewJudged | ")
   }
 
+  private val Unknown =
+    "nothing is known of it, as not all the statements that it asks for are fetched (no P31 " +
+      "statements: fetch them); the numbers and links are without them"
+
+  it should "say that nothing is known of a rule whose statements are not fetched" in fresh { fx =>
+    fx.kept.keep(graph, Checking.Checked): Unit
+    StatementsCopy.keep(statements(Today, Vector.empty), fx.kept.statementsFile(Wiki, Today))
+    val rule = Files.writeString(
+      fx.folder.resolve("class-stop.rq"),
+      Rule.replace("FILTER", "?child schema:about/wdt:P31 wd:Q5 .\nFILTER")
+    )
+    answered(fx, ExitStatus.Ok, "test", rule.toString).head shouldBe s"no verdict: $Unknown"
+    val table = answered(fx, ExitStatus.Ok, "test", rule.toString, Idle)
+    row(table, "rules/class-stop.rq").slice(1, 2) shouldBe Vector("no verdict")
+    table should contain(s"  rules/class-stop.rq: $Unknown")
+    val before = files(fx.rules)
+    answered(fx, ExitStatus.Usage, "accept", rule.toString).head shouldBe
+      s"not accepted: $Unknown. To accept it all the same, say why with --reason"
+    files(fx.rules).filterNot((name, _) => name.endsWith(".lock")) shouldBe before
+    fx.told should contain("warning: rules/class-stop.rq: no P31 statements: fetch them")
+    answered(fx, ExitStatus.Ok, "accept", rule.toString, "--reason", "so it is").head shouldBe
+      s"accepted, without a verdict: $Unknown; your reason: so it is"
+    log(fx).head.last should startWith(s"so it is | no verdict: $Unknown")
+    answered(fx, ExitStatus.Ok, "reject", rule.toString, "--reason", "no") should
+      contain(s"the numbers: no verdict: $Unknown")
+  }
+
   it should "say that an entry gains nothing, and that it is there already" in fixture { fx =>
     answered(fx, ExitStatus.Ok, "test", Idle).head should startWith("would be left out: ")
     val held = "link | stop | Physics | Isaac Newton | other words"
@@ -2831,6 +2858,24 @@ class MainSpec extends AnyFlatSpec with Matchers:
     marks(fx) should not include "Gone"
     log(fx).head.last shouldBe "it is gone | taken out: lock Gone, with the reason: made up | " +
       "not tried: no category Gone in the run"
+  }
+
+  it should "log a rule that a killed command moved already, by its file there" in fixture { fx =>
+    val rules = bookOf(fx).resolve("rules")
+    val moved = Files.createDirectory(bookOf(fx).resolve("rejected")).resolve("name-follow.rq")
+    Files.move(rules.resolve("name-follow.rq"), moved)
+    answered(
+      fx,
+      ExitStatus.Usage,
+      "reject",
+      rules.resolve("name-follow.rq").toString,
+      "--reason",
+      "x"
+    )
+    val lines = answered(fx, ExitStatus.Ok, "reject", moved.toString, "--reason", "made up")
+    lines should contain("it was not in the rulebook: only a line in log.tsv is written")
+    log(fx).head.slice(3, 5) shouldBe Vector("rejected", "rules/name-follow.rq")
+    names(bookOf(fx).resolve("rejected")) shouldBe Vector("name-follow.rq")
   }
 
   it should "leave all as it was when the rulebook needs the entry" in fixture { fx =>

@@ -17,11 +17,9 @@ A new decision or gap goes here.
 - **The vote counts references only, not their categories,** so a topic may have any number of references (`Vote`). No command told how many categories of a reference hold an article.
 - **An entry on few judged articles is told, not refused** (`Tested.weighed`, `Judged.Enough`): `test`, its table and the log say that under a tenth of what comes or goes is judged, for the certain lists and for those with the undecided, and a person decides.
 - **A rule that takes the place of one is tried against the rulebook without either,** so its numbers are its own and not the difference of the two texts, which `diff` tells.
-- **The log's line is written after the entry,** so a program killed between the two leaves a change without its line, never a line for a change that is not there. `accept` of an entry that is there writes the line alone.
+- **The log's line is written after the entry,** so a program killed between the two leaves a change without its line, never a line for a change that is not there. The same `accept` again writes the line, but not what the entry replaced; a rule that `reject` had moved is given by its file in `rejected/` (README, "A killed command").
 
 ## Known gaps
-
-- The log's `right` is the mean over all general topics, where one with no judged certain article counts as 0, while `test` prints the mean of the topics that have some. Compare a line of the log only with another.
 
 - `missing` of `list --beside` rests on the items: an article here without its item, or with a wrong one, is counted as missing, and so is one written after the run.
 - `prepare` has not been run against Wikimedia's own replicas, so nobody knows yet how long they take beside the API.

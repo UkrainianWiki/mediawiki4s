@@ -299,6 +299,8 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
   it should "be accepted when it only settles links, a tenth of a point or more" in {
     acceptance(Verdict.of(follow, before, settling(before, 0.0011))) shouldBe
       Some("settles links only")
+    Verdict.of(follow, before, settling(before, 0.0011)).reason shouldBe
+      "more links are settled and no harm over the limits is seen"
     left(Verdict.of(follow, before, settling(before, 0.0009))) should startWith(
       "certain reach does not rise by over 0.01 points"
     )
