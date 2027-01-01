@@ -171,6 +171,12 @@
       "answer": "yes",
       "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/dump.rs#L63-L91",
       "note": "the files of pages, also several parts at once by their index"
+    },
+    {
+      "row": "tags of HTML",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no node for a tag"
     }
   ],
   "remarks": [

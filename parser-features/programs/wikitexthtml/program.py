@@ -9,13 +9,17 @@ from wikitexthtml import Page
 from protocol import serve
 from wikitextparser_tree import ROWS
 
-EXPANDED = ("tables", "lists")
+EXPANDED = ("tables", "lists", "weblinks", "tags", "emphasis")
 # In what is asked for as text, `prepare` leaves marks for `<nowiki>` and `<pre>`, which the page
-# resolves: in a cell and an item to the words that a reader sees.
+# resolves: in a cell, an item, a label and a bold or italic text to the words that a reader sees.
 WORDS = {"tables": lambda page, found: [[[page.resolve_snippets_as_text(cell) for cell in row]
                                          for row in table] for table in found],
          "lists": lambda page, found: [[kind, level, page.resolve_snippets_as_text(text)]
-                                       for kind, level, text in found]}
+                                       for kind, level, text in found],
+         "weblinks": lambda page, found: [[url, text and page.resolve_snippets_as_text(text)]
+                                          for url, text in found],
+         "emphasis": lambda page, found: [[kind, page.resolve_snippets_as_text(text)]
+                                          for kind, text in found]}
 
 
 def resolved(page, row, answer):

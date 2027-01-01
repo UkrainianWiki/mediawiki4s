@@ -82,3 +82,39 @@
 {"id":"run/lists-11","lists":[["ul",1,"а"],["ul",1,"б"],["ol",2,"в"]]}
 {"id":"run/lists-12","lists":[["ul",1,"а"],["ul",2,""],["ul",3,"б"],["ul",1,"в"]]}
 {"id":"run/lists-13","lists":[["ul",1,"а"],["dd",1,"б"],["ul",1,"в"]]}
+{"id":"run/weblinks-1","weblinks":[["https://example.org/a","Назва сайту"],["https://example.org/b/c.html","друга"]]}
+{"id":"run/weblinks-2","weblinks":[["https://example.org/a",null],["https://example.org/b",null]]}
+{"id":"run/weblinks-3","weblinks":[["https://example.org/a",null],["https://example.org/b",null]]}
+{"id":"run/weblinks-4","weblinks":[["https://example.org/a",null]]}
+{"id":"run/weblinks-5","weblinks":[["https://example.org/a?b=1&c=2","Назва"]]}
+{"id":"run/weblinks-6","weblinks":[["//example.org/a?b=1&c=2","Назва"]]}
+{"id":"run/weblinks-7","weblinks":[["https://example.org/a","Назва сайту"]]}
+{"id":"run/weblinks-8","weblinks":[["https://example.org/a","Назва і сайт"]]}
+{"id":"run/weblinks-9","weblinks":[["https://example.org/a","Назва сайту & ще"]]}
+{"id":"run/weblinks-10","weblinks":[["https://example.org/a",null],["https://example.org/b",null],["https://example.org/c",null]]}
+{"id":"run/weblinks-11","weblinks":[["https://example.org/c",null]]}
+{"id":"run/weblinks-12","weblinks":[["https://example.org/a","Назва"]]}
+{"id":"run/tags-1","tags":[["span",{"class":"x"}],["span",{"lang":"uk"}]]}
+{"id":"run/tags-2","tags":[["div",{"class":"x"}]]}
+{"id":"run/tags-3","tags":[["br",{}],["br",{}]]}
+{"id":"run/tags-4","tags":[["div",{"class":"x","id":"y"}]]}
+{"id":"run/tags-5","tags":[["span",{"class":"x","title":"Назва: а"}]]}
+{"id":"run/tags-6","tags":[["br",{}]]}
+{"id":"run/tags-7","tags":[["small",{}],["small",{}]]}
+{"id":"run/tags-8","tags":[["div",{}]]}
+{"id":"run/tags-9","tags":[["div",{"class":"x y","id":"z","title":"а"}],["span",{"class":"w"}]]}
+{"id":"run/tags-10","tags":[["span",{"class":"y"}]]}
+{"id":"run/tags-11","tags":[["span",{"class":"x"}]]}
+{"id":"run/tags-12","tags":[["span",{"class":"x"}],["small",{}]]}
+{"id":"run/emphasis-1","emphasis":[["bold","Київ"],["bold","Львів"]]}
+{"id":"run/emphasis-2","emphasis":[["italic","Назва"],["italic","Друга назва"]]}
+{"id":"run/emphasis-3","emphasis":[["bold","Київ"],["bold","Львів"]]}
+{"id":"run/emphasis-4","emphasis":[["italic","Назва"],["italic","друга"]]}
+{"id":"run/emphasis-5","emphasis":[["bold","Київ"],["bold","Львів"]]}
+{"id":"run/emphasis-6","emphasis":[["italic","Назва"],["italic","друга"]]}
+{"id":"run/emphasis-7","emphasis":[["italic","П'ять днів"],["italic","Сім'я"]]}
+{"id":"run/emphasis-8","emphasis":[["bold","Кам'янець"]]}
+{"id":"run/emphasis-9","emphasis":[["bold","[https://example.org/a Назва]"]]}
+{"id":"run/emphasis-10","emphasis":[["bold","слово і ще"],["italic","рядок"]]}
+{"id":"run/emphasis-11","emphasis":[["italic","Київ"]]}
+{"id":"run/emphasis-12","emphasis":[["bold","Київ ''або'' так"],["italic","або"],["bold","обоє"],["italic","обоє"]]}

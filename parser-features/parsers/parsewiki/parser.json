@@ -99,6 +99,18 @@
       "answer": "no",
       "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74",
       "note": "it finds the calls and puts nothing in their place"
+    },
+    {
+      "row": "tags of HTML",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/src/ParserCitations.php#L47-L88",
+      "note": "of all tags it finds `<ref>` alone"
+    },
+    {
+      "row": "bold and italic text",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/tree/1c67b21483909a4fa254b761f4121e9335540734/src",
+      "note": "it has a class for each kind that it finds, and none for these"
     }
   ]
 }

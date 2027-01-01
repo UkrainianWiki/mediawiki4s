@@ -135,6 +135,24 @@
       "row": "items of lists",
       "answer": "no",
       "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45"
+    },
+    {
+      "row": "links to the web",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45",
+      "note": "it takes a text and gives HTML, nothing else"
+    },
+    {
+      "row": "tags of HTML",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45",
+      "note": "it takes a text and gives HTML, nothing else"
+    },
+    {
+      "row": "bold and italic text",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45",
+      "note": "it takes a text and gives HTML, nothing else"
     }
   ],
   "remarks": [

@@ -170,7 +170,27 @@ def lists(case):
     return found
 
 
+def written(nodes):
+    return wtp.node_to_wikitext(nodes)
+
+
+def weblinks(case):
+    return [[written(one.largs[0]), written(one.largs[1]) if len(one.largs) > 1 else None]
+            for one in expanded(case).find_child_recursively(NodeKind.URL)]
+
+
+def tags(case):
+    return [[one.tag, one.attrs] for one in expanded(case).find_child_recursively(NodeKind.HTML)]
+
+
+def emphasis(case):
+    return [["bold" if one.kind == NodeKind.BOLD else "italic", written(one.children)]
+            for one in expanded(case).find_child_recursively(NodeKind.BOLD | NodeKind.ITALIC)]
+
+
 if __name__ == "__main__":
     serve("76598f8", {
         "read": ("value", read), "change": ("text", changed), "stays": ("text", changed),
-        "tree": ("tree", tree), "tables": ("tables", tables), "lists": ("lists", lists)})
+        "tree": ("tree", tree), "tables": ("tables", tables), "lists": ("lists", lists),
+        "weblinks": ("weblinks", weblinks), "tags": ("tags", tags),
+        "emphasis": ("emphasis", emphasis)})
