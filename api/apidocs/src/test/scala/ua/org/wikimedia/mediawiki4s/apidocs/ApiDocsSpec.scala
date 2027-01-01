@@ -298,6 +298,34 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
     docs.module("query").flatMap(_.parameter("titles")).flatMap(_.idType) shouldBe None
   }
 
+  it should "read a module's answer keys and the keys of every answer" in {
+    val core = ApiDocs(Vector("core"))
+    core.module("compare").get.answerKeys should contain allOf (
+      AnswerKey("fromrevid", AnswerKind.Id(IdType.RevisionId)),
+      AnswerKey("fromtitle", AnswerKind.PageTitle)
+    )
+    val shared = Vector("lastrevid", "logid", "ns", "pageid", "parentid", "revid", "userid")
+    core.sharedAnswerKeys.map(_.path) shouldBe shared
+    ApiDocs().sharedAnswerKeys.map(_.path) shouldBe shared
+  }
+
+  it should "read a resource without answer keys as none" in {
+    val text = Source.fromResource(s"$Package/$Bare/docs.json", getClass.getClassLoader).mkString
+    val read = DocsReader.set(Bare, ujson.read(text))
+    read.modules.flatMap(_.answerKeys) shouldBe empty
+    read.sharedAnswerKeys shouldBe empty
+  }
+
+  it should "refuse an answer key of unknown kind, naming it" in {
+    val text = Source.fromResource(s"$Package/$Bare/docs.json", getClass.getClassLoader).mkString
+    val json = ujson.read(text)
+    val module = json("modules").arr.find(_("path").str == CategoryMembers).get
+    module("answerKeys") = ujson.Arr(ujson.Obj("kind" -> "Nonsense", "path" -> "x"))
+    val error = the[IllegalArgumentException] thrownBy DocsReader.resource(Bare, json)
+    error.getMessage should include("Nonsense")
+    error.getMessage should include(CategoryMembers)
+  }
+
   it should "refuse a resource whose stream fails, naming the set" in {
     val failing = new InputStream:
       override def read(): Int = throw IOException("the disk is gone")

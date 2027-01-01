@@ -66,6 +66,40 @@ object ParamRole:
     case other      =>
       throw IllegalArgumentException(s"a role of unknown name: ${Snippet.literal(other)}")
 
+/** What a key of an answer holds, as `id-keys.tsv` names it: an id, a namespace, or a title of one
+  * form (`PageTitle` a `title.PageTitle`, `FileTitle` and `CategoryTitle` a title of that
+  * namespace, `FileName` and `CategoryName` one without the namespace's prefix, `TitleText` a
+  * title's text without its namespace).
+  */
+enum AnswerKind:
+  case Id(idType: IdType)
+  case Namespace
+  case PageTitle, FileTitle, CategoryTitle, FileName, CategoryName, TitleText
+
+object AnswerKind:
+
+  /** The kinds that are no id, by the name the docs resource writes. */
+  private val Named: Map[String, AnswerKind] =
+    Vector(Namespace, PageTitle, FileTitle, CategoryTitle, FileName, CategoryName, TitleText)
+      .map(kind => kind.toString -> kind)
+      .toMap
+
+  /** The kind of a name as the docs resource writes it (`RevisionId`, `Namespace`, `PageTitle`, …);
+    * throws `IllegalArgumentException` for another.
+    */
+  private[apidocs] def of(name: String): AnswerKind =
+    Named
+      .get(name)
+      .orElse(IdType.values.find(_.toString == name).map(Id(_)))
+      .getOrElse(
+        throw IllegalArgumentException(s"an answer key of unknown kind: ${Snippet.literal(name)}")
+      )
+
+/** A key of an answer (`title`, `merged[].id`: `[]` steps into each element of an array) and what
+  * it holds.
+  */
+final case class AnswerKey(path: String, kind: AnswerKind)
+
 /** The id an `integer` parameter holds, as `id-params.tsv` names it: the type of the shared model
   * (package `id`) its setter takes.
   */
@@ -336,6 +370,9 @@ final case class ExampleDoc(query: String, description: Option[DocText])
   *   together
   * @param sums
   *   the sums of its groups, each one setter or one argument of `apply`
+  * @param answerKeys
+  *   the keys of its answer that hold an id, a namespace or a title, as `id-keys.tsv` names them;
+  *   those of every answer are `ApiDocs.sharedAnswerKeys`
   */
 final case class ModuleDoc(
     set: String,
@@ -354,7 +391,8 @@ final case class ModuleDoc(
     examples: Vector[ExampleDoc],
     parameters: Vector[ParamDoc],
     groups: Vector[GroupDoc],
-    sums: Vector[SumDoc]
+    sums: Vector[SumDoc],
+    answerKeys: Vector[AnswerKey]
 ):
 
   /** The parameter of this wire name (`cmlimit`), if the module has it. */
