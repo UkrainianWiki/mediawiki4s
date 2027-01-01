@@ -97,6 +97,65 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     Links.OtherWiki.filterNot(keys) shouldBe empty
   }
 
+  /** The links of one answer's key to one parameter. */
+  private def between(source: String, key: String, module: String, wire: String): Vector[Link] =
+    links
+      .fedBy(module, wire)
+      .filter(l => l.from.source == AnswerSource.Module(source) && l.from.key.path == key)
+
+  "A user" should "feed a parameter that takes every form without a condition" in {
+    between("query+recentchanges", "user", "query+usercontribs", "ucuser")
+      .map(_.condition) shouldBe Vector(None)
+    between("query+users", "name", "query+usercontribs", "ucuser")
+      .map(_.condition) shouldBe Vector(None)
+  }
+
+  it should "feed one that takes some forms on that condition, an account's name always" in {
+    import UserType.{Ip, Name, Temp}
+    def condition(source: String, key: String, module: String, wire: String) =
+      between(source, key, module, wire).map(_.condition)
+    val changes = "query+recentchanges"
+    condition(changes, "user", "userrights", "user") shouldBe
+      Vector(Some(LinkCondition.UserForms(Set(Name))))
+    condition("query+users", "name", "userrights", "user") shouldBe Vector(None)
+    condition(changes, "user", "query+users", "ususers") shouldBe
+      Vector(Some(LinkCondition.UserForms(Set(Name, Temp))))
+    condition(changes, "user", "query+abuselog", "afluser") shouldBe
+      Vector(Some(LinkCondition.UserForms(Set(Name, Temp, Ip))))
+    withClue("a range is no actor's form")(
+      condition(changes, "user", "query+blocks", "bkusers") shouldBe
+        Vector(Some(LinkCondition.UserForms(Set(Name, Ip, Temp))))
+    )
+  }
+
+  it should "feed no title and no id, nor they a user" in {
+    val users = Set(AnswerKind.UserName, AnswerKind.Actor)
+    val parameters =
+      ApiDocs().modules.flatMap(m => m.parameters.map(p => (m.path, p.wireName) -> p)).toMap
+    def takesUser(link: Link) =
+      val at = (link.to.module, link.to.wireName)
+      parameters(at).userTypes.nonEmpty || Links.UserStrings.contains(at)
+    links.all.filter(link => users(link.from.key.kind) != takesUser(link)) shouldBe empty
+    links.all.count(takesUser) should be > 0
+  }
+
+  it should "feed every parameter of the docs that takes a user" in {
+    val typed = ApiDocs().modules.flatMap(m =>
+      m.parameters.filter(_.userTypes.nonEmpty).map(p => (m.path, p.wireName))
+    )
+    val fed = targets(links.feeds("query+recentchanges", "user")).toSet
+    (typed ++ Links.UserStrings.keys).filterNot(fed) shouldBe empty
+  }
+
+  "The strings that take a user" should "be parameters of the docs of type string" in {
+    val docs = ApiDocs()
+    for (module, wire) <- Links.UserStrings.keys do
+      withClue(s"$module $wire") {
+        docs.module(module).flatMap(_.parameter(wire)).map(p => (p.kind, p.userTypes)) shouldBe
+          Some((ParamKind.Text("string"), Vector.empty))
+      }
+  }
+
   "A file's name" should "feed no page's title, and a file's title only with its prefix added" in {
     val found = links.feeds("query+pageimages", "pageimage")
     targets(found) should not contain (("delete", "title"))

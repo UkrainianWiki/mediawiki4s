@@ -69,9 +69,9 @@
 "query+users" -> "ususers"                -> Set(Name, Temp)
 "query+globalusers" -> "gususers"         -> Set(Name, Temp)
 "query+abuselog" -> "afluser"             -> Set(Name, Temp, Ip)
-"createlocalaccount" -> "username"        -> Set(Name)
-"deleteglobalaccount" -> "user"           -> Set(Name)
-"setglobalaccountstatus" -> "user"        -> Set(Name)
+"createlocalaccount" -> "username"        -> Set(Name, Temp) // any global account (CentralAuthForcedLocalCreationService)
+"deleteglobalaccount" -> "user"           -> Set(Name, Temp) // any global account (CentralAuthUser::adminDelete)
+"setglobalaccountstatus" -> "user"        -> Set(Name)       // no temporary one on master (CentralAuthUser::applyLock)
 ```
 
 - [ ] **Step 1: Write the failing tests:**
