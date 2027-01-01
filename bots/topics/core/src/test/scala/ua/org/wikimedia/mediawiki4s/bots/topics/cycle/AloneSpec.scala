@@ -45,6 +45,22 @@ class AloneSpec extends AnyFlatSpec with Matchers:
     compared(made, made.allBut("A" -> "B"), ArticleSet.all(made.graph.articles))
   }
 
+  it should "be told at once where very many links lead back to one category" in {
+    // The one link into Hub that leads from the topic has the highest number of them.
+    val many = Vector.tabulate(60000)(at => s"P${at.toString}")
+    val made = MadeGraph(
+      ("T" +: "Hub" +: many) :+ "Gate",
+      many.map("Hub" -> _) ++ many.map(_ -> "Hub") ++ Vector("T" -> "Gate", "Gate" -> "Hub"),
+      Vector.empty
+    )
+    val alone = Alone(made.graph, CategoryNode(0), made.all)
+    val from = System.nanoTime()
+    val only = made.all.toVector.count(alone.onlyWay)
+    // Two for the ways in, and one into each that leads back; milliseconds unless each scans all.
+    only shouldBe many.size + 2
+    (System.nanoTime() - from) / 1000000 should be < 2000L
+  }
+
   it should "be what two walks tell apart, on graphs made at random" in {
     val random = Random(20261224)
     (0 until 200).foreach { _ =>

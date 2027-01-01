@@ -298,5 +298,10 @@ private[book] object BookReader:
         for
           subject <- line.subject(wiki, subjects, of)
           category <- line.category(wiki, foreign)
+          _ <- Either.cond(
+            subject != category,
+            (),
+            line.error(s"${subject.value} is foreign to itself")
+          )
         yield ForeignPair(subject, category)
       case _ => Left(line.wrongCells("subject, category"))

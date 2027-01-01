@@ -35,11 +35,12 @@ private[cli] object LeaksText:
     val lock = leak.lock match
       case Left(why)   => Vector(s"no lock is offered: ${why.reason}")
       case Right(lock) =>
-        Vector(
-          ends(leak.ways, lock.ends),
-          "if its members have nothing in common, a lock for every topic, in marks.tsv (what " +
-            "the topics lose by it was not counted):",
-          lock.mark.line
+        ends(leak.ways, lock.ends) +: OfferText.line(
+          lock.mark,
+          Vector(
+            "if its members have nothing in common, a lock for every topic, in marks.tsv (what " +
+              "the topics lose by it was not counted):"
+          )
         )
     Vector(
       names.title(leak.category),
@@ -92,21 +93,20 @@ private[cli] object GapsText:
   ): Vector[String] =
     val (judged, others) = gap.topics.partition(of => isJudged(of.topic))
     val without = others.map(_.judged.articles).sum
-    val told = gap.topics.take(Topics).map { of =>
-      val says =
-        if isJudged(of.topic) then Findings.judged(of.judged) + toDiscuss(of.toDiscuss)
-        else "no judge"
-      s"  ${names.title(of.topic)}: ${Words.number(of.judged.articles)}: $says"
-    }
+    val told = byTopic(names, gap.topics, isJudged)
     val links = gap.links.flatMap { link =>
       val line = link.follow match
         case Left(why)   => Vector(s"    ${offers.none(why)}")
         case Right(mark) =>
           // A link with a topic that no judge speaks of has no line.
-          OfferText.thin(link.judged).map("    " + _).toVector ++
-            Vector(s"    to follow it for every topic, in ${OfferText.Marks}:", mark.line)
+          val where = s"to follow it for every topic, in ${OfferText.Marks}:"
+          Findings.indented(OfferText.line(mark, OfferText.thin(link.settled).toVector :+ where))
       val says = said(link.judged, link.toDiscuss, link.unjudged)
-      s"  ${Words.number(link.articles)}  ${names.link(link.link)}: $says" +: line
+      s"  ${Words.number(link.articles)}  ${names.link(link.link)}: $says" +: (opened(
+        names,
+        link.opens,
+        isJudged
+      ) ++ line)
     }
     Vector(
       s"${common(names, gap.common)}: ${Words.counted(gap.links.size + gap.linksLeftOut, "link")}, " +
@@ -117,9 +117,34 @@ private[cli] object GapsText:
         without
       ),
       "by topic:"
-    ) ++ told ++ Findings.more(gap.topics.size - Topics, "topic", "").map("  " + _) ++
+    ) ++ told ++
       ("what a link settles alone:" +: links) ++
       Findings.more(gap.linksLeftOut, "link", "").map("  " + _)
+
+  /** What the line of a link would open beside what it settles. */
+  private def opened(
+      names: Names,
+      opens: Vector[PerTopic],
+      isJudged: CategoryNode => Boolean
+  ): Vector[String] =
+    if opens.isEmpty then Vector.empty
+    else
+      ("its line would also open it where a lock or a rule stops it now:" +:
+        byTopic(names, opens, isJudged)).map("    " + _)
+
+  /** The topics with the most articles, and how many further ones there are. */
+  private def byTopic(
+      names: Names,
+      topics: Vector[PerTopic],
+      isJudged: CategoryNode => Boolean
+  ): Vector[String] =
+    val told = topics.take(Topics).map { of =>
+      val says =
+        if isJudged(of.topic) then Findings.judged(of.judged) + toDiscuss(of.toDiscuss)
+        else "no judge"
+      s"  ${names.title(of.topic)}: ${Words.number(of.judged.articles)}: $says"
+    }
+    told ++ Findings.more(topics.size - Topics, "topic", "").map("  " + _)
 
   /** What is said of articles of several topics, `without` of them in topics without a judge. */
   private def said(judged: Judged, discussed: Int, without: Int): String =
@@ -206,9 +231,11 @@ private[cli] object OverlapsText:
           else
             s"the links that bring them, each counted with those before it stopped${part.stays}:" +: links) ++
       (if rest.isEmpty then rest else "the others go:" +: rest) ++
-      Vector(
-        "if they may share so much, in marks.tsv, in the place of any other share of the two:",
-        of.declare.line
+      OfferText.line(
+        of.declare,
+        Vector(
+          "if they may share so much, in marks.tsv, in the place of any other share of the two:"
+        )
       )
 
   private def losing(names: Names, part: Part, from: Vector[Losing]): String =
@@ -224,8 +251,8 @@ private[cli] object OverlapsText:
   private def stop(offers: OfferText, link: SharedLink): Vector[String] = link.stop match
     case Left(why)   => (offers.none(why) +: link.standing.map(offers.held)).map("    " + _)
     case Right(mark) =>
-      link.standing.map(line => s"    ${offers.held(line)}; it has to go for this one:") :+
-        mark.line
+      val before = link.standing.map(line => s"${offers.held(line)}; it has to go for this one:")
+      Findings.indented(OfferText.line(mark, before.toVector))
 
 /** What `cuts` prints. */
 private[cli] object CutsText:

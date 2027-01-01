@@ -547,7 +547,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
         "topics/other.tsv" -> Vector("topic\tКозацтво"),
         "topics/untitled.tsv" -> Vector("except\tplace-stop\tx"),
         "subjects.tsv" -> (Subjects :+ "both\tФізика" :+ "local\tФізика" :+ "main\tБіологія"),
-        "foreign.tsv" -> (Foreign :+ "Біологія\tЧас" :+ "Фізика"),
+        "foreign.tsv" -> (Foreign :+ "Біологія\tЧас" :+ "Фізика" :+ "Фізика\tФізика"),
         "concepts.tsv" -> (Concepts ++ Vector(
           "both\tQ1\tx",
           "lock\tP31\tx",
@@ -573,6 +573,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "concepts.tsv:11: no reason",
       "foreign.tsv:2: Біологія is not a subject",
       "foreign.tsv:3: a line is: subject, category",
+      "foreign.tsv:4: Фізика is foreign to itself",
       "marks.tsv:8: a line is: lock, category, reason",
       "marks.tsv:9: unknown word guess",
       "marks.tsv:10: a second link from Час to Майбутнє, the first at line 4",

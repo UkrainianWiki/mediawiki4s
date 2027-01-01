@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, TopicFile}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, TopicFile}
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, State}
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{LinkSet, Property}
 import ua.org.wikimedia.mediawiki4s.bots.topics.list.TopicList
@@ -140,6 +140,105 @@ class GapsSpec extends AnyFlatSpec with Matchers:
       (Judged.none, 3, Left(NoLine.NoJudge(Vector(CategoryNode(0)))))
     )
   }
+
+  // Art is undecided over Physics, which a lock stops for every topic but Physics itself.
+  private val locked = MadeGraph(
+    Vector("Physics", "Biology", "Art"),
+    Vector("Physics" -> "Art", "Biology" -> "Physics"),
+    MadeGraph.in(3, "Art") ++ MadeGraph.in(1, "Physics")
+  )
+
+  it should "count what its line opens where a lock stops it now" in {
+    val marks = Mark.Lock(CategoryName("Physics"), "made up") +: follow("Biology" -> "Physics")
+    val (physics, biology) = (CategoryNode(0), CategoryNode(1))
+    def link(judges: (CategoryNode, MadeJudgement)*): GapLink =
+      val says = MadeJudges.of(locked.graph.articles, judges.toVector)
+      val by = decider(locked, Vector("Physics", "Biology"), marks*)
+      val links = Gaps.of(by, says, Many, Many).findings.flatMap(_.links)
+      links.map(of => MadeTopic.name(locked, of.link)) shouldBe Vector("Physics > Art")
+      links.head
+    val good = MadeJudgement(Set(0, 1, 2), Set.empty, Set.empty)
+    val bad = MadeJudgement(Set(0), Set.empty, Set(1, 2))
+
+    val silent = link(physics -> good)
+    (silent.articles, silent.judged) shouldBe ((3, Judged(3, 3, 0, 0)))
+    silent.opens shouldBe Vector(PerTopic(biology, Judged(3, 0, 0, 0), 0))
+    silent.follow shouldBe Left(NoLine.NoJudge(Vector(biology)))
+
+    link(physics -> good, biology -> bad).follow shouldBe Left(NoLine.MoreWrong(biology))
+
+    val both = link(physics -> good, biology -> good)
+    both.settled shouldBe Judged(6, 6, 0, 0)
+    both.follow.map(_.reason) shouldBe
+      Right("settles 6 articles: 6 belong, 0 clearly wrong, 0 differ, 0 not judged")
+  }
+
+  it should "offer what holds for every subject, on graphs made at random" in {
+    val random = MadeAtRandom(20270101)
+    val seen = (0 until 300).flatMap { _ =>
+      val made = random.graph()
+      val graph = made.graph
+      val subjects = made.categories.take(3)
+      val own = TopicFile(
+        CategoryName(subjects.head),
+        Vector.empty,
+        Vector.empty,
+        Vector.empty,
+        random.marks(made).filter(_ => random.below(3) == 0),
+        None,
+        None
+      )
+      // The wiki's marks leave many links to the rule and to the locks.
+      val marks = random.locks(made) ++ random.marks(made).filter(_ => random.below(3) == 0)
+      val book =
+        MadeBook.of(subjects, marks).copy(rules = Vector(random.rule()), topics = Vector(own))
+      val by = book.decider(made)
+      val nodes = made.nodes(subjects*)
+      // Now and then the last subject has no judge.
+      val judgedNodes = if random.below(3) == 0 then nodes.init else nodes
+      val judges =
+        MadeJudges.of(graph.articles, judgedNodes.map(_ -> random.judgement(graph.articles, 4)))
+      val walks = Walks(graph)
+      def certain(of: Decider, topic: CategoryNode): ArticleSet =
+        walks.articles(topic, of.topic(topic).followed)
+
+      Gaps.of(by, judges, Many, Many).findings.flatMap(_.links).map { link =>
+        val mark = MadeTopic
+          .marks(
+            Direction.Follow,
+            Vector(made.links.find((a, b) => s"$a > $b" == ends(made, link.link)).get)
+          )
+          .head
+        val changed = by.withEntry(Entry.OfMark(mark))
+        val gains = nodes.zipWithIndex
+          .map { (topic, at) =>
+            val gained = certain(changed, topic) - certain(by, topic)
+            val says = judges.of(Judge.Joined, at)
+            val judged = says.fold(Judged(gained.size, 0, 0, 0))(Judged.in(gained, _))
+            (topic, judged, says.isDefined)
+          }
+          .filter((_, judged, _) => judged.articles > 0)
+        val stopped = gains.filter((topic, _, _) => by.topic(topic).stopped.contains(link.link))
+        withClue(s"${ends(made, link.link)} of ${made.links.toString}: ") {
+          link.opens.map(of => of.topic -> of.judged).toMap shouldBe
+            stopped.map((topic, judged, _) => topic -> judged).toMap
+          link.settled.belong shouldBe gains.map((_, judged, _) => judged.belong).sum
+          link.articles shouldBe
+            (gains.diff(stopped)).map((_, judged, _) => judged.articles).sum
+          link.follow.isRight shouldBe
+            (gains.forall((_, judged, isJudged) => isJudged && !judged.moreWrong) &&
+              gains.exists((_, judged, _) => judged.belong > 0))
+        }
+        (stopped.nonEmpty, link.follow.isRight)
+      }
+    }
+    // A line with a stop that it opens, one without, and one withheld for a stop.
+    seen.toSet should contain allOf ((true, true), (false, true), (true, false))
+  }
+
+  private def ends(made: MadeGraph, link: LinkId): String =
+    s"${made.categories(made.graph.parent(link).value)} > " +
+      made.categories(made.graph.child(link).value)
 
   "A link" should "be in the group of the word that most links share" in {
     val made = MadeGraph(

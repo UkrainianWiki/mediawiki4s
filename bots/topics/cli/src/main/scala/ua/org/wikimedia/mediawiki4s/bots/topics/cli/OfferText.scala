@@ -40,7 +40,7 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
         case Some(line @ Standing(_, None)) =>
           s"${held(line)}; for $title alone write this one in ${ownFile(topic)}, where it " +
             s"wins, or put it in the place of that one $everywhere:"
-      thin(moves).toVector ++ Vector(where, mark.line)
+      OfferText.line(mark, thin(moves).toVector :+ where)
 
   /** Where a person's line for a link stands. */
   def held(standing: Standing): String =
@@ -87,6 +87,35 @@ private[cli] object OfferText:
   }
 
   val Marks: String = "marks.tsv"
+
+  /** The line of `mark` after what is said `before` it. What is printed has a character that nobody
+    * sees as an escape, which the rulebook's reader does not read back: then why there is no line
+    * stands in the line's place.
+    */
+  def line(mark: Mark, before: Vector[String]): Vector[String] =
+    val category = escapes(mark.claim)
+    val printed =
+      if category.nonEmpty then withheld("a category in it has", category, "name another category")
+      else
+        val reason = escapes(mark.line.stripPrefix(mark.claim))
+        if reason.nonEmpty then withheld("its reason has", reason, "have another reason")
+        else mark.line
+    before :+ printed
+
+  /** The characters of a line's cells that are printed as escapes, as those. */
+  private def escapes(cells: String): Vector[String] =
+    cells
+      .filter(_ != '\t')
+      .codePoints()
+      .toArray
+      .toVector
+      .distinct
+      .map(Character.toString(_))
+      .collect { case one if Shown.line(one) != one => Shown.line(one) }
+
+  private def withheld(who: String, shown: Vector[String], other: String): String =
+    s"the line is not printed: $who a character that is not seen, shown here as " +
+      s"${shown.mkString(", ")}, so a copy of the line would $other; write it by hand"
 
   /** How many topics without a judge are named. */
   private val Named = 3

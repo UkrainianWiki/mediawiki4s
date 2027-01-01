@@ -465,14 +465,17 @@ output that was written to a file (`> cuts.txt`). A topic's new file begins with
 - **When few are judged,** under a tenth of the articles that the link alone moves, a sentence before the line says so: `only 107 of 20,206 are judged: the numbers say little`.
 - **What it does not:** that the link is right. The judges err, and articles that they do not judge move too: with this repository's rulebook `cuts` offers
   Біологія the link "Династії > Чингізиди". Look at the link before you take its line.
-- **In `marks.tsv` it holds for every topic.** `gaps` counts every subject of `subjects.tsv`. `cuts` and `wrongs` count one topic and `overlaps` two; what others gain
+- **In `marks.tsv` it holds for every topic.** `gaps` counts every subject of `subjects.tsv`, those too for which a lock or a rule stops the link now: a `link`
+  line wins over both, so it opens the link there as well, and "its line would also open it" says what comes. Counted is what becomes certain; where a stop is opened, more may come as undecided. `cuts` and `wrongs` count one topic and `overlaps` two; what others gain
   or lose was not counted, and they say so. In a topic's own file a `link` holds for that topic, and wins over `marks.tsv`.
+- **A line with a character that is not seen,** such as a zero-width space in a category's name, is not printed: the character is shown as an escape (`\u200b`), and a copy of that would name another category. What is
+  said before the line stands. `test`, `accept` and `reject` take such a name when it holds the character itself, which bash writes in `$'…'`: `test $'lock | Ray\u200bs | reason'`.
 - **Where a person's line for the link stands already,** `cuts`, `wrongs` and `overlaps` name its file and line. Two for one link in one file are a mistake, so
   the new line takes its place. So are two `share` lines for one pair.
 
 #### What the judges need
 
-`leaks` and `overlaps` ask no judge. The others ask two, which say of an article whether it belongs to a subject or is clearly wrong there:
+`leaks` and `overlaps` ask no judge. All six tell which statements the rules and the topics' files name and the kept file lacks. The others ask two, which say of an article whether it belongs to a subject or is clearly wrong there:
 
 - **Wikidata**, by the statements that `prepare` fetches and, when it is there, [`concepts.tsv`](#concepts).
 - **The vote of other wikis:** whether those of `references` in `wiki.tsv` have the same article, by its item, under their category of the
@@ -556,7 +559,7 @@ certain lists and for those with the undecided:
 
 ```text
 what the judges say of the articles that come or go, all subjects together:
-  certain, 141 come: 7 belong, 4 differ between the wikis, 0 clearly wrong, 130 not judged
+  certain, 141 come: 3 belong, 4 differ between the wikis, 4 clearly wrong, 130 not judged
 ```
 
 When under a tenth is judged, a sentence below the answer says so, in the table of several and in the log too: `of the certain articles that come or go only 11
@@ -708,7 +711,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 | `log.tsv` | what was accepted and rejected; written by the tool alone |
 | `rejected/{name}.rq` | rules that `reject` took out, and old texts that `accept` replaced; not read |
 | `ratings.tsv` | how the wiki names the categories of the articles that its projects have rated: `project`, the word before a project's name; `kind`, `level` and `importance`, each with a grade's word, or `-` for none, and how a name begins or ends. The best grade comes first, `kind` and `level` in one order. A wiki without the file has no ratings |
-| `foreign.tsv` | subject, category plainly not of it: for `leaks` |
+| `foreign.tsv` | subject, category plainly not of it, another than itself: for `leaks` |
 | `concepts.tsv` | for the judge that asks Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
 
 A lock is for a vague category, one whose members have nothing in common, such as "Час". A sound

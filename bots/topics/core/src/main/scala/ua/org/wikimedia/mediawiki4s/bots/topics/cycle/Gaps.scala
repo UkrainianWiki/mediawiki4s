@@ -30,10 +30,14 @@ enum Common:
   *   how many of these are behind a link to discuss, of which the judges are not asked
   * @param unjudged
   *   how many are in topics without a judge
+  * @param opens
+  *   the topics for which a lock or a rule stops the link now and that the entry would bring
+  *   articles too, since it wins over both; the one with the most first. `articles` and what the
+  *   judges say of them are of the other topics
   * @param follow
   *   the entry that follows it, which holds for every topic, or why none is offered: a topic that
-  *   would get articles has no judge, or would get more that are clearly wrong than belong, or no
-  *   article is judged to belong
+  *   would get articles, one of `opens` too, has no judge, or would get more that are clearly wrong
+  *   than belong, or no article is judged to belong
   */
 final case class GapLink(
     link: LinkId,
@@ -41,8 +45,12 @@ final case class GapLink(
     judged: Judged,
     toDiscuss: Int,
     unjudged: Int,
+    opens: Vector[PerTopic],
     follow: Either[NoLine, Mark.Link]
-)
+):
+
+  /** What the judges say of all that the entry would settle, for the topics of `opens` too. */
+  def settled: Judged = opens.map(_.judged).foldLeft(judged)(_ + _)
 
 /** Undecided links that have something in common, and what following them would settle.
   *
@@ -86,6 +94,11 @@ final case class Gaps(findings: Vector[Gap], leftOut: Int)
   * link decides it. One that is behind a link to discuss as well counts, but the judges are not
   * asked about it.
   *
+  * A link that is offered for `marks.tsv` is looked at for every topic again: its line wins over
+  * the locks and rules that stop it for some, so what it opens there counts for the offer, though
+  * not for the rank. Counted is what becomes certain; where a stop is opened, more may come as
+  * undecided.
+  *
   * The gaps are ranked by all their articles, so what the judges say of these is to be read before
   * anything is followed.
   */
@@ -96,7 +109,12 @@ object Gaps:
     val graph = decider.facts.graph
     val walks = Walks(graph)
     val topics = AtOnce(decider.book.subjects.zipWithIndex) { (topic, at) =>
-      OfTopic(graph, SubjectList.of(decider, walks, topic), judges.of(Judge.Joined, at))
+      OfTopic(
+        graph,
+        SubjectList.of(decider, walks, topic),
+        judges.of(Judge.Joined, at),
+        decider.book.topics.get(topic).fold(Set.empty)(_.links.keySet)
+      )
     }
     val alone = topics
       .flatMap(_.settling)
@@ -139,8 +157,12 @@ object Gaps:
     }
     Gaps(findings, ranked.drop(count).size)
 
-  /** What a link alone brings to a topic that it is undecided for. */
-  private final case class Gain(of: PerTopic, isJudged: Boolean)
+  /** What a line that follows a link for every topic brings to one.
+    *
+    * @param opens
+    *   whether the link is stopped for the topic now, and not undecided
+    */
+  private final case class Gain(of: PerTopic, isJudged: Boolean, opens: Boolean)
 
   private def told(
       graph: CategoryGraph,
@@ -149,22 +171,27 @@ object Gaps:
       gains: Vector[Gain]
   ): GapLink =
     val (judged, others) = gains.partition(_.isJudged)
-    val sum = judged.map(_.of.judged).foldLeft(Judged.none)(_ + _)
+    val (stopped, undecided) = gains.partition(_.opens)
+    val (known, unknown) = undecided.partition(_.isJudged)
+    def sum(gains: Vector[Gain]): Judged =
+      gains.map(_.of.judged).foldLeft(Judged.none)(_ + _)
+    val settled = sum(gains)
     val flooded = judged.map(_.of).filter(_.judged.moreWrong)
     val follow =
       if others.nonEmpty then Left(NoLine.NoJudge(others.map(_.of.topic)))
       else if flooded.nonEmpty then
         Left(NoLine.MoreWrong(flooded.maxBy(of => of.judged.wrong - of.judged.belong).topic))
-      else if sum.belong == 0 then Left(NoLine.NoneBelong)
+      else if settled.belong == 0 then Left(NoLine.NoneBelong)
       else
-        val why = s"settles ${articles.toString} articles: ${Lines.numbers(sum)}"
+        val why = s"settles ${settled.articles.toString} articles: ${Lines.numbers(settled)}"
         Right(Lines.link(graph, Direction.Follow, link, why))
     GapLink(
       link,
       articles,
-      sum,
-      judged.map(_.of.toDiscuss).sum,
-      others.map(_.of.judged.articles).sum,
+      sum(known),
+      known.map(_.of.toDiscuss).sum,
+      sum(unknown).articles,
+      stopped.map(_.of).sortBy(of => (-of.judged.articles, of.topic.value)),
       follow
     )
 
@@ -174,11 +201,14 @@ object Gaps:
   /** Links that have something in common. */
   private final case class Group(common: Common, number: Int, links: Vector[LinkId])
 
-  /** One topic's certain part, and what following links would add to it. */
+  /** One topic's certain part, and what following links would add to it. `own` are the links that
+    * lines of its file decide, whatever `marks.tsv` says.
+    */
   private final class OfTopic(
       graph: CategoryGraph,
       list: SubjectList,
-      says: Option[Judgement]
+      says: Option[Judgement],
+      own: Set[LinkId]
   ):
 
     private val behind = list.behind.all
@@ -200,24 +230,32 @@ object Gaps:
     /** How many articles the links of `group` settle together. */
     def gains(group: Group, isIn: LinkId => Boolean): Int = followed(group, isIn)(_.articles)
 
-    /** What `link` alone settles, `None` when that is nothing. */
+    /** What a line of `marks.tsv` that follows `link` settles, `None` when that is nothing. It wins
+      * over locks and rules, and changes what is decided of no other link.
+      */
     def alone(link: LinkId): Option[Gain] =
-      val of = judged(Group(Common.Nothing, NoGroup, Vector(link)), _ == link)
-      Option.when(of.judged.articles > 0)(Gain(of, says.isDefined))
+      Option
+        .when(!own(link))(entered(Vector(link), _ == link)(perTopic))
+        .filter(_.judged.articles > 0)
+        .map(Gain(_, says.isDefined, decisions.stopped.contains(link)))
 
-    def judged(group: Group, isIn: LinkId => Boolean): PerTopic =
-      followed(group, isIn) { size =>
-        val judged = Judged.of(beyond.found(size), judgement)
-        PerTopic(list.topic, judged, beyond.found(size).count(behind.contains))
-      }
+    def judged(group: Group, isIn: LinkId => Boolean): PerTopic = followed(group, isIn)(perTopic)
+
+    private def perTopic(size: Beyond.Size): PerTopic =
+      val judged = Judged.of(beyond.found(size), judgement)
+      PerTopic(list.topic, judged, beyond.found(size).count(behind.contains))
 
     private def followed[A](group: Group, isIn: LinkId => Boolean)(read: Beyond.Size => A): A =
       def undecided(link: LinkId): Boolean = !decisions.stopped.contains(link)
-      val starts =
-        group.links.filter(link => undecided(link) && beyond.leadsOut(link)).map(graph.child(_))
+      entered(group.links.filter(undecided), link => isIn(link) && undecided(link))(read)
+
+    /** Reads what `links` bring when they are followed beside those that are. */
+    private def entered[A](links: Vector[LinkId], isIn: LinkId => Boolean)(
+        read: Beyond.Size => A
+    ): A =
       val size = beyond.enter(
-        starts,
-        link => decisions.followed.contains(link) || (isIn(link) && undecided(link))
+        links.filter(beyond.leadsOut).map(graph.child(_)),
+        link => decisions.followed.contains(link) || isIn(link)
       )
       val told = read(size)
       beyond.leave(size)
