@@ -107,6 +107,8 @@ class EmphasisReaderSpec extends AnyFlatSpec with Matchers:
     found("[[File:a.jpg|alt=''b''|link=''c''|'''d''']]")
       .map((_, _, content) => content)
       .shouldBe(Vector("d"))
+    found("[[File:a.jpg|[[File:b.jpg|alt=''c''|link=''d''|''e'']] [[f|alt=''g'']]]]")
+      .map((_, _, content) => content) shouldBe Vector("e", "g")
     found("[[File:a.jpg|[[File:b.jpg|''c<ref>'''d'''</ref>'']]]]")
       .map((_, _, content) => content) shouldBe Vector("c<ref>'''d'''</ref>", "d")
   }

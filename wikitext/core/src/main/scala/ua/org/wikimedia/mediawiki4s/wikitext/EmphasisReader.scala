@@ -136,13 +136,28 @@ private[wikitext] object EmphasisReader:
   private def inside(document: Document, node: Node): Vector[Row] = node match
     case link: Node.Link if WebLinkReader.isFile(document, link) =>
       // MediaWiki reads the marks of all that a file is given before the links in it.
-      val options = link.parts.filter(WebLinkReader.isOption(document, _)).map(_.span)
-      Vector(Row(opened(partsOf(link)), isOneLine = true, Places(options)))
+      Vector(Row(opened(partsOf(link)), isOneLine = true, optionsOf(document, link)))
     case link: Node.Link =>
       val target = Siblings(document.source, link.target.nodes).text
       if LinkTarget.category(target, document.syntax.titles).isDefined then Vector.empty
       else SiblingRows.inside(document, node).map(Row(_, isOneLine = true, Nowhere))
     case _ => SiblingRows.inside(document, node).map(Row(_, isOneLine = false, Nowhere))
+
+  /** The texts of `file`, and of the files in its other texts, that the page shows without marks.
+    * No depth takes stack.
+    */
+  private def optionsOf(document: Document, file: Node.Link): Places =
+    val found = Vector.newBuilder[Span]
+    val left = mutable.Stack(file)
+    while left.nonEmpty do
+      val link = left.pop()
+      val (options, others) =
+        if WebLinkReader.isFile(document, link) then
+          link.parts.partition(WebLinkReader.isOption(document, _))
+        else (Vector.empty, link.parts)
+      found ++= options.map(_.span)
+      left.pushAll(others.flatMap(_.nodes).collect { case inner: Node.Link => inner }): Unit
+    Places(found.result().sortBy(_.start))
 
   /** What `link` has behind its target, with the `|` between. */
   private def partsOf(link: Node.Link): Vector[Node] =
