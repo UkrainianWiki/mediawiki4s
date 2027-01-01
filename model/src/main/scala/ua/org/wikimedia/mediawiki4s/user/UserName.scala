@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.user
 
+import java.nio.charset.StandardCharsets.UTF_8
 import java.text.Normalizer
 
 import scala.util.matching.Regex
@@ -54,6 +55,30 @@ object UserName:
   private val DirectionMarks: Regex =
     "[\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]".r
   private val Blanks: Regex = "[\\p{Z}\\s_]+".r
+
+  /** Whether every wiki reads `text` as an account's valid name (MediaWiki's
+    * `UserNameUtils::isValid`, after `TitleParser::splitTitleString`), by what is known without the
+    * wiki. What its settings decide is judged by the strictest: a text with a colon may begin with
+    * a namespace or another wiki's prefix, and Wikimedia's wikis take at most 85 bytes
+    * (`$wgMaxNameChars`, 255 elsewhere). So a name that is refused here may still be valid on some
+    * wiki; one that is taken is valid, whatever the case of its first letter.
+    */
+  private[mediawiki4s] def isValidAnywhere(text: String): Boolean =
+    text.exists(c => c != ' ' && c != '_') && !UserTarget.Ip.isLike(text) &&
+      NeverInName.findFirstIn(text).isEmpty && !Dots.contains(text) &&
+      text.getBytes(UTF_8).length <= MaxBytes
+
+  private val MaxBytes = 85
+  private val Dots = Set(".", "..")
+
+  /** What no valid name holds: `#`, `/`, a colon, the characters and sequences that no title holds,
+    * and the blanks, control and private characters that `isValid` refuses; an IPv4 range with a
+    * dash.
+    */
+  private val NeverInName: Regex =
+    ("[#/:<>\\[\\]{|}\\x{00}-\\x{1F}\\x{7F}-\\x{A0}\\x{2000}-\\x{200F}\\x{2028}-\\x{202F}" +
+      "\\x{3000}\\x{E000}-\\x{F8FF}\\x{FFFD}]|%[0-9A-Fa-f]{2}|&[A-Za-z0-9\\x{80}-\\x{10FFFF}]+;|~~~|" +
+      "^[\\d.]+(?:xxx)?-[\\d.]+(?:xxx)?$").r
 
   extension (name: UserName)
     def value: String = name

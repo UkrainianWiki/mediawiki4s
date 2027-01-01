@@ -51,6 +51,12 @@ enum LinkCondition:
     */
   case UserForms(takes: Set[UserType])
 
+  /** As [[UserForms]], for a parameter that the wiki ignores, and so answers for every user, when
+    * the text is no valid name and no address: an old address (`192.0.2.xxx`) or an account's name
+    * that is no longer valid (`Old/name`) does not fill it.
+    */
+  case ValidUserForms(takes: Set[UserType])
+
 /** One answer field that can fill one parameter: of the same kind, on the answer's wiki but when
   * `acrossWikis` (a global user id, the same on every wiki of the farm).
   */
@@ -182,12 +188,23 @@ object Links:
       ("setglobalaccountstatus", "user") -> Set(Name)
     )
 
-  /** Whether a user of `kind` fills a parameter that takes `forms`, as [[fills]] says it. */
-  private def fillsUser(kind: AnswerKind, forms: Set[UserType]): Option[Option[LinkCondition]] =
+  /** The parameters that take a user and are ignored for a text that is none: AbuseFilter adds no
+    * condition then, in `QueryAbuseLog::addUserFilter` (REL1_43: `execute`).
+    */
+  private val IgnoredUnlessValid: Set[(String, String)] = Set("query+abuselog" -> "afluser")
+
+  /** Whether a user of `kind` fills the parameter `to`, which takes `forms`, as [[fills]] says it.
+    */
+  private def fillsUser(
+      kind: AnswerKind,
+      to: (String, String),
+      forms: Set[UserType]
+  ): Option[Option[LinkCondition]] =
     val takes = forms.intersect(ActorForms)
     kind match
-      case AnswerKind.UserName => Option.when(takes(UserType.Name))(None)
-      case _                   =>
+      case _ if IgnoredUnlessValid(to) => Some(Some(LinkCondition.ValidUserForms(takes)))
+      case AnswerKind.UserName         => Option.when(takes(UserType.Name))(None)
+      case _                           =>
         Option.when(takes.nonEmpty)(
           Option.when(takes != ActorForms)(LinkCondition.UserForms(takes))
         )
@@ -210,10 +227,11 @@ object Links:
       case (K.Id(idType), _)         => Option.when(param.idType.contains(idType))(None)
       case (K.Namespace, _)          => Option.when(param.kind == ParamKind.Namespace)(None)
       case (K.UserName | K.Actor, _) =>
+        val to = module -> param.wireName
         val forms =
           if param.userTypes.nonEmpty then param.userTypes.toSet
-          else UserStrings.getOrElse(module -> param.wireName, Set.empty)
-        fillsUser(kind, forms)
+          else UserStrings.getOrElse(to, Set.empty)
+        fillsUser(kind, to, forms)
       case (_, None)                                 => None
       case (K.TitleText, Some(F.Text))               => when(C.RequestNamespace)
       case (K.PageTitle, Some(F.Page))               => always

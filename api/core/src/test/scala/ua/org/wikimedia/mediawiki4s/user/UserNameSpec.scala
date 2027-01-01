@@ -86,3 +86,39 @@ class UserNameSpec extends AnyFlatSpec with Matchers:
     for name <- Vector("ExampleUser", "12:30:45", "Example 192.0.2.1", "~2025-12345-67", "Abe") do
       UserTarget.Ip.isLike(name) shouldBe false
   }
+
+  "A name that is valid on any wiki" should "be one that MediaWiki reads as an account's" in {
+    for text <- Vector("ExampleUser", "Example User", "~2027-1", "Example.org", "A" * 85) do
+      withClue(text)(UserName.isValidAnywhere(text) shouldBe true)
+  }
+
+  it should "be no address, no range and no text that a title or a name cannot hold" in {
+    val refused = Vector(
+      "",
+      "192.0.2.1",
+      "192.0.2.xxx",
+      "300.300.300.300",
+      "2001:DB8::1",
+      "192.0.2.0/24",
+      "192.0.2.1-192.0.2.9",
+      "Old/name",
+      "Example#1",
+      "en>Example",
+      "Example|User",
+      "Example%41",
+      "Example&amp;",
+      "Example~~~",
+      "..",
+      "Example\u0085",
+      "Example\u200BUser",
+      "Example\uE000",
+      "Example\uFFFD"
+    )
+    for text <- refused do withClue(text)(UserName.isValidAnywhere(text) shouldBe false)
+  }
+
+  it should "hold no colon, which may end a namespace or another wiki's prefix, and 85 bytes" in {
+    UserName.isValidAnywhere("Example: User") shouldBe false
+    UserName.isValidAnywhere("A" * 86) shouldBe false
+    UserName.isValidAnywhere("\u0416" * 43) shouldBe false
+  }

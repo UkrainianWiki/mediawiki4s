@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import ua.org.wikimedia.mediawiki4s.apidocs.{AnswerKind, LinkCondition, UserType}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
-import ua.org.wikimedia.mediawiki4s.user.UserTarget
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** What a link's condition does with a value a bare parameter takes: sends it (its prefix cut or
   * added as the condition says, with the canonical prefixes, which every wiki takes), or leaves the
@@ -34,7 +34,9 @@ private[mediawiki4s] object Conditions:
     import LinkCondition as C
     val ns = beside.ns
     condition match
-      case Some(C.UserForms(takes))               => user(kind, value, beside.temp)(takes)
+      case Some(C.UserForms(takes))      => user(kind, value, beside.temp)(takes)
+      case Some(C.ValidUserForms(takes)) =>
+        user(kind, value, beside.temp)(form => takes(form) && isValid(form, value))
       case None if isUser(kind)                   => user(kind, value, beside.temp)(_ => true)
       case None                                   => Outcome.Send(value)
       case Some(C.FileNamespace)                  => within(Namespace.File, ns)(value)
@@ -77,6 +79,12 @@ private[mediawiki4s] object Conditions:
         case UserTarget.Temp(_)                                => Some(UserType.Temp)
         case UserTarget.Interwiki(_)                           => Some(UserType.Interwiki)
         case UserTarget.Range(_) | UserTarget.Id(_)            => None
+
+  /** Whether the wiki is sure to read `value` as the form it was told to be by [[formOf]]. */
+  private def isValid(form: UserType, value: String): Boolean = form match
+    case UserType.Ip                   => UserTarget.Ip.parse(value).isDefined
+    case UserType.Name | UserType.Temp => UserName.isValidAnywhere(value)
+    case _                             => true
 
   private def within(namespace: Namespace, ns: Option[Int])(value: => String): Outcome =
     if ns.contains(namespace.value) then Outcome.Send(value) else Outcome.LeftOut

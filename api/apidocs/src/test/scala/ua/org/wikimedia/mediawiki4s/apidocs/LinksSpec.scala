@@ -121,7 +121,11 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     condition(changes, "user", "query+users", "ususers") shouldBe
       Vector(Some(LinkCondition.UserForms(Set(Name, Temp))))
     condition(changes, "user", "query+abuselog", "afluser") shouldBe
-      Vector(Some(LinkCondition.UserForms(Set(Name, Temp, Ip))))
+      Vector(Some(LinkCondition.ValidUserForms(Set(Name, Temp, Ip))))
+    withClue("an account's name may be one that the filter is left out for")(
+      condition("query+allusers", "name", "query+abuselog", "afluser") shouldBe
+        Vector(Some(LinkCondition.ValidUserForms(Set(Name, Temp, Ip))))
+    )
     withClue("a range is no actor's form")(
       condition(changes, "user", "query+blocks", "bkusers") shouldBe
         Vector(Some(LinkCondition.UserForms(Set(Name, Ip, Temp))))

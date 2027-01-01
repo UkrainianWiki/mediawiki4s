@@ -288,11 +288,13 @@ private[mediawiki4s] object Help:
       "when its namespace is File, without the prefix"
     case LinkCondition.CategoryNamespaceWithoutPrefix =>
       "when its namespace is Category, without the prefix"
-    case LinkCondition.WithoutPrefix    => "without its namespace's prefix"
-    case LinkCondition.WithPrefix       => "with its namespace's prefix added"
-    case LinkCondition.UserForms(takes) =>
-      val forms = UserForms.collect { case (form, name) if takes(form) => name }
-      s"when it is ${oneOf(forms)}"
+    case LinkCondition.WithoutPrefix         => "without its namespace's prefix"
+    case LinkCondition.WithPrefix            => "with its namespace's prefix added"
+    case LinkCondition.UserForms(takes)      => s"when it is ${formsOf(takes)}"
+    case LinkCondition.ValidUserForms(takes) => s"when it is ${formsOf(takes)}, a valid one"
+
+  private def formsOf(takes: Set[UserType]): String =
+    oneOf(UserForms.collect { case (form, name) if takes(form) => name })
 
   /** The names as a list: `a`, `a or b`, `a, b or c`. */
   private def oneOf(names: Vector[String]): String = names match

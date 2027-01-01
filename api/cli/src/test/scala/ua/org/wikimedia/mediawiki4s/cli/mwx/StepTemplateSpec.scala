@@ -424,3 +424,136 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
     later(afterRecentChanges, "list=recentchanges", "rcuser=#{userid}").isRight shouldBe true
     later(afterRecentChanges, "list=usercontribs", "ucuser={user}").isRight shouldBe true
   }
+
+  /** The message a bare parameter of a read after `source` is refused with. */
+  private def refusal(source: RowSource, texts: String*): String =
+    later(source, texts*).fold(_.render, _ => fail(s"not refused: ${texts.mkString(" ")}"))
+
+  /** The pages of a query with these parameters. */
+  private def pages(params: (String, String)*): RowSource = RowSource.of(
+    ApiRequest("query", params.toVector.map((name, value) => name -> ParamValue.Single(value))),
+    RowMode.Pages,
+    Facts.default
+  )
+
+  /** What a bare `afluser` sends of a row of `list`; the docs of `core` do not list `abuselog`, so
+    * the line needs `--unknown`.
+    */
+  private def toAbuseLog(list: String, row: ujson.Obj): Option[Vector[String]] =
+    StepTemplate
+      .of(
+        "query",
+        words("list=abuselog", "afluser"),
+        Facts.default,
+        Map.empty,
+        unknown = true,
+        Some(rowsOf(list))
+      )
+      .fold(e => fail(e.render), identity)
+      .fill(Row.Json(row, 1)) match
+      case Right(fills)             => Some(fills.units.flatMap(_.values))
+      case Left(RowProblem.LeftOut) => None
+      case Left(problem)            => fail(problem.toString)
+
+  "A bare afluser" should "leave out every text that AbuseFilter would answer with everybody's log" in {
+    val longest = 85
+    val dropped = Vector(
+      "192.0.2.xxx",
+      "300.300.300.300",
+      "192.0.2.1-192.0.2.9",
+      "Old/name",
+      "Talk:Example",
+      "Example#1",
+      "Example[1]",
+      "Example~~~",
+      "a" * (longest + 1)
+    )
+    for
+      (list, key) <- Vector("recentchanges" -> "user", "allusers" -> "name")
+      (texts, goes) <- Vector(
+        dropped -> false,
+        Vector("ExampleUser", "Example User", "A" * longest) -> true
+      )
+      text <- texts
+    do
+      withClue(s"$list $text")(
+        toAbuseLog(list, ujson.Obj(key -> text)) shouldBe Option.when(goes)(Vector(text))
+      )
+  }
+
+  it should "take an address and a temporary account" in {
+    for address <- Vector("192.0.2.1", "2001:DB8::1") do
+      toAbuseLog("recentchanges", ujson.Obj("user" -> address)) shouldBe Some(Vector(address))
+    toAbuseLog("recentchanges", ujson.Obj("user" -> "~2027-1", "temp" -> true)) shouldBe
+      Some(Vector("~2027-1"))
+  }
+
+  "A row of list=users" should "be left out when its name is invalid, and stay when missing" in {
+    val rows = Vector(
+      """{"name":"192.0.2.0/24","invalid":true}""",
+      """{"name":"192.0.2.1","invalid":true}""",
+      """{"name":"Example missing","missing":true}""",
+      """{"name":"ExampleUser","invalid":false}"""
+    )
+    sent(rowsOf("users"), "list=usercontribs", "ucuser")(rows*) shouldBe
+      Vector(None, None, Some(Vector("Example missing")), Some(Vector("ExampleUser")))
+  }
+
+  "The pages of a generator" should "give a prop's user, not the generator's" in {
+    for (generator, prop) <- Vector("recentchanges" -> "revisions", "allimages" -> "imageinfo") do
+      withClue(generator) {
+        taken(
+          pages("generator" -> generator, "prop" -> prop),
+          "list=usercontribs",
+          "ucuser"
+        ) shouldBe Vector(s"$prop[].user")
+      }
+  }
+
+  it should "give no user without a prop, nor another key of the generator's rows" in {
+    val source = pages("generator" -> "recentchanges")
+    refusal(source, "list=usercontribs", "ucuser") should include(
+      "no field of the step before's rows"
+    )
+    source.fields.map(_.field.key.path) should contain noneOf ("user", "old_revid", "rcid")
+  }
+
+  it should "give the page's own keys" in {
+    val changes = pages("generator" -> "recentchanges")
+    taken(changes, "prop=info", "pageids") shouldBe Vector("pageid")
+    taken(changes, "prop=info", "titles") shouldBe Vector("title")
+    withClue("its name is not the parameter's, so it is to be written")(
+      refusal(changes, "list=allpages", "apnamespace") should include("could take {ns}")
+    )
+    taken(pages("generator" -> "allcategories"), "prop=info", "titles") shouldBe Vector("title")
+    withClue("the one generator that adds a title to its pages")(
+      pages("generator" -> "search").fields.map(_.field.key.path) should contain("redirecttitle")
+    )
+  }
+
+  it should "hold a page that uses a file to its namespace, not to the file's title" in {
+    val made = later(pages("generator" -> "allfileusages"), "list=imageusage", "iutitle")
+      .fold(e => fail(e.render), identity)
+    made.fill(json("""{"pageid":1,"ns":0,"title":"Example"}""", 1)) shouldBe Left(
+      RowProblem.LeftOut
+    )
+    val page = StepTemplate.of(
+      "parse",
+      words("page"),
+      Facts.default,
+      Map.empty,
+      false,
+      Some(pages("generator" -> "allfileusages"))
+    )
+    withClue("and it is still the page that a bare page takes")(page.isRight shouldBe true)
+  }
+
+  "Two props with a user" should "be told apart in the refusal" in {
+    val source = after("revisions|imageinfo")
+    refusal(source, "list=usercontribs", "ucuser") should
+      include(
+        "ucuser could take {revisions[].user}, {imageinfo[].user}: " +
+          "write one, as ucuser={revisions[].user}"
+      )
+    later(source, "list=usercontribs", "ucuser={imageinfo[].user}").isRight shouldBe true
+  }

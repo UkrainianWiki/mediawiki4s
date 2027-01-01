@@ -71,7 +71,12 @@ stops an IP address from being sent where an account is needed.
 
 ### The join
 
-- A `UserName` feeds every user parameter, since each takes a name.
+- A `UserName` feeds every user parameter without a condition, since each takes a name. It may be a
+  temporary account's (`list=allusers` and `list=users` give those too, and their rows do not say
+  so), which a parameter for names only refuses: the same known gap as an `Actor`'s below.
+- `afluser` is the exception of both kinds: AbuseFilter leaves its filter out silently for a text
+  that is no address and no valid name (`192.0.2.xxx`, `Old/name`) and answers everybody's log. Its
+  condition takes valid names and addresses only, by the strictest settings a wiki may have.
 - An `Actor` feeds them all too. Where a parameter does not take every form an actor can have
   (name, IP address, temporary account, imported author), the link carries a condition with the
   forms it does take.
@@ -82,8 +87,12 @@ stops an IP address from being sent where an account is needed.
 - **The condition** reads the form from the value by `UserTarget.parse`, and a temporary account
   from the row's `temp`, beside the value as `ns` is for titles. A row whose user the parameter
   does not take is left out and counted on stderr.
-- **A temporary account in a row without `temp`** cannot be told from a name and is sent as one:
-  the wiki refuses it if it must. It is a known gap.
+- **A temporary account in a row without `temp`** (`usercontribs`, `abuselog`, `blocks`,
+  `filearchive`, and the names of `allusers`, `users` and `protectedtitles`) cannot be told from a
+  name, since each wiki sets the form of those names, and is sent as one: a parameter that does not
+  take it is refused by the wiki, for the whole batch. It is a known gap.
+- **A row of `list=users` with `invalid`** names no user and is left out; one with `missing` stays.
+- **After a generator** a row is a page, so the generator's own user is no candidate; a prop's is.
 - **Which field a bare parameter takes:** the rule stays, and for a user parameter `name` counts as
   named like it beside `user`. So after `list=users`, `ucuser` takes `name` and not `blockedby`.
 - **A hidden user** has no `user` key, so its row is left out, as any row without the field.

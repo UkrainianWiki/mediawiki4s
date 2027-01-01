@@ -164,7 +164,8 @@ private[mediawiki4s] final case class StepTemplate(
 
   /** The users of [[linkedValues]]: each object that may hold one is read by itself, the `temp`
     * beside its own user, so a hidden user (no key) drops its revision and not the page's others. A
-    * user is a text: `list=watchlist` read for the ids alone sends the id under `user` too.
+    * name that `list=users` calls `invalid` is no user's, and is dropped too. A user is a text:
+    * `list=watchlist` read for the ids alone sends the id under `user` too.
     */
   private def linkedUsers(fill: Fill.Linked, row: ujson.Value): Either[RowProblem, Kept] =
     val found =
@@ -178,6 +179,7 @@ private[mediawiki4s] final case class StepTemplate(
       val sent =
         for
           holder <- holders
+          if !BindingSupport.flagOf(holder, StepTemplate.Invalid)
           value <- holder.value.get(name).flatMap(_.strOpt)
           temp = BindingSupport.flagOf(holder, StepTemplate.Temp)
           user <- sentOf(fill, value, Conditions.Beside(None, temp))
@@ -281,6 +283,7 @@ private[mediawiki4s] object StepTemplate:
 
   private val Ns = "ns"
   private val Temp = "temp"
+  private val Invalid = "invalid"
 
   /** The names that a user's key has in a row: beside the parameter's own name, a bare user
     * parameter takes a key of these.
