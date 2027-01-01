@@ -135,6 +135,7 @@ the kept statements lack P361, every item; P1269, every item; P2579, every item;
 
 For ukwiki the eight sets took 140 seconds on 24 December 2026, 100 of them for an answer that was cut and asked again, and the
 file is twice as large with them ([what is fetched](../../docs/superpowers/specs/2026-12-24-topic-lists-design.md#wikidatas-statements)).
+When one set fails all three times, `prepare` fails and keeps none of the statements it fetched, so each of the eight is one more way to fail; what was kept before stays.
 
 With `--graph-only` it stops after the graph, for a wiki that has no rulebook. It asks nothing of Wikidata, the
 replicas or the API of a wiki and reads no rulebook, so neither `--wikidata` nor `--rules` can stand beside it:
@@ -525,9 +526,9 @@ run, a dump those of its own day. When the two are more than 45 days apart, ever
 list. To work on an old run again, keep the statements of its time and give them with `--statements`,
 or take them from [a dump](#from-a-dump-of-wikidata) of that time.
 
-Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` run with `-Xmx1g`. On a busy computer
-`status` took 11 to 12 seconds when nothing was kept of the statements and the rules, and 4 to 5 from then on, most of it
-for loading; a list whose undecided articles are written takes longer, and an idle computer less; making the graph takes half a minute once the
+Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` run with `-Xmx1g`. With `-Xmx4g`, on a
+computer that other programs kept busy, `status` took 10.8 to 11.9 seconds when nothing was kept of the statements and the rules, and
+3.9 to 4.7 from then on, most of it for loading (three runs each, with the statements for judging in the file); a list whose undecided articles are written takes longer, and an idle computer less; making the graph takes half a minute once the
 tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network

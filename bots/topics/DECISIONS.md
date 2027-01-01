@@ -12,6 +12,7 @@ A new decision or gap goes here.
 - **Statements from a dump are the same kind of file as those of the service** (`StatementAnswers`), so that a command need not know which it works on. The file names its source, the newest day wins, and what the other source had for a day is put aside and never written over, if it can be read: the service's of a past day cannot be had again. It is given its second name before the new file takes its place, so a stop between the two leaves the day a file. Statements of a cut dump say so in the file and are always made again. The two were [compared](../../docs/research/2026-12-31-topics-from-a-dump.md): what differed was edited between the two days, or is a scholarly article, which the service leaves out.
 - **P361 (part of) is fetched once, of every item**, since the judges follow it from part to whole. A rule that names it reads the same set, so it sees more than the wiki's pages.
 - **A dump of Wikidata is asked the judges' sets too, as the service is**, so that the statements of an older day can judge a rulebook.
+- **A topic with no judged certain article before an entry counts as 0% clearly wrong** (`Comparison.wrongCertain`, `Comparison.spoiled`), so an entry that brings its first judged articles may be left out for the wrong ones among them. This errs on the careful side. Of `right` such a topic is left out, for there 0 would count as a gain.
 
 ## Known gaps
 

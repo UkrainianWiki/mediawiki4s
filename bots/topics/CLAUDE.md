@@ -35,7 +35,7 @@ A new file goes in the package of its job, never in `topics` itself, where only 
 ## Judging a rulebook
 
 - **The judges are other data, not people.** `Judges` say of an article whether it belongs to a subject, by Wikidata's statements (`Typed`, `Concepts`, where `concepts.tsv` says which of them mislead) and by the wikis of `references` whose graph is kept (`References`, `Vote`). What neither judges is counted as not judged, never as wrong.
-- **What a judge lacks is a note, never an error:** `Typed.of` gives no judge and a note for each set of statements that was not fetched, `References.vote` no vote when fewer than two graphs are kept.
+- **What a judge lacks is a note, not an error:** `Typed.of` gives no judge and a note for each set of statements that was not fetched, `References.vote` no vote and a note when fewer than two graphs are kept. A reference's graph that is kept and cannot be read is an error, `PrepareError.NoGraph`; while the kept vote (`VoteFile`) can be used, no such graph is read. A kept vote that cannot be read is made again.
 - **What is behind a link to discuss** (`Behind`) is judged on neither side.
 - **A verdict** (`Verdict`, made by `Trial`) compares the `Scores` of today's rulebook without an entry and with it, by the same judges.
 - **`measure.Comparison`** is of two measurings; `list.Comparison`, of a topic with a project of another wiki, is another thing, and so is the `Comparison` of a rule's `FILTER`.
