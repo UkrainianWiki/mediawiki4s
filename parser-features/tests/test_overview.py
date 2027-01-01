@@ -277,6 +277,7 @@ class Cells(unittest.TestCase):
             self.assertEqual(state(answer, "https://example.org/README.md"), f"says {answer}")
             for source in ("https://github.com/a/b/blob/0a1b/src/A.java#L3-L5",
                            "https://github.com/a/b/blob/0a1b/a.py", "../dumps/A.scala",
+                           "https://github.com/a/b/tree/0a1b/src",
                            "https://github.com/a/b/blob/0a1b/pyproject.toml#L3"):
                 self.assertEqual(state(answer, source), f"{answer}, by its source")
 

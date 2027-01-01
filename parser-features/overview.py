@@ -22,8 +22,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 RUN, SAYS, TESTS = "run", "says", "tests"
 # What the count of a cell that comes from a documentation or a source was made by.
 WORDS = "words"
-# An address of a program's source, where nobody says it but we read it so.
-SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|pyx?|rs|scala|toml|ts)(?:#.*)?")
+# An address of a program's source, a file or a folder at a commit, where nobody says it but we read
+# it so.
+SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|pyx?|rs|scala|toml|ts)(?:#.*)?"
+                    r"|[^?#]+/tree/[0-9a-f]+/[^?#]+")
 
 KINDS = ("tag", "call", "switch", "cases")
 # The group whose names may stand in another group too.

@@ -90,7 +90,7 @@ class Judging(unittest.TestCase):
                       [["bold", "а б"], ["italic", "б"], ["bold", "в"], ["bold", "в"]]):
             self.assertFalse(runs.is_right(one, wrong))
 
-    def test_an_answer_of_another_form_is_none(self):
+    def test_a_link_tag_or_text_of_another_form_is_none(self):
         for row, expect, others in (
                 ("weblinks", [["a", "б"]], ([["a"]], [[None, None]], ["ab"], {}, "a", [[1, "б"]])),
                 ("tags", [["br", {"a": "б"}]], ([["br"]], [["br", []]], [[None, {}]], "br",
