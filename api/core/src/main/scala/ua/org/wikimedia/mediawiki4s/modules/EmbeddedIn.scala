@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.EmbeddedInPage
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, ListModule}
 import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import upickle.default.reader
 
@@ -17,6 +17,9 @@ export generated.EmbeddedInParams
   * The rows of the list; as a generator, the pages with the chosen props.
   */
 object EmbeddedIn:
+
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = EmbeddedInPage.keys
+
   private val pages = reader[EmbeddedInPage]
 
   /** `eilimit=max` is sent unless `params` set a limit. */

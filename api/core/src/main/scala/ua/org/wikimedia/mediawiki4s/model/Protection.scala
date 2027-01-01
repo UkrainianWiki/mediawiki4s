@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import upickle.default.*
 
@@ -15,13 +17,17 @@ final case class Protection(
 )
 
 object Protection:
-  given Reader[Protection] = reader[ujson.Value].map { value =>
-    val obj = value.obj
+  private val SourceKey = DeclaredKey[PageTitle]("source")
+
+  /** The keys read, in the row. */
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = Vector(SourceKey)
+
+  given Reader[Protection] = reader[ujson.Obj].map { obj =>
     Protection(
       obj("type").str,
       obj("level").str,
       obj("expiry").str,
-      obj.get("cascade").exists(_.boolOpt.contains(true)),
-      obj.get("source").flatMap(_.strOpt).map(PageTitle(_))
+      obj.value.get("cascade").exists(_.boolOpt.contains(true)),
+      SourceKey.optional(obj)
     )
   }

@@ -1,7 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import upickle.default.*
+
+import PageKeys.TitleKey
 
 /** A language link of a parsed text (`action=parse`, `prop=langlinks`), as
   * `ApiParse::formatLangLinks` builds it.
@@ -26,11 +29,14 @@ final case class ParsedLanguageLink(
 )
 
 object ParsedLanguageLink:
+  /** The keys read, in the row. */
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = Vector(TitleKey)
+
   given Reader[ParsedLanguageLink] = reader[ujson.Obj].map: obj =>
     def text(key: String) = obj.value.get(key).map(_.str).filter(_.nonEmpty)
     ParsedLanguageLink(
       obj("lang").str,
-      PageTitle(obj("title").str),
+      TitleKey.required(obj),
       text("url"),
       text("langname"),
       text("autonym")

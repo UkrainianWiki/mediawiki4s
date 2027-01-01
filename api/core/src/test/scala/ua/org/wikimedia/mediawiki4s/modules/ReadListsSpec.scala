@@ -75,7 +75,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
       response("""{"query":{"allpages":[{"ns":0,"title":"Example page"}]}}""")
     )
     thrown.getMessage should startWith("allpages:")
-    thrown.getMessage should include("missing keys in dictionary: pageid")
+    thrown.getMessage should include("key pageid is absent")
   }
 
   private val backlinks =
@@ -117,7 +117,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
         response("""{"query":{"backlinks":[{"pageid":105,"ns":1}]}}""")
       )
     thrown.getMessage should startWith("backlinks:")
-    thrown.getMessage should include("missing keys in dictionary: title")
+    thrown.getMessage should include("key title is absent")
   }
 
   "Backlinks.throughRedirects" should "give each redirect the pages that link through it" in {
@@ -179,8 +179,8 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
             """"redirect":true,"redirlinks":[{"ns":0,"title":"Example linker"}]}]}}"""
         )
       )
-    thrown.getMessage should startWith("backlinks: $['redirlinks'][0]:")
-    thrown.getMessage should include("missing keys in dictionary: pageid")
+    thrown.getMessage should (startWith("backlinks:") and include("redirlinks:"))
+    thrown.getMessage should include("key pageid is absent")
   }
 
   "the generators" should "yield g-prefixed parameters" in {

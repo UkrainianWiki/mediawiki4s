@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.json.IdCodecs
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PropModule}
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, PropModule}
 import ua.org.wikimedia.mediawiki4s.title.FileTitle
 import upickle.default.{Reader, reader}
 
@@ -19,13 +19,10 @@ export generated.ImagesParams
   */
 object Images:
 
-  /** A row of `images`, `ns` and `title`, as the file's title: its `title` read by the codec of
-    * [[IdCodecs]], named, since this reader is a `Reader[FileTitle]` too.
-    */
-  private val row: Reader[FileTitle] =
-    reader[ujson.Obj].map(row =>
-      upickle.default.read[FileTitle](row("title"))(using IdCodecs.given_ReadWriter_FileTitle)
-    )
+  private[mediawiki4s] val TitleKey: DeclaredKey[FileTitle] = DeclaredKey[FileTitle]("title")
+
+  /** A row of `images`, `ns` and `title`, as the file's title. */
+  private val row: Reader[FileTitle] = reader[ujson.Obj].map(TitleKey.required)
 
   def apply(): PropModule["images", Vector[FileTitle], Vector[FileTitle]] = apply(ImagesParams())
 

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.CategoryMember
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, ListModule}
 import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, PageRef}
 import upickle.default.reader
 
@@ -18,6 +18,9 @@ export generated.CategoryMembersParams
   * `wiki.query.generator`.
   */
 object CategoryMembers:
+
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = CategoryMember.keys
+
   private val members = reader[CategoryMember]
 
   /** `cmlimit=max` is sent unless `params` set a limit. */

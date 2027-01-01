@@ -150,10 +150,10 @@ private[mediawiki4s] object DeclaredKey:
 - Consumes: `DeclaredKey`.
 - Produces: on each binding object, `private[mediawiki4s]` vals of type `DeclaredKey[…]` or `Vector[DeclaredKey[?]]`. A model that a binding reads holds its keys relative to its row in `private[mediawiki4s] val keys: Vector[DeclaredKey[?]]`, and the binding declares them at their place: `Parse` has `ParsedLink.keys.map(_.at("links[]"))` and the same at `templates[]`.
 
-- [ ] **Step 1: Pin what the specs do not.** For each decoder, add to its spec the cases of the Review Focus that it lacks (none as 0, `""`, `null` or absent; a number as text), and see them pass on the old code. `Block`'s ids take a number or a text and read anything not above 0 as `None`; `AllDeletedRevisions`' `pageid` and `userinfo`'s `id` are 0 for none.
-- [ ] **Step 2: Move `core`'s writes** (`Block`, `Delete`, `Edit`, `Move`, `Protect`, `Purge`, `Undelete`, `Upload`), run `core/test`, commit.
-- [ ] **Step 3: Move `core`'s reads and models,** the seven id-holding `macroR` readers replaced by written ones that ignore unknown keys and keep the defaults of `redirect` and `via`, run `core/test`, commit.
-- [ ] **Step 4: Move the packs,** run their tests, commit.
+- [x] **Step 1: Pin what the specs do not.** For each decoder, add to its spec the cases of the Review Focus that it lacks (none as 0, `""`, `null` or absent; a number as text), and see them pass on the old code. `Block`'s ids take a number or a text and read anything not above 0 as `None`; `AllDeletedRevisions`' `pageid` and `userinfo`'s `id` are 0 for none.
+- [x] **Step 2: Move `core`'s writes** (`Block`, `Delete`, `Edit`, `Move`, `Protect`, `Purge`, `Undelete`, `Upload`), run `core/test`, commit.
+- [x] **Step 3: Move `core`'s reads and models,** the seven id-holding `macroR` readers replaced by written ones that ignore unknown keys and keep the defaults of `redirect` and `via`, run `core/test`, commit.
+- [x] **Step 4: Move the packs,** run their tests, commit.
 
 These stay as they are, each with the rule's exception and its reason in Task 5: `PageResult`, `TitleMap`, `QueryRun`; `Revisions.pagesOf`'s page header; `RevisionDelete.ItemId.read`; `Upload`'s warnings; `AbuseLog`'s `filter_id` and `revid`.
 

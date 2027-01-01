@@ -7,7 +7,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.*
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, keyed, optionalId, required}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 import BindingSupport.{objectOf, propParameter, wireName}
@@ -44,6 +44,15 @@ export generated.ParseParams
   * }}}
   */
 object Parse:
+
+  /** The keys that the models' readers read, at their places in the `parse` object. */
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =
+    ParsedCategory.keys.map(_.at("categories[]")) ++
+      ParsedLink.keys.map(_.at("links[]")) ++
+      ParsedLink.keys.map(_.at("templates[]")) ++
+      ParsedLanguageLink.keys.map(_.at("langlinks[]")) ++
+      ParsedWikiLink.keys.map(_.at("iwlinks[]")) ++
+      ParsedSection.keys
 
   /** Always sent: the prefixed title the text was parsed as, and the page's id, `None` when no such
     * page exists (the server sends 0, as for a text parsed at a title without a page).

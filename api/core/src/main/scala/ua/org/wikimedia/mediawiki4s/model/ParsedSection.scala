@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** A section of a parsed text (`action=parse`), as `prop=tocdata` and `prop=sections` tell it, each
@@ -55,17 +57,32 @@ object ParsedSection:
     sections(value, InSections)
 
   /** The keys whose names or forms the two props do not share. */
-  final private case class Keys(level: String, tocLevel: String, fromTitle: String, offset: String)
+  final private case class Keys(
+      level: String,
+      tocLevel: String,
+      fromTitle: DeclaredKey[PageTitle],
+      offset: String
+  )
 
-  private val InContents = Keys("hLevel", "tocLevel", "fromTitle", "codepointOffset")
-  private val InSections = Keys("level", "toclevel", "fromtitle", "byteoffset")
+  private val InContents = Keys(
+    "hLevel",
+    "tocLevel",
+    DeclaredKey[PageTitle]("tocdata.sections[].fromTitle"),
+    "codepointOffset"
+  )
+  private val InSections =
+    Keys("level", "toclevel", DeclaredKey[PageTitle]("sections[].fromtitle"), "byteoffset")
+
+  /** The keys read, at their places in the answer of `action=parse`. */
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =
+    Vector(InContents.fromTitle, InSections.fromTitle)
 
   private def sections(value: ujson.Value, keys: Keys): Vector[ParsedSection] =
-    value.arr.iterator.map(one => section(one.obj, keys)).toVector
+    value.arr.iterator.map(one => section(ujson.Obj(one.obj), keys)).toVector
 
-  private def section(obj: collection.Map[String, ujson.Value], keys: Keys): ParsedSection =
-    def text(key: String) = obj.get(key).flatMap(_.strOpt).filter(_.nonEmpty)
-    def number(key: String) = obj.get(key).flatMap(_.numOpt).map(_.toInt)
+  private def section(obj: ujson.Obj, keys: Keys): ParsedSection =
+    def text(key: String) = obj.value.get(key).flatMap(_.strOpt).filter(_.nonEmpty)
+    def number(key: String) = obj.value.get(key).flatMap(_.numOpt).map(_.toInt)
     val anchor = text("anchor").getOrElse("")
     ParsedSection(
       // a number in `tocdata`, a text in `sections`
@@ -74,7 +91,7 @@ object ParsedSection:
       line = text("line").getOrElse(""),
       number = text("number"),
       index = text("index"),
-      fromTitle = text(keys.fromTitle).map(PageTitle(_)),
+      fromTitle = text(keys.fromTitle.key).flatMap(_ => keys.fromTitle.optional(obj)),
       offset = number(keys.offset),
       anchor = anchor,
       linkAnchor = text("linkAnchor").getOrElse(anchor)

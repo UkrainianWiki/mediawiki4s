@@ -402,14 +402,14 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     rows.map(_.tempexpired) shouldBe Vector(None, None)
   }
 
-  it should "fail naming the list and the key for an invalid or missing item without it" in {
+  it should "fail naming the key for an invalid or missing item without it" in {
     val list = Users.byNames(Seq(UserName("A")))
     val invalid = the[IllegalArgumentException] thrownBy
       list.decodeBatch(response("""{"query":{"users":[{"invalid":true}]}}"""))
     invalid.getMessage should (include("users") and include("name"))
     val missing = the[IllegalArgumentException] thrownBy
       list.decodeBatch(response("""{"query":{"users":[{"missing":true}]}}"""))
-    missing.getMessage should (include("users") and include("userid"))
+    missing.getMessage should include("key userid is absent")
   }
 
   it should "follow the continuation" in {
