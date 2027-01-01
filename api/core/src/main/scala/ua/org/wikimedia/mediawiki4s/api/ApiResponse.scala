@@ -21,7 +21,17 @@ object Continuation:
         case other        => ujson.write(other))
     }.toMap
 
-  extension (c: Continuation) def params: Map[String, String] = c
+  /** What the library's own keys start with: the wiki's address ([[WikiMark.Key]]) and the place in
+    * a page set (`query.QueryRun.ChunkKey`).
+    */
+  private val OwnPrefix = "mediawiki4s-"
+
+  extension (c: Continuation)
+    def params: Map[String, String] = c
+
+    /** The server's keys alone, which a request may carry. */
+    private[mediawiki4s] def sent: Map[String, String] =
+      c.filterNot((key, _) => key.startsWith(OwnPrefix))
 
 final case class ApiResponse(
     body: ujson.Value,

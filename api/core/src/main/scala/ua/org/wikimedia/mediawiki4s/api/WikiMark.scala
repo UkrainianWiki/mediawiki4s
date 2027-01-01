@@ -39,7 +39,8 @@ private[mediawiki4s] object WikiMark:
 
   /** `endpoint` with its scheme and host in lower case, without a default port, a fragment or user
     * info, so the spellings of one address name one wiki; http and https, another port or another
-    * path stay other wikis.
+    * path stay other wikis. A query in the address is kept, so it is in every continuation: an
+    * endpoint should hold no secret there.
     */
   def canonical(endpoint: Uri): Uri =
     val scheme = endpoint.scheme.map(_.toLowerCase(Locale.ROOT))
