@@ -63,7 +63,7 @@ object Faces:
     val columns = headings(table.rows.headOption.fold(Vector.empty)(_.cells.map(_.words)))
       .map(table.column(_).map(_.map(of)))
     val records = table.records.map(_.map(_.toVector.map((name, cell) => s"$name ${of(cell)}")))
-    s"table ${at(table.span)} ${at(table.attributes)} ${table.caption.map(of)} $rows " +
+    s"table ${table.isHtml} ${at(table.span)} ${at(table.attributes)} ${table.caption.map(of)} $rows " +
       s"${table.loose.map(at)} ${table.section.map(of)} $grid " +
       s"${table.grid.isWhole} ${table.grid.lack.map(it => FacesSpec.constant(it.toString))} " +
       s"$columns $records"
@@ -138,7 +138,7 @@ object Faces:
     val records = table.records.toScala.map(
       _.asScala.toVector.map(_.cells.asScala.toVector.map((name, cell) => s"$name ${of(cell)}"))
     )
-    s"table ${at(table.span)} ${at(table.attributes)} ${table.caption.toScala.map(of)} $rows " +
+    s"table ${table.isHtml} ${at(table.span)} ${at(table.attributes)} ${table.caption.toScala.map(of)} $rows " +
       s"${table.loose.asScala.toVector.map(at)} ${table.section.toScala.map(of)} $grid " +
       s"${table.grid.isWhole} ${table.grid.lack.toScala.map(_.name)} " +
       s"$columns $records"

@@ -192,13 +192,13 @@ public final class Page {
   }
 
   /**
-   * The tables that the page writes as {@code {| … |}}, in the order in which they begin, one in a
-   * cell of another too, cut where MediaWiki cuts them.
+   * The tables of the page, written as {@code {| … |}} or as {@code <table>}, in the order in which
+   * they begin, one in a cell of another too, cut where MediaWiki cuts them.
    *
    * <p>What only a call could tell is not here: a table that a template makes, or one in an argument
    * of a call. {@link Table#loose()} tells of the calls that may stand for rows. The text of the page
-   * with its templates expanded has these tables too, and is read in the same way. Tables written as
-   * HTML are not read.
+   * with its templates expanded has these tables too, and is read in the same way. Most tables in HTML
+   * are made by templates; {@link Table#isHtml()} tells them apart.
    *
    * @return the tables
    */
