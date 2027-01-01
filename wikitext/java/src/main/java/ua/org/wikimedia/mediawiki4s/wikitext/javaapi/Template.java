@@ -19,7 +19,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.TemplateCall;
  *
  * <p>Two are equal when they are the same call of the same page.
  */
-public final class Template {
+public final class Template extends Fields {
 
   private final Document document;
   private final TemplateCall call;
@@ -29,6 +29,16 @@ public final class Template {
   Template(Document document, TemplateCall call) {
     this.document = document;
     this.call = call;
+  }
+
+  @Override
+  ua.org.wikimedia.mediawiki4s.wikitext.Fields fields() {
+    return call;
+  }
+
+  @Override
+  Document document() {
+    return document;
   }
 
   /**

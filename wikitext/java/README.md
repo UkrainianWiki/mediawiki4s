@@ -92,6 +92,38 @@ for (ListItem item : cities.lists().get(0).items()) {
 
 `records()` has the rows by the words of their headings, `column` one column and `grid()` a merged cell in every place that it covers. Where the page does not tell the columns apart, the first two are empty and `grid().lack()` may tell why. **Look at `loose()` before you count the rows:** a call may make rows, and only the wiki knows them. Tables and lists in HTML are not read. All this is as in Scala, and told at more length [there](../core/README.md).
 
+## Parameters and rows as records
+
+`to` reads the parameters of a call, or a row that `records()` gives, into a record of your own. `RecordReader` has what the wiki calls the components, and the readers of types:
+
+```java
+record Site(int id, String name, Optional<BigDecimal> area) {}
+
+static final RecordReader<Site> SITE =
+    RecordReader.of(Site.class)
+        .named("id", "ID")
+        .reading(BigDecimal.class, FieldReader.decimal(',')); // this wiki writes 12,5
+```
+
+```java
+Page sites = wiki.parse("{{Row|ID=101|name=Old mill|area=12,5}} {{Row|ID=new|area=3}}");
+for (Template row : sites.templates("Row")) {
+  FieldsResult<Site> read = row.to(SITE);
+  read.value().ifPresent(System.out::println);
+  // Site[id=101, name=Old mill, area=Optional[12.5]]
+  read.errors().forEach(error -> System.out.println(error.message()));
+  // ID: not a whole number: new
+  // name: no such parameter
+}
+```
+
+- **Types:** `String`, `int`, `long`, `BigDecimal`, `TableCell`, and an `Optional` of any. For others make a reader of a function: `.reading(Year.class, FieldReader.text().map(Year::parse))`.
+- **An absent, empty or blank parameter** is an empty `Optional`, and an error for any other type. All the errors of a call are told at once; `orElseThrow()` makes them an exception.
+- **`over`** puts what the page tells over a record that you have, for the components that `named` names, and `others` gives the parameters that it does not name.
+- **`unseen`** tells the names that no row has, such as a mistyped one, which an `Optional` would hide.
+
+Which texts are numbers, and which cells are an error, is told [there](../core/README.md#parameters-and-rows-as-values-of-your-own).
+
 ## What a wiki decides
 
 Wikis differ in the names of their namespaces and in the words of their functions. `Wiki.english()` knows MediaWiki's own. For any other wiki save, once, what it says of itself, and give that to `Wiki.ofSiteInfo`, which asks no wiki:

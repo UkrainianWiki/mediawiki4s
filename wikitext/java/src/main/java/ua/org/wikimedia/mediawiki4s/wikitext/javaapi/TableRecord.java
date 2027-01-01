@@ -13,15 +13,29 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Document;
  * A row of a {@link Table} as {@link Table#records()} gives it: its cells by the words of the
  * headings above them.
  */
-public final class TableRecord {
+public final class TableRecord extends Fields {
 
+  private final Document document;
+  private final ua.org.wikimedia.mediawiki4s.wikitext.TableRecord record;
   private final Map<String, TableCell> cells;
 
   TableRecord(Document document, ua.org.wikimedia.mediawiki4s.wikitext.TableRecord record) {
+    this.document = document;
+    this.record = record;
     Map<String, TableCell> made = new LinkedHashMap<>();
     CollectionConverters.asJava(record)
         .forEach((heading, cell) -> made.put(heading, new TableCell(document, cell)));
     this.cells = Collections.unmodifiableMap(made);
+  }
+
+  @Override
+  ua.org.wikimedia.mediawiki4s.wikitext.Fields fields() {
+    return record;
+  }
+
+  @Override
+  Document document() {
+    return document;
   }
 
   /**
