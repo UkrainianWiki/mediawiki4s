@@ -160,7 +160,7 @@ Known gaps:
 - A name in `FieldNames` that no page has makes no error for an `Option` or with `over`: only `unseen` tells it, when it is asked, and it knows nothing of fields read by their own names.
 - A cell behind the last heading is in neither the fields nor `others`, and a picture or a nested table beside words is not told.
 - Classes in classes are not read, and nothing is written back: an edit for each field that differs may come later.
-- A named tuple or a class is read from Scala only. Java's records are for the Java module (`call.to(Site.class)`), by the same `FieldReader`s.
+- A named tuple or a class is read from Scala only; [the Java module](../java/README.md#parameters-and-rows-as-records) reads records, by the same `FieldPlan`.
 
 ### What a text uses (`Document.markupUsed`)
 

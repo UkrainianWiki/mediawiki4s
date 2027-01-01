@@ -79,7 +79,7 @@ final class TemplateCall private[wikitext] (
     *
     * The page read again has this value for this name, and every other parameter and call as
     * before, also where another page transcludes it. Where that cannot be promised, the change is
-    * refused with an `IllegalArgumentException` whose message tells the name and not the value:
+    * refused with an [[EditRefusedException]] whose message tells the name and not the value:
     *   - a value or a name that would read differently: with a `|` or a `}}` outside links and
     *     calls, a bracket or a tag that is not closed, a comment, or, but for the value of a
     *     parameter without a name, blanks at its ends;
@@ -91,13 +91,15 @@ final class TemplateCall private[wikitext] (
     *   - in a call with such a mark in it, a new parameter and any value with markup;
     *   - a parameter without a name after this one that would lose its blanks with a name;
     *   - a call of a function or a variable, or of a name that no page can have;
-    *   - a call of a page read with [[Wikitext.parseTranscluded]];
     *   - an old value that holds another call of the same template; the form with [[Swallowed]] may
     *     drop it;
     *   - a value or a new name with a call, a parameter or a link, in a page that nests nearly as
     *     many as MediaWiki opens; those that do not close count there, and those in a comment or a
     *     tag that is not read. A new parameter without any is refused only where its `|` may be
     *     text.
+    *
+    * A call of a page read with [[Wikitext.parseTranscluded]] is a mistake of the program, for
+    * which there is a plain `IllegalArgumentException`.
     */
   def set(name: String, value: String): Edit = set(name, value, Swallowed.Refuse)
 
@@ -128,7 +130,7 @@ final class TemplateCall private[wikitext] (
     *
     * The page read again has no value for this name, and every other parameter and call as before,
     * also where another page transcludes it. Where that cannot be promised, the removal is refused
-    * with an `IllegalArgumentException` whose message tells the name and not the value:
+    * with an [[EditRefusedException]] whose message tells the name and not the value:
     *   - in a call with a `<noinclude>`, `<onlyinclude>` or `<includeonly>` in it;
     *   - an argument with a part of a tag, in a page with such a mark;
     *   - a parameter without a name after this one that would lose its blanks with a name;
@@ -137,8 +139,10 @@ final class TemplateCall private[wikitext] (
     *     arguments;
     *   - an argument that holds another call of the same template; the form with [[Swallowed]] may
     *     drop it;
-    *   - a call of a function or a variable, or of a name that no page can have;
-    *   - a call of a page read with [[Wikitext.parseTranscluded]].
+    *   - a call of a function or a variable, or of a name that no page can have.
+    *
+    * A call of a page read with [[Wikitext.parseTranscluded]] is a mistake of the program, for
+    * which there is a plain `IllegalArgumentException`.
     */
   def remove(name: String): Edit = remove(name, Swallowed.Refuse)
 

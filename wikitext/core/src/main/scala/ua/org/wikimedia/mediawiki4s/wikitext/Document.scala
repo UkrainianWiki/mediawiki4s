@@ -167,9 +167,9 @@ final class Document private[wikitext] (
     * `IllegalArgumentException`. The page read again is another one, with the same text too: find
     * the calls in it and make the edits anew.
     *
-    * Edits that overlap are refused with an `IllegalArgumentException`: two of one parameter, one
-    * of a call that stands in the name or the value of a parameter which another sets or removes,
-    * and two of parameters without a name when one of them has to write the number of the other.
+    * Edits that overlap are refused with an [[EditRefusedException]]: two of one parameter, one of
+    * a call that stands in the name or the value of a parameter which another sets or removes, and
+    * two of parameters without a name when one of them has to write the number of the other.
     * Setting and removing one parameter is refused only where the call has it: where it lacks it,
     * there is nothing to remove and the parameter is added. Several parameters may be added to one
     * call: they come in the order of the edits, and one name twice is refused.

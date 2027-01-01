@@ -19,7 +19,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.TemplateCall;
  *
  * <p>Two are equal when they are the same call of the same page.
  */
-public final class Template {
+public final class Template extends Fields {
 
   private final Document document;
   private final TemplateCall call;
@@ -29,6 +29,16 @@ public final class Template {
   Template(Document document, TemplateCall call) {
     this.document = document;
     this.call = call;
+  }
+
+  @Override
+  ua.org.wikimedia.mediawiki4s.wikitext.Fields fields() {
+    return call;
+  }
+
+  @Override
+  Document document() {
+    return document;
   }
 
   /**
@@ -139,7 +149,6 @@ public final class Template {
    *       any value with markup;
    *   <li>one after which a parameter without a name would need a name and lose its blanks;
    *   <li>a call of a function or a variable, or of a name that no page can have;
-   *   <li>a call of a page of {@link Wiki#parseTranscluded(String)};
    *   <li>an old value that holds another call of the same template; {@link #set(String, String,
    *       Swallowed)} may drop it;
    *   <li>a value or a new name with brackets, in a page that nests nearly as many as MediaWiki
@@ -149,7 +158,8 @@ public final class Template {
    * @param name the parameter; one without a name has its number, {@code "1"} for the first
    * @param value its new value
    * @return the change, for this page alone
-   * @throws IllegalArgumentException when the change is refused; the message never has the value
+   * @throws EditRefusedException when the change is refused; the message never has the value
+   * @throws IllegalArgumentException for a page of {@link Wiki#parseTranscluded(String)}
    */
   public Edit set(String name, String value) {
     return set(name, value, Swallowed.REFUSE);
@@ -169,14 +179,14 @@ public final class Template {
    * @param value its new value
    * @param swallowed what to do with the other calls
    * @return the change, for this page alone
-   * @throws IllegalArgumentException when the change is refused
+   * @throws EditRefusedException when the change is refused
+   * @throws IllegalArgumentException for a page of {@link Wiki#parseTranscluded(String)}
    */
   public Edit set(String name, String value, Swallowed swallowed) {
-    return new Edit(
-        call.set(
-            requireNonNull(name, "name"),
-            requireNonNull(value, "value"),
-            requireNonNull(swallowed, "swallowed").own()));
+    requireNonNull(name, "name");
+    requireNonNull(value, "value");
+    requireNonNull(swallowed, "swallowed");
+    return new Edit(EditRefusedException.told(() -> call.set(name, value, swallowed.own())));
   }
 
   /**
@@ -190,7 +200,8 @@ public final class Template {
    *
    * @param name the parameter; one without a name has its number
    * @return the change, for this page alone
-   * @throws IllegalArgumentException when the change is refused; the message never has the value
+   * @throws EditRefusedException when the change is refused; the message never has the value
+   * @throws IllegalArgumentException for a page of {@link Wiki#parseTranscluded(String)}
    */
   public Edit remove(String name) {
     return remove(name, Swallowed.REFUSE);
@@ -203,12 +214,13 @@ public final class Template {
    * @param name the parameter
    * @param swallowed what to do with the other calls
    * @return the change, for this page alone
-   * @throws IllegalArgumentException when the change is refused
+   * @throws EditRefusedException when the change is refused
+   * @throws IllegalArgumentException for a page of {@link Wiki#parseTranscluded(String)}
    */
   public Edit remove(String name, Swallowed swallowed) {
-    return new Edit(
-        call.remove(
-            requireNonNull(name, "name"), requireNonNull(swallowed, "swallowed").own()));
+    requireNonNull(name, "name");
+    requireNonNull(swallowed, "swallowed");
+    return new Edit(EditRefusedException.told(() -> call.remove(name, swallowed.own())));
   }
 
   /**
