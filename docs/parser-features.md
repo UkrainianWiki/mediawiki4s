@@ -1616,7 +1616,7 @@ What a parser finds in a page, and where: we asked for the calls, tags, links an
 - **n %**: of the texts of the row, those in which every element of the kind is as MediaWiki has it, with no more and no fewer. Of links only the pages are compared, since MediaWiki tells no more. Comments and blanks around names do not count.
 - **0 %** has also who finds none of the kind at all.
 - **not told apart**: the parser gives such links as links of one kind; who uses it has to look at the name of the page. They are not counted against it among the links to pages.
-- **Where the page has something else than the preprocessor**, the page decides. We looked at MediaWiki's HTML of every text. Behind a comment on its line the preprocessor finds no heading, and the page has one (`<!-- a -->== A ==`): it is expected here, and mediawiki4s does not find it. One text was taken out: `{{}}`, a call for the preprocessor and plain text on the page. `{{{}}}` stays, as a parameter without a name.
+- **Where the page has something else than the preprocessor**, the page decides. We looked at MediaWiki's HTML of every text. Behind a comment on its line the preprocessor finds no heading, and the page has one (`<!-- a -->== A ==`): it is expected here. One text was taken out: `{{}}`, a call for the preprocessor and plain text on the page. `{{{}}}` stays, as a parameter without a name.
 - **The text comes back unchanged** is certain in advance for mediawiki4s and wikitextparser, which keep the text itself. The others write it anew from their trees.
 - The title of a heading is cut out of its line for mediawiki4s, whose tree has the line.
 - Tables, lists, bold text and HTML have no row: MediaWiki has no tree of them to compare with.
@@ -1631,7 +1631,7 @@ What a parser finds in a page, and where: we asked for the calls, tags, links an
 | tags of extensions, as `<ref>` | 18 | 100 % | 89 % | 94 % | 56 % | 100 % | 94 % | 89 % | 0 % | 100 % | 100 % | 0 % |
 | `<nowiki>` | 13 | 100 % | 100 % | 92 % | 15 % | 100 % | 92 % | 100 % | 0 % | 100 % | 100 % | 0 % |
 | comments | 15 | 100 % | 87 % | 100 % | 0 % | 100 % | 100 % | 100 % | 0 % | 100 % | 100 % | 0 % |
-| headings | 20 | 95 % | 80 % | 90 % | 0 % | 95 % | 85 % | 90 % | 85 % | 100 % | 100 % | 50 % |
+| headings | 20 | 100 % | 80 % | 90 % | 0 % | 95 % | 85 % | 90 % | 85 % | 100 % | 100 % | 50 % |
 | `<includeonly>` | 10 | 100 % | 90 % | 90 % | 0 % | 100 % | 100 % | 90 % | 0 % | 100 % | 90 % | 0 % |
 | `<noinclude>` | 10 | 100 % | 80 % | 80 % | 0 % | 0 % | 100 % | 80 % | 0 % | 100 % | 80 % | 0 % |
 | `<onlyinclude>` | 8 | 100 % | 100 % | 100 % | 0 % | 0 % | 100 % | 75 % | 0 % | 100 % | 100 % | 0 % |
@@ -1646,7 +1646,7 @@ The same by the sort of the text, all rows together:
 | Parser | usual | one in another | broken or odd |
 | --- | --- | --- | --- |
 | *Texts* | 96 | 61 | 66 |
-| mediawiki4s | 100 % | 98 % | 100 % |
+| mediawiki4s | 100 % | 100 % | 100 % |
 | mwparserfromhell 0.7.3 | 99 % | 92 % | 78 % |
 | MwParserFromScratch 0.3.0-int.9-43d4b97 | 100 % | 85 % | 83 % |
 | ParseWiki 2.0-1c67b21 | 45 % | 33 % | 39 % |
