@@ -111,14 +111,17 @@ A `Links` over an `ApiDocs`:
 
 ### `mwx`
 
-`help {module}` ends with the module's answer fields that feed other requests, each with its kind
-and the parameters it feeds. `help {module} {parameter}` ends with the answer fields that feed the
-parameter. A sketch:
+`help {action} {words}` lists, in each module's section, the module's answer fields that feed other
+requests, each with its kind and the parameters it feeds; each parameter's line says which answer
+fields feed it, by the condition they need; and the help ends with the fields of every answer.
+(`mwx` has no `help {module} {parameter}`: its help is of an action and the words that select
+modules.) A sketch:
 
 ```
-Answer fields that feed other requests:
-  parentid (RevisionId)  revids, compare fromrev, compare torev, revisiondelete ids (type=revision), …
-  title (PageTitle)      titles, … ; cmtitle when its namespace is Category
+  answer fields that feed other requests
+    fromrevid (RevisionId)  fromrev, torev, edit baserevid, edit undo, … and 31 more
+  gcmtitle=  string; fed by: query+categories title; fed by, when its namespace is Category:
+             compare fromtitle, …
 ```
 
 ### Pull requests
