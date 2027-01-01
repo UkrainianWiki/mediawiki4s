@@ -67,7 +67,7 @@ public final class Wiki {
    *
    * @param json the whole answer
    * @return the wiki
-   * @throws IllegalArgumentException when {@code json} is something else: no JSON, an error of the
+   * @throws SiteInfoException when {@code json} is something else: no JSON, an error of the
    *     wiki, or an answer that lacks one of these sections; the message tells which
    */
   public static Wiki ofSiteInfo(String json) {

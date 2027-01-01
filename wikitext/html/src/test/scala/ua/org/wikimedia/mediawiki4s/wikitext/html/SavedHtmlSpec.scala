@@ -42,6 +42,14 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     "error-15" -> HtmlCases.formulas,
     // An unknown mode is the usual one, which the wiki of the answers has otherwise than Wikimedia.
     "attribute-28" -> HtmlCases.formulas,
+    // It shows nothing at all for a formula when one of the things that its signs stand for is
+    // not there.
+    "links-missing-part" -> HtmlCases.formulaLinks,
+    "links-missing-part-block" -> HtmlCases.formulaLinks,
+    "links-missing-part-unused" -> HtmlCases.formulaLinks,
+    // Its marks stand in the names of headings and in a title.
+    "links-heading" -> HtmlCases.formulaLinks,
+    "links-title" -> HtmlCases.formulaLinks,
     // MediaWiki leaves the mark of a tag in an attribute, with the number of its own count.
     "poem-49" -> HtmlCases.poems,
     // It leaves its marks for the ends of lines in the error about a formula of several lines.
@@ -68,10 +76,13 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of maps" -> HtmlCases.englishMaps,
       " of tables" -> HtmlCases.tables,
       " of lists" -> HtmlCases.lists,
+      " of HTML" -> HtmlCases.tags,
+      " of bold and italic" -> HtmlCases.emphasis,
       " of grouped maps" -> HtmlCases.groupedMaps,
       " of maps without groups" -> HtmlCases.ungroupedMaps,
       " of image maps" -> HtmlCases.imageMaps,
       " of formulas" -> HtmlCases.formulas,
+      " of formulas with items" -> HtmlCases.formulaLinks,
       " of poems" -> HtmlCases.poems,
       " of poems with formulas" -> HtmlCases.poemsWithFormulas,
       " to pages of disambiguation" -> HtmlCases.disambiguation,

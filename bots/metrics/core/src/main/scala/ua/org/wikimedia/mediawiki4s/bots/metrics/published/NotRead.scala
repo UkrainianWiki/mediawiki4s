@@ -79,7 +79,7 @@ enum Reason(val id: String, val text: String):
   case UnknownCells
       extends Reason(
         "unknown-cells",
-        "a template or HTML leaves unknown which column its cells are in"
+        "a template leaves unknown which column its cells are in"
       )
   case LooseText extends Reason("loose-text", "it has text in no cell, which is not read")
   case NoColumn extends Reason("no-column", "the table has no column of this name alone")

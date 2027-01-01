@@ -10,7 +10,7 @@ Which tags, functions, variables and switches the wikitext modules have is on [a
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Span, WikiSyntax, Wikitext}
 
 val syntax = WikiSyntax.wikimedia(Wiki("commons.wikimedia.org").site.titleCodec)
 val text = "{{Information|description=An example|author=[[User:ExampleUser|Example]]}}"
@@ -19,7 +19,7 @@ val authors = page.templates("information").flatMap(_.value("author"))
 println(authors) // Vector([[User:ExampleUser|Example]])
 ```
 
-`set` and `remove` change a parameter of a call, and `edited` gives the text with the changes. Each part of a text is known by its place in the source, so the rest stays as it was, blanks and comments too; only parameters without a name may get their numbers written out. A change after which the text would read otherwise than asked, such as a value with a `|` outside links and calls, is refused with an `IllegalArgumentException`. So is a change made for another `Document`: for a page that is read again, find the calls and make the changes anew. In a page that was broken before, a parameter may have swallowed other rows, as after a `<ref name="x">` that lacks its slash. A change that would take away other calls of the same template is refused too, unless you ask for it with `Swallowed.Drop` as the last argument.
+`set` and `remove` change a parameter of a call, and `edited` gives the text with the changes. Each part of a text is known by its place in the source, so the rest stays as it was, blanks and comments too; only parameters without a name may get their numbers written out. A change after which the text would read otherwise than asked, such as a value with a `|` outside links and calls, is refused with an `EditRefusedException`, whose `reason` tells what can be done about it. A change made for another `Document` is a plain `IllegalArgumentException`: for a page that is read again, find the calls and make the changes anew. In a page that was broken before, a parameter may have swallowed other rows, as after a `<ref name="x">` that lacks its slash. A change that would take away other calls of the same template is refused too, unless you ask for it with `Swallowed.Drop` as the last argument.
 
 ```scala
 val list = Wikitext.parse("{{Row|name=A|photo=|note=none}} {{Row|photo=B.jpg}}", syntax)
@@ -43,7 +43,7 @@ println(article.categories.map(category => category.name -> category.sortKey))
 // Vector((Example files,Some(key)))
 ```
 
-`tables` gives the tables that the page writes as `{| … |}`, cut where MediaWiki cuts them. `rows` has the cells as the page has them, and `grid` a merged cell in every place that it covers. `column` gives the cells under a heading, and `records` the rows by their headings; both are `None` where the page does not tell the columns apart (`grid.isWhole` and `grid.lack` tell why), and where the headings do not name them: one is there twice, stands over several columns or has a second row of headings below it. `column` leaves out the rows that lack its cell, so take two values of one row from `records`. A cell's `text` is its wikitext, and `words` what a reader sees of it:
+`tables` gives the tables of the page, written as `{| … |}` or as `<table>` (`isHtml`), cut where MediaWiki cuts them; rows and cells may be written either way in both. `rows` has the cells as the page has them, and `grid` a merged cell in every place that it covers. `column` gives the cells under a heading, and `records` the rows by their headings; both are `None` where the page does not tell the columns apart (`grid.isWhole` and `grid.lack` tell why), and where the headings do not name them: one is there twice, stands over several columns or has a second row of headings below it. `column` leaves out the rows that lack its cell, so take two values of one row from `records`. A cell's `text` is its wikitext, and `words` what a reader sees of it:
 
 ```scala
 val results = Wikitext.parse(
@@ -64,9 +64,9 @@ println(table.grid.rows(2).map(_.cell.words)) // Vector(Another, 1, 12)
 println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
 ```
 
-A template may make rows, and only the wiki knows them: a call where a row is expected is in the table's `loose`, and so is each line that begins with a call. **Look at `loose` before you count the rows:** where it is not empty, `column` and `records` may lack some of them. For those rows, and for the tables that a template makes as a whole, expand the page with [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates) and read the tables of that text in the same way: `Wikitext.parse(expanded, syntax).tables`. Tables written as HTML are not read, nor are rows and cells written as `<tr>` and `<td>` in a `{| … |}`, which some infoboxes have: their tags are in `loose`, and `column` and `records` give nothing for such a table.
+A template may make rows, and only the wiki knows them: a call where a row is expected is in the table's `loose`, and so is each line of a `{| … |}` that begins with a call. **Look at `loose` before you count the rows:** where it is not empty, `column` and `records` may lack some of them. For those rows, and for the tables that a template makes as a whole, expand the page with [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates) and read the tables of that text in the same way: `Wikitext.parse(expanded, syntax).tables`. Most tables in HTML are made by templates, infoboxes and navigation boxes among them, so the expanded text has far more of them than the page: `filterNot(_.isHtml)` leaves them out. A page's first table (`tables.head`) may be one of them.
 
-`lists` gives the lists that lines with `*`, `#`, `:` and `;` make, as MediaWiki makes them. An item has the `lists` under it, and its `text` and `words` leave them out. The categories at the end of a page belong to no item, so an edit at `span.end` stands before them. `; term : text` makes two items, and the first `isTerm`:
+`lists` gives the lists that lines with `*`, `#`, `:` and `;` make, and those written as `<ul>`, `<ol>` and `<dl>` (`isHtml`), as MediaWiki makes them. An item has the `lists` under it, and its `words` leave them and the tables in it out. The categories at the end of a page belong to no item made by a mark, so an edit at `span.end` stands before them. `; term : text` makes two items, and the first `isTerm`:
 
 ```scala
 val city = Wikitext.parse(
@@ -85,9 +85,56 @@ println(city.lists(1).items.map(item => item.isTerm -> item.words))
 // Vector((true,Area), (false,839 km²), (true,Founded), (false,482))
 ```
 
-A line without a mark ends a list, an empty one and a call alone on its line too. A template may make items, and unlike a table's `loose` nothing here tells of it: for a page with such calls read the lists of the expanded text. Lists written as HTML are not read.
+A line without a mark ends a list, an empty one and a call alone on its line too. A template may make items, and unlike a table's `loose` nothing here tells of it: for a page with such calls read the lists of the expanded text. The expanded text has more lists in HTML too, those of navigation boxes among them, so **the first list of a page may be one of them**: `filterNot(_.isHtml)` leaves them out.
 
-Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
+An item's `text` has a list in HTML in it only where more of the text follows: of `* a <ul><li>b</li></ul> c` it is all behind the mark, and `words` are `a c`. A list that stands right in another one, in none of its items (`<ul><ul><li>a</li></ul></ul>`), is given by itself in `lists`.
+
+An end of a tag may end lists of marks as well: after `<div>`, a line `* a</div>` and a line `* b`, the `b` is an item in no list of the page's HTML, and `lists` do not have it.
+
+`webLinks` gives the links to the web, `[https://example.org words]` and bare addresses, at any depth: also those in footnotes, wherever these stand, and in the values of calls. `target` is the address as MediaWiki links it, and `words` what a reader sees of the label:
+
+```scala
+val cited = Wikitext.parse(
+  "Old.<ref>[https://example.org/a The ''report'']</ref> New.<ref>{{cite web|url=https://example.org/b}}</ref>",
+  syntax
+)
+println(cited.webLinks.map(link => link.target -> link.words))
+// Vector((https://example.org/a,Some(The report)), (https://example.org/b,None))
+```
+
+Whether an address in a call becomes a link only the call knows, and a call that stands in an address or right behind a bare one is a part of it, `https://example.org{{dead link}}`: for what the page links to as a whole read the links of the expanded text. An address in the name of an argument is not found: in `{{cite|https://example.org?a=b}}` the name is `https://example.org?a`, for MediaWiki too, and in such a page the template gets no address.
+
+`tags` gives the tags of HTML that MediaWiki allows, each by itself and at any depth, with its name and `attributes`. `end` is the one that belongs to a tag, and what stands between the two is the span from one to the other:
+
+```scala
+val built = Wikitext.parse(
+  "Built <span class=\"year\">1650</span>,<br>burnt <span class=\"year\">1711</span>.",
+  syntax
+)
+val texts =
+  for
+    tag <- built.tags if tag.attributes.get("class").contains("year")
+    end <- tag.end
+  yield built.text(Span(tag.span.end, end.span.start))
+println(texts) // Vector(1650, 1711)
+```
+
+Nothing is mended: a tag is there also where MediaWiki moves it or leaves it out, and an attribute also where MediaWiki drops it. The `end` is looked for in the same text, so not behind the `}}` of a call, and in the same cell of a table; `<br>` has none, and a `<li>` or `<td>` may leave it out. In the name of an argument no tag is found: in `{{note|<b class="a">b</b>}}` the name is `<b class`, for MediaWiki too, and only the `</b>` is a tag. `{{note|1=<b class="a">b</b>}}` has both. Tags of extensions, as `<ref>`, are nodes.
+
+`emphasis` gives the bold and italic texts that `''`, `'''` and `'''''` make. `span` has the marks and `content` what stands between them. The first bold text of an article is most often the name of what it is about:
+
+```scala
+val mill = Wikitext.parse(
+  "{{Card|name=Mill}}\nThe '''Old mill''' (''Vodianyi mlyn'') is a '''mill'''.",
+  syntax
+)
+val names = mill.emphasis.filter(_.isBold).map(name => mill.text(name.content))
+println(names.headOption) // Some(Old mill)
+```
+
+A text that is both is one, `'''''a'''''`, and the italic one in a bold one is not `isBold` itself. Each line is read by itself, and a mark without an end goes to the end of its line, often with an empty `content`. `<b>` and `<i>` are among the `tags`, and what a call gives is in the expanded text only.
+
+Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). Among the nodes links to the web, tags of HTML and marks of bold and italic are text: only `webLinks`, `tags` and `emphasis` give them. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
 
 ## Parameters and rows as values of your own
 

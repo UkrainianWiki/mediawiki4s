@@ -10,17 +10,18 @@
 - **It reads only as far as it is asked.** Calls, values and changes seldom need the links, and code here must not ask for `nodes`, `all` or `links` where the readings without links do: that reads the page a second time.
 - `nodes` and `all` give `Node`s, each a `Span` of the source; no depth takes stack. An `Extension` has `children` only for the tags that hold wikitext, a list kept by hand.
 - `templates` gives functions and variables too. `TemplateCall.title` is `None` where no page of this wiki is called or only the wiki can tell. Nothing is expanded.
-- `tables` is a reading of its own beside the tree (`TableReader` on `SourceLines`), joined to the nodes by places (`TableCell.contains`). `lists` is one too (`ListReader`, with `TermColons` for the `:` of `; term : text`). `Quotes` and `DefinitionColon` are here because the renderer needs them as well.
+- `tables` is a reading of its own beside the tree (`TableReader` on `SourceLines`), joined to the nodes by places (`TableCell.contains`). `lists` is one too: `ListLines` makes tags of the marks as `BlockLevelPass` does, with `TermColons` for the `:` of `; term : text`, and `ListReader` makes lists of these, the tags of HTML and the borders of `tables` by the rules of HTML 5. A rule for lists goes into the one of the two that has it in MediaWiki. `Quotes` and `DefinitionColon` are here because the renderer needs them as well.
 - `TemplateCall` and `TableRecord` (a row of `Table.records`, still a `Map` of its cells) are `Fields`: `as`, `to` and `over` read them into a named tuple or a case class by `FieldReader`s and `FieldNames`, and tell all `FieldErrors`. Only the names and the readers are inlined (`FieldPlan`); the reading is an ordinary method.
 - `WikiSyntax` is what a wiki decides: `of(titles, words)` with the wiki's own words is exact, `wikimedia(titles)` knows the English ones only.
-- Not there yet: links to the web, HTML tags, bold and italic (stage 2).
+- `webLinks` is a reading of its own too (`WebLinkReader` on `SourceLines`), and reads `nodes` and `tables`. `AddressRules` has where an address ends, for it, for the words of cells and items and for the renderer: a change there changes the HTML.
+- `tags` is one too (`TagReader`), and reads `tables` for the borders of cells. What a tag is, and where it ends, is in `SourceLines`, for tables, lists and links to the web as well. `TagAttributes` reads attributes, here and for the renderer's `AttributeFilter` in `expand`: a change there changes the HTML. `HtmlTags.attributes` is a second reader, for how many cells one covers: it gives what is no name too, as a call among the attributes. `tags` and `webLinks` go over the rows of siblings that `SiblingRows` gives.
+- `emphasis` is one too (`EmphasisReader`), and makes texts of the marks that `Quotes.marksOf` finds in each line. The renderer calls it too, so a change there changes the HTML. `webLinks` asks `Document.marks` what a `'''` or `''''` in the word of an address means, and only then, since that reads the marks of the whole page. `Borders` cuts the lines at cells and headings, for it and for `webLinks`.
 
 ## Editing
 
-`TemplateCall.set` and `remove` alone make an `Edit`, and `Document.edited` puts edits in and changes nothing else. These are refused with an `IllegalArgumentException` that names no value:
+`TemplateCall.set` and `remove` alone make an `Edit`, and `Document.edited` puts edits in and changes nothing else. A mistake of the program, an edit of another document (of one parsed from the same text too: `Document.Mark`) or of a page read with `parseTranscluded`, is a plain `IllegalArgumentException`. The rest is refused with an `EditRefusedException`, which names no value and whose `EditRefusal` goes by what can be done about it:
 
-- an edit of another document, of one parsed from the same text too (`Document.Mark`);
-- a change after which the page would read otherwise than promised (`Surroundings`; the scaladoc of `set` and `remove` lists the cases), and any on a page read with `parseTranscluded`;
+- a change after which the page would read otherwise than promised (`Surroundings`; the scaladoc of `set` and `remove` lists the cases);
 - edits that overlap;
 - one that would take away other calls of the same template, which a tag that is not closed makes a part of the value (`Surroundings.holdsCallOf`, with `HiddenCalls` and `CallNames` for those that the parser does not read), unless it is given `Swallowed.Drop`. A call without a `title` has no such guard.
 

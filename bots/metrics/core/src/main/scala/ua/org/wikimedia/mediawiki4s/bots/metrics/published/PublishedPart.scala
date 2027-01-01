@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, People}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.count.People
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Metric
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.CellRef
 
 /** The figures of one part, results or targets, in one document: a tab, or without one the page.
   * `told` are the cells of the tab of which something was told and not read, and `hasUnknownColumn`

@@ -6,8 +6,8 @@ import java.time.format.DateTimeParseException
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Checked, InputFile, Register}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.KeptCell
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, InputFile, Register}
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
 /** The tables of the files of a [[Budget]]. */

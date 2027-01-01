@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Facts
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Facts
 
 /** Puts the clauses of a rule in the order in which they are searched, and makes them ready to run.
   *
@@ -28,7 +28,7 @@ private[rule] final class Planner(
 
   private val texts = Clause.texts(where)
 
-  /** Whether the link whose ends and topic a search holds is one that the rule selects. */
+  /** Whether the clauses have a solution with the link's ends and the topic that a search holds. */
   def whole: Condition =
     // Every link fulfils the clause that it is one.
     plan(where.filterNot(_ == Planner.Link), Planner.Given)
@@ -48,10 +48,8 @@ private[rule] final class Planner(
     }
 
   private def ordered(clauses: Vector[Clause], outer: Set[String]): Vector[Placed] =
-    val shared =
-      outer ++ clauses.collect { case triple: Clause.Triple => triple }.flatMap(variables)
+    val shared = outer ++ Clause.shared(clauses)
 
-    // A variable that stands only in an `EXISTS` is of that alone.
     def ready(clause: Clause, bound: Set[String]): Boolean =
       Clause.variables(Vector(clause)).intersect(shared).subsetOf(bound)
 

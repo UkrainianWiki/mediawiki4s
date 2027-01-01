@@ -41,6 +41,9 @@ private[codegen] final case class ScalaEnum(
   /** The case an example uses: the first that is not deprecated, else the first. */
   def sampleCase: Option[String] = sample.map(_.name)
 
+  /** The wire value of [[sampleCase]]. */
+  def sampleWire: Option[String] = sample.map(_.value.wire)
+
   /** Whether the case an example uses is deprecated: only when every case is. */
   def sampleDeprecated: Boolean = sample.exists(_.value.deprecated)
 

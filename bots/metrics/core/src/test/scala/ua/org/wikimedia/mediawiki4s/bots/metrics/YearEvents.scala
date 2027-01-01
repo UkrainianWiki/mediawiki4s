@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{RunEvent, RunStage, RunUnit, StepAt}
+
 /** The events of activities that are counted for the year alone, by their ids. */
 object YearEvents:
 

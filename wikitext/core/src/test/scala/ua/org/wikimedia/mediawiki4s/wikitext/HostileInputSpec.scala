@@ -353,7 +353,18 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "links that do not end" -> ("{|\n| " + times("[[a|"), 1),
     "tags that do not end" -> ("{|\n| " + times("<b <i "), 1),
     "cells in HTML" -> ("{|\n| a" + times("<td>b</td>\n"), 1),
-    "HTML tables in one another" -> ("{|\n| a" + times("<table>\n") + times("</table>"), 1),
+    "HTML tables that begin in no cell" ->
+      ("{|\n| a" + times("<table>\n") + times("</table>"), Times + 1),
+    "HTML tables in one another" -> (times("<table><tr><td>a\n"), Times),
+    "HTML tables in one another that close" ->
+      (times("<table><td>a") + times("</table>"), Times),
+    "tables of both kinds in one another" ->
+      (("{|\n| a <table><tr><td>\n") * (Times / 2), Times),
+    "calls in HTML tables in one another" ->
+      ("{|\n| a" + times("<table><td>") + times("\n{{a}}"), Times + 1),
+    "ends of HTML tables" -> ("<table><td>" + times("</table></td>"), 1),
+    "HTML tables without the end of their tag" -> ("<table><td>" + times("<table "), 1),
+    "rows in HTML without a cell" -> ("<table>" + times("<tr>\n{{a}}"), 1),
     "lines that begin with a call" -> ("{|\n| a\n" + times("{{b}} c\n"), 1),
     "cells that go on in one column" ->
       ("{|\n" + times("|-\n| rowspan=65534 colspan=9 | a\n"), 1),
@@ -427,7 +438,19 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "links over lines" -> times("* [[a|\n]]\n"),
     "tags on one line" -> ("* " + times("<ref name=a/>")),
     "tags for text as it is" -> times("<pre>* a\n"),
-    "lists in tags" -> times("<ref>\n* a</ref>")
+    "lists in tags" -> times("<ref>\n* a</ref>"),
+    "HTML lists in one another" -> times("<ul><li>"),
+    "HTML lists in one another that close" -> (times("<ul><li>a") + times("</li></ul>")),
+    "HTML lists right in one another" -> (times("<ul>") + times("</ul>")),
+    "items of one HTML list" -> ("<ul>" + times("<li>a") * 2),
+    "ends of items alone" -> times("</li>") * 2,
+    "items among <div>s" -> (times("<div>") + times("<li></li>")),
+    "ends of lists among <div>s" -> (times("<ul><li>") + "<table><td>" + times("</ul></div>")),
+    "lists in HTML and of marks in turn" -> times("<ul>\n* a\n"),
+    "cells with an open list each" -> ("<table>" + times("<td><ul><li>a")),
+    "tables in items" -> times("<ul><li>\n{|\n|\n* a\n|}"),
+    "HTML lists without the end of their tag" -> times("<ul") * 2,
+    "HTML lists in tags with tables" -> times("<ref><ul><li><table><td>a</table></ul></ref>")
   )
 
   behavior of "Document.lists"
@@ -474,3 +497,127 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       withClue(s"${nanos / 1_000_000} ms of CPU time: "):
         nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
     }
+
+  /** Pages with tags of HTML made to be slow, and how many each has. */
+  private val htmlTags = Vector(
+    "tags that never close" -> (times("<b>") * 2, Times * 2),
+    "tags in tags" -> (times("<b>") + times("</b>"), Times * 2),
+    "ends without a beginning" -> (times("</b>") * 2, Times * 2),
+    "tags that cross" -> (times("<b><i>") + times("</b></i>"), Times * 4),
+    "tags that cross one by one" -> (times("<b><i></b></i>"), Times * 4),
+    "items without an end" -> ("<ul>" + times("<li>") + "</ul>", Times + 2),
+    "items without an end, and ends around them" ->
+      ("<li>" + times("<ul><li></ul>"), Times * 3 + 1),
+    "a tag of many attributes" -> ("<b " + times("a=b ") + ">", 1),
+    "a tag of many names" -> ("<b " + times("a") + ">", 1),
+    "an attribute of calls" -> ("<b a=\"" + times("{{t}}") + "\">", 1),
+    "an attribute of <nowiki>" -> ("<b a=\"" + times("<nowiki> </nowiki>c") + "\">", 1),
+    "attributes of calls" -> ("<b " + times("a={{t}} ") + ">", 1),
+    "attributes of <nowiki>, each in a tag" -> (times("<b a=<nowiki>c</nowiki>>"), Times),
+    "an attribute of blanks" -> ("<b a=\"" + times(" \n") + "\">", 1),
+    "quotes that never close" -> ("<b " + times("a=\"") + ">", 1),
+    "tags without their angle" -> (times("<span "), 0),
+    "a tag of comments" -> ("<b" + times("<!--c-->") + ">", 1),
+    "a tag open in each cell" -> ("{|" + times("\n| <div>") + "\n|}", Times),
+    "an end in each cell" -> ("<div>{|" + times("\n| </div>") + "\n|}</div>", Times + 2),
+    "tables of HTML in tables" ->
+      (times("<table><tr><td><b>") + times("</b></td></tr></table>"), Times * 8),
+    "calls in calls" -> (deep("{{t|<b>", "}}"), DeepTimes),
+    "extensions in a row" -> (times("<ref><b></b></ref>"), Times * 2),
+    "headings" -> (times("\n==<b>=="), Times)
+  )
+
+  behavior of "Document.tags"
+
+  htmlTags.foreach:
+    case (what, (text, count)) =>
+      it should s"read $what without looking at the rest again and again" in {
+        val page = SmallStack(Wikitext.parse(text, syntax))
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          page.tags.size shouldBe count
+          page.tags.foreach(tag => (tag.end, tag.attributes): Unit)
+          threads.getCurrentThreadCpuTime - before
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }
+
+  /** Pages with bold and italic texts made to be slow, and how many each has. */
+  private val quotes = Vector(
+    "marks in one line" -> (times("''a ") * 2, Times),
+    "marks in a line each" -> (times("''a\n") * 2, Times * 2),
+    "marks of both" -> (times("'''''a ") * 2, Times),
+    "texts that cross" -> (times("''a'''b''c'''"), Times * 2),
+    "apostrophes" -> (times("''''''''''"), 1),
+    // One bold mark is an apostrophe and an italic one: 50,000 bold texts and one italic.
+    "bold marks behind letters, which are uneven" ->
+      (times("'''a b") + "'''c''", Times / 2 + 1),
+    "a mark of comments" -> (times("'<!--a-->"), 1),
+    "marks in labels" -> (times("[[a|''b]]"), Times),
+    "marks in cells" -> ("{|" + times("\n| ''a") + "\n|}", Times),
+    "marks in calls in calls" -> (deep("{{t|''", "}}"), DeepTimes),
+    "footnotes in one text" -> ("''" + times("<ref>''</ref>"), Times + 1)
+  )
+
+  behavior of "Document.emphasis"
+
+  quotes.foreach:
+    case (what, (text, count)) =>
+      it should s"read $what without looking at the rest again and again" in {
+        val page = SmallStack(Wikitext.parse(text, syntax))
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          page.emphasis.size shouldBe count
+          threads.getCurrentThreadCpuTime - before
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }
+
+  /** Pages with links to the web made to be slow, and how many each has. */
+  private val webLinks = Vector(
+    "brackets that never close" -> (times("[https://a ") * 2, Times * 2),
+    "bare addresses" -> (times("https://a ") * 2, Times * 2),
+    "links in brackets" -> (times("[https://a b] "), Times),
+    "brackets in lines of their own" -> (times("[https://a b\n"), Times),
+    "one long address" -> ("https://a/" + times("abcdefghij"), 1),
+    "one long address in brackets" -> ("[https://a/" + times("abcdefghij") + " b]", 1),
+    "one address of marks" -> ("https://a/" + times(",.") + "b", 1),
+    "one address of codes" -> ("https://a/" + times("&amp;"), 1),
+    "an address of calls" -> ("https://a/" + times("{{t}}"), 1),
+    "an address of comments" -> ("https://a/" + times("<!--c-->b"), 1),
+    "protocols without an address" -> (times("https:// "), 0),
+    "brackets before protocols" -> (times("[[[[https://a"), Times),
+    "blanks behind an address" -> (times("[https://a ") + times(" "), Times),
+    "a cell for each address" -> ("{|" + times("\n| https://a/b||c") + "\n|}", Times),
+    "calls in calls" -> (deep("{{t|https://a ", "}}"), DeepTimes),
+    "tags in tags" -> (times("<ref>https://a ") + times("</ref>"), Times),
+    "parts of a file" -> ("[[File:a" + times("|https://a") + "]]", Times),
+    "parts of a file with a bracket each" -> ("[[File:a" + times("|[https://a b") + "]]", Times),
+    "options of a file" -> ("[[File:a" + times("|[https://a b]|link=c") + "]]", Times),
+    "headings" -> (times("\n==https://a=="), Times),
+    "captions in captions" -> (times("[[File:a|https://a ") + times("]]"), Times),
+    "labels in labels" -> (times("[[a|<ref>https://a ") + times("</ref>]]"), Times),
+    "angles behind an address" -> ("https://a/b" + times("<c>>d"), 1),
+    "tables in tables" -> (times("{|\n| https://a/b\n") + times("|}\n"), Times),
+    "tables in tables that never close" -> (times("{|\n| https://a/b\n"), Times),
+    "tables of HTML in tables" ->
+      (times("<table><tr><td> https://a/b ") + times("</td></tr></table>"), Times)
+  )
+
+  behavior of "Document.webLinks"
+
+  webLinks.foreach:
+    case (what, (text, count)) =>
+      it should s"read $what without looking at the rest again and again" in {
+        val page = SmallStack(Wikitext.parse(text, syntax))
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          page.webLinks.size shouldBe count
+          page.webLinks.foreach(link => (link.target, link.words): Unit)
+          threads.getCurrentThreadCpuTime - before
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }

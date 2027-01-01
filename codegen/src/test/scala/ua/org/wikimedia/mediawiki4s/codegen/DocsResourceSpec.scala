@@ -1,11 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import org.scalatest.LoneElement
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import TestModules.{golden, sample, sampleIds}
+import TestModules.{golden, sample, sampleIds, sampleSums, sampleTitles}
 
-class DocsResourceSpec extends AnyFlatSpec with Matchers:
+class DocsResourceSpec extends AnyFlatSpec with Matchers with LoneElement:
 
   private val open = OpenEnums.load()
   private val names = ModuleNames.parse("")
@@ -221,6 +222,17 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
     ).num shouldBe 100
   }
 
+  it should "carry each module's answer keys, and those of every answer at the top" in {
+    val keys = IdKeys.parse("*\tpageid\tPageId\nquery+samples\ttitle\tPageTitle\n")
+    val json = docs(
+      Generator.generate(sample, names, open, sampleIds, sampleTitles, sampleSums, keys, Map.empty)
+    )
+    def pairs(v: ujson.Value) = v.arr.toVector.map(k => k("path").str -> k("kind").str)
+    pairs(json("sharedAnswerKeys")) shouldBe Vector("pageid" -> "PageId")
+    pairs(moduleOf(json, "query+samples")("answerKeys")) shouldBe Vector("title" -> "PageTitle")
+    moduleOf(json, "sampleedit")("answerKeys").arr shouldBe empty
+  }
+
   it should "say whether a module takes dynamic parameters" in {
     moduleOf(docs(g), "sampleedit")("dynamicParameters").bool shouldBe false
     val dynamic = sample.copy(modules = sample.modules.map { m =>
@@ -328,4 +340,130 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
   it should "not be written for a set without docsOutput" in {
     val none = sample.copy(config = sample.config.copy(docsOutput = None))
     Generator.generate(none, names, open, sampleIds, Map.empty).docs shouldBe None
+  }
+
+  /** The modules of `TestModules.Sums` as a set of their own, with their recorded groups. */
+  private lazy val sums: ujson.Value =
+    val set = sample.copy(
+      modules = TestModules.Sums.modules,
+      help = Map.empty,
+      groups = Some(
+        GroupsFile(
+          "1.43.0",
+          TestModules.Sums.groups.toVector.map((path, gs) => ModuleGroups(path, gs, Vector.empty))
+        )
+      )
+    )
+    docs(
+      Generator.generate(
+        set,
+        names,
+        OpenEnums.parse(""),
+        TestModules.Sums.ids,
+        TestModules.Sums.titles,
+        SumParams.parse(TestModules.Sums.table),
+        Map.empty
+      )
+    )
+
+  private def group(check: String, members: Vector[String], recorded: Boolean, sum: Option[Int]) =
+    ujson.Obj(
+      "check" -> check,
+      "members" -> ujson.Arr.from(members.map(ujson.Str(_))),
+      "recorded" -> recorded,
+      "sum" -> sum.fold[ujson.Value](ujson.Null)(ujson.Num(_)),
+      "trigger" -> ujson.Null
+    )
+
+  private def field(wire: String, name: String, kind: Option[String] = None) = ujson.Obj(
+    "encoding" -> ujson.Null,
+    "field" -> name,
+    "kind" -> kind.fold[ujson.Value](ujson.Null)(ujson.Str(_)),
+    "optional" -> false,
+    "wire" -> wire
+  )
+
+  it should "write each group with its sum, and each member as a member" in {
+    val samples = moduleOf(
+      docs(Generator.generate(sample, names, open, sampleIds, sampleTitles, sampleSums, Map.empty)),
+      "query+samples"
+    )
+    samples("groups") shouldBe ujson.Arr(group("max", Vector("smpageid", "smtitle"), true, Some(0)))
+    samples("sums") shouldBe ujson.Arr(
+      ujson.Obj(
+        "argumentPosition" -> ujson.Null,
+        "cases" -> ujson.Arr(
+          ujson.Obj("name" -> "Title", "sends" -> ujson.Arr(field("smtitle", "title"))),
+          ujson.Obj("name" -> "Id", "sends" -> ujson.Arr(field("smpageid", "id")))
+        ),
+        "setter" -> "page",
+        "type" -> "PageRef"
+      )
+    )
+    val title = paramOf(samples, "title")
+    title("role").str shouldBe "member"
+    title("setter") shouldBe ujson.Null
+    title("argumentPosition") shouldBe ujson.Null
+    title("groups") shouldBe ujson.Arr(0)
+    paramOf(samples, "limit")("groups") shouldBe ujson.Arr()
+    // without the table, the recorded group is written all the same, with no sum
+    moduleOf(docs(g), "query+samples")("groups") shouldBe
+      ujson.Arr(group("max", Vector("smpageid", "smtitle"), true, None))
+    moduleOf(docs(g), "query+samples")("sums") shouldBe ujson.Arr()
+  }
+
+  it should "write a sum that folds several groups once, named by each group it covers" in {
+    val block = moduleOf(sums, "sampleblock")
+    block("groups").arr.map(g => (g("check").str, g("sum"))) shouldBe
+      Vector(("only", ujson.Num(0)), ("max", ujson.Num(0)), ("conflict", ujson.Num(0)))
+    block("groups")(2)("trigger").str shouldBe "id"
+    val target = block("sums").arr.loneElement
+    target("setter").str shouldBe "target"
+    target("argumentPosition").num shouldBe 0
+    target("type").str shouldBe "SampleblockParams.Target"
+    target("cases")(0) shouldBe ujson.Obj(
+      "name" -> "Again",
+      "sends" -> ujson.Arr(field("user", "user"), ujson.Obj("flag" -> true, "wire" -> "reblock"))
+    )
+    paramOf(block, "userid")("groups") shouldBe ujson.Arr(0)
+    paramOf(block, "reblock")("groups") shouldBe ujson.Arr(1, 2)
+  }
+
+  it should "write an alone group as not recorded, a php line as recorded, and every send" in {
+    val delete = moduleOf(sums, "sampledelete")
+    delete("groups") shouldBe ujson.Arr(
+      group("only", Vector("type", "ids", "target"), false, Some(0))
+    )
+    delete("sums")(0)("cases")(0)("sends") shouldBe ujson.Arr(
+      ujson.Obj("value" -> "archive", "wire" -> "type"),
+      ujson.Obj(
+        "encoding" -> "yyyyMMddHHmmss",
+        "field" -> "ids",
+        "kind" -> "Instant",
+        "optional" -> false,
+        "wire" -> "ids"
+      ),
+      field("target", "target")
+    )
+    delete("sums")(0)("cases")(2)("sends")(2)("optional").bool shouldBe true
+    moduleOf(sums, "samplelanguage")("groups") shouldBe
+      ujson.Arr(group("only", Vector("pageid", "title"), true, Some(0)))
+    moduleOf(sums, "samplenotify")("sums")(0)("cases")(1)("sends") shouldBe ujson.Arr(
+      ujson.Obj("members" -> ujson.Arr("title", "pageid"), "type" -> "PageRef")
+    )
+    val compare = moduleOf(sums, "samplecompare")
+    compare("groups").arr.map(g => (g("check").str, g("recorded").bool, g("sum"))) shouldBe Vector(
+      ("max", true, ujson.Null),
+      ("least", true, ujson.Null),
+      ("max", false, ujson.Num(0)),
+      ("max", false, ujson.Num(1))
+    )
+    compare("sums").arr.map(_("type").str) shouldBe Vector("Compare.Side", "Compare.Side")
+    val revisions = moduleOf(sums, "samplerevisions")
+    revisions("sums")(0)("cases").arr.map(_("sends")(0)) shouldBe Vector(
+      field("diffto", "id", Some("RevisionId")),
+      ujson.Obj("value" -> "prev", "wire" -> "diffto"),
+      ujson.Obj("value" -> "next", "wire" -> "diffto"),
+      ujson.Obj("value" -> "cur", "wire" -> "diffto")
+    )
   }

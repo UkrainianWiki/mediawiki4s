@@ -8,7 +8,13 @@ import java.time.{LocalDate, ZoneOffset}
 import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
+  StatementAnswers,
+  StatementSource,
+  StatementsError
+}
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{PrepareError, Runs}
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectSource, ReplicaProjects}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{RuleFailed, RuleTimeout}
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
@@ -23,7 +29,7 @@ private[cli] trait Network extends AutoCloseable:
   def runs: Runs
 
   /** Wikidata's statements. */
-  def statements: StatementSource
+  def statements: StatementAnswers
 
   /** Where the projects of other wikis are read from: each is asked when the one before it has not
     * given a project.
@@ -84,7 +90,7 @@ object Main:
     private val backend = DefaultSyncBackend()
     private val http = Http(backend, userAgent, wait => Thread.sleep(wait.toMillis))
     val runs: Runs = Runs.of(http, source)
-    val statements: StatementSource = StatementSource.wikidata(userAgent)
+    val statements: StatementAnswers = StatementSource.wikidata(userAgent)
     // What the wiki warns of, a project that it does not know, is told as a project without articles.
     private val api = ProjectSource.api { wiki =>
       val config = WikiConfig.forHost(s"$wiki.org")
@@ -126,10 +132,15 @@ object Main:
     */
   private[cli] def run(args: Vector[String], wiring: Wiring): ExitStatus =
     val shown = wiring.copy(
-      stdout = text => wiring.stdout(Shown.lines(text)),
+      stdout = text => wiring.stdout(printed(text)),
       tell = line => wiring.tell(Shown.lines(line))
     )
     ran(args, shown)
+
+  /** `text` fit for a terminal. Its tabs stay: a line for the rulebook has them between its cells.
+    */
+  private def printed(text: String): String =
+    text.split("\t", -1).map(Shown.lines).mkString("\t")
 
   private def ran(args: Vector[String], wiring: Wiring): ExitStatus =
     CommandLine.parse(args) match
@@ -152,12 +163,17 @@ object Main:
       status
     error match
       case usage: UsageError  => ended(usage.render, ExitStatus.Usage)
+      case e: NotAccepted     => ended(e.getMessage, ExitStatus.Usage)
       case BookErrors(errors) =>
         errors.foreach(error => tell(error.text))
         ExitStatus.Usage
+      case e: NotWritten =>
+        tell(e.getMessage)
+        e.errors.foreach(error => tell(error.text))
+        ExitStatus.Usage
       case e: PrepareError                     => ended(e.getMessage, ExitStatus.Usage)
       case e: StatementsError if e.unreachable => ended(e.getMessage, ExitStatus.Transport)
-      case e: (DumpError | StatementsError | RuleTimeout | RuleFailed | OutputLost) =>
+      case e: (DumpError | StatementsError | RuleTimeout | RuleFailed | OutputLost | Undone) =>
         ended(e.getMessage, ExitStatus.Failed)
       case e: FileSystemException if Option(e.getFile).isDefined =>
         ended(

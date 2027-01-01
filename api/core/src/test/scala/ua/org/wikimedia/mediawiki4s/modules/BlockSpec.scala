@@ -13,11 +13,9 @@ import ua.org.wikimedia.mediawiki4s.user.UserName
 
 class BlockSpec extends AnyFlatSpec with Matchers:
 
-  private val params = BlockParams()
-    .user(UserName("ExampleVandal"))
+  private val params = BlockParams(BlockParams.Target.Reblock(UserName("ExampleVandal")))
     .expiry("infinite")
     .hidename()
-    .reblock()
     .nocreate()
     .autoblock()
     .reason("Abuse")
@@ -72,9 +70,9 @@ class BlockSpec extends AnyFlatSpec with Matchers:
         names.take(8) shouldBe Vector(
           "action",
           "user",
+          "reblock",
           "expiry",
           "hidename",
-          "reblock",
           "nocreate",
           "autoblock",
           "reason"

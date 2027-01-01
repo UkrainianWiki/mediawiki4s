@@ -2,6 +2,7 @@
  "mediawiki": "1.48.0-wmf.9",
  "modules": [
   {
+   "answerKeys": [],
    "className": "ImageForPageParams",
    "description": [
     {
@@ -16,6 +17,7 @@
    "examples": [],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
    "licenseTag": "GPL-2.0-or-later",
@@ -99,6 +101,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -125,9 +128,11 @@
     }
    ],
    "path": "query+imageforpage",
-   "prefix": "prppifp"
+   "prefix": "prppifp",
+   "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ProofreadParams",
    "description": [
     {
@@ -155,15 +160,18 @@
    ],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
    "licenseTag": "GPL-2.0-or-later",
    "name": "proofread",
    "parameters": [],
    "path": "query+proofread",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ProofreadInfoParams",
    "description": [
     {
@@ -203,6 +211,7 @@
    ],
    "generator": false,
    "group": "meta",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
    "licenseTag": "GPL-2.0-or-later",
@@ -258,6 +267,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -284,9 +294,16 @@
     }
    ],
    "path": "query+proofreadinfo",
-   "prefix": "prpi"
+   "prefix": "prpi",
+   "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "ProofreadPagesInIndexParams",
    "description": [
     {
@@ -314,6 +331,7 @@
    ],
    "generator": true,
    "group": "list",
+   "groups": [],
    "helpUrls": [
     "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:ProofreadPage/Index pagination API"
    ],
@@ -399,6 +417,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -439,6 +458,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -479,6 +499,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": "PageId",
@@ -505,9 +526,40 @@
     }
    ],
    "path": "query+proofreadpagesinindex",
-   "prefix": "prppii"
+   "prefix": "prppii",
+   "sums": []
   }
  ],
  "package": "ua.org.wikimedia.mediawiki4s.wikisource.generated",
- "set": "wikisource"
+ "set": "wikisource",
+ "sharedAnswerKeys": [
+  {
+   "kind": "RevisionId",
+   "path": "lastrevid"
+  },
+  {
+   "kind": "LogId",
+   "path": "logid"
+  },
+  {
+   "kind": "Namespace",
+   "path": "ns"
+  },
+  {
+   "kind": "PageId",
+   "path": "pageid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "parentid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "revid"
+  },
+  {
+   "kind": "UserId",
+   "path": "userid"
+  }
+ ]
 }

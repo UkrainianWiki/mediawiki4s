@@ -14,6 +14,8 @@ import scala.collection.mutable
   *   those of its properties
   * @param length
   *   that of its text, and `lastLine` that of the last line in it, with its end
+  * @param lines
+  *   how many lines it has
   * @param isLast
   *   whether the end of the dump is in it
   */
@@ -24,6 +26,7 @@ private[wikidata] final case class BlockEntities(
     labels: FoundNames,
     length: Int,
     lastLine: Int,
+    lines: Long,
     isLast: Boolean
 )
 
@@ -48,7 +51,7 @@ private[wikidata] object BlockEntities:
     /** @param text
       *   the block, which `frame` has packed
       */
-    def ended(text: Array[Byte], frame: Array[Byte], isLast: Boolean): BlockEntities =
+    def ended(text: Array[Byte], frame: Array[Byte], lines: Long, isLast: Boolean): BlockEntities =
       BlockEntities(
         frame,
         codes.toArray,
@@ -56,5 +59,6 @@ private[wikidata] object BlockEntities:
         labels,
         text.length,
         text.length - Lines.startOf(text, text.length - 1, 0),
+        lines,
         isLast
       )

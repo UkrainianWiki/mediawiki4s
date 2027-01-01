@@ -14,8 +14,18 @@ import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 import scala.util.{Try, Using}
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.ExpenseTable
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.statement.ExpenseTable
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.HistoryChoice
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.{Labels, Report, ReportData}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{
+  AffiliateFiles,
+  Engine,
+  Fingerprint,
+  Options,
+  TargetsFile
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget.{ExpenseSettings, ExpenseTableAsked}
 import ua.org.wikimedia.mediawiki4s.bots.{Messages, SafeError}
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.tables.ReadError

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import java.time.LocalDate
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Facts, Property, StatementSource, Statements}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, ItemId}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}

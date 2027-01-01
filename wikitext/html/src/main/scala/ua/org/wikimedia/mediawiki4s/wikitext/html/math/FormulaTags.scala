@@ -1,26 +1,41 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.math
 
+import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.wikitext.CharacterReferences
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
   Attribute,
   AttributeFilter,
   Attributes,
   HtmlAttributes
 }
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, MathMessages, Problem, Tag, TagPage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.CoreTags
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.PageOfTags
 import ua.org.wikimedia.mediawiki4s.wikitext.math.{Formula, FormulaError, StepsOfPage}
 
 /** Reads `<math>`, `<chem>` and `<ce>` as the extension Math does, in its mode `mode`. */
 final private[html] class FormulaTags(
-    page: TagPage,
+    page: PageOfTags,
     mode: Formula.Mode,
-    filter: AttributeFilter,
-    formulas: Formulas
+    filter: AttributeFilter
 ):
   import FormulaTags.*
 
+  // In no cell: those of a call that is given up were made, so they count too.
   private val steps = StepsOfPage()
+  private val needed = page.cell(Vector.empty[String])
+
+  /** The modules of scripts that MediaWiki loads for the formulas read so far, in its order
+    * (`ParserHooksHandler::addModules`). A formula needs them also when it shows its source or an
+    * error, which nobody can tell from the HTML.
+    */
+  def scripts: Vector[String] = needed.value
+
+  private def need(mode: Formula.Mode, hasItem: Boolean): Unit =
+    val more = Vector("ext.math.polyfills") ++
+      Option.when(hasItem)("ext.math.popup") ++
+      Option.when(mode == Formula.Mode.MathJax)("ext.math.mathjax")
+    needed.set((needed.value ++ more).distinct)
 
   /** What stands for `tag` in the page until it is whole. */
   def read(tag: Tag): String =
@@ -40,6 +55,7 @@ final private[html] class FormulaTags(
       isChemistry = isChemistry || value("type").contains(Chemistry),
       mode = value("forcemathmode").fold(mode)(modeOf(_, mode))
     )
+    need(options.mode, value("qid").isDefined)
     if value("forcemathmode").contains("source") && !isChemistry then
       // The TeX stands in the style that it has itself, and `type` tells nothing here.
       val written = options.copy(
@@ -57,15 +73,33 @@ final private[html] class FormulaTags(
         .mathMl(tex, options, steps)
         .fold(
           failed(tag, _, tex, options.layout)(placed),
-          html =>
-            if value("qid").exists(Item.matches) then page.tell(Problem.Kind.NoFormulaLinks)
-            placed(html)
+          html => placed(value("qid").collect { case Item(id) => id }.fold(html)(linked(html, _)))
         )
+
+  /** `html` with links of its signs by the item `id`. A formula is shown without them when they are
+    * not known here, which is a problem.
+    */
+  private def linked(html: String, id: String): String =
+    val formula = LinkedFormula(html)
+    val links =
+      try
+        EntityId
+          .parse(id)
+          .fold(Right(Map.empty)): item =>
+            page.signs(item, formula.signs).toRight(Problem.Kind.NoFormulaLinks)
+      catch case unknown: Unsupported => Left(unknown.kind)
+    links.fold(
+      kind =>
+        page.tell(kind)
+        html
+      ,
+      formula.written(_, page.mostBeside)
+    )
 
   /** What stands for `html`, which is held beside the page: it is far longer than its TeX. */
   private def placed(html: String): String =
     page.holdBeside(html.length.toLong)
-    formulas.placeOf(html, wordsOf(html))
+    page.formulas.placeOf(html, wordsOf(html))
 
   /** MediaWiki would show marks of its own here. */
   private def withoutMarks(text: String): String = page.unmarked(text)(_ => Some(""))
@@ -144,7 +178,9 @@ private[html] object FormulaTags:
   private def wordsOf(html: String): String =
     CharacterReferences.decoded(InTags.replaceAllIn(html, "")).trim
 
-  /** An item of Wikidata; the wiki has no links for anything else. */
-  private val Item = "Q[0-9]+".r
+  /** An item of Wikidata; the wiki looks for links by nothing else, and by one with the end of a
+    * line behind it, but finds none by that.
+    */
+  private val Item = "(Q[0-9]+\\n?)".r
 
   private val InTags = "<[^>]*+>".r

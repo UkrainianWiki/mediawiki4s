@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.TagsOfPageSpec.Held
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.StyleSheets
-import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.PageFacts
 
 /** What the saved pages of footnotes do not show: what is told of a page, and long and hostile
   * ones.
@@ -136,10 +136,9 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
           _,
           saved.site,
           ReferenceRules.Default,
-          None,
-          Formula.Mode.MathJax,
-          "uk",
-          StyleSheets(StyleRules.Default, 1)
+          PageFacts(PageTitle("Приклад"), None, "uk"),
+          StyleSheets(StyleRules.Default, 1),
+          Vector.empty
         )
       )
     val source = PageCase("", "Приклад", "", Map("Шаблон:G" -> template)).source(saved.site.syntax)

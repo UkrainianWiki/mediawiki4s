@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.examples
 
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.util.regex.Pattern
 
 import scala.jdk.CollectionConverters.*
 
@@ -30,6 +31,7 @@ class MwxReadmeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   private val Readme = Paths.get("api/cli/README.md")
   private val Program = "mwx "
   private val Quotes = Set('\'', '"')
+  private val Pipe = " | "
 
   /** An empty home folder, so no aliases file of the machine's is read. */
   private val homeFolder = Files.createTempDirectory("mwx-readme-home")
@@ -56,7 +58,16 @@ class MwxReadmeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       }
     if started then done :+ current.result() else done
 
-  private val commands: Vector[String] = section.map(_.trim).filter(_.startsWith(Program))
+  /** The `mwx` commands of the README: each line that starts with one, and each part of a pipeline
+    * (between ` | `) that does.
+    */
+  private val commands: Vector[String] =
+    section
+      .map(_.trim)
+      .flatMap(_.split(Pattern.quote(Pipe)).toVector.map(_.trim))
+      .filter(
+        _.startsWith(Program)
+      )
 
   private def argsOf(command: String): Vector[String] = words(command).tail
 
@@ -67,7 +78,8 @@ class MwxReadmeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   private def offline(args: Vector[String]): (ExitStatus, Vector[String], Int) =
     val io = RecordingIo()
     val backend = ScriptedBackend.sync()
-    val checked = if args.headOption.contains("examples") then args else args :+ "--check"
+    // First, since an option after a chain's --then would be a step's.
+    val checked = if args.headOption.contains("examples") then args else "--check" +: args
     val status = Run.line(checked, env, io, backend, Facts.default, StopSignal())
     (status, io.outText ++ io.errText, backend.sent.size)
 

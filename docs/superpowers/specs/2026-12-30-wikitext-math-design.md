@@ -1,6 +1,6 @@
 # Formulas (`<math>`, `<chem>`) without a wiki
 
-Status: approved 2026-12-30; [the plan](../plans/2026-12-30-wikitext-math.md).
+Status: approved 2026-12-30, built 2026-12-31; [the plan](../plans/2026-12-30-wikitext-math.md).
 
 ## Why
 

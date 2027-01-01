@@ -16,18 +16,24 @@ private[wikitext] abstract class ArgumentChange(
 
   protected def changes: Vector[Edit.Change]
 
-  protected def refuse(why: String): Nothing =
-    throw IllegalArgumentException(s"""parameter "$name" cannot be $done: $why""")
+  protected def refuse(reason: EditRefusal, why: String): Nothing =
+    throw EditRefusedException(reason, s"""parameter "$name" cannot be $done: $why""")
 
   protected def checkCall(): Unit =
-    if call.isFunction then refuse("the call is of a function, not of a template")
-    else if !call.isCallable then refuse("the call has a name that no page can have")
+    if call.isFunction then
+      refuse(EditRefusal.NotATemplate, "the call is of a function, not of a template")
+    else if !call.isCallable then
+      refuse(EditRefusal.NotATemplate, "the call has a name that no page can have")
 
   /** Checks that the source in `old` may be taken away. */
   protected def checkLoss(old: Span): Unit =
-    page.surroundings.loss(old).foreach(refuse)
+    page.surroundings.loss(old).foreach(refuse(EditRefusal.Page, _))
     if swallowed == Swallowed.Refuse && call.title.exists(page.surroundings.holdsCallOf(_, old))
-    then refuse("other calls of the same template stand in what it would take away")
+    then
+      refuse(
+        EditRefusal.OtherCalls,
+        "other calls of the same template stand in what it would take away"
+      )
 
   /** All that an argument is made of, from its `|` on. */
   protected def whole(argument: Argument): Span =
@@ -38,7 +44,10 @@ private[wikitext] abstract class ArgumentChange(
     val number = call.parameters(n).name
     val old = call.parameters(n).argument.value
     if hasBlanksAtEnds(old) || !mayEndAfter(old) then
-      refuse("one without a name after it needs a name, by which it would lose its blanks")
+      refuse(
+        EditRefusal.Page,
+        "one without a name after it needs a name, by which it would lose its blanks"
+      )
     Edit.Change(Span(old.span.start - 1, old.span.start), s"|$number=")
 
   /** Whether a value begins or ends with a blank, comments aside. */

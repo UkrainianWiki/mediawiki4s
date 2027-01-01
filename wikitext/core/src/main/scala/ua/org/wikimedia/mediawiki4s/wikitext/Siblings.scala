@@ -54,6 +54,9 @@ private[wikitext] object Siblings:
   /** Stands for what no page's name can hold. MediaWiki's own marks begin with this character. */
   val Marker: Char = '\u007f'
 
+  /** Whether `char` may stand for a node that is no text. */
+  def standsForOther(char: Char): Boolean = char == Unknown || char == Marker
+
   /** `written`, a text of the source, as MediaWiki reads it: it takes a [[Marker]] of the page for
     * a `?`.
     */

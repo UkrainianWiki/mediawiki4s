@@ -3,66 +3,7 @@ arguments/invalid_braces	exception	parameters:1	a template in the name of a para
 comments/incomplete_blank	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 comments/incomplete_text	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 comments/incomplete_partial_close	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
-external_links/basic	stage 2		a web link	
-external_links/basic_brackets	stage 2		a web link	
-external_links/brackets_space	stage 2		a web link	
-external_links/brackets_title	stage 2		a web link	
-external_links/brackets_multiword_title	stage 2		a web link	
-external_links/brackets_adjacent	stage 2		a web link	
-external_links/brackets_newline_before	stage 2		a web link	
-external_links/brackets_newline_inside	stage 2		a web link	
-external_links/brackets_newline_after	stage 2		a web link	
-external_links/brackets_space_before	stage 2		a web link	
-external_links/brackets_title_like_url	stage 2		a web link	
-external_links/brackets_recursive	stage 2		a web link	
-external_links/brackets_recursive_2	stage 2		a web link	
-external_links/period_after	stage 2		a web link	
-external_links/colons_after	stage 2		a web link	
-external_links/semicolon_then_space_after	stage 2		a web link	
-external_links/exclamation_then_space_after	stage 2		a web link	
-external_links/close_paren_after_excluded	stage 2		a web link	
-external_links/close_paren_after_included	stage 2		a web link	
-external_links/open_bracket_inside	stage 2		a web link	
-external_links/brackets_period_after	stage 2		a web link	
-external_links/brackets_punct_after	stage 2		a web link	
-external_links/brackets_close_paren_after_included	stage 2		a web link	
-external_links/brackets_close_paren_after_included_2	stage 2		a web link	
-external_links/brackets_open_bracket_inside	stage 2		a web link	
-external_links/adjacent_space	stage 2		a web link	
-external_links/adjacent_newline	stage 2		a web link	
-external_links/adjacent_close_bracket	stage 2		a web link	
-external_links/html_entity_in_url	stage 2		a web link, an entity	
-external_links/template_in_url	stage 2		a web link	
-external_links/argument_in_url	stage 2		a web link	
-external_links/wikilink_in_url	stage 2		a web link	
-external_links/external_link_in_url	stage 2		a web link	
-external_links/spaces_padding	stage 2		a web link	
-external_links/text_and_spaces_padding	stage 2		a web link	
-external_links/template_before	stage 2		a web link	
-external_links/spaces_padding_no_slashes	stage 2		a web link	
-external_links/text_and_spaces_padding_no_slashes	stage 2		a web link	
-external_links/template_before_no_slashes	stage 2		a web link	
-external_links/no_slashes	stage 2		a web link	
-external_links/slashes_optional	stage 2		a web link	
-external_links/short	stage 2		a web link	
-external_links/no_slashes_brackets	stage 2		a web link	
-external_links/space_before_no_slashes_brackets	stage 2		a web link	
-external_links/slashes_optional_brackets	stage 2		a web link	
-external_links/short_brackets	stage 2		a web link	
-external_links/protcol_relative	stage 2		a web link	
-external_links/url_preceded_by_non_word_character	stage 2		a web link	
-external_links/url_terminated_by_double_quote	stage 2		a web link	
-external_links/url_not_terminated_by_single_quote	stage 2		a web link	
-external_links/url_terminated_by_two_single_quotes	stage 2		a web link, bold or italic text	
-external_links/url_terminated_by_left_angle	stage 2		a web link	
-external_links/url_terminated_by_right_angle	stage 2		a web link	
-external_links/brackets_terminated_by_double_quote	stage 2		a web link	
-external_links/brackets_not_terminated_by_single_quote	stage 2		a web link	
-external_links/brackets_terminated_by_two_single_quotes	stage 2		a web link, bold or italic text	
-external_links/brackets_terminated_by_left_angle	stage 2		a web link	
-external_links/brackets_terminated_by_right_angle	stage 2		a web link	
-external_links/scheme_case	stage 2		a web link	
-external_links/bracket_scheme_case	stage 2		a web link	
+external_links/html_entity_in_url	exception	addresses:2	the code of a blank in an address	the address ends before &nbsp;
 headings/text_after	exception	headings:2	text after a heading on its line	no heading, neither in the preprocessor nor on the page
 headings/invalid_newline_end	exception	headings:2	a line of three =	a heading of level 1 with the text =, in the preprocessor and on the page
 html_entities/named	stage 2		an entity	
@@ -75,36 +16,19 @@ html_entities/numeric_zeros	stage 2		an entity
 html_entities/numeric_hex_zeros	stage 2		an entity	
 integration/rich_tags	exception	links:1 templates:7	a template in the attributes of an extension's tag	the attributes are text
 integration/wildcard_redux	stage 2		an entity	
-integration/link_inside_dl	stage 3		a list, a web link	
+integration/link_inside_dl	stage 3		a list	
 integration/link_inside_dl_2	stage 3		a list	
-integration/link_inside_template	stage 2		a web link	
-integration/link_inside_template_2	stage 2		a web link	
-integration/link_inside_template_3	stage 2		a web link	
-integration/link_inside_argument	stage 2		a web link	
-integration/link_inside_heading	stage 2		a web link	
-integration/link_inside_tag_body	stage 2		a web link	
-integration/link_inside_tag_style	stage 2		bold or italic text, a web link	
-integration/style_tag_inside_link	stage 2		a web link, bold or italic text	
-integration/comment_inside_link	stage 2		a web link	
-integration/bracketed_link_inside_template	exception	templates:2	a web link that is not closed in a template	the brackets are text, and the template ends at its braces
-integration/comment_inside_bracketed_link	stage 2		a web link	
-integration/wikilink_inside_external_link	stage 2		a web link	
-integration/external_link_inside_wikilink	stage 2		a web link	
-integration/external_link_inside_wikilink_brackets	stage 2		a web link	
-integration/italics_inside_external_link_inside_incomplete_list	stage 2		a tag, a web link, bold or italic text	
-integration/nodes_inside_external_link_after_punct	stage 2		a web link	
+integration/bracketed_link_inside_template	exception	addresses:2 templates:2	a web link that is not closed in a template	the brackets are text, and the template ends at its braces
 integration/newline_and_comment_in_template_name_6	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
-integration/tag_in_link_title	stage 2		a tag	
-integration/tag_in_template_name	stage 2		a tag	
-integration/tag_in_link_text	stage 2		a tag	
+integration/tag_in_template_name	exception	elements:1	a tag in the name of a call that no page can have	the call is text, with the tag in it; the name of a call is not looked at
 integration/incomplete_comment_in_link_title	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 integration/incomplete_comment_in_link_title_2	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 integration/incomplete_comment_in_link_title_4	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 integration/incomplete_comment_in_link_title_6	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
-integration/wikilink_to_external_link_fallback	stage 2		a web link	
-integration/wikilink_to_external_link_fallback_2	stage 2		a web link	
 integration/tables_in_templates	exception	tables:1 templates:4	a table in a template's value	the table's | divide the values, so no table stands in the page's own text
-integration/nested_templates_and_style_tags	exception	templates:5	bold and italic text over several templates	the quotes are text, and every template is read
+integration/nested_templates_and_style_tags	exception	emphasis:11 templates:5	bold and italic text over several templates	the quotes are text, and every template is read
+integration/link_inside_template_3	exception	addresses:1	an address in the name of an argument	no link: the template gets the value behind the =
+integration/many_invalid_nested_tags	exception	elements:18	tags that never close	each of them begins an element
 tables/inline_table	exception	tables:1	a |} behind the {| on its line	the |} is in the table's attributes, and the table goes to the end of the text
 tables/no_table_close_simple	exception	tables:1	a table that is never closed	a table that goes to the end of the text
 tables/no_table_close_newline	exception	tables:1	a table that is never closed	a table that goes to the end of the text
@@ -123,83 +47,57 @@ tables/inline_table_attributes	exception	tables:1	a |} behind the {| on its line
 tables/inappropriate_marker_at_line_start	exception	tables:1	a table that is never closed	a table that goes to the end of the text
 tables/incomplete_nested_open_only	exception	tables:32	tables that are never closed	each is a table
 tables/incomplete_nested_open_and_row	exception	tables:24	tables that are never closed	each is a table
-tags/attribute	stage 2		a tag with attributes	
-tags/attribute_value	stage 2		a tag with attributes	
-tags/attribute_quoted	stage 2		a tag with attributes	
-tags/attribute_single_quoted	stage 2		a tag with attributes	
-tags/attribute_hyphen	stage 2		a tag with attributes	
-tags/attribute_quoted_hyphen	stage 2		a tag with attributes	
-tags/attribute_selfclosing	stage 2		a tag with attributes	
-tags/attribute_selfclosing_value	stage 2		a tag with attributes	
-tags/attribute_selfclosing_value_quoted	stage 2		a tag with attributes	
-tags/newline_after_name	stage 2		a tag with attributes	
-tags/newline_padded_selfclosing	stage 2		a tag	
-tags/nested_tag	exception	tags:2	a tag with a > in its attribute	the opening tag ends at the first >, also in an attribute, and the content begins there
-tags/nested_tag_quoted	exception	tags:2	a tag with a > in its attribute	the opening tag ends at the first >, also in an attribute, and the content begins there
+tags/attribute	stage 2		an extension's tag with attributes	
+tags/attribute_value	stage 2		an extension's tag with attributes	
+tags/attribute_quoted	stage 2		an extension's tag with attributes	
+tags/attribute_single_quoted	stage 2		an extension's tag with attributes	
+tags/attribute_hyphen	stage 2		an extension's tag with attributes	
+tags/attribute_quoted_hyphen	stage 2		an extension's tag with attributes	
+tags/attribute_selfclosing	stage 2		an extension's tag with attributes	
+tags/attribute_selfclosing_value	stage 2		an extension's tag with attributes	
+tags/attribute_selfclosing_value_quoted	stage 2		an extension's tag with attributes	
+tags/newline_after_name	stage 2		an extension's tag with attributes	
+tags/nested_tag	exception	elements:3 tags:2	a tag with a > in its attribute	the opening tag ends at the first >, also in an attribute, and the content begins there
+tags/nested_tag_quoted	exception	elements:3 tags:2	a tag with a > in its attribute	the opening tag ends at the first >, also in an attribute, and the content begins there
 tags/nested_troll_tag	exception	tags:2	a tag in the attribute of another	the tag, which ends at the first >
 tags/nested_troll_tag_quoted	exception	tags:2	a tag with a > in its attribute	the opening tag ends at the first >, also in an attribute, and the content begins there
-tags/nested_tag_selfclosing	stage 2		a tag with attributes, a tag	
+tags/nested_tag_selfclosing	exception	elements:3	a tag in the attributes of another	the outer < is text, and the inner tag counts
 tags/invalid_template_ends	exception	templates:1	an extension's tag whose end has attributes	no end: the opening tag is text up to its >, with the template in it
 tags/invalid_template_ends_nospace	exception	templates:1	an extension's tag whose end has attributes	no end: the opening tag is text up to its >, with the template in it
 tags/valid_template_end_open	exception	templates:1	a template in the attributes of an extension's tag	the attributes are text
 tags/valid_template_end_open_space_end_close	exception	templates:1	a template in the attributes of an extension's tag	the attributes are text
-tags/unclosed_quote	stage 2		a tag with attributes	
-tags/fake_quote	stage 2		a tag with attributes	
-tags/fake_quote_complex	stage 2		a tag with attributes	
-tags/quotes_in_quotes	stage 2		a tag with attributes	
-tags/quotes_in_quotes_2	stage 2		a tag with attributes	
-tags/quotes_in_quotes_3	stage 2		a tag with attributes	
-tags/backslash_premature_before	stage 2		a tag with attributes	
-tags/backslash_premature_after	stage 2		a tag with attributes	
-tags/backslash_premature_middle	stage 2		a tag with attributes	
-tags/backslash_adjacent	stage 2		a tag with attributes	
-tags/backslash_endquote	stage 2		a tag with attributes	
-tags/backslash_double	stage 2		a tag with attributes	
-tags/backslash_triple	stage 2		a tag with attributes	
-tags/backslash_unaffecting	stage 2		a tag with attributes	
+tags/unclosed_quote	exception	elements:2	a quote that does not close	the value goes on to the end of the tag, without the quote
+tags/fake_quote	exception	elements:4	text right behind a quote	it is another attribute
+tags/fake_quote_complex	exception	elements:6	text right behind a quote	it is another attribute, and the value has the template and the link
+tags/backslash_premature_before	exception	elements:3	an element that MediaWiki does not allow	its tags are text
+tags/backslash_premature_after	exception	elements:3	an element that MediaWiki does not allow	its tags are text
+tags/backslash_premature_middle	exception	elements:3	an element that MediaWiki does not allow	its tags are text
+tags/backslash_adjacent	exception	elements:3	an element that MediaWiki does not allow	its tags are text
+tags/backslash_endquote	exception	elements:5	an element that MediaWiki does not allow	its tags are text
+tags/backslash_double	exception	elements:5	an element that MediaWiki does not allow	its tags are text
+tags/backslash_triple	exception	elements:5	an element that MediaWiki does not allow	its tags are text
+tags/backslash_unaffecting	exception	elements:5	an element that MediaWiki does not allow	its tags are text
 tags/unparsable_attributed	exception	templates:1	a template in the attributes of an extension's tag	the attributes are text
 tags/unparsable_entity	stage 2		an entity	
-tags/single_open_close	stage 2		a tag	
-tags/single_open	stage 2		a tag	
-tags/single_selfclose	stage 2		a tag	
-tags/single_only_open_close	stage 2		a tag	
-tags/single_only_open	stage 2		a tag	
-tags/single_only_selfclose	stage 2		a tag	
-tags/single_only_close	stage 2		a tag	
-tags/single_only_double	stage 2		a tag	
-tags/single_only_close_attribute	stage 2		a tag with attributes	
-tags/non_ascii_full	stage 2		a tag	
-tags/single_nested_selfclosing	stage 2		a tag with attributes, a tag	
-tags_wikimarkup/basic_italics	stage 2		bold or italic text	
-tags_wikimarkup/basic_bold	stage 2		bold or italic text	
+tags/non_ascii_full	exception	elements:1	an element that MediaWiki does not allow	its tags are text
+tags/single_nested_selfclosing	exception	elements:7	a tag in the attributes of another	the outer < is text, and the inner tag counts
 tags_wikimarkup/basic_ul	stage 3		a list	
 tags_wikimarkup/basic_ol	stage 3		a list	
 tags_wikimarkup/basic_dt	stage 3		a list	
 tags_wikimarkup/basic_dd	stage 3		a list	
 tags_wikimarkup/basic_hr	stage 3		a rule	
-tags_wikimarkup/complex_italics	stage 2		bold or italic text, an entity	
-tags_wikimarkup/multiline_italics	stage 2		bold or italic text	
-tags_wikimarkup/italics_start_inside_end_outside	exception	links:2	bold or italic text that starts in a link and ends after it	a link
-tags_wikimarkup/complex_bold	stage 2		bold or italic text, an entity	
-tags_wikimarkup/multiline_bold	stage 2		bold or italic text	
-tags_wikimarkup/misleading_bold_end	stage 2		bold or italic text	
-tags_wikimarkup/bold_start_inside_end_outside	exception	links:2	bold or italic text that starts in a link and ends after it	a link
-tags_wikimarkup/bold_and_italics	stage 2		bold or italic text	
-tags_wikimarkup/both_then_bold	stage 2		bold or italic text	
-tags_wikimarkup/both_then_italics	stage 2		bold or italic text	
-tags_wikimarkup/bold_then_both	stage 2		bold or italic text	
-tags_wikimarkup/italics_then_both	stage 2		bold or italic text	
-tags_wikimarkup/italics_then_bold	stage 2		bold or italic text	
-tags_wikimarkup/bold_then_italics	stage 2		bold or italic text	
-tags_wikimarkup/five_three	stage 2		bold or italic text	
-tags_wikimarkup/five_two	stage 2		bold or italic text	
-tags_wikimarkup/four	stage 2		bold or italic text	
-tags_wikimarkup/four_two	stage 2		bold or italic text	
-tags_wikimarkup/two_three	stage 2		bold or italic text	
-tags_wikimarkup/two_four	stage 2		bold or italic text	
-tags_wikimarkup/two_three_two	stage 2		bold or italic text	
-tags_wikimarkup/two_four_four	stage 2		bold or italic text	
-tags_wikimarkup/seven	stage 2		bold or italic text	
+tags_wikimarkup/complex_italics	stage 2		an entity	
+tags_wikimarkup/multiline_italics	exception	emphasis:3	bold or italic text over several lines	each line is read by itself, and one without an end stops at its own
+tags_wikimarkup/italics_start_inside_end_outside	exception	emphasis:3 links:2	bold or italic text that starts in a link and ends after it	a link
+tags_wikimarkup/complex_bold	stage 2		an entity	
+tags_wikimarkup/multiline_bold	exception	emphasis:3	bold or italic text over several lines	each line is read by itself, and one without an end stops at its own
+tags_wikimarkup/bold_start_inside_end_outside	exception	emphasis:3 links:2	bold or italic text that starts in a link and ends after it	a link
+tags_wikimarkup/five_three	exception	emphasis:1	five apostrophes of which a part has no end	one text has an end and the other goes on to the end of the line
+tags_wikimarkup/five_two	exception	emphasis:1	five apostrophes of which a part has no end	one text has an end and the other goes on to the end of the line
+tags_wikimarkup/four	exception	emphasis:2	four apostrophes, or three as an end of italic text	the first apostrophe is text, inside the bold or italic one where it stands at its end
+tags_wikimarkup/two_three	exception	emphasis:2	four apostrophes, or three as an end of italic text	the first apostrophe is text, inside the bold or italic one where it stands at its end
+tags_wikimarkup/two_three_two	exception	emphasis:1	bold text that begins in italic text and ends with it	both are there, and the bold one goes on without an end
+tags_wikimarkup/two_four_four	exception	emphasis:3	four apostrophes, or three as an end of italic text	the first apostrophe is text, inside the bold or italic one where it stands at its end
 tags_wikimarkup/complex_ul	stage 3		a list, an entity	
 tags_wikimarkup/ul_multiline_template	stage 3		a list	
 tags_wikimarkup/ul_adjacent	stage 3		a list	
@@ -236,6 +134,12 @@ tags_wikimarkup/hr_adjacent	stage 3		a rule
 tags_wikimarkup/hr_adjacent_space	stage 3		a rule	
 tags_wikimarkup/hr_long	stage 3		a rule	
 tags_wikimarkup/hr_interruption_long	stage 3		a rule	
+tags_wikimarkup/unending_italics	exception	emphasis:1	a mark without an end	the text goes on to the end of its line
+tags_wikimarkup/misleading_italics_end	exception	emphasis:1	a mark without an end	the text goes on to the end of its line
+tags_wikimarkup/italics_start_outside_end_inside	exception	emphasis:2	bold or italic text that begins before a link and ends in it	the label is read by itself, and the text goes on behind the link
+tags_wikimarkup/unending_bold	exception	emphasis:1	a mark without an end	the text goes on to the end of its line
+tags_wikimarkup/bold_start_outside_end_inside	exception	emphasis:2	bold or italic text that begins before a link and ends in it	the label is read by itself, and the text goes on behind the link
+tags_wikimarkup/unending_bold_and_italics	exception	emphasis:2	a mark without an end	the text goes on to the end of its line
 templates/newlines_wildcard_redux_invalid	exception	templates:5	a template in the name of a template's parameter	the value has that name, and the template is read
 templates/valid_param_name_double_left_brackets	exception	templates:3	an open [[ in a template	no template: the braces do not close it
 templates/invalid_param_name_double_braces	exception	templates:3	a template in the name of a template's parameter	the value has that name, and the template is read

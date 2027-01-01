@@ -7,6 +7,7 @@ import java.util.regex.Pattern
 
 import scala.annotation.{nowarn, tailrec}
 import scala.jdk.CollectionConverters.*
+import scala.util.Try
 
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, Pipeline}
@@ -175,11 +176,11 @@ object WriteExamples:
   /** The source of the typed examples' file: the examples of `TypedSet` that `Snippet.typed`
     * writes, with the values kept as `source` keeps them, in path order, each snippet's code as a
     * function of `wiki`. Its imports are what the snippets name, `Wiki` and `Identity`; a package
-    * of which more than `WildcardAbove` names are imported is imported whole, and with the
-    * bindings' package whole the generated classes' package is not imported, since each binding
-    * exports its params class. The object is `@nowarn("cat=deprecation")` only when a snippet sets
-    * a parameter or a value the docs mark deprecated: the compiler refuses an annotation that
-    * suppresses nothing.
+    * of which more than `WildcardAbove` names are imported is imported whole (but as `collapsed`
+    * keeps it), and with the bindings' package whole the generated classes' package is not
+    * imported, since each binding exports its params class. The object is
+    * `@nowarn("cat=deprecation")` only when a snippet sets a parameter or a value the docs mark
+    * deprecated: the compiler refuses an annotation that suppresses nothing.
     */
   def typedSource(docs: ApiDocs): String =
     val typed = for
@@ -197,7 +198,9 @@ object WriteExamples:
     val annotated = typed.exists((_, deprecated) => deprecated)
     val imports = collapsed(
       (Vector(classOf[Wiki[?]].getName, IdentityType) ++ prelude ++ examples.flatMap(_.imports) ++
-        Option.when(annotated)(classOf[nowarn].getName)).distinct
+        Option.when(annotated)(classOf[nowarn].getName)).distinct,
+      used,
+      onClassPath
     )
     val wholeBindings = imports.contains(s"${TypedBindings.Package}$Wildcard")
     val kept = imports.filterNot(name => wholeBindings && PreludePackages.contains(name))
@@ -239,15 +242,41 @@ object WriteExamples:
   /** The imports one a package, as `OrganizeImports` has them (`groupedImports = Merge`): one name
     * plainly, several in braces, more than `WildcardAbove` as the package whole.
     */
-  private def collapsed(imports: Vector[String]): Vector[String] =
+  /** The imports with the names of a package folded: more than `WildcardAbove` of them into its
+    * wildcard, unless a name of `used` is in the package and in a package already imported whole,
+    * which the two wildcards would make ambiguous (title's `SiteInfo` beside the binding): those
+    * stay named, since a named import comes before a wildcard. The packages are folded one after
+    * another, the one of the most names first, so the bindings' package is folded before title.
+    * `exists` tells whether a class or object of that full name is there.
+    */
+  private[gen] def collapsed(
+      imports: Vector[String],
+      used: Set[String],
+      exists: String => Boolean
+  ): Vector[String] =
     val (wildcards, single) = imports.partition(_.endsWith(Wildcard))
-    val merged = single.distinct.groupBy(packageOf).toVector.map { (pkg, names) =>
+    val byPackage = single.distinct
+      .groupBy(packageOf)
+      .toVector
+      .sortBy((pkg, names) => (-names.size, pkg))
+    def clashes(pkg: String, whole: Vector[String]): Boolean =
+      used.exists(name => exists(s"$pkg.$name") && whole.exists(o => exists(s"$o.$name")))
+    val folded = byPackage.foldLeft(wildcards.map(_.dropRight(Wildcard.length))) {
+      case (whole, (pkg, names)) =>
+        if names.size > WildcardAbove && !clashes(pkg, whole) then whole :+ pkg else whole
+    }
+    val merged = byPackage.map { (pkg, names) =>
       names match
-        case Vector(name)                            => name
-        case several if several.size > WildcardAbove => s"$pkg$Wildcard"
+        case Vector(name)              => name
+        case _ if folded.contains(pkg) => s"$pkg$Wildcard"
         case several => several.map(simpleName).sorted.mkString(s"$pkg.{", ", ", "}")
     }
     (wildcards ++ merged.sorted).distinct
+
+  /** Whether a class or an object of the full name `name` is on the generator's class path. */
+  private def onClassPath(name: String): Boolean =
+    val loader = getClass.getClassLoader
+    Vector(name, s"$name$$").exists(n => Try(Class.forName(n, false, loader)).isSuccess)
 
   private def packageOf(name: String): String = name.take(name.lastIndexOf('.'))
 

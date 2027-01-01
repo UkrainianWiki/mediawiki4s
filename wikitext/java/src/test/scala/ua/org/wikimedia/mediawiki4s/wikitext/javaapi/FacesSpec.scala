@@ -34,6 +34,11 @@ class FacesSpec extends AnyFlatSpec with Matchers:
     Pair("Document", ScalaFace.members[Document], classOf[Page]),
     Pair("TemplateCall", ScalaFace.members[TemplateCall], classOf[Template]),
     Pair("Edit", ScalaFace.members[own.Edit], classOf[Edit]),
+    Pair(
+      "EditRefusedException",
+      ScalaFace.members[own.EditRefusedException],
+      classOf[EditRefusedException]
+    ),
     Pair("CategoryLink", ScalaFace.members[CategoryLink], classOf[Category]),
     Pair("Span", ScalaFace.members[own.Span], classOf[Span]),
     Pair("Part", ScalaFace.members[own.Part], classOf[Node.Part]),
@@ -48,7 +53,18 @@ class FacesSpec extends AnyFlatSpec with Matchers:
     Pair("Node.Parameter", ScalaFace.members[own.Node.Parameter], classOf[Node.Parameter]),
     Pair("Node.Extension", ScalaFace.members[own.Node.Extension], classOf[Node.Extension]),
     Pair("Node.Heading", ScalaFace.members[own.Node.Heading], classOf[Node.Heading]),
-    Pair("Node.Link", ScalaFace.members[own.Node.Link], classOf[Node.Link])
+    Pair("Node.Link", ScalaFace.members[own.Node.Link], classOf[Node.Link]),
+    Pair("Table", ScalaFace.members[own.Table], classOf[Table]),
+    Pair("TableRow", ScalaFace.members[own.TableRow], classOf[TableRow]),
+    Pair("TableCell", ScalaFace.members[own.TableCell], classOf[TableCell]),
+    Pair("TableGrid", ScalaFace.members[own.TableGrid], classOf[TableGrid]),
+    Pair("GridPlace", ScalaFace.members[own.GridPlace], classOf[TableGrid.Place]),
+    Pair("TableRecord", ScalaFace.members[own.TableRecord], classOf[TableRecord]),
+    Pair("WikiList", ScalaFace.members[own.WikiList], classOf[WikiList]),
+    Pair("ListItem", ScalaFace.members[own.ListItem], classOf[ListItem]),
+    Pair("WebLink", ScalaFace.members[own.WebLink], classOf[WebLink]),
+    Pair("HtmlTag", ScalaFace.members[own.HtmlTag], classOf[HtmlTag]),
+    Pair("Emphasis", ScalaFace.members[own.Emphasis], classOf[Emphasis])
   )
 
   private def withoutLast(member: ScalaFace.Member): ScalaFace.Member =
@@ -101,6 +117,22 @@ class FacesSpec extends AnyFlatSpec with Matchers:
   "Swallowed" should "have the same values" in {
     Swallowed.values.map(value => value -> value.own.toString.toUpperCase).toVector shouldBe
       ScalaFace.cases[own.Swallowed].map(_.toUpperCase).map(name => Swallowed.valueOf(name) -> name)
+  }
+
+  "the reasons of a refusal" should "be the same" in {
+    own.EditRefusal.values.map(reason => EditRefusal.of(reason).name).toVector shouldBe
+      ScalaFace.cases[own.EditRefusal].map(FacesSpec.constant)
+    EditRefusal.values.map(_.name).toVector shouldBe
+      ScalaFace.cases[own.EditRefusal].map(FacesSpec.constant)
+  }
+
+  "the kinds of lists and the lacks of a grid" should "be the same" in {
+    own.ListKind.values.map(ListKind.of(_).name).toVector shouldBe
+      ScalaFace.cases[own.ListKind].map(FacesSpec.constant)
+    own.TableGrid.Lack.values.map(TableGrid.Lack.of(_).name).toVector shouldBe
+      ScalaFace.cases[own.TableGrid.Lack].map(FacesSpec.constant)
+    ListKind.values.length shouldBe own.ListKind.values.length
+    TableGrid.Lack.values.length shouldBe own.TableGrid.Lack.values.length
   }
 
   private def isShown(member: JavaMember): Boolean =
@@ -187,3 +219,8 @@ class FacesSpec extends AnyFlatSpec with Matchers:
     val bytes = Using.resource(classOf[Wiki].getResourceAsStream(name))(_.readAllBytes())
     String(bytes, ISO_8859_1) should include("Lorg/jspecify/annotations/NullMarked;")
   }
+
+private object FacesSpec:
+
+  /** The name of a Scala case as Java writes a constant: `NotATemplate` is `NOT_A_TEMPLATE`. */
+  def constant(name: String): String = name.replaceAll("(?<!^)(?=[A-Z])", "_").toUpperCase

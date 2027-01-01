@@ -1,6 +1,6 @@
 # api/cli
 
-`mediawiki4s-cli`, main class `cli.mwx.Main`: the command line `mwx` and the layer it is built on ([README](README.md); decisions and gaps in [DECISIONS.md](DECISIONS.md)). It depends on `core`, `apidocs`, the three packs, `tables-csv` and `tables-json` (its output formats) and decline (its options), and is written in direct style on `Wiki[Identity]`.
+`mediawiki4s-cli`, main class `cli.mwx.Main`: the command line `mwx` and the layer it is built on ([README](README.md); decisions and gaps in [DECISIONS.md](DECISIONS.md)). It depends on `core`, `apidocs`, `cache` (`--cache`), the three packs, `tables-csv` and `tables-json` (its output formats) and decline (its options), and is written in direct style on `Wiki[Identity]`.
 
 - **Package `cli`** is the reusable layer, public under the binary rule: `Terminal`, `Masking`, `CtrlC`, `StopSignal`, `ExitStatus`, `UsageError`, `Suggest`, `HelpLayout` and `Completion` (with `Span` and `Shell`). The bots use it too.
 - **Package `cli.mwx`** is the tool. All of it is `private[mediawiki4s]`, outside both compatibility gates, but `Main` and `Mwx.run`, the tool as a call, which `smoke/` uses.
@@ -23,6 +23,12 @@ A write is a dry run without `--confirm`. An action that the docs lack is taken 
 
 - A read prints its first answer and a resume token. The token names its read (`ResumeToken.Read`: the endpoint, the account that the wiki reports after the login, the action, the parameters and the row mode), so `--resume` of another read, wiki or account is refused before the read is sent. `-o` and the row limit are no part of it.
 - Ctrl-C ends a read after its rows and its token, with 130 (SIGTERM 143). When stdout failed the status is the same, but no token is printed, since it would skip rows that never arrived. The closing count is of the rows that reached stdout.
+
+## Chains
+
+- An action whose words hold a placeholder (`StepTemplate`, `Placeholder`) runs as a chain (`Chain`): stdin's rows fill it, in batches that keep each parameter within the wiki's multi-value limit, its literal values counted (`StepTemplate.capacity`; a request per row for a parameter of one value), each value once (`SentValues`, compact: a value is kept as a number or as its bytes, never as a `String`).
+- `CommandLine` splits the line at each `--then` before decline reads the first part (`Command.Chain`); a later step is an action and its words, with no option of its own, and needs a `{field}` (not `{}`) or a bare parameter: `RowSource` gives the keys of the step before's rows (by `apidocs`' answer keys, mapped onto the row mode), `StepTemplate` picks one by `Links.fedBy` (matched by kind) into a `Fill.Linked`, and `Conditions` applies its link's condition.
+- The last step's bound paces the chain, so stdin and the steps above it are read only as far as it needs; an exception (`Chain.Ended`) unwinds them. Stdin is never read to its end first.
 
 ## Secrets
 

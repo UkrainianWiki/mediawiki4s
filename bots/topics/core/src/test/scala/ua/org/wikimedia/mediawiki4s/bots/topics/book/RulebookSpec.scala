@@ -10,14 +10,10 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{
-  ProjectName,
-  Property,
-  SmallCategory,
-  SmallLink,
-  SmallWiki
-}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.ProjectName
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, RuleParser}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{SmallCategory, SmallLink, SmallWiki}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames.{Kind, Level, Weight}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId, RatingNames, Ukrainian}
 import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality}
@@ -30,7 +26,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     "wiki\tuk.wikipedia",
     "prefix\tКатегорія",
     "root\tКатегорія:Статті",
-    "references\tde.wikipedia\tru.wikipedia"
+    "references\tde.wikipedia\tru.wikipedia",
+    "split\tза"
   )
 
   private val SplitRule = Vector(
@@ -68,9 +65,22 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     "project\tІсторія"
   )
 
-  private val Subjects = Vector("general\tФізика", "general\tХімія", "local\tКатегорія:Козацтво")
+  // A main subject may be a general one too.
+  private val Subjects = Vector(
+    "general\tФізика",
+    "general\tХімія",
+    "local\tКатегорія:Козацтво",
+    "main\tФізика",
+    "main\tБіологія"
+  )
 
   private val Foreign = Vector("Фізика\tМайбутнє")
+
+  private val Concepts = Vector(
+    "lock\tQ223557\tanything one can touch",
+    "topic\tФізика\tin\tQ483247\twhat physics studies",
+    "topic\tКатегорія:Фізика\tout\tQ11023\tengineering is no physics"
+  )
 
   private val Ratings = Vector(
     "project\tпроєкту",
@@ -90,7 +100,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     "marks.tsv" -> Marks,
     "topics/kozatstvo.tsv" -> Cossacks,
     "subjects.tsv" -> Subjects,
-    "foreign.tsv" -> Foreign
+    "foreign.tsv" -> Foreign,
+    "concepts.tsv" -> Concepts
   )
 
   private def put(folder: Path, name: String, text: String): Unit =
@@ -138,7 +149,10 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       Mark.Nested(CategoryName("Фізика"), CategoryName("Хімія"), "made up"),
       Mark.Nested(CategoryName("Хімія"), CategoryName("Фізика"), "made up")
     )
-    val made = book(Full - "topics/kozatstvo.tsv" - "subjects.tsv" - "foreign.tsv")
+    val made = book(
+      Full - "topics/kozatstvo.tsv" - "subjects.tsv" - "foreign.tsv" -
+        "concepts.tsv"
+    )
     for
       first <- pairs
       second <- pairs
@@ -164,7 +178,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "uk.wikipedia",
       "Категорія",
       CategoryName("Статті"),
-      Vector("de.wikipedia", "ru.wikipedia")
+      Vector("de.wikipedia", "ru.wikipedia"),
+      Some("за")
     )
     read.rules.map(_.name) shouldBe Vector("place-stop", "split-follow")
     read.marks shouldBe Vector(
@@ -183,6 +198,11 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       ),
       Mark.Nested(CategoryName("Птахи"), CategoryName("Біологія"), "birds are a part of biology"),
       Mark.Avoid("P47", "neighbours share all")
+    )
+    read.concepts shouldBe Vector(
+      Concept.Lock(ItemId(223557), "anything one can touch"),
+      Concept.In(CategoryName("Фізика"), ItemId(483247), "what physics studies"),
+      Concept.Out(CategoryName("Фізика"), ItemId(11023), "engineering is no physics")
     )
     read.topics shouldBe Vector(
       TopicFile(
@@ -206,8 +226,19 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       )
     )
     read.subjects shouldBe Vector("Фізика", "Хімія", "Козацтво").map(CategoryName(_))
+    read.main shouldBe Vector("Фізика", "Біологія").map(CategoryName(_))
     read.local shouldBe Set(CategoryName("Козацтво"))
     read.foreign shouldBe Vector(ForeignPair(CategoryName("Фізика"), CategoryName("Майбутнє")))
+  }
+
+  it should "take the word of a split as a title keeps it, and do without one" in {
+    def split(lines: Vector[String]) = book(Map("wiki.tsv" -> lines)).wiki.split
+    split(Wiki.updated(4, "split\t по роках ")) shouldBe Some("по роках")
+    split(Wiki.take(4)) shouldBe None
+    errors(Map("wiki.tsv" -> (Wiki :+ "split\tза"))) shouldBe
+      Vector("wiki.tsv:6: a second split line")
+    errors(Map("wiki.tsv" -> Wiki.updated(4, "split"))) shouldBe
+      Vector("wiki.tsv:5: a line is: split, its value")
   }
 
   it should "take the forms of a category as one" in {
@@ -299,8 +330,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       )
     ) shouldBe Vector(
       "marks.tsv:1: a line is: lock, category, reason",
-      "subjects.tsv:1: both is not general or local",
-      "subjects.tsv:2: a line is: general or local, category"
+      "subjects.tsv:1: both is not general, local or main",
+      "subjects.tsv:2: a line is: general, local or main, category"
     )
   }
 
@@ -388,7 +419,103 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     Entry.OfRule(read.rules.head).name shouldBe "place-stop"
   }
 
-  it should "give every error of every file, with its file and line" in {
+  it should "read a link to discuss, in marks.tsv and in a topic's file" in {
+    val question = "does time hold every plan? https://example.org/talk"
+    val line = s"link\tdiscuss\tЧас\tКатегорія:Фізика\t$question"
+    val read = book(
+      Full ++ Map("marks.tsv" -> (Marks :+ line), "topics/kozatstvo.tsv" -> (Cossacks :+ line))
+    )
+    val mark = Mark.Discuss(CategoryName("Час"), CategoryName("Фізика"), question)
+    read.marks.last shouldBe mark
+    read.topics.head.marks.last shouldBe mark
+    mark.name shouldBe "link discuss Час > Фізика"
+    Mark.read(mark.line, read.wiki) shouldBe Right(mark)
+  }
+
+  it should "have one line for a link, whatever its word" in {
+    val twice = "link\tdiscuss\tЧас\tМайбутнє\tis planning a part of time?"
+    val own = "link\tdiscuss\tКозацтво\tФізика\ta question"
+    errors(
+      Full ++ Map("marks.tsv" -> (Marks :+ twice), "topics/kozatstvo.tsv" -> (Cossacks :+ own))
+    ) shouldBe Vector(
+      "marks.tsv:8: a second link from Час to Майбутнє, the first at line 4",
+      "topics/kozatstvo.tsv:8: a second link from Козацтво to Фізика, the first at line 4"
+    )
+  }
+
+  it should "need the question of a link to discuss" in {
+    errors(Map("wiki.tsv" -> Wiki, "marks.tsv" -> Vector("link\tdiscuss\tЧас\tФізика\t"))) shouldBe
+      Vector("marks.tsv:1: no question to discuss")
+  }
+
+  "A book with a link to discuss" should "have it in the place of the link's own line" in {
+    val read = book(Full)
+    val stop = read.marks.collectFirst { case link: Mark.Link => link }.get
+    val discuss = Entry.OfMark(Mark.Discuss(stop.parent, stop.child, "a question"))
+    read.replaced(discuss) shouldBe Some(Entry.OfMark(stop))
+    val asking = read.withEntry(discuss)
+    asking.marks should not contain stop
+    asking.replaced(Entry.OfMark(stop)) shouldBe Some(discuss)
+    asking.held(Entry.OfMark(Mark.Discuss(stop.parent, stop.child, "other words"))) shouldBe
+      Some(discuss)
+  }
+
+  "One line" should "read as the mark that marks.tsv would have" in {
+    val read = book(Full)
+    read.marks.foreach(mark => Mark.read(mark.line, read.wiki) shouldBe Right(mark))
+    Mark.read(" lock \tкатегорія:час\t a reason \r\n", read.wiki) shouldBe
+      Right(Mark.Lock(CategoryName("Час"), "a reason"))
+  }
+
+  it should "be refused as in marks.tsv, without a line" in {
+    val wiki = book(Full).wiki
+    def error(line: String): String =
+      Mark.read(line, wiki).fold(_.text, mark => fail(s"read as ${mark.name}"))
+    val wrong = Vector(
+      "lock\tЧас",
+      "lock\tЧас\t",
+      "guess\tЧас\tx",
+      "link\tsideways\tЧас\tФізика\tx",
+      "link\tstop\tЧас\tCategory:Час\titself",
+      "share\tПтахи\tФізика\t101%\tx",
+      "nested\tПтахи\tПтахи\titself",
+      "avoid\tQ47\tx"
+    )
+    wrong.map(error) shouldBe wrong.map { line =>
+      errors(Map("wiki.tsv" -> Wiki, "marks.tsv" -> Vector(line))).head
+        .replace("marks.tsv:1: ", "marks.tsv: ")
+    }
+    error("lock\tЧас\tx\nlock\tФізика\tx") shouldBe "marks.tsv: more than one line"
+    Vector("", " \t", "# lock\tЧас\tx").map(error).distinct shouldBe
+      Vector("marks.tsv: the line says nothing")
+  }
+
+  "An entry" should "be refused for an avoided property as the files are" in {
+    val made = book(Full)
+    def rule(where: String): Entry =
+      val text = (PlaceRule.take(3) :+ where).mkString("\n")
+      Entry.OfRule(RuleParser.parse("new-stop", text).fold(e => fail(e.message), identity))
+    val poor = rule("?child schema:about/wdt:P31 ?x .")
+    val avoid = Mark.Avoid("P31", "poor data")
+    made.refusals(poor) shouldBe empty
+    made.refusals(Entry.OfMark(made.marks.head)) shouldBe empty
+    made.withEntry(Entry.OfMark(avoid)).refusals(poor).map(_.text) shouldBe
+      Vector("rules/new-stop.rq:4: P31 is avoided: poor data")
+    made.refusals(Entry.OfMark(avoid)).map(_.text) shouldBe
+      Vector("rules/place-stop.rq:4: P31 is avoided: poor data")
+    made.refusals(Entry.OfMark(Mark.Avoid("P641", "x"))).map(_.text) shouldBe
+      Vector("topics/kozatstvo.tsv: P641 is avoided: x")
+  }
+
+  it should "be told of the except lines that name it, a rule or a lock" in {
+    val made = book(Full)
+    made.rules.flatMap(rule => made.excepting(Entry.OfRule(rule))).map(_.text) shouldBe
+      Vector("topics/kozatstvo.tsv:2: except place-stop, the places are the topic")
+    made.marks.flatMap(mark => made.excepting(Entry.OfMark(mark))).map(_.text) shouldBe
+      Vector("topics/kozatstvo.tsv:3: except Абстрактні поняття, its own")
+  }
+
+  "The reader" should "give every error of every file, with its file and line" in {
     val found = errors(
       Full ++ Map(
         "wiki.tsv" -> (Wiki :+ "root\tФізика" :+ "colour\tred"),
@@ -414,7 +541,9 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
           "link\tsideways\tЧас\tФізика\tx",
           "avoid\tQ47\tx",
           "lock\tЧас\t",
-          "avoid\tP425\tpoor data"
+          "avoid\tP425\tpoor data",
+          "avoid\tP1\tpoor data",
+          "avoid\tP1\ttwice"
         )),
         "topics/kozatstvo.tsv" -> (Cossacks ++ Vector(
           "except\tnone-such\tx",
@@ -427,13 +556,34 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
         )),
         "topics/other.tsv" -> Vector("topic\tКозацтво"),
         "topics/untitled.tsv" -> Vector("except\tplace-stop\tx"),
-        "subjects.tsv" -> (Subjects :+ "both\tФізика" :+ "local\tФізика"),
-        "foreign.tsv" -> (Foreign :+ "Біологія\tЧас" :+ "Фізика")
+        "subjects.tsv" -> (Subjects :+ "both\tФізика" :+ "local\tФізика" :+ "main\tБіологія"),
+        "foreign.tsv" -> (Foreign :+ "Біологія\tЧас" :+ "Фізика" :+ "Фізика\tФізика"),
+        "concepts.tsv" -> (Concepts ++ Vector(
+          "both\tQ1\tx",
+          "lock\tP31\tx",
+          "lock\tQ223557\tagain",
+          "lock\tQ5",
+          "topic\tФізика\tnear\tQ1\tx",
+          "topic\tБіологія\tin\tQ1\tx",
+          "topic\tФізика\tout\tQ483247\tx",
+          "topic\tФізика\tin\tQ2\t",
+          // A lock is for every topic, and one topic may differ.
+          "topic\tФізика\tin\tQ223557\tx"
+        ))
       )
     )
     val expected = Vector(
+      "concepts.tsv:4: unknown word both",
+      "concepts.tsv:5: P31 is not an item",
+      "concepts.tsv:6: a second lock of Q223557, the first at line 1",
+      "concepts.tsv:7: a line is: lock, item, reason",
+      "concepts.tsv:8: near is not in or out",
+      "concepts.tsv:9: Біологія is not a subject",
+      "concepts.tsv:10: a second line of Q483247 for Фізика, the first at line 2",
+      "concepts.tsv:11: no reason",
       "foreign.tsv:2: Біологія is not a subject",
       "foreign.tsv:3: a line is: subject, category",
+      "foreign.tsv:4: Фізика is foreign to itself",
       "marks.tsv:8: a line is: lock, category, reason",
       "marks.tsv:9: unknown word guess",
       "marks.tsv:10: a second link from Час to Майбутнє, the first at line 4",
@@ -445,12 +595,14 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "marks.tsv:16: Фізика and Хімія are shared at line 5 and cannot be nested too",
       "marks.tsv:17: Птахи is nested in itself",
       "marks.tsv:18: a link from Час to itself",
-      "marks.tsv:19: sideways is not follow or stop",
+      "marks.tsv:19: sideways is not follow, stop or discuss",
       "marks.tsv:20: Q47 is not a property",
       "marks.tsv:21: no reason",
+      "marks.tsv:24: a second avoid of P1, the first at line 23",
       "rules/avoided.rq:4: P425 is avoided: poor data",
-      "subjects.tsv:4: both is not general or local",
-      "subjects.tsv:5: a second subject Фізика, the first at line 1",
+      "subjects.tsv:6: both is not general, local or main",
+      "subjects.tsv:7: a second subject Фізика, the first at line 1",
+      "subjects.tsv:8: a second main subject Біологія, the first at line 5",
       "topics/kozatstvo.tsv:8: none-such names no rule and no lock",
       "topics/kozatstvo.tsv:9: X31 is not a property",
       "topics/kozatstvo.tsv:10: P5 is not an item",
@@ -460,8 +612,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "topics/kozatstvo.tsv:14: a second link from Козацтво to Фізика, the first at line 4",
       "topics/other.tsv:1: a second file of the topic Козацтво, the first is topics/kozatstvo.tsv",
       "topics/untitled.tsv:1: the first line is: topic, category",
-      "wiki.tsv:5: a second root line",
-      "wiki.tsv:6: unknown word colour"
+      "wiki.tsv:6: a second root line",
+      "wiki.tsv:7: unknown word colour"
     )
     val (broken, rest) = found.partition(_.startsWith("rules/broken.rq"))
     rest shouldBe expected.filterNot(_.startsWith("rules/broken.rq"))
@@ -621,13 +773,18 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     resolved.rules shouldBe read.rules
     resolved.locks.keySet shouldBe Set(node("Абстрактні_поняття"))
     resolved.links.keySet shouldBe Set(link("Час", "Майбутнє"))
-    resolved.links(link("Час", "Майбутнє")).direction shouldBe Direction.Stop
+    resolved.links(link("Час", "Майбутнє")).name shouldBe "link stop Час > Майбутнє"
     resolved.shares.map(s => (s.a, s.b, s.ceiling.value)) shouldBe
       Vector((node("Фізика"), node("Хімія"), 15))
     resolved.nested shouldBe Vector(ResolvedNested(node("Птахи"), node("Біологія")))
     resolved.subjects shouldBe Vector("Фізика", "Хімія", "Козацтво").map(node)
+    resolved.main shouldBe Vector("Фізика", "Біологія").map(node)
     resolved.local shouldBe Set(node("Козацтво"))
     resolved.foreign shouldBe Vector(ResolvedPair(node("Фізика"), node("Майбутнє")))
+    resolved.concepts shouldBe ResolvedConcepts(
+      Set(ItemId(223557)),
+      Map(node("Фізика") -> TopicConcepts(Vector(ItemId(483247)), Set(ItemId(11023))))
+    )
     val topic = resolved.topics(node("Козацтво"))
     topic.exceptRules shouldBe Set("place-stop")
     topic.exceptLocks shouldBe Set(node("Абстрактні_поняття"))
@@ -648,18 +805,21 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       )),
       "topics/gone.tsv" -> Vector("topic\tЗникле", "link\tstop\tЧас\tЗникле\tx"),
       "topics/other.tsv" -> Vector("topic\tФізика", "except\tЗникле\tx"),
-      "subjects.tsv" -> (Subjects :+ "general\tЗникле"),
-      "foreign.tsv" -> (Foreign :+ "Зникле\tЧас")
+      "subjects.tsv" -> (Subjects :+ "general\tЗникле" :+ "main\tЗникле"),
+      "foreign.tsv" -> (Foreign :+ "Зникле\tЧас"),
+      "concepts.tsv" -> (Concepts :+ "topic\tЗникле\tin\tQ1\tx")
     )
     val (resolved, notes) = book(files).resolve(Graph.graph)
     notes.map(_.text) shouldBe Vector(
+      "concepts.tsv:4: no category Зникле",
       "foreign.tsv:2: no category Зникле",
       "marks.tsv:8: no category Зникле",
       "marks.tsv:9: no link from Фізика to Хімія",
       "marks.tsv:10: no category Зникле",
       "marks.tsv:11: no category Зникле",
       "marks.tsv:12: no category Зникле",
-      "subjects.tsv:4: no category Зникле",
+      "subjects.tsv:6: no category Зникле",
+      "subjects.tsv:7: no category Зникле",
       "topics/gone.tsv:1: no category Зникле",
       "topics/other.tsv:2: no category Зникле"
     )
@@ -669,6 +829,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     resolved.nested should have size 1
     resolved.subjects should have size 3
     resolved.foreign should have size 1
+    resolved.concepts.topics.keySet shouldBe Set(Graph.node("Фізика"))
     resolved.topics.keySet shouldBe Set(Graph.node("Козацтво"), Graph.node("Фізика"))
   }
 
@@ -690,6 +851,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     version(folder => put(folder, "rules/notes.txt", "about\n")) shouldBe plain
     version(folder => put(folder, "marks.tsv", Marks.map(_ + "\n").mkString + "# more\n")) should
       not be plain
+    version(folder => put(folder, "concepts.tsv", "")) should not be plain
     version(folder =>
       Files.move(folder.resolve("topics/kozatstvo.tsv"), folder.resolve("topics/k.tsv")): Unit
     ) should not be plain

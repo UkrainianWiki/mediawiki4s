@@ -5,7 +5,6 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -13,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 /** Delete a page.
   *
@@ -33,20 +32,6 @@ final class DeleteParams private (private val underlying: Vector[(String, ParamV
 
   private def without(name: String): DeleteParams =
     new DeleteParams(ParamsSupport.drop(underlying, name))
-
-  /** Title of the page to delete. Cannot be used together with `pageid`.
-    *
-    * `title`: string; title form `page`.
-    */
-  def title[A](value: A)(using form: PageForm[A]): DeleteParams =
-    withParam("title", ParamValue.Single(form.title(value).value))
-
-  /** Page ID of the page to delete. Cannot be used together with `title`.
-    *
-    * `pageid`: integer; a `PageId`.
-    */
-  def pageid(value: PageId): DeleteParams =
-    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Reason for the deletion. If not set, an automatically generated reason will be used.
     *
@@ -134,8 +119,23 @@ final class DeleteParams private (private val underlying: Vector[(String, ParamV
 
 object DeleteParams:
 
-  /** No parameter set yet. */
-  def apply(): DeleteParams = new DeleteParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * Title of the page to delete. Cannot be used together with `pageid`.
+    *
+    * `title`: string; title form `page`.
+    *
+    * Page ID of the page to delete. Cannot be used together with `title`.
+    *
+    * `pageid`: integer; a `PageId`.
+    *
+    * @param page
+    *   sets `title`, `pageid`: the case given sends its own.
+    */
+  def apply(page: PageRef[PageTitle]): DeleteParams =
+    new DeleteParams(
+      pagePairs(page)
+    )
 
   /** What paraminfo says about `delete`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -193,3 +193,8 @@ object DeleteParams:
   object Watchlist:
     private val wires: Array[String] =
       Array("nochange", "preferences", "unwatch", "watch")
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def pagePairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("title" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("pageid" -> ParamValue.Single(id.value.toString))

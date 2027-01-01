@@ -15,7 +15,10 @@ final case class Constructs(
     headings: Vector[Heading],
     links: Vector[Link],
     tags: Vector[Tag],
-    tables: Vector[TablePart]
+    tables: Vector[TablePart],
+    webLinks: Vector[Link],
+    elements: Vector[HtmlElement],
+    emphasis: Vector[Emphasised] = Vector.empty
 ):
 
   /** The same as pieces, to be compared one by one. */
@@ -40,7 +43,12 @@ final case class Constructs(
     ),
     "tables" -> tables.flatMap(it =>
       Piece(it.name, it.attributes) +: it.text.map(Piece("text", _)).toVector
-    )
+    ),
+    "addresses" -> webLinks.flatMap(it =>
+      Piece("address", it.target) +: it.text.map(Piece("label", _)).toVector
+    ),
+    "elements" -> elements.flatMap(_.pieces),
+    "emphasis" -> emphasis.map(_.piece)
   )
 
 object Constructs:
@@ -64,6 +72,34 @@ object Constructs:
     */
   final case class TablePart(name: String, attributes: String, text: Option[String])
 
+  /** A tag of HTML that begins something, and its attributes in their order. The value of one is
+    * `None` where a suite does not tell it as MediaWiki reads it.
+    */
+  final case class HtmlElement(name: String, attributes: Vector[(String, Option[String])]):
+    def pieces: Vector[Piece] =
+      Piece("element", name) +: attributes
+        .sortBy((name, _) => name)
+        .flatMap((name, value) => Vector(Piece("attribute", name), Piece("said", value)))
+
+  object HtmlElement:
+    def of(tag: HtmlTag): HtmlElement =
+      HtmlElement(tag.name, tag.attributes.toVector.map((name, value) => name -> Some(value)))
+
+  /** A bold or an italic text, whose own marks are left out. One that is both is two, the italic
+    * one first.
+    */
+  final case class Emphasised(isBold: Boolean, text: Option[String]):
+    def piece: Piece = Piece(
+      if isBold then "bold" else "italic",
+      text.map(_.replaceAll("<!--.*?-->|''+", ""))
+    )
+
+  object Emphasised:
+    def of(page: Document, one: Emphasis): Vector[Emphasised] =
+      val text = Some(page.text(one.content))
+      Option.when(one.isItalic)(Emphasised(isBold = false, text)).toVector ++
+        Option.when(one.isBold)(Emphasised(isBold = true, text))
+
   /** What the parser reads. A call that no page can be the target of is left out, since the wiki
     * shows it as text: [[TemplateCall.isCallable]] tells which.
     */
@@ -79,7 +115,11 @@ object Constructs:
       ),
       tags = nodes.collect:
         case Node.Extension(_, tag, content, _) => Tag(tag, content.map(page.text)),
-      tables = tablesIn(page)
+      tables = tablesIn(page),
+      webLinks =
+        page.webLinks.map(link => Link(page.text(link.address), link.label.map(page.text))),
+      elements = page.tags.filterNot(_.isEnd).map(HtmlElement.of),
+      emphasis = page.emphasis.flatMap(Emphasised.of(page, _))
     )
 
   /** The parts of all tables in the order of the text. A row that no `|-` begins is not one of its

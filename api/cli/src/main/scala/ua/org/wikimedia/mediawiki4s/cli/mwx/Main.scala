@@ -13,7 +13,17 @@ object Main:
   /** Told on stderr at the first Ctrl-C inside a window (a write, or a read). */
   private val Stopping = "stopping: the request in flight finishes first; Ctrl-C again quits"
 
+  /** slf4j's own no-operation provider, and the least of its own notices: the cache's backend logs
+    * through slf4j, and `mwx` has nothing to log there. Set only here, in the tool's JVM, and only
+    * where unset, so no library user's logging changes.
+    */
+  private val Quiet: Vector[(String, String)] = Vector(
+    "slf4j.provider" -> "org.slf4j.helpers.NOP_FallbackServiceProvider",
+    "slf4j.internal.verbosity" -> "ERROR"
+  )
+
   def main(args: Array[String]): Unit =
+    Quiet.foreach((key, value) => if sys.props.get(key).isEmpty then sys.props(key) = value)
     val env = sys.env
     val io = Io.system(env)
     // Ctrl-C inside a window lets the request in flight end (a write; a read then stops with its

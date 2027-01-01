@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.WikiTables
 import ua.org.wikimedia.mediawiki4s.replicas.{Page, ReplicaError}
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace}
 

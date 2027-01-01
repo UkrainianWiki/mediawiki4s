@@ -15,7 +15,8 @@ private[api] object PageSections:
       val document =
         if index.startsWith(InTemplate) then Wikitext.parseTranscluded(text, syntax)
         else Wikitext.parse(text, syntax)
-      val headings = document.nodesWithoutLinks.collect { case heading: Node.Heading => heading }
+      val headings = document.nodesWithoutLinks.collect:
+        case heading: Node.Heading if heading.number.isDefined => heading
       def cut(start: Int, end: Option[Node.Heading]) =
         val part = text.substring(start, end.fold(text.length)(_.span.start))
         part.stripSuffix(Blanks.trailing(part))

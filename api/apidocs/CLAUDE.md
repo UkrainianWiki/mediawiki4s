@@ -6,10 +6,11 @@ It uses core's `ParamsSupport.instant`, which is `private[mediawiki4s]`, as the 
 
 ## The docs resource
 
-`ApiDocs` reads each set's `docs.json` (`src/main/resources/…/apidocs/{set}/docs.json`) on first use into `ModuleDoc`s.
+`ApiDocs` reads each set's `docs.json` (`src/main/resources/…/apidocs/{set}/docs.json`) on first use into `ModuleDoc`s and the keys of every answer (`sharedAnswerKeys`, from `id-keys.tsv`'s `*` lines).
 
 - Only `sbt generateModules` writes the resource. This module reads it with ujson and never depends on `codegen`, so the layout is a contract of the two (`DocsReader` and codegen's `DocsResource`).
-- An unknown name of a role, an id type, a user type or a title form fails the read. An absent `userTypes` is read as none. An unknown type name of a parameter is `ParamKind.Unknown`.
+- An unknown name of a role, an id type, a user type, a title form, an answer key's kind or a group's check, a send of unknown form and a group that names no sum fail the read. An absent `userTypes`, `groups`, `sums`, `answerKeys` or `sharedAnswerKeys` is read as none. An unknown type name of a parameter is `ParamKind.Unknown`.
+- A module's `groups` are those MediaWiki checks (`recorded`), then those whose members a sum's case sends together; a member of a sum (`ParamRole.Member`) has no `setter`.
 - Which module takes a parameter of a request is decided in one place, `Layout`. `Snippet`, `Query`, `Explain` and `mwx` all go by it.
 
 ## Snippets
@@ -17,7 +18,7 @@ It uses core's `ParamsSupport.instant`, which is `private[mediawiki4s]`, as the 
 `Snippet.render` writes a request as one Scala expression over the generated classes, the raw form. With `SnippetOptions.typed` it writes a call of `core`'s typed bindings where there is one, else the raw form; `Snippet.typed` gives that call or a `NotTyped` reason.
 
 - **With `redactSecrets` a secret is written as `"<redacted>"`:** the value of a parameter that `ApiRequest.isSecret` names or the docs mark `sensitive`. `SnippetOptions.Default` and `SnippetOptions(comments)` set it, and the longer forms take it from the caller. Only `WriteExamples` clears it, for the placeholders of MediaWiki's examples.
-- **The raw form builds the same request,** with `toRequest`'s post, write and token type, but for a redacted secret, file parts (left out), a name given twice (its last value) and an action that the docs do not know (a plain `ApiRequest` without those flags). A value that a setter would change stays a pair (`.param(…)`): a title or a user name with `_`, an id with leading zeros.
+- **The raw form builds the same request,** with `toRequest`'s post, write and token type, but for a redacted secret, file parts (left out), a name given twice (its last value) and an action that the docs do not know (a plain `ApiRequest` without those flags). A value that a setter would change stays a pair (`.param(…)`): a title or a user name with `_`, an id with leading zeros. A sum's members are written as the one case that sends exactly them (`SumSnippet`); members that no case sends so stay pairs, and a module whose argument sum they are is written raw.
 - **The typed form may differ only in** the library's own parameters (`Typed.LibraryParams`), what the binding adds by itself, the order of the prop values and a redacted secret. The packs' requests are never typed.
 - **`TypedBindings` is kept by hand,** an entry for each typed binding of `core`: its shape, forms, selections, additions, refused parameters, bounds and read rules. A new binding needs its entry.
 

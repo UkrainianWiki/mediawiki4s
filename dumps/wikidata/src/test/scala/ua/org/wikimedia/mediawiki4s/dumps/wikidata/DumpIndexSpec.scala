@@ -512,7 +512,7 @@ class DumpIndexSpec extends AnyFlatSpec with Matchers:
         "something after it" -> (packed ++ "more".getBytes) -> "",
         "another block after it" -> (packed ++ zstd(
           dump(lines.take(1)).drop(2)
-        )) -> "after the end",
+        )) -> s"after the end of the dump, line ${text.count(_ == '\n') + 1}",
         "a cut block" -> packed.dropRight(5) -> "",
         "a changed byte" -> flipped(packed, 1000) -> "",
         "something else" -> zstd("one\ntwo\n".getBytes) -> "not a dump",

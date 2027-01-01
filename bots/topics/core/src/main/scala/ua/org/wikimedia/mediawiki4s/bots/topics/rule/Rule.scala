@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Property
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
 /** Whether a link a rule selects is followed or stopped. */
@@ -83,6 +83,12 @@ object Clause:
   /** The names of the variables anywhere in `clauses`, `EXISTS` included. */
   private[rule] def variables(clauses: Vector[Clause]): Set[String] =
     all(clauses).flatMap(own).toSet
+
+  /** The names of the variables that the triples of `clauses` themselves bind, which clauses share.
+    * A variable that stands only in an `EXISTS` is of that alone.
+    */
+  private[rule] def shared(clauses: Vector[Clause]): Set[String] =
+    clauses.collect { case triple: Clause.Triple => triple }.flatMap(own).toSet
 
   /** The names of the variables of one clause, those of its `EXISTS` left out. */
   private def own(clause: Clause): Vector[String] = clause match

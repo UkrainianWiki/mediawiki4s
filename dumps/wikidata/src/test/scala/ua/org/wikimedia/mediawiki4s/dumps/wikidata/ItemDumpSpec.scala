@@ -133,7 +133,9 @@ class ItemDumpSpec extends AnyFlatSpec with Matchers:
   it should "tell an entity after its end, in a later part of the file too" in {
     withFile(bzip2(text) ++ bzip2(s"${lines.head}\n".getBytes(UTF_8))): file =>
       the[DumpError.Damaged] thrownBy textsOf(file, 2) shouldBe
-        DumpError.Damaged(s"$Name: something after the end of the dump")
+        DumpError.Damaged(
+          s"$Name: something after the end of the dump, line ${text.count(_ == '\n') + 1}"
+        )
   }
 
   it should "be NoFile when it is not there" in {

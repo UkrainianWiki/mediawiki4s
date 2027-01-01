@@ -5,14 +5,10 @@ import java.time.{YearMonth, ZoneId}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.HistoryChoice
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Labels
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{AffiliateFiles, Options, TargetsFile}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.ProjectFolder
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{
-  AffiliateFiles,
-  HistoryChoice,
-  Labels,
-  Options,
-  TargetsFile
-}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
 class CommandLineSpec extends AnyFlatSpec with Matchers:

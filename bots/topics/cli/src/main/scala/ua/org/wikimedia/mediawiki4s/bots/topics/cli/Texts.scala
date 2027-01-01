@@ -3,10 +3,27 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 import java.time.LocalDate
 import java.util.Locale
 
-import ua.org.wikimedia.mediawiki4s.bots.Shown
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Statement}
-import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decisions, EntryCount, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
+  Progress,
+  Scope,
+  StatementOrigin,
+  Statements,
+  Wanted
+}
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Behind as BehindArticles, BehindLink}
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{
+  Checking,
+  Kept,
+  NoRatings,
+  Prepared,
+  Preparing
+}
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectName, TheirProject}
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, KeptSelections}
+import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleRatings, CategoryGraph, LinkId}
 import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTable}
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
@@ -15,6 +32,8 @@ import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 private[cli] object Words:
 
   private val LabelWidth = 12
+  private val Percent = 100.0
+  private val Megabyte = 1e6
 
   /** `1,062,849`. */
   def number(count: Long): String = String.format(Locale.ROOT, "%,d", count)
@@ -23,8 +42,28 @@ private[cli] object Words:
   def counted(count: Int, one: String): String =
     s"${number(count)} $one${if count == 1 then "" else "s"}"
 
+  /** `part` of `whole` in percent: `98.1%`. */
+  def percent(part: Int, whole: Int): String =
+    share(if whole == 0 then 0.0 else part.toDouble / whole)
+
+  /** `18 kept selections of rules, 2.4 MB`. */
+  def selections(size: KeptSelections.Size): String =
+    val megabytes = String.format(Locale.ROOT, "%.1f", size.bytes / Megabyte)
+    s"${counted(size.files, "kept selection")} of rules, $megabytes MB"
+
+  /** A part of 1 in percent. */
+  def share(share: Double): String = String.format(Locale.ROOT, "%.1f%%", share * Percent)
+
   /** A line of a label and what it says, the says of all lines under each other. */
   def line(label: String, says: String): String = label.padTo(LabelWidth, ' ') + says
+
+  /** The day of `statements` and where they are from. */
+  def dayOf(statements: Statements): String =
+    val from = statements.origin match
+      case StatementOrigin.Service     => "Wikidata's query service"
+      case StatementOrigin.Dump(whole) =>
+        if whole then "a dump of Wikidata" else "a dump of Wikidata that was cut short"
+    s"${Kept.stamp(statements.date)}, from $from"
 
   /** A category's name, fit for a terminal. */
   def name(name: CategoryName): String = Shown.line(name.value)
@@ -60,14 +99,17 @@ private[cli] final class LinkText(graph: CategoryGraph, decisions: Decisions):
 /** What a person is warned of. */
 private[cli] object Warnings:
 
-  def unchecked(run: LocalDate): String =
-    s"the run ${Kept.stamp(run)}: its files are not known to have been checked"
+  def unchecked(run: LocalDate): String = Prepared.unchecked(run)
 
   def apart(run: LocalDate, statements: LocalDate): Option[String] =
     Prepared.apart(run, statements).map { days =>
       s"warning: the statements are ${days.toString} days from the run (${Kept.stamp(statements)}, " +
         s"${Kept.stamp(run)}): a rule may follow or stop a link by what Wikidata said at another time"
     }
+
+  /** Of the links of a dump that is not whole. */
+  val CutLinks: String =
+    "warning: the links are of a dump that was cut short: statements after the cut are missing"
 
   /** Of a project of another wiki that was read at another time. */
   def apart(run: LocalDate, project: TheirProject): Option[String] =
@@ -127,17 +169,33 @@ private[cli] object PrepareText:
     case Preparing.ProjectElsewhere(name, source, why) =>
       s"project ${Words.project(name)} is not read from $source: $why"
     case Preparing.ProjectNotMade(name, why) => s"project ${Words.project(name)} is not read: $why"
-    case Preparing.StatementsKept(file)      =>
-      s"statements of today kept already: ${file.toString}"
+    case Preparing.StatementsKept(file, origin, day) =>
+      val of = origin match
+        case StatementOrigin.Service => "today"
+        case StatementOrigin.Dump(_) => s"the dump of ${Kept.stamp(day)}"
+      s"statements of $of kept already: ${file.toString}"
     case Preparing.StatementsLack(_, lacking) =>
-      s"the statements of today lack ${lacking.map(set).mkString("; ")}: fetching all of them again"
+      s"the kept statements lack ${lacking.map(set).mkString("; ")}: fetching all of them again"
+    case Preparing.StatementsCut(_) =>
+      "the kept statements are of a dump that was cut short: taking all of them again"
     case Preparing.Fetching(Progress(wanted, attempt, rows)) =>
       val asked = set(wanted)
       rows match
         case Some(count)          => s"$asked: ${Words.counted(count, "statement")}"
         case None if attempt == 1 => s"$asked: fetching"
         case None                 => s"$asked: fetching again (attempt ${attempt.toString})"
-    case Preparing.StatementsMade(file) => s"statements kept in ${file.toString}"
+    case Preparing.StatementsMade(file)  => s"statements kept in ${file.toString}"
+    case Preparing.StatementsAside(file) =>
+      s"the statements of the same day that were kept until now are in ${file.toString}"
+    case Preparing.StatementsNewer(file, newest) =>
+      s"the other commands take the newer statements of ${Kept.stamp(newest)}; to have them take " +
+        s"these, give each: --statements ${Shell.quoted(file.toString)}"
+    case Preparing.SelectionsRemoved(size) =>
+      s"removed ${Words.selections(size)}: the graph or the statements they are of are not kept " +
+        "any more"
+    case Preparing.SelectionsLeft(count, why) =>
+      s"${Words.counted(count, "file")} of selected links that nothing reads any more could not be " +
+        s"removed (${SafeError.describe(why)}); they can be deleted by hand"
 
   private def set(wanted: Wanted): String = s"${wanted.property.text}, ${scope(wanted.scope)}"
 
@@ -228,6 +286,7 @@ private[cli] object StatusText:
       prepared: Prepared,
       ratings: Option[String],
       version: String,
+      selections: KeptSelections.Size,
       decisions: Decisions,
       entries: Vector[EntryCount],
       notes: Vector[Note]
@@ -239,8 +298,9 @@ private[cli] object StatusText:
       Words.line("wiki", graph.wiki),
       Words.line("run", run)
     ) ++ ratings ++ Vector(
-      Words.line("statements", Kept.stamp(prepared.statements.date)),
-      Words.line("rulebook", version)
+      Words.line("statements", Words.dayOf(prepared.statements)),
+      Words.line("rulebook", version),
+      Words.line("cache", Words.selections(selections))
     )
     val followed = decisions.followed.size
     val stopped = decisions.stopped.size
@@ -248,6 +308,7 @@ private[cli] object StatusText:
       Share("followed", followed),
       Share("stopped", stopped),
       Share("  of them contested", decisions.contested.size),
+      Share("  of them to discuss", decisions.discussed.size),
       Share("undecided", graph.links - followed - stopped)
     )
     val table = TextTable(None)
@@ -275,13 +336,23 @@ private[cli] object StatusText:
   private def right[R](header: String)(text: R => String): Column[R] =
     Column.cell(header, Align.Right)(row => Cell.Text(text(row)))
 
-  private def says(direction: Direction): String = direction match
-    case Direction.Follow => "follow"
-    case Direction.Stop   => "stop"
+  private def says(direction: Option[Direction]): String = direction match
+    case Some(Direction.Follow) => "follow"
+    case Some(Direction.Stop)   => "stop"
+    case None                   => "discuss"
 
   private def percent(part: Int, whole: Int): String =
     val share = if whole == 0 then 0.0 else Percent * part / whole
     String.format(Locale.ROOT, "%.2f%%", share)
+
+/** What a list does with the links to discuss. */
+private[cli] enum ToDiscuss:
+
+  /** They stop, and keep these articles out. */
+  case Behind(of: BehindArticles)
+
+  /** They are followed, as was asked for; the list comes to `links` of them. */
+  case Followed(links: Int)
 
 /** What `list` tells of a list, on the standard error and in the file beside it. */
 private[cli] object ListText:
@@ -306,6 +377,7 @@ private[cli] object ListText:
       version: String,
       topic: String,
       list: TopicList,
+      toDiscuss: ToDiscuss,
       compared: Option[Compared],
       name: LinkId => String,
       notes: Vector[Note],
@@ -321,7 +393,7 @@ private[cli] object ListText:
     Vector(
       Words.line("topic", topic),
       Words.line("run", s"${Kept.stamp(prepared.graph.date)} of ${prepared.graph.wiki}"),
-      Words.line("statements", Kept.stamp(prepared.statements.date)),
+      Words.line("statements", Words.dayOf(prepared.statements)),
       Words.line("rulebook", version)
     ) ++ RatingText.project(list.project) ++ Vector(
       Words.line(
@@ -329,7 +401,8 @@ private[cli] object ListText:
         s"${number(summary.certain)} certain, ${number(summary.undecided)} undecided " +
           s"(${number(summary.contradictory)} of them contradictory), " +
           s"${number(summary.outside)} left out by outside"
-      ),
+      )
+    ) ++ labelled(discussed(toDiscuss)) ++ Vector(
       Words.line(
         "categories",
         s"${number(summary.categoriesFollowed)} over followed links, " +
@@ -344,11 +417,56 @@ private[cli] object ListText:
       compared.fold(Vector.empty)(beside) ++
       (if settle.isEmpty then settle
        else Vector("", "undecided links that would settle the most articles:") ++ settle) ++
+      behind(toDiscuss, name) ++
       Words.notes(notes) ++
       warnings(
         prepared,
         ofRatings ++ compared.flatMap(one => Warnings.apart(prepared.graph.date, one.project))
       )
+
+  private def labelled(lines: Vector[String]): Vector[String] =
+    lines.zipWithIndex.map((line, at) => Words.line(if at == 0 then "to discuss" else "", line))
+
+  /** The lines about the articles that wait for a decision. */
+  private def discussed(toDiscuss: ToDiscuss): Vector[String] = toDiscuss match
+    case ToDiscuss.Followed(0) =>
+      Vector("no link below this topic: --past-discussed changes nothing")
+    case ToDiscuss.Followed(links) =>
+      Vector(s"${Words.counted(links, "link")} below this topic, followed in this list")
+    case ToDiscuss.Behind(of) =>
+      if of.all.size == 0 then Vector.empty
+      else
+        Vector(
+          s"${Words.counted(of.all.size, "article")} behind links to discuss; " +
+            split(of.all.size, of.undecidedNow.size),
+          s"followed, ${Words.number(of.certain.size)} would be certain and " +
+            s"${Words.number(of.undecided.size)} undecided"
+        )
+
+  /** Of `all` articles, those that nothing else brings and the others. */
+  private def split(all: Int, undecidedNow: Int): String =
+    s"only behind: ${Words.number(all - undecidedNow)}; also undecided another way: " +
+      Words.number(undecidedNow)
+
+  private def behind(toDiscuss: ToDiscuss, name: LinkId => String): Vector[String] =
+    toDiscuss match
+      case ToDiscuss.Followed(_) => Vector.empty
+      case ToDiscuss.Behind(of)  =>
+        val links = of.links.filter(_.articles > 0)
+        val width = links.map(link => Words.number(link.articles).length).maxOption.getOrElse(0)
+        val lines = links.map { link =>
+          val articles = Words.number(link.articles)
+          val parts = split(link.articles, link.certain.shared(of.undecidedNow))
+          s"  ${" " * (width - articles.length)}$articles  ${name(link.link)} ($parts): " +
+            link.mark.reason
+        }
+        if lines.isEmpty then lines
+        else
+          Vector(
+            "",
+            "behind links to discuss, which stop until the wiki has decided; an article may be " +
+              "behind several of these links:"
+          ) ++ lines
 
   private def warnings(prepared: Prepared, others: Iterable[String]): Vector[String] =
     val warnings = Warnings.of(prepared) ++ others
@@ -385,6 +503,33 @@ private[cli] object ExplainText:
               blocks(ways, decided)
           }
           .getOrElse(unreached(article, topic, ways, decided))
+
+  /** The lines about an article that only the links of `asking` keep out of the list of `topic`;
+    * `ways` are those that would be open without them.
+    */
+  def toDiscuss(
+      article: String,
+      topic: String,
+      asking: Vector[BehindLink],
+      ways: Ways,
+      links: LinkText
+  ): Vector[String] =
+    s"$article is behind ${toDiscuss(asking)}, and so in no part of the list of $topic until that is decided:" +:
+      (questions(asking, links.name) ++ blocks(ways, links.decided))
+
+  /** The lines about the links of `asking`, which would make an undecided article certain. */
+  def wouldBeCertain(asking: Vector[BehindLink], name: LinkId => String): Vector[String] =
+    if asking.isEmpty then Vector.empty
+    else
+      val links = if asking.size == 1 then "a link" else "links"
+      Vector("", s"it would be certain if $links to discuss were followed:") ++
+        questions(asking, name)
+
+  private def toDiscuss(asking: Vector[BehindLink]): String =
+    if asking.size == 1 then "a link to discuss" else s"${asking.size.toString} links to discuss"
+
+  private def questions(asking: Vector[BehindLink], name: LinkId => String): Vector[String] =
+    asking.map(of => s"  ${name(of.link)}: ${of.mark.reason}")
 
   private def unreached(
       article: String,

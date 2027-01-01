@@ -199,6 +199,20 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     val model = ApiModel.module(module(path), open, sampleIds, sampleTitles, sample.help.get(path))
     Renderer.render("sample", "example.generated", model, names, classes.get)
 
+  /** As [[out]], with the golden set's groups and sums, as the generator renders it. */
+  private def generated(path: String): Rendered =
+    val model = ApiModel
+      .module(module(path), open, sampleIds, sampleTitles, sample.help.get(path))
+      .copy(groups = sample.groups.flatMap(_.modules.find(_.path == path)))
+    Renderer.render(
+      "sample",
+      "example.generated",
+      model,
+      names,
+      classes.get,
+      Sums.resolve(model, TestModules.sampleSums)
+    )
+
   private def failure(m: SnapshotModule): String =
     (the[GenerationError] thrownBy render(m)).getMessage
 
@@ -219,9 +233,9 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     "(?m)^\\s*case (\\w+)(?:\\(|$)".r.findAllMatchIn(enumText).map(_.group(1)).toVector
 
   "render" should "produce the reviewed text for each sample module" in {
-    out("query+samples").source shouldBe golden("SamplesParams")
-    out("sampleedit").source shouldBe golden("SampleeditParams")
-    out("query+oldlist").source shouldBe golden("OldlistParams")
+    generated("query+samples").source shouldBe golden("SamplesParams")
+    generated("sampleedit").source shouldBe golden("SampleeditParams")
+    generated("query+oldlist").source shouldBe golden("OldlistParams")
   }
 
   it should "render a module without help as it did before help was read" in {

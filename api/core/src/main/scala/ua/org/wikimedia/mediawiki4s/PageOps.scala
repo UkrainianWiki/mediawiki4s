@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult}
-import ua.org.wikimedia.mediawiki4s.title.{FileForm, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{FileForm, PageRef, PageTitle}
 
 /** The text of a page's current revision. */
 final case class PageText(
@@ -143,7 +143,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
       monad.flatMap(this.text(title)) {
         case Some(page) => wiki.callWith(Edit(guarded(title, page, text, summary)), pacing)
         case None       =>
-          val created = EditParams().title(title).text(text).summary(summary).createonly()
+          val created = EditParams(PageRef.page(title)).text(text).summary(summary).createonly()
           wiki.callWith(Edit(created), pacing)
       }
     }
@@ -197,8 +197,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
   def addSection(title: PageTitle, heading: String, text: String, summary: String): F[EditResult] =
     wiki.call(
       Edit(
-        EditParams()
-          .title(title)
+        EditParams(PageRef.page(title))
           .section("new")
           .sectiontitle(heading)
           .text(text)
@@ -300,8 +299,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * own normalisation.
     */
   private def guarded(title: PageTitle, page: PageText, text: String, summary: String): EditParams =
-    EditParams()
-      .title(title)
+    EditParams(PageRef.page(title))
       .text(text)
       .summary(summary)
       .baserevid(page.revId)

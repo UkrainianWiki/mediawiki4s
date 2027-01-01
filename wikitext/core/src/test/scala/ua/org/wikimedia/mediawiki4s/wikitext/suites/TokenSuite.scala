@@ -77,8 +77,26 @@ object TokenSuite:
         .map(it => Tag(tagName(text, it), content(text, it))),
       tables = expected.elements
         .filter(it => isOfTable(it) && (nameOf(text, it) != "tr" || hasCell(expected, it)))
-        .map(tablePart(text, _))
+        .map(tablePart(text, _)),
+      webLinks = all("ExternalLinkOpen"): it =>
+        val (address, label) = twoParts(text, it, if it.opening.flag("brackets") then "[" else "")
+        Link(address, label.map(_.trim).filter(_.nonEmpty))
+      ,
+      elements = expected.elements
+        .filter(it => isTag(it) && markup(it).isEmpty && !isExtension(text, it, syntax))
+        .filterNot(_.opening.flag("invalid"))
+        .map(it => HtmlElement(tagName(text, it), attributes(text, it))),
+      emphasis = expected.elements
+        .filter(isQuotes)
+        .map(it => Emphasised(isBold = markup(it).exists(_.length > 2), contentOf(text, it)))
     )
+
+  /** Whether `''` or `'''` makes the element. */
+  private def isQuotes(it: Element): Boolean = isTag(it) && markup(it).exists(_.startsWith("''"))
+
+  private def contentOf(text: String, it: Element): Option[String] =
+    val from = it.marks.find(_.token.name == "TagCloseOpen").fold(it.start)(_.end)
+    Some(text.substring(from, it.contentEnd))
 
   // Tables
 
@@ -144,6 +162,20 @@ object TokenSuite:
     val end = it.marks.headOption.fold(it.contentEnd)(_.start)
     text.substring(it.start + "<".length, end).trim.toLowerCase(Locale.ROOT)
 
+  private def attributes(text: String, it: Element): Vector[(String, Option[String])] =
+    val ends = it.marks.drop(1).map(_.start) :+ it.contentEnd
+    it.marks
+      .zip(ends)
+      .collect:
+        case (mark, end) if mark.token.name == "TagAttrStart" =>
+          val (name, value) = text.substring(mark.end, end).span(_ != '=')
+          val said = value.drop(1).trim
+          val isQuoted = Vector("\"", "'")
+            .exists(quote => said.length > 1 && said.startsWith(quote) && said.endsWith(quote))
+          val plain = if isQuoted then said.drop(1).dropRight(1) else said
+          name.trim
+            .toLowerCase(Locale.ROOT) -> Option.unless(plain.exists("&<{".contains(_)))(plain)
+
   /** What stands between the opening and the closing tag. */
   private def content(text: String, it: Element): Option[String] =
     for
@@ -157,16 +189,15 @@ object TokenSuite:
   /** The stage that reads the element, `None` for one that is read already. */
   private def stageOf(text: String, it: Element, syntax: WikiSyntax): Option[Int] =
     it.opening.name match
-      case "ExternalLinkOpen" | "HTMLEntityStart" => Some(Inline)
-      case "TagOpenOpen"                          =>
+      case "HTMLEntityStart" => Some(Inline)
+      case "TagOpenOpen"     =>
         markup(it) match
-          case Some(quotes) if quotes.startsWith("''") => Some(Inline)
-          case Some(mark) if TableMarks(mark)          => None
-          case Some(_)                                 => Some(Blocks)
-          case None                                    =>
-            // The names and values of attributes are read from the second stage on.
+          case Some(mark) if TableMarks(mark) || isQuotes(it) => None
+          case Some(_)                                        => Some(Blocks)
+          case None                                           =>
+            // Those of an extension's tag are not read yet.
             val hasAttributes = it.marks.exists(_.token.name == "TagAttrStart")
-            Option.when(hasAttributes || !isExtension(text, it, syntax))(Inline)
+            Option.when(hasAttributes && isExtension(text, it, syntax))(Inline)
       case _ => None
 
   private val Inline = 2

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 
 import scala.collection.mutable
 
@@ -35,13 +35,25 @@ private[wikidata] final class KeptEntities(
   private val summaries = mutable.Map.empty[EntityId, Option[Summary]]
   private val opened = mutable.Set.empty[EntityId]
   private val searches = AtomicInteger()
+  private val characters = AtomicLong()
   private val apart = mutable.Map.empty[EntityId, Told]
   private val pages = mutable.Map.empty[PageTitle, Option[EntityId]]
   private val links = mutable.Map.empty[(String, String), Option[EntityId]]
   private val properties = mutable.Map.empty[(String, String), Option[EntityId]]
 
   private def answer(id: EntityId): EntityAnswer =
-    answers.getOrElseUpdate(id, source.entities(Vector(id)).getOrElse(id, unknown(id.value)))
+    answers.getOrElseUpdate(
+      id, {
+        val told = source.entities(Vector(id)).getOrElse(id, unknown(id.value))
+        told match
+          case EntityAnswer.Found(json) => characters.addAndGet(json.length.toLong): Unit
+          case _                        => ()
+        told
+      }
+    )
+
+  /** How many characters the JSON of the entities has that are held whole. */
+  def held: Long = characters.get
 
   private def unknown(what: String): Nothing = throw Unsupported(Kind.ItemNotKnown(what))
 
@@ -63,13 +75,24 @@ private[wikidata] final class KeptEntities(
         source
           .summaries(Vector(id), lacking, lackingSites)
           .get(id)
-          .map: summary =>
-            val now = before.and(Told(summary, lacking.toSet, lackingSites.toSet))
-            apart(id) = now
-            // What it was merged into is known by that as well
-            if summary.isThere then
-              summary.mergedInto.foreach(apart.getOrElseUpdate(_, now.ofItself): Unit)
-            now.summary
+          .map(summary => keep(id, before.and(Told(summary, lacking.toSet, lackingSites.toSet))))
+
+  private def keep(id: EntityId, now: Told): Summary =
+    apart(id) = now
+    // What it was merged into is known by that as well
+    if now.summary.isThere then
+      now.summary.mergedInto.foreach(apart.getOrElseUpdate(_, now.ofItself): Unit)
+    now.summary
+
+  /** Asks for the names of `ids` and their pages on this wiki in one question, of a source that has
+    * them apart.
+    */
+  def expectNames(ids: Vector[EntityId]): Unit =
+    val lacking = ids.filterNot(id => answers.contains(id) || apart.contains(id))
+    if lacking.nonEmpty then
+      source
+        .summaries(lacking, languages, Vector(site))
+        .foreach((id, summary) => keep(id, Told(summary, languages.toSet, Set(site))): Unit)
 
   /** What `id` was merged into, if it was. */
   def mergedInto(id: EntityId): Option[EntityId] =
@@ -78,6 +101,9 @@ private[wikidata] final class KeptEntities(
   private def leadsTo(id: EntityId): Option[EntityId] = answer(id) match
     case EntityAnswer.Redirect(to) => Some(to)
     case _                         => None
+
+  /** Whether `id`, which is read whole if not, was merged. */
+  def isMerged(id: EntityId): Boolean = leadsTo(id).isDefined
 
   /** Whether `id`, which is read whole, was merged into an entity that was merged itself. */
   def isMergedTwice(id: EntityId): Boolean = leadsTo(id).exists(leadsTo(_).isDefined)
