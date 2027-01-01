@@ -23,6 +23,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
     cities.kind shouldBe ListKind.Bullets
     cities.items.map(_.words) shouldBe Vector("Kyiv", "Lviv")
     cities.items.head.lists.flatMap(_.items).map(_.text) shouldBe Vector("[[Podil]]")
+    page.lists.exists(_.isHtml) shouldBe false
     page.lists(1).items.map(item => item.isTerm -> item.words) shouldBe
       Vector(true -> "Area", false -> "839 km²", true -> "Founded", false -> "482")
   }

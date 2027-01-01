@@ -79,15 +79,13 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
   private def of(numbers: Int*): ArticleSet =
     ArticleSet.where(Articles)(article => numbers.contains(article.value))
 
-  // No score reads what the vote says of categories.
   private def topicVote(
       voices: Int,
       judged: ArticleSet,
       belonging: ArticleSet,
       wrong: ArticleSet
   ): Vote.OfTopic =
-    val categories = Vote.CategoryCounts(IArray.empty[Byte], IArray.empty[Byte])
-    Vote.OfTopic(voices, judged, belonging, wrong, categories, Vector.empty)
+    Vote.OfTopic(voices, judged, belonging, wrong, Vector.empty)
 
   private val voting = Vector("Physics", "Biology", "Kyiv").map(wiki.node)
 
@@ -161,18 +159,14 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give the means over the topics that are judged" in {
-    val all = scores.all.get
+    val all = MadeTrial.general(scores).get
     all.right shouldBe ((2.0 / 3 + 0.4) / 2 +- Precision)
     all.score shouldBe ((2.0 / 3 + 10.0 / 23) / 2 +- Precision)
     all.kept shouldBe (2.5 / 3 +- Precision)
-    scores.general shouldBe scores.all
-    scores.local shouldBe None
-    scores.worst.map(_.title) shouldBe Some("Biology")
   }
 
   it should "have no means without a vote" in {
     val without = Scores.of(Decider(facts, book(marks, Vector.empty)), none)
-    without.all shouldBe None
     without.perTopic.map(_.voted) shouldBe Vector(None, None, None)
     without.perTopic.map(_.certain) shouldBe Vector(5, 6, 1)
   }
@@ -277,7 +271,6 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       ),
       both
     )
-    lists.perTopic.map(_.contradicted) shouldBe Vector(1, 0)
     lists.perTopic.flatMap(topic => Vector(topic.voted, topic.wikidata, topic.wikis).flatten) should
       have size 6
   }
@@ -292,8 +285,8 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       Verdict.of(entry, Scores.of(without, judges), Scores.of(withEntry, judges)),
       0
     )
-    Trial.of(without, entry, judges) shouldBe expected
-    Trial.of(withEntry, entry, judges) shouldBe expected
+    MadeTrial.of(without, entry, judges) shouldBe expected
+    MadeTrial.of(withEntry, entry, judges) shouldBe expected
     // The root comes to Physics and Optics too: 6 and 5 of 14.
     expected.before.reachCertain.root shouldBe 6.0 / 14
     expected.after.reachCertain.root shouldBe 11.0 / 14
@@ -303,7 +296,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     val entry =
       Entry.OfMark(Mark.Discuss(CategoryName("Physics"), CategoryName("Optics"), "is it physics?"))
     val decider = Decider(facts, book(marks, Vector.empty))
-    val tried = Trial.of(decider, entry, judges)
+    val tried = MadeTrial.of(decider, entry, judges)
     val before = tried.before.perTopic(0)
     val after = tried.after.perTopic(0)
     // Optics' 2 to 4 and Vision's 5 and 6; of 0, 1 and 7, still judged, 0 belongs.
@@ -320,7 +313,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     Scores.of(decider.withEntry(entry), judges).perTopic(0) shouldBe after
     // An entry of something else is tried without them too.
     val other = Entry.OfMark(link(Direction.Follow, "Root", "Physics"))
-    val beside = Trial.of(decider.withEntry(entry), other, judges)
+    val beside = MadeTrial.of(decider.withEntry(entry), other, judges)
     (beside.before.perTopic(0), beside.after.perTopic(0)) shouldBe ((after, after))
   }
 

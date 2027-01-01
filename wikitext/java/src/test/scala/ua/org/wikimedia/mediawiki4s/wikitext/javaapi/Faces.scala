@@ -51,7 +51,8 @@ object Faces:
     page.nodes.map(brief) ++ page.all.map(of) ++ page.templates.map(of) ++
       page.links.map(link => s"${of(link)} ${page.target(link)}") ++
       page.categories.map(it => s"category ${it.name.value} ${it.sortKey} ${of(it.node)}") ++
-      page.tables.map(of) ++ within(page.lists)(_.items.flatMap(_.lists)).map(of)
+      page.tables.map(of) ++ within(page.lists)(_.items.flatMap(_.lists)).map(of) ++
+      page.webLinks.map(of)
 
   private def of(cell: own.TableCell): String =
     s"cell ${at(cell.span)} ${at(cell.content)} ${at(cell.attributes)} ${cell.isHeader} " +
@@ -68,11 +69,15 @@ object Faces:
       s"${table.grid.isWhole} ${table.grid.lack.map(it => FacesSpec.constant(it.toString))} " +
       s"$columns $records"
 
+  private def of(link: own.WebLink): String =
+    s"web ${at(link.span)} ${at(link.address)} ${link.label.map(at)} ${link.isBare} " +
+      s"${link.target} ${link.words}"
+
   private def of(list: own.WikiList): String =
     val items = list.items.map: it =>
       s"item ${at(it.span)} ${at(it.content)} ${it.isTerm} ${it.text} ${it.words} " +
         it.lists.map(under => at(under.span))
-    s"list ${at(list.span)} ${FacesSpec.constant(list.kind.toString)} $items"
+    s"list ${list.isHtml} ${at(list.span)} ${FacesSpec.constant(list.kind.toString)} $items"
 
   /** Some headings to ask for, and one that no table has. */
   private def headings(words: Vector[String]): Vector[String] = words.distinct.take(5) :+ "none"
@@ -120,7 +125,7 @@ object Faces:
         s"category ${it.name} ${it.sortKey.toScala} ${of(it.link)}"
       ) ++ page.tables.asScala.map(of) ++
       within(page.lists.asScala.toVector)(_.items.asScala.toVector.flatMap(_.lists.asScala))
-        .map(of)
+        .map(of) ++ page.webLinks.asScala.map(of)
 
   private def of(cell: TableCell): String =
     s"cell ${at(cell.span)} ${at(cell.content)} ${at(cell.attributes)} ${cell.isHeader} " +
@@ -149,8 +154,12 @@ object Faces:
       within(page.lists.asScala.toVector)(_.items.asScala.toVector.flatMap(_.lists.asScala))
     page.tables.asScala.toVector ++ lists ++ lists.flatMap(_.items.asScala)
 
+  private def of(link: WebLink): String =
+    s"web ${at(link.span)} ${at(link.address)} ${link.label.toScala.map(at)} ${link.isBare} " +
+      s"${link.target} ${link.words.toScala}"
+
   private def of(list: WikiList): String =
     val items = list.items.asScala.toVector.map: it =>
       s"item ${at(it.span)} ${at(it.content)} ${it.isTerm} ${it.text} ${it.words} " +
         it.lists.asScala.toVector.map(under => at(under.span))
-    s"list ${at(list.span)} ${list.kind.name} $items"
+    s"list ${list.isHtml} ${at(list.span)} ${list.kind.name} $items"

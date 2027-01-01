@@ -25,8 +25,7 @@ class JudgesSpec extends AnyFlatSpec with Matchers:
     ArticleSet.where(wiki.articles.size)(article => numbers.contains(article.value))
 
   private def ofTopic(judged: ArticleSet, belonging: ArticleSet, wrong: ArticleSet) =
-    val categories = Vote.CategoryCounts(IArray.empty[Byte], IArray.empty[Byte])
-    Vote.OfTopic(2, judged, belonging, wrong, categories, Vector.empty)
+    Vote.OfTopic(2, judged, belonging, wrong, Vector.empty)
 
   // For chemistry: 0 belongs, 1 is clearly wrong and of 2 the trees differ; of the physicists' 3
   // belongs and 4 is wrong; 5 has no vote; 6 belongs, 7 is wrong, 8 differs and 9 has no vote.
@@ -79,30 +78,6 @@ class JudgesSpec extends AnyFlatSpec with Matchers:
     judges.whyWrong(chemistry, ArticleNode(8)) shouldBe None
   }
 
-  they should "count what the two contradict each other in, with both reasons" in {
-    judges.contradictedOf(chemistry) shouldBe Some(of(1, 3))
-    judges.contradicted(chemistry) shouldBe 2
-    judges.contradicted(physics) shouldBe 0
-    def both(at: Int): (String, String) =
-      judges.contradiction(chemistry, ArticleNode(at)) match
-        case Some(found) =>
-          val wikidata = found.wikidata match
-            case Said.In(why)     => s"in, ${why.text(_.text)}"
-            case Said.Out(_, why) => s"out, ${why.text(_.text)}"
-            case Said.Silent      => "silent"
-          (wikidata, found.wikis.text)
-        case None => ("", "")
-    both(1) shouldBe ((
-      "in, occupation: Q1",
-      "none of the reference wikis that have it has it there"
-    ))
-    both(3) shouldBe ((
-      "out, occupation: Q2",
-      "most of the reference wikis that have it have it there"
-    ))
-    both(2) shouldBe (("", ""))
-  }
-
   they should "judge a topic by 100 of its articles, of which one is in, or more" in {
     Judges.Fewest shouldBe 100
     Judges.of(Some(vote), Some(typed)).of(Judge.Joined, chemistry) shouldBe None
@@ -121,8 +96,6 @@ class JudgesSpec extends AnyFlatSpec with Matchers:
     val wikis = Judges.of(Some(vote), None, 1)
     wikis.of(Judge.Joined, chemistry) shouldBe wikis.of(Judge.Wikis, chemistry)
     wikis.of(Judge.Wikidata, chemistry) shouldBe None
-    wikis.contradicted(chemistry) shouldBe 0
-    wikis.contradictedOf(chemistry) shouldBe None
     Judges.of(None, Some(typed), 1).of(Judge.Joined, chemistry) shouldBe
       judges.of(Judge.Wikidata, chemistry)
     Judges.of(None, None).of(Judge.Joined, chemistry) shouldBe None

@@ -4,6 +4,7 @@ import java.util.regex.Pattern
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.wikitext.AddressRules
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 
@@ -22,7 +23,7 @@ final private[html] class FreeLinks(
 
   private val notices = Notices(site.messages)
   private val any = Pattern.compile(
-    s"<|${protocols.startOf("RFC", "PMID", "ISBN")}(?<!$Letter)(?:(?<protocol>${protocols.absolute})(?<rest>${WebAddress.Rest})|" +
+    s"<|${protocols.startOf("RFC", "PMID", "ISBN")}(?<!$Letter)(?:(?<protocol>${protocols.absolute})(?<rest>${AddressRules.Rest})|" +
       s"(?<kind>RFC|PMID)$Blank++(?<number>[0-9]++)(?!$Letter)|" +
       s"ISBN$Blank++(?<isbn>(?:97[89]$Dash?)?(?:[0-9]$Dash?){9}[0-9Xx])(?!$Letter))"
   )
@@ -65,16 +66,10 @@ final private[html] class FreeLinks(
   /** What ends a sentence, and what is a code of an angle or a blank, is no part of an address. */
   private def free(protocol: String, rest: String): String =
     val written = protocol + rest
-    val whole =
-      EndingCode.findFirstMatchIn(written).fold(written)(code => written.substring(0, code.start))
-    val marks = if whole.contains('(') then EndMarks else s"$EndMarks)"
-    val end = whole.lastIndexWhere(marks.indexOf(_) < 0) + 1
-    val isCode =
-      whole.startsWith(";", end) && OpenCode.findFirstIn(whole.substring(0, end)).isDefined
-    val address = whole.substring(0, if isCode then end + 1 else end)
+    val address = written.substring(0, AddressRules.freeEnd(written))
     if address.length <= protocol.length then written
     else
-      val clean = WebAddress.clean(address)
+      val clean = AddressRules.clean(address)
       links.recorded(clean, Escaping.htmlWithApostrophe(clean), "free") + written.substring(
         address.length
       )
@@ -100,13 +95,6 @@ private[html] object FreeLinks:
 
   /** The length of `<a ` or `<a>`. */
   private val LinkOpening = "<a>".length
-
-  private val EndMarks = ",;\\.:!?"
-  private val EndingCode =
-    "&(?:lt|gt|nbsp|#x0*(?:3[CcEe]|[Aa]0)|#0*(?:60|62|160));".r
-
-  /** A code before its `;`. */
-  private val OpenCode = "(?i)&(?:[a-z]++|#x[0-9a-f]++|#[0-9]++)$".r
 
   private val MessageOf = Map("RFC" -> "rfcurl", "PMID" -> "pubmedurl")
   private val ClassOf = Map("RFC" -> "mw-magiclink-rfc", "PMID" -> "mw-magiclink-pmid")

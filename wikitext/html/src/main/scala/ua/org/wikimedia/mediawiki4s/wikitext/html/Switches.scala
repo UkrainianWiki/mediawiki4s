@@ -5,7 +5,7 @@ import java.util.regex.{Matcher, Pattern}
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.MarkupWords
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.AnyOf
+import ua.org.wikimedia.mediawiki4s.wikitext.AnyOf
 
 /** Takes the switches of a page, such as `__NOTOC__`, out of its text
   * (`Parser::handleDoubleUnderscore`). `words` are the wiki's own.

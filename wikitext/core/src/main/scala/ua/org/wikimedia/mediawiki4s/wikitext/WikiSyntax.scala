@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
+import java.util.regex.Pattern
 
 import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, TitleCodec}
 
@@ -12,6 +13,9 @@ final class WikiSyntax private (val titles: TitleCodec, val words: MarkupWords):
 
   /** What begins an address and no page's name, in lower case. */
   private[wikitext] val protocols: Vector[String] = words.protocols.map(Stretch.lowerCase)
+
+  /** Finds where a link to the web begins. */
+  private[wikitext] lazy val webAddresses: Pattern = WebLinkReader.pattern(protocols)
 
   /** The id of the parser function that `written`, all that stands before the colon, calls. */
   private[wikitext] val functionId: String => Option[String] = WikiSyntax.idBy(words.functions)

@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.expand
+package ua.org.wikimedia.mediawiki4s.wikitext
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,4 +23,5 @@ class AnyOfSpec extends AnyFlatSpec with Matchers:
 
   it should "be nothing for no words" in {
     found("a") shouldBe empty
+    AnyOf.startOf(Vector.empty).r.findAllIn("a").toVector shouldBe empty
   }

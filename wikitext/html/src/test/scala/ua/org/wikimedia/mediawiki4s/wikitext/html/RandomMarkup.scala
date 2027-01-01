@@ -176,6 +176,24 @@ object RandomMarkup:
       val length = 1 + random.nextInt(if random.nextInt(4) == 0 then 40 else 12)
       Vector.fill(length)(one(random, if random.nextInt(4) == 0 then Texts else OfLists)).mkString
 
+  private val OfHtmlLists =
+    Vector("<ul>", "<ul>", "<ol>", "<dl>", "</ul>", "</ul>", "</ol>", "</dl>", "<li>", "<li>") ++
+      Vector("<li>", "</li>", "</li>", "<dt>", "</dt>", "<dd>", "</dd>", "<li/>", "<ul/>", "<ul") ++
+      Vector("\n* a", "\n* b", "\n** c", "\n# d", "\n; e : f", "\n: g", "\n*", "\n;:", "*", ":") ++
+      Vector("<div>", "</div>", "<blockquote>", "</blockquote>", "<h2>", "</h2>", "<b>", "</b>") ++
+      Vector("<table><tr><td>", "<td>", "</td>", "</table>", "\n{|\n|", "\n|", "\n|-\n|", "\n|}") ++
+      Vector("\n", "\n", "\n\n", "h", "i j", "<LI\nvalue=2>", "<span title=\"*\">", "</span>")
+
+  /** `count` texts of lists with marks and with tags of HTML. */
+  def htmlLists(seed: Long, count: Int): Vector[String] =
+    val random = Random(seed)
+    Vector.fill(count):
+      val length = 2 + random.nextInt(if random.nextInt(4) == 0 then 40 else 14)
+      val start = one(random, Vector("<ul><li>", "\n* ", "<table><tr><td>", ""))
+      start + Vector
+        .fill(length)(one(random, if random.nextInt(8) == 0 then Texts else OfHtmlLists))
+        .mkString
+
   private val OfHtmlTables =
     Vector("<table>", "<table>", "<table class=\"c\">", "</table>", "</table>", "<tr>", "<tr>") ++
       Vector(
@@ -201,5 +219,50 @@ object RandomMarkup:
       start + Vector
         .fill(length)(one(random, if random.nextInt(6) == 0 then Texts else OfHtmlTables))
         .mkString
+
+  private val OfWebLinks =
+    Vector("[https://a.example ", "[https://a.example/b", "[//a.example c", "[", "]", "]", "]") ++
+      Vector("https://b.example", "https://b.example/c", " https://b.example/(d", "mailto:e@f") ++
+      Vector(
+        " ",
+        " ",
+        " g",
+        "''",
+        "''''",
+        "'",
+        ".",
+        ")",
+        ",",
+        ";",
+        "|",
+        "&lt;",
+        "&amp;",
+        "&nbsp;"
+      ) ++
+      Vector("<b>", "</b>", "<br />", "<span title=\"]\">", "</span>", "<nowiki>]</nowiki>") ++
+      Vector("<!--c-->", "{{T|", "{{T| h", "}}", "}}", "[[i]]", "[[i|j]]", "\n", "\n* ", "\n; ") ++
+      Vector("<ref>", "<ref>", "</ref>", "</ref>", "[[i|k", "[[Файл:C.jpg|thumb|", "|alt=m") ++
+      Vector("{{lc:", "<", ">") ++
+      Vector(
+        " : ",
+        "\n== ",
+        " ==\n",
+        "\n==",
+        "==\n",
+        "\n{|\n| ",
+        "||",
+        "\n|-\n| ",
+        "\n|}\n",
+        "\u3000",
+        "\t",
+        "\""
+      )
+
+  /** `count` texts of links to the web. */
+  def webLinks(seed: Long, count: Int): Vector[String] =
+    val random = Random(seed)
+    Vector.fill(count):
+      val length = 1 + random.nextInt(if random.nextInt(4) == 0 then 30 else 10)
+      Vector.fill(length)(one(random, OfWebLinks)).mkString
 
   private def one(random: Random, all: Vector[String]): String = all(random.nextInt(all.size))

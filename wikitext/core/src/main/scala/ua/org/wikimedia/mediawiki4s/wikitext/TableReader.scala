@@ -217,7 +217,7 @@ private final class TableReader(
 private[wikitext] object TableReader:
 
   /** `spans` in their order without those that stand in another. */
-  private def apart(spans: Vector[Span]): Vector[Span] =
+  def apart(spans: Vector[Span]): Vector[Span] =
     val sorted = spans.sortBy(span => (span.start, -span.end))
     val ends = sorted.scanLeft(0)((end, span) => end.max(span.end))
     sorted.zip(ends).collect { case (span, end) if span.end > end => span }
@@ -252,7 +252,8 @@ private[wikitext] object TableReader:
   private def mayHoldTables(source: String): Boolean =
     HtmlTable.findFirstIn(source).isDefined || mayHoldMarks(source)
 
-  private val HtmlTable = "(?i)<table".r
+  /** What a text with such a tag has; a comment may stand in the name. */
+  private val HtmlTable = "(?i)<(?:table|(?:t(?:a(?:bl?)?)?)?<)".r
 
   private def mayHoldMarks(source: String): Boolean =
     @tailrec def from(at: Int): Boolean =

@@ -96,9 +96,6 @@ object Voted:
   *   how many of the certain ones Wikidata's statements alone judge
   * @param judgedByWikis
   *   how many of them the vote alone judges
-  * @param contradicted
-  *   how many articles those two contradict each other in for the topic, whether it holds them or
-  *   not
   * @param leftOut
   *   how many articles are behind links to discuss ([[Behind]]), on either side of a trial: whether
   *   they belong is not known, so all that the judges say here is said without them
@@ -118,7 +115,6 @@ final case class TopicScore(
     wikis: Option[Voted],
     judgedByWikidata: Int,
     judgedByWikis: Int,
-    contradicted: Int,
     leftOut: Int,
     leftOutJudged: Int
 )
@@ -160,30 +156,11 @@ final case class Scores(
     perTopic: Vector[TopicScore]
 ):
 
-  /** The means over the topics that the joined judges judge, `None` when they judge none; so also
-    * [[general]] and [[local]]. A topic none of whose certain articles is judged counts with a
-    * right of 0, unlike in the numbers of a [[Trial]], which compare two sides.
-    */
-  def all: Option[Voted] = mean(perTopic)
-
-  def general: Option[Voted] = mean(perTopic.filterNot(_.local))
-
-  def local: Option[Voted] = mean(perTopic.filter(_.local))
-
-  /** How many judged articles are left out of [[general]], being behind links to discuss, one for
-    * each general topic it is left out of. The numbers of two rulebooks are to be compared only
-    * when the same are left out of both, as [[Trial]] does.
+  /** How many judged articles are left out of the general topics' numbers, being behind links to
+    * discuss, one for each general topic it is left out of. The numbers of two rulebooks are to be
+    * compared only when the same are left out of both, as [[Trial]] does.
     */
   def leftOutJudged: Int = perTopic.filterNot(_.local).map(_.leftOutJudged).sum
-
-  /** The judged topic with the lowest score. */
-  def worst: Option[TopicScore] =
-    perTopic
-      .flatMap(topic => topic.voted.map(topic -> _.score))
-      .minByOption((_, score) => score)
-      .map((topic, _) => topic)
-
-  private def mean(topics: Vector[TopicScore]): Option[Voted] = Voted.mean(topics.flatMap(_.voted))
 
 object Scores:
 
@@ -250,7 +227,6 @@ object Scores:
         wikis = voted(Judge.Wikis),
         judgedByWikidata = judged(Judge.Wikidata),
         judgedByWikis = judged(Judge.Wikis),
-        contradicted = judges.contradicted(at),
         leftOut = out(at).size,
         leftOutJudged = judges.of(Judge.Joined, at).fold(0)(says => out(at).shared(says.judged))
       )

@@ -132,10 +132,15 @@ object Main:
     */
   private[cli] def run(args: Vector[String], wiring: Wiring): ExitStatus =
     val shown = wiring.copy(
-      stdout = text => wiring.stdout(Shown.lines(text)),
+      stdout = text => wiring.stdout(printed(text)),
       tell = line => wiring.tell(Shown.lines(line))
     )
     ran(args, shown)
+
+  /** `text` fit for a terminal. Its tabs stay: a line for the rulebook has them between its cells.
+    */
+  private def printed(text: String): String =
+    text.split("\t", -1).map(Shown.lines).mkString("\t")
 
   private def ran(args: Vector[String], wiring: Wiring): ExitStatus =
     CommandLine.parse(args) match
@@ -158,12 +163,17 @@ object Main:
       status
     error match
       case usage: UsageError  => ended(usage.render, ExitStatus.Usage)
+      case e: NotAccepted     => ended(e.getMessage, ExitStatus.Usage)
       case BookErrors(errors) =>
         errors.foreach(error => tell(error.text))
         ExitStatus.Usage
+      case e: NotWritten =>
+        tell(e.getMessage)
+        e.errors.foreach(error => tell(error.text))
+        ExitStatus.Usage
       case e: PrepareError                     => ended(e.getMessage, ExitStatus.Usage)
       case e: StatementsError if e.unreachable => ended(e.getMessage, ExitStatus.Transport)
-      case e: (DumpError | StatementsError | RuleTimeout | RuleFailed | OutputLost) =>
+      case e: (DumpError | StatementsError | RuleTimeout | RuleFailed | OutputLost | Undone) =>
         ended(e.getMessage, ExitStatus.Failed)
       case e: FileSystemException if Option(e.getFile).isDefined =>
         ended(

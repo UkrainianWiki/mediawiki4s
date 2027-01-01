@@ -39,7 +39,6 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
       8,
       8,
       0,
-      0,
       0
     )
   }
@@ -120,9 +119,16 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
 
   it should "be accepted when certain reach rises, from the root or from a main subject" in {
     acceptance(Verdict.of(follow, before, risen(0.0002))) shouldBe None
+    // Right may fall a little: what is said is that it does not clearly fall.
+    Verdict.of(follow, before, risen(0.0002)) match
+      case Verdict.Accept(reason, _, _) =>
+        reason shouldBe "certain reach rises and right does not clearly fall"
+      case other => fail(other.toString)
     val root = before.copy(reachCertain = Reach(0.1002, Some(0.50)))
     acceptance(Verdict.of(follow, before, root)) shouldBe None
-    left(Verdict.of(follow, before, risen(0.00005))) should include("does not rise")
+    left(Verdict.of(follow, before, risen(0.00005))) should startWith(
+      "certain reach does not rise by over 0.01 points"
+    )
   }
 
   it should "be left out when right falls, over the topics and not in one alone" in {
@@ -226,7 +232,7 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     def falling(scores: Scores) = voted(scores)((v, _) => v.copy(score = v.score - 0.01))
     val warned = Some("warning: Biology: right changes by -0.0600, score by 0.0000")
     val out = Verdict.of(follow, before, harmed(before))
-    left(out) should include("does not rise")
+    left(out) should startWith("certain reach does not rise by over 0.01 points")
     out.note shouldBe warned
     val half = Verdict.of(follow, before, harmed(halves(better, 0.02, -0.003)))
     left(half) should include("one half")
@@ -293,7 +299,11 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
   it should "be accepted when it only settles links, a tenth of a point or more" in {
     acceptance(Verdict.of(follow, before, settling(before, 0.0011))) shouldBe
       Some("settles links only")
-    left(Verdict.of(follow, before, settling(before, 0.0009))) should include("does not rise")
+    Verdict.of(follow, before, settling(before, 0.0011)).reason shouldBe
+      "more links are settled and no harm over the limits is seen"
+    left(Verdict.of(follow, before, settling(before, 0.0009))) should startWith(
+      "certain reach does not rise by over 0.01 points"
+    )
     val harms = voted(settling(before, 0.02))((v, _) => v.copy(right = v.right - 0.01))
     left(Verdict.of(follow, before, harms)) should startWith("right falls")
   }
@@ -415,7 +425,9 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     acceptance(Verdict.of(stop, before, settling(before, 0.002))) shouldBe
       Some("settles links only")
     val losing = settling(before, 0.002).copy(reachPossible = Reach(0.90, Some(0.94999)))
-    left(Verdict.of(stop, before, losing)) should include("does not fall")
+    left(Verdict.of(stop, before, losing)) should startWith(
+      "possible overlap does not fall by over 0.01 points"
+    )
   }
 
   it should "tell what it takes of the clearly wrong, of leaks and of certain reach" in {
@@ -431,9 +443,13 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be left out when overlap does not fall, and rejected when it rises" in {
-    left(Verdict.of(stop, before, before)) should include("does not fall")
+    left(Verdict.of(stop, before, before)) should startWith(
+      "possible overlap does not fall by over 0.01 points"
+    )
     val slight = before.copy(overlapPossible = overlap(0.79995, 0.60))
-    left(Verdict.of(stop, before, slight)) should include("does not fall")
+    left(Verdict.of(stop, before, slight)) should startWith(
+      "possible overlap does not fall by over 0.01 points"
+    )
     val risen = before.copy(overlapPossible = overlap(0.81, 0.61))
     rejection(Verdict.of(stop, before, risen)) should include("possible overlap rises")
   }
@@ -470,20 +486,30 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
 
   it should "hold for a gain of just a hundredth of a point, which is none" in {
     def reaching(root: Double) = before.copy(reachCertain = Reach(root, Some(0.50)))
-    left(Verdict.of(follow, reaching(0.06), reaching(0.0601))) should include("does not rise")
+    left(Verdict.of(follow, reaching(0.06), reaching(0.0601))) should startWith(
+      "certain reach does not rise by over 0.01 points"
+    )
     acceptance(Verdict.of(follow, reaching(0.06), reaching(0.0602))) shouldBe None
-    left(Verdict.of(follow, reaching(0.04), reaching(0.0399))) should include("does not rise")
+    left(Verdict.of(follow, reaching(0.04), reaching(0.0399))) should startWith(
+      "certain reach does not rise by over 0.01 points"
+    )
     rejection(Verdict.of(follow, reaching(0.04), reaching(0.0398))) should include("reach falls")
     def holding(ofAll: Double) = before.copy(overlapPossible = overlap(ofAll, 0.60))
-    left(Verdict.of(stop, holding(0.04), holding(0.0399))) should include("does not fall")
-    left(Verdict.of(stop, holding(0.06), holding(0.0601))) should include("does not fall")
+    left(Verdict.of(stop, holding(0.04), holding(0.0399))) should startWith(
+      "possible overlap does not fall by over 0.01 points"
+    )
+    left(Verdict.of(stop, holding(0.06), holding(0.0601))) should startWith(
+      "possible overlap does not fall by over 0.01 points"
+    )
   }
 
   it should "hold for just a tenth of a point of settled links, which is enough" in {
     def settled(share: Double) = before.copy(settled = share)
     acceptance(Verdict.of(follow, settled(0.008), settled(0.009))) shouldBe
       Some("settles links only")
-    left(Verdict.of(follow, settled(0.008), settled(0.0089))) should include("does not rise")
+    left(Verdict.of(follow, settled(0.008), settled(0.0089))) should startWith(
+      "certain reach does not rise by over 0.01 points"
+    )
   }
 
   it should "hold for one topic that changes by just 5 points, which is not more" in {
