@@ -544,7 +544,9 @@ object OracleModules:
   /** `parse` of the first revision of `state` by its `oldid`. */
   private def parsedOldid(state: StateId): Named =
     Named(oldidForm(state)) { (seeded, fields) =>
-      callForm(Parse(fields, ParseParams().oldid(revisionOf(seeded, state))))
+      callForm(
+        Parse(fields, ParseParams().source(ParseParams.Source.Revision(revisionOf(seeded, state))))
+      )
     }
 
   /** The first revision of `state`. */
@@ -639,7 +641,11 @@ object OracleModules:
       wires(UserContribsParams.meta, "user", "userids", "userprefix", "iprange")
     )((seeded, fields) =>
       listForm(
-        UserContribs(fields, UserContribsParams().user(UserName(editor(seeded))).end(seeded.since))
+        UserContribs(
+          fields,
+          UserContribsParams(UserContribsParams.By.Users(Seq(UserName(editor(seeded)))))
+            .end(seeded.since)
+        )
       )
     ),
     selected(

@@ -4,18 +4,9 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 
 import java.time.Instant
 
-import scala.annotation.varargs
-
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.modules.{
-  ModuleGroup,
-  ModuleMeta,
-  ParamMeta,
-  ParamsSupport,
-  WireValue
-}
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.modules.*
 
 /** Update the notification timestamp for watched pages.
   *
@@ -44,37 +35,27 @@ final class SetNotificationTimestampParams private (
   private def without(name: String): SetNotificationTimestampParams =
     new SetNotificationTimestampParams(ParamsSupport.drop(underlying, name))
 
-  /** Work on all watched pages.
-    *
-    * `entirewatchlist`: boolean.
+  /** Sets `entirewatchlist`, `titles`, `pageids`, `revids`: the case given sends its own, and the
+    * others are taken out.
     */
-  def entirewatchlist(): SetNotificationTimestampParams =
-    withParam("entirewatchlist", ParamValue.Flag)
+  def pages(value: SetNotificationTimestampParams.Pages): SetNotificationTimestampParams =
+    new SetNotificationTimestampParams(
+      ParamsSupport.dropAll(
+        underlying,
+        Vector("entirewatchlist", "titles", "pageids", "revids")
+      ) ++ SetNotificationTimestampParams.pagesPairs(value)
+    )
 
-  /** `entirewatchlist` when `on`, else left out. */
-  def entirewatchlist(on: Boolean): SetNotificationTimestampParams =
-    if on then withParam("entirewatchlist", ParamValue.Flag) else without("entirewatchlist")
-
-  /** Timestamp to which to set the notification timestamp.
-    *
-    * `timestamp`: timestamp.
+  /** Sets `timestamp`, `torevid`, `newerthanrevid`: the case given sends its own, and the others
+    * are taken out.
     */
-  def timestamp(value: Instant): SetNotificationTimestampParams =
-    withParam("timestamp", ParamValue.Single(ParamsSupport.instant(value)))
-
-  /** Revision to set the notification timestamp to (one page only).
-    *
-    * `torevid`: integer; a `RevisionId`.
-    */
-  def torevid(value: RevisionId): SetNotificationTimestampParams =
-    withParam("torevid", ParamValue.Single(value.value.toString))
-
-  /** Revision to set the notification timestamp newer than (one page only).
-    *
-    * `newerthanrevid`: integer; a `RevisionId`.
-    */
-  def newerthanrevid(value: RevisionId): SetNotificationTimestampParams =
-    withParam("newerthanrevid", ParamValue.Single(value.value.toString))
+  def at(value: SetNotificationTimestampParams.At): SetNotificationTimestampParams =
+    new SetNotificationTimestampParams(
+      ParamsSupport.dropAll(
+        underlying,
+        Vector("timestamp", "torevid", "newerthanrevid")
+      ) ++ SetNotificationTimestampParams.atPairs(value)
+    )
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -84,34 +65,6 @@ final class SetNotificationTimestampParams private (
     */
   def continue(value: String): SetNotificationTimestampParams =
     withParam("continue", ParamValue.Single(value))
-
-  /** A list of titles to work on.
-    *
-    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
-    * `page`.
-    */
-  def titles[A](values: A*)(using form: PageForm[A]): SetNotificationTimestampParams =
-    withParam("titles", ParamValue.Multi(values.map(v => form.title(v).value)))
-
-  /** A list of page IDs to work on.
-    *
-    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
-    * `PageId`.
-    */
-  @varargs
-  def pageids(values: PageId*): SetNotificationTimestampParams =
-    withParam("pageids", ParamValue.Multi(values.map(_.value.toString)))
-
-  /** A list of revision IDs to work on. Note that almost all query modules will convert revision
-    * IDs to the corresponding page ID and work on the latest revision instead. Only
-    * `prop=revisions` uses exact revisions for its response.
-    *
-    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
-    * `RevisionId`.
-    */
-  @varargs
-  def revids(values: RevisionId*): SetNotificationTimestampParams =
-    withParam("revids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `generator`: enum. */
   def generator(
@@ -372,3 +325,47 @@ object SetNotificationTimestampParams:
       )
     def of(value: String): Generator =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** What `at` takes: each case sends its parameters. */
+  enum At:
+    /** Sends `newerthanrevid`. */
+    case After(newerthanrevid: RevisionId)
+
+    /** Sends `torevid`. */
+    case Before(torevid: RevisionId)
+
+    /** Sends `timestamp`. */
+    case Time(timestamp: Instant)
+
+  /** The parameters each case of `SetNotificationTimestampParams.At` sends. */
+  private def atPairs(value: SetNotificationTimestampParams.At): Vector[(String, ParamValue)] =
+    value match
+      case c: At.After =>
+        Vector("newerthanrevid" -> ParamValue.Single(c.newerthanrevid.value.toString))
+      case c: At.Before => Vector("torevid" -> ParamValue.Single(c.torevid.value.toString))
+      case c: At.Time   =>
+        Vector("timestamp" -> ParamValue.Single(ParamsSupport.instant(c.timestamp)))
+
+  /** What `pages` takes: each case sends its parameters. */
+  enum Pages:
+    /** Sends `entirewatchlist`. */
+    case All
+
+    /** Sends `titles`, `pageids`, `revids`. */
+    case Selected(pages: PageSelection)
+
+  /** The parameters each case of `SetNotificationTimestampParams.Pages` sends. */
+  private def pagesPairs(
+      value: SetNotificationTimestampParams.Pages
+  ): Vector[(String, ParamValue)] = value match
+    case Pages.All         => Vector("entirewatchlist" -> ParamValue.Flag)
+    case c: Pages.Selected => pagesSelectedPairs(c.pages)
+
+  /** The parameters each case of `PageSelection` sends. */
+  private def pagesSelectedPairs(value: PageSelection): Vector[(String, ParamValue)] = value match
+    case PageSelection.Titles(titles) =>
+      Vector("titles" -> ParamValue.Multi(titles.map(v => v.value)))
+    case PageSelection.Ids(ids) =>
+      Vector("pageids" -> ParamValue.Multi(ids.map(v => v.value.toString)))
+    case PageSelection.Revisions(ids) =>
+      Vector("revids" -> ParamValue.Multi(ids.map(v => v.value.toString)))

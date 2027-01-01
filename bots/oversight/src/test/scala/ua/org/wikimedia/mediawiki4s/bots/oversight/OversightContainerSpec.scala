@@ -347,7 +347,9 @@ object OversightContainerSpec:
       .pager(
         LogEvents(
           LogEvents.default,
-          LogEventsParams().title(title).`type`(LogEventsParams.Type.Delete)
+          LogEventsParams()
+            .page(LogEventsParams.Page.Title(title))
+            .`type`(LogEventsParams.Type.Delete)
         )
       )
       .all
@@ -357,7 +359,13 @@ object OversightContainerSpec:
 
   /** Lifts any block on `ExampleVandal` (an earlier run's), whatever state it was left in. */
   def unblockVandal(wiki: Wiki[Identity]): Unit =
-    try wiki.request(generated.UnblockParams().user(UserName(Vandal)).reason("test").toRequest)
+    try
+      wiki.request(
+        generated
+          .UnblockParams(generated.UnblockParams.Target.User(UserName(Vandal)))
+          .reason("test")
+          .toRequest
+      )
     catch case _: ApiError => () // not blocked
 
   def logOut(wiki: Wiki[Identity]): Unit =

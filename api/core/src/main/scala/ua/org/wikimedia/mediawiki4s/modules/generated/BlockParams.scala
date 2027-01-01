@@ -5,7 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.BlockId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -33,31 +33,6 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
 
   private def without(name: String): BlockParams =
     new BlockParams(ParamsSupport.drop(underlying, name))
-
-  /** ID of the block to modify (obtained through `list=blocks`). Cannot be used together with
-    * `user`, `reblock`, or `newblock`.
-    *
-    * `id`: integer; a `BlockId`.
-    */
-  def id(value: BlockId): BlockParams = withParam("id", ParamValue.Single(value.value.toString))
-
-  /** User to block. Cannot be used together with `id`.
-    *
-    * `user`: user; subtypes `name`, `ip`, `temp`, `cidr`, `id`.
-    */
-  def user(
-      value: UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range |
-        UserTarget.Id
-  ): BlockParams =
-    withParam("user", ParamValue.Single(UserTarget.wire(value)))
-
-  /** Specify `user=#ID` instead.
-    *
-    * `userid`: integer; a `UserId`.
-    */
-  @deprecated("Deprecated in the MediaWiki API.", "")
-  def userid(value: UserId): BlockParams =
-    withParam("userid", ParamValue.Single(value.value.toString))
 
   /** Expiry time. May be relative (e.g. `5 months` or `2 weeks`) or absolute (e.g.
     * `2014-09-18T12:34:56Z`). If set to `infinite`, `indefinite`, or `never`, the block will never
@@ -135,29 +110,6 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
   /** `allowusertalk` when `on`, else left out. */
   def allowusertalk(on: Boolean): BlockParams =
     if on then withParam("allowusertalk", ParamValue.Flag) else without("allowusertalk")
-
-  /** If the user is already blocked by a single block, overwrite the existing block. If the user is
-    * blocked more than once, this will fail—use the `id` parameter instead to specify which block
-    * to overwrite. Cannot be used together with `id` or `newblock`.
-    *
-    * `reblock`: boolean.
-    */
-  def reblock(): BlockParams = withParam("reblock", ParamValue.Flag)
-
-  /** `reblock` when `on`, else left out. */
-  def reblock(on: Boolean): BlockParams =
-    if on then withParam("reblock", ParamValue.Flag) else without("reblock")
-
-  /** Add another block even if the user is already blocked. Cannot be used together with `id` or
-    * `reblock`.
-    *
-    * `newblock`: boolean.
-    */
-  def newblock(): BlockParams = withParam("newblock", ParamValue.Flag)
-
-  /** `newblock` when `on`, else left out. */
-  def newblock(on: Boolean): BlockParams =
-    if on then withParam("newblock", ParamValue.Flag) else without("newblock")
 
   /** Watch the user's or IP address's user and talk pages.
     *
@@ -254,8 +206,16 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
 
 object BlockParams:
 
-  /** No parameter set yet. */
-  def apply(): BlockParams = new BlockParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param target
+    *   sets `id`, `user`, `userid`, `reblock`, `newblock`: the case given sends its own. `userid`,
+    *   with no case, can be set by `param`.
+    */
+  def apply(target: BlockParams.Target): BlockParams =
+    new BlockParams(
+      targetPairs(target)
+    )
 
   /** What paraminfo says about `block`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -337,3 +297,35 @@ object BlockParams:
       Vector(Create, Move, Upload)
     def of(value: String): Actionrestrictions =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** What `target` takes: each case sends its parameters. */
+  enum Target:
+    /** Sends `user`, `newblock`. */
+    case Another(
+        user: UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range |
+          UserTarget.Id
+    )
+
+    /** Sends `id`. */
+    case Change(id: BlockId)
+
+    /** Sends `user`, `reblock`. */
+    case Reblock(
+        user: UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range |
+          UserTarget.Id
+    )
+
+    /** Sends `user`. */
+    case User(
+        user: UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range |
+          UserTarget.Id
+    )
+
+  /** The parameters each case of `BlockParams.Target` sends. */
+  private def targetPairs(value: BlockParams.Target): Vector[(String, ParamValue)] = value match
+    case c: Target.Another =>
+      Vector("user" -> ParamValue.Single(UserTarget.wire(c.user)), "newblock" -> ParamValue.Flag)
+    case c: Target.Change  => Vector("id" -> ParamValue.Single(c.id.value.toString))
+    case c: Target.Reblock =>
+      Vector("user" -> ParamValue.Single(UserTarget.wire(c.user)), "reblock" -> ParamValue.Flag)
+    case c: Target.User => Vector("user" -> ParamValue.Single(UserTarget.wire(c.user)))

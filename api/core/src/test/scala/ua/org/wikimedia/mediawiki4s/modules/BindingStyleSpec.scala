@@ -122,6 +122,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
 
   private val users = Users.identity ++ Users.editcount
   private val contribs = UserContribs.user ++ UserContribs.ids
+  private val byExampleUser = UserContribsParams.By.Users(Seq(UserName("ExampleUser")))
   private val revisions = Revisions.ids ++ Revisions.timestamp
   private val files = ImageInfo.url ++ ImageInfo.size
   private val changes = RecentChanges.user ++ RecentChanges.flags
@@ -398,7 +399,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       UserContribs.byUser(UserName("ExampleUser"), contribs).request.params
     ),
     form("UserContribs.apply(Fields, UserContribsParams)", UserContribsParams.meta)(
-      UserContribs(contribs, UserContribsParams().user(UserName("ExampleUser"))).request.params
+      UserContribs(contribs, UserContribsParams(byExampleUser)).request.params
     )
   )
 
@@ -448,21 +449,27 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   }
 
   "The entry points" should "take the selection first and the params second" in {
-    typeCheckErrors("Users(Users.identity, UsersParams().users(\"A\"))") shouldBe empty
     typeCheckErrors(
-      "UserContribs(UserContribs.ids, UserContribsParams().user(UserName(\"A\")))"
+      "Users(Users.identity, UsersParams().which(UsersParams.Which.Names(Seq(\"A\"))))"
+    ) shouldBe empty
+    typeCheckErrors(
+      "UserContribs(UserContribs.ids, " +
+        "UserContribsParams(UserContribsParams.By.Users(Seq(UserName(\"A\")))))"
     ) shouldBe empty
     def wants(params: String) = include(s"Required: ua.org.wikimedia.mediawiki4s.modules.$params")
-    typeCheckErrors("Users(UsersParams().users(\"A\"), Users.identity)").head.message should
+    typeCheckErrors(
+      "Users(UsersParams().which(UsersParams.Which.Names(Seq(\"A\"))), Users.identity)"
+    ).head.message should
       wants("UsersParams")
     typeCheckErrors("LogEvents(LogEventsParams(), LogEvents.ids)").head.message should
       wants("LogEventsParams")
     typeCheckErrors("RecentChanges(RecentChangesParams(), RecentChanges.ids)").head.message should
       wants("RecentChangesParams")
     typeCheckErrors(
-      "UserContribs(UserContribsParams().user(UserName(\"A\")), UserContribs.ids)"
+      "UserContribs(UserContribsParams(UserContribsParams.By.Users(Seq(UserName(\"A\")))), " +
+        "UserContribs.ids)"
     ).head.message should wants("UserContribsParams")
-    typeCheckErrors("Parse(ParseParams().page(\"A\"), Parse.text)").head.message should
+    typeCheckErrors("Parse(ParseParams(), Parse.text)").head.message should
       wants("ParseParams")
     typeCheckErrors("Parse.page(Parse.text, \"A\")").head.message should
       include("Required: ua.org.wikimedia.mediawiki4s.query.Fields[N, V]")
@@ -519,7 +526,9 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       AllUsers.active().decodeBatch(batch).map(_.user.userid.value),
       AllUsers.active(Users.editcount).decodeBatch(batch).map(_.user.editcount),
       AllUsers.active(Users.editcount, AllUsersParams()).decodeBatch(batch).map(_.user.editcount),
-      UserContribs(UserContribs.ids, UserContribsParams()).decodeBatch(batch).map(_.revid.value)
+      UserContribs(UserContribs.ids, UserContribsParams(byExampleUser))
+        .decodeBatch(batch)
+        .map(_.revid.value)
     )
     val urls: Seq[Vector[Option[String]]] = Seq(
       ImageInfo(ImageInfo.url).decode(page).map(_.url),

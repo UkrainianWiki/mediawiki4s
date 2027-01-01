@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.Pipeline
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId}
+import ua.org.wikimedia.mediawiki4s.modules.PageSelection
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.title.{Category, Namespace, PageRef, PageTitle}
 
@@ -31,6 +32,7 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
   private val ImportCategory = "// import ua.org.wikimedia.mediawiki4s.title.Category"
   private val ImportPageRef = "// import ua.org.wikimedia.mediawiki4s.title.PageRef"
   private val ImportTitle = "// import ua.org.wikimedia.mediawiki4s.title.PageTitle"
+  private val ImportSelection = "// import ua.org.wikimedia.mediawiki4s.modules.PageSelection"
 
   private def importsOf(text: String, line: String): Int = text.linesIterator.count(_ == line)
 
@@ -303,6 +305,19 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     text should not include ImportNamespace
   }
 
+  it should "write a page selection and a user filter as their cases, each imported once" in {
+    val marked = query("action=setnotificationtimestamp&titles=Example&torevid=7")
+    marked should include(
+      "SetNotificationTimestampParams().pages(SetNotificationTimestampParams.Pages.Selected(" +
+        "PageSelection.Titles(Seq(PageTitle(\"Example\")))))" +
+        ".at(SetNotificationTimestampParams.At.Before(RevisionId(7)))"
+    )
+    importsOf(marked, "// import ua.org.wikimedia.mediawiki4s.modules.PageSelection") shouldBe 1
+    val revisions = query("action=query&list=allrevisions&arvexcludeuser=ExampleBot")
+    revisions should include(".users(UserFilter.Except(UserName(\"ExampleBot\")))")
+    importsOf(revisions, "// import ua.org.wikimedia.mediawiki4s.modules.UserFilter") shouldBe 1
+  }
+
   it should "write MediaWiki's revisiondelete example as one Items call" in {
     val example = docs.modules.find(_.path == "revisiondelete").get.examples.head.query
     example should include("type=revision")
@@ -326,7 +341,9 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     )
     query("action=query&list=allpages&apfrom=B") should include(".from(TitleText(\"B\"))")
     val pages = query("action=query&titles=Main%20Page|API")
-    pages should include(".titles(PageTitle(\"Main Page\"), PageTitle(\"API\"))")
+    pages should include(
+      ".pages(PageSelection.Titles(Seq(PageTitle(\"Main Page\"), PageTitle(\"API\"))))"
+    )
     importsOf(pages, ImportTitle) shouldBe 1
     val spaced = query("action=query&titles=Main_Page")
     spaced should include(".param(\"titles\", ParamValue.Multi(Seq(\"Main_Page\")))")
@@ -337,23 +354,26 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     val ImportUserName = "// import ua.org.wikimedia.mediawiki4s.user.UserName"
     val ImportUserTarget = "// import ua.org.wikimedia.mediawiki4s.user.UserTarget"
     val blocks = query("action=query&list=blocks&bkusers=192.0.2.5|ExampleUser")
-    blocks should include(".users(UserTarget.Ip(\"192.0.2.5\"), UserName(\"ExampleUser\"))")
+    blocks should include(
+      ".whose(BlocksParams.Whose.Users(Seq(UserTarget.Ip(\"192.0.2.5\"), UserName(\"ExampleUser\"))))"
+    )
     importsOf(blocks, ImportUserName) shouldBe 1
     importsOf(blocks, ImportUserTarget) shouldBe 1
     query("action=block&user=192.0.2.0/24") should include(
-      ".user(UserTarget.Range(\"192.0.2.0/24\"))"
+      "BlockParams(BlockParams.Target.User(UserTarget.Range(\"192.0.2.0/24\")))"
     )
     val byId = query("action=query&prop=revisions&titles=Example&rvuser=%231001")
-    byId should include("RevisionsParams().user(UserTarget.Id(UserId(1001)))")
+    byId should include("RevisionsParams().users(UserFilter.Only(UserTarget.Id(UserId(1001))))")
     importsOf(byId, "// import ua.org.wikimedia.mediawiki4s.id.UserId") shouldBe 1
     query("action=query&list=usercontribs&ucuser=ExampleImport%3EExampleUser") should include(
-      ".user(UserTarget.Interwiki(\"ExampleImport>ExampleUser\"))"
+      "UserContribsParams(UserContribsParams.By.Users(Seq(UserTarget.Interwiki(\"ExampleImport>ExampleUser\"))))"
     )
     val spaced = query("action=query&prop=revisions&titles=Example&rvuser=Example_User")
     spaced should include(".param(\"rvuser\", ParamValue.Single(\"Example_User\"))")
     spaced should not include ImportUserName
     query("action=query&list=usercontribs&ucuser=%231001") should include(
-      ".param(\"ucuser\", ParamValue.Multi(Seq(\"#1001\")))"
+      // ucuser takes no user id, and a module whose argument sum it is goes raw
+      "Vector(\"ucuser\" -> ParamValue.Multi(Seq(\"#1001\"))))"
     )
     query("action=query&prop=revisions&titles=Example&rvuser=%230001") should include(
       ".param(\"rvuser\", ParamValue.Single(\"#0001\"))"
@@ -362,22 +382,27 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
 
   it should "write an id as its type, each type imported once" in {
     val two = query("action=query&pageids=1|2")
-    two should include("QueryParams().pageids(PageId(1), PageId(2))")
+    two should include("QueryParams().pages(PageSelection.Ids(Seq(PageId(1), PageId(2))))")
     importsOf(two, ImportPageId) shouldBe 1
-    query("action=query&pageids=3000000000") should include("pageids(PageId(3000000000L))")
+    query("action=query&pageids=3000000000") should include("Ids(Seq(PageId(3000000000L)))")
     val revisions = query("action=query&prop=revisions&revids=7&rvstartid=5")
-    revisions should include("QueryParams().prop(QueryParams.Prop.Revisions).revids(RevisionId(7))")
-    revisions should include("RevisionsParams().startid(RevisionId(5))")
+    revisions should include(
+      "QueryParams().prop(QueryParams.Prop.Revisions).pages(PageSelection.Revisions(Seq(RevisionId(7))))"
+    )
+    revisions should include("RevisionsParams().start(RevisionsParams.Start.From(RevisionId(5)))")
     importsOf(revisions, ImportRevisionId) shouldBe 1
     val both = query("action=query&pageids=7&list=logevents&leids=9")
     both should include("LogEventsParams().ids(LogId(9))")
     importsOf(both, ImportPageId) shouldBe 1
     importsOf(both, ImportLogId) shouldBe 1
     val patrol = query("action=patrol&rcid=7")
-    patrol should include("PatrolParams().rcid(RecentChangeId(7))")
+    patrol should include("PatrolParams(PatrolParams.Target.RecentChange(RecentChangeId(7)))")
     importsOf(patrol, "// import ua.org.wikimedia.mediawiki4s.id.RecentChangeId") shouldBe 1
     val built: ApiRequest = QueryParams.meta.request(
-      QueryParams().pageids(PageId(7)).list(QueryParams.List.Logevents).toParams ++
+      QueryParams()
+        .pages(PageSelection.Ids(Seq(PageId(7))))
+        .list(QueryParams.List.Logevents)
+        .toParams ++
         LogEventsParams().ids(LogId(9)).toParams
     )
     wire(built.params) shouldBe Map("pageids" -> "7", "list" -> "logevents", "leids" -> "9")
@@ -395,8 +420,9 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     query(
       "action=query&pageids=1|2&list=categorymembers&cmtitle=Category:C&cmnamespace=0|-1&cmlimit=20"
     ) shouldBe
-      ImportPageId + "\n" + ImportCategory + "\n" + ImportNamespace + "\n" + ImportPageRef + "\n" +
-      "QueryParams.meta.request(QueryParams().pageids(PageId(1), PageId(2)).list(QueryParams.List.Categorymembers).toParams ++ " +
+      ImportPageId + "\n" + ImportSelection + "\n" + ImportCategory + "\n" + ImportNamespace + "\n" +
+      ImportPageRef + "\n" +
+      "QueryParams.meta.request(QueryParams().pages(PageSelection.Ids(Seq(PageId(1), PageId(2)))).list(QueryParams.List.Categorymembers).toParams ++ " +
       "CategoryMembersParams(PageRef.Title(Category(\"C\"))).namespace(Namespace.Main, Namespace.Special).limit(20).toParams)"
     query("action=opensearch&search=x&namespace=*") shouldBe
       "OpenSearchParams(\"x\").namespaceAll().toRequest"
@@ -404,14 +430,16 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
       ImportInstant + "\n" + ImportTitle + "\n" +
       "UndeleteParams(PageTitle(\"T\")).timestamps(Instant.parse(\"2007-07-03T22:00:45Z\"), " +
       "Instant.parse(\"2007-07-02T19:48:56Z\")).toRequest"
-    query("action=query&titles=%1FA|B%1FC&redirects=1") shouldBe ImportTitle + "\n" +
-      "QueryParams().titles(PageTitle(\"A|B\"), PageTitle(\"C\")).redirects().toRequest"
+    query("action=query&titles=%1FA|B%1FC&redirects=1") shouldBe
+      ImportSelection + "\n" + ImportTitle + "\n" +
+      "QueryParams().pages(PageSelection.Titles(Seq(PageTitle(\"A|B\"), PageTitle(\"C\")))).redirects().toRequest"
   }
 
   it should "write an open enumeration's unknown value as a string" in {
     query("action=query&prop=revisions&titles=T&rvslots=main|extra") shouldBe
-      ImportTitle + "\n" +
-      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions).titles(PageTitle(\"T\")).toParams ++ " +
+      ImportSelection + "\n" + ImportTitle + "\n" +
+      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions)" +
+      ".pages(PageSelection.Titles(Seq(PageTitle(\"T\")))).toParams ++ " +
       "RevisionsParams().slots(RevisionsParams.Slots.Main, \"extra\").toParams)"
   }
 
@@ -457,9 +485,11 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     ) should include(s"\"protections\" -> ParamValue.Single($separator)")
     // A value the setter sends as it is keeps the typed form.
     Snippet.render(ApiRequest("query", "titles" -> Single("\u001fA|B")), docs, off) shouldBe
-      ImportTitle + "\n" + "QueryParams().titles(PageTitle(\"A|B\")).toRequest"
+      ImportSelection + "\n" + ImportTitle + "\n" +
+      "QueryParams().pages(PageSelection.Titles(Seq(PageTitle(\"A|B\")))).toRequest"
     Snippet.render(ApiRequest("query", "titles" -> Single("A|")), docs, off) shouldBe
-      ImportTitle + "\n" + "QueryParams().titles(PageTitle(\"A\"), PageTitle(\"\")).toRequest"
+      ImportSelection + "\n" + ImportTitle + "\n" +
+      "QueryParams().pages(PageSelection.Titles(Seq(PageTitle(\"A\"), PageTitle(\"\")))).toRequest"
   }
 
   it should "fall back to param for an internal value of an enumeration" in {
@@ -515,9 +545,10 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
       "WbGetEntitiesParams().ids(\"Q1\", \"Q2\").props(WbGetEntitiesParams.Props.Labels)" +
       ".languagefallback().toRequest"
     query("action=query&prop=globalusage&titles=File:Example.jpg&gulimit=5&guprop=url") shouldBe
-      ImportTitle + "\n" +
+      ImportSelection + "\n" + ImportTitle + "\n" +
       "// import ua.org.wikimedia.mediawiki4s.wikimedia.generated.GlobalUsageParams\n" +
-      "QueryParams.meta.request(QueryParams().prop(\"globalusage\").titles(PageTitle(\"File:Example.jpg\")).toParams ++ " +
+      "QueryParams.meta.request(QueryParams().prop(\"globalusage\")" +
+      ".pages(PageSelection.Titles(Seq(PageTitle(\"File:Example.jpg\")))).toParams ++ " +
       "GlobalUsageParams().limit(5).prop(GlobalUsageParams.Prop.Url).toParams)"
   }
 
@@ -561,10 +592,11 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     val params = Query.parse(q, docs)
     query(
       q
-    ) shouldBe ImportParamValue + "\n" + ImportPageId + "\n" + ImportCategory + "\n" + ImportPageRef + "\n" +
-      ImportTitle + "\n" +
-      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions).`export`().pageids(PageId(7))" +
-      ".titles(PageTitle(\"A|B\"), PageTitle(\"C\")).toParams ++ CategoryMembersParams(PageRef.Title(Category(\"C\")))" +
+    ) shouldBe ImportParamValue + "\n" + ImportCategory + "\n" + ImportPageRef + "\n" +
+      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions).`export`()" +
+      ".param(\"pageids\", ParamValue.Multi(Seq(\"7\")))" +
+      ".param(\"titles\", ParamValue.Multi(Seq(\"A|B\", \"C\"))).toParams ++ " +
+      "CategoryMembersParams(PageRef.Title(Category(\"C\")))" +
       ".param(\"cmtype\", ParamValue.Multi(Seq(\"page\", \"bogus\"))).namespaceAll().toGeneratorParams ++ " +
       "RevisionsParams().slots(RevisionsParams.Slots.Main, \"extra\")" +
       ".contentformatSlot(\"main\", RevisionsParams.ContentformatSlot.TextXWiki).toParams ++ " +
@@ -573,8 +605,8 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
       QueryParams()
         .prop(QueryParams.Prop.Revisions)
         .`export`()
-        .pageids(PageId(7))
-        .titles(PageTitle("A|B"), PageTitle("C"))
+        .param("pageids", ParamValue.Multi(Seq("7")))
+        .param("titles", ParamValue.Multi(Seq("A|B", "C")))
         .toParams ++ CategoryMembersParams(PageRef.Title(Category("C")))
         .param("cmtype", ParamValue.Multi(Seq("page", "bogus")))
         .namespaceAll()

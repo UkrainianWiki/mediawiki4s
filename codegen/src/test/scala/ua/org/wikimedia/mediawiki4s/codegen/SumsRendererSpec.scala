@@ -173,6 +173,13 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
       ".fromslots(\"x\").to(Compare.Side.Relative(Compare.Relative.Prev))"
   }
 
+  it should "give a case that holds a shared sum one example for each of that sum's cases" in {
+    render(TestModules.Sums.notification).extraExamples shouldBe Vector(
+      "SamplenotifyParams().pages(SamplenotifyParams.Pages.One(PageRef.Title(PageTitle(\"x\"))))",
+      "SamplenotifyParams().pages(SamplenotifyParams.Pages.One(PageRef.Id(PageId(7))))"
+    )
+  }
+
   it should "call a setter with its first case, then its last, and expect only the last" in {
     val revisions = render(TestModules.Sums.revisions)
     val diffto = revisions.sums.loneElement
@@ -209,6 +216,34 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
     failure(TestModules.Sums.delete, table) shouldBe
       "sampledelete: the companion member `Type` comes from the enum of parameter \"type\" and " +
       "from the sum type"
+  }
+
+  "A UserFilter" should "take the members' union and send each case as its member" in {
+    val users = source(TestModules.Sums.users)
+    users should include(
+      "def users(value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]): SampleusersParams"
+    )
+    users should include(
+      "case UserFilter.Except(user) => Vector(\"excludeuser\" -> " +
+        "ParamValue.Single(UserTarget.wire(user)))"
+    )
+    render(TestModules.Sums.users).example shouldBe
+      "SampleusersParams().users(UserFilter.Only(UserName(\"x\")))"
+  }
+
+  "A PageSelection" should "send the values of its case as one multi-value member" in {
+    val query = source(TestModules.Sums.query)
+    query should include("def pages(value: PageSelection): SamplequeryParams")
+    query should include(
+      "case PageSelection.Titles(titles) => Vector(\"titles\" -> " +
+        "ParamValue.Multi(titles.map(v => v.value)))"
+    )
+    query should include(
+      "case PageSelection.Revisions(ids) => Vector(\"revids\" -> " +
+        "ParamValue.Multi(ids.map(v => v.value.toString)))"
+    )
+    render(TestModules.Sums.query).example shouldBe
+      "SamplequeryParams().pages(PageSelection.Titles(Seq(PageTitle(\"x\"))))"
   }
 
   "A compare side" should "take the union of its cases when it has no relative member" in {

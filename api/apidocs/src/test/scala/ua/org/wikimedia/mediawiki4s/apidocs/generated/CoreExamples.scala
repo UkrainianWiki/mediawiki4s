@@ -15,6 +15,8 @@ import ua.org.wikimedia.mediawiki4s.id.RecentChangeId
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.modules.Compare
+import ua.org.wikimedia.mediawiki4s.modules.PageSelection
+import ua.org.wikimedia.mediawiki4s.modules.UserFilter
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.title.Category
 import ua.org.wikimedia.mediawiki4s.title.File
@@ -38,8 +40,7 @@ object CoreExamples:
       0,
       "action=block&user=192.0.2.5&expiry=3%20days&reason=First%20strike&token=123ABC",
       () =>
-        BlockParams()
-          .user(UserTarget.Ip("192.0.2.5"))
+        BlockParams(BlockParams.Target.User(UserTarget.Ip("192.0.2.5")))
           .expiry("3 days")
           .reason("First strike")
           .token("123ABC")
@@ -268,7 +269,7 @@ object CoreExamples:
       "action=imagerotate&titles=File:Example.jpg&rotation=90&token=123ABC",
       () =>
         ImageRotateParams(ImageRotateParams.Rotation.V90)
-          .titles(PageTitle("File:Example.jpg"))
+          .pages(PageSelection.Titles(Seq(PageTitle("File:Example.jpg"))))
           .token("123ABC")
           .toRequest
     ),
@@ -293,7 +294,7 @@ object CoreExamples:
         ImportParams()
           .interwikisource("meta")
           .interwikipage("Help:ParserFunctions")
-          .namespace(Namespace(100))
+          .into(ImportParams.Into.InNamespace(Namespace(100)))
           .fullhistory()
           .token("123ABC")
           .toRequest
@@ -458,7 +459,10 @@ object CoreExamples:
       "parse",
       0,
       "action=parse&page=Project:Sandbox",
-      () => ParseParams().page(PageTitle("Project:Sandbox")).toRequest
+      () =>
+        ParseParams()
+          .source(ParseParams.Source.Page(PageRef.Title(PageTitle("Project:Sandbox"))))
+          .toRequest
     ),
     (
       "parse",
@@ -466,7 +470,7 @@ object CoreExamples:
       "action=parse&text={{Project:Sandbox}}&contentmodel=wikitext",
       () =>
         ParseParams()
-          .text("{{Project:Sandbox}}")
+          .source(ParseParams.Source.Text("{{Project:Sandbox}}", None, None))
           .contentmodel(ParseParams.Contentmodel.Wikitext)
           .toRequest
     ),
@@ -474,7 +478,10 @@ object CoreExamples:
       "parse",
       2,
       "action=parse&text={{PAGENAME}}&title=Test",
-      () => ParseParams().text("{{PAGENAME}}").title(PageTitle("Test")).toRequest
+      () =>
+        ParseParams()
+          .source(ParseParams.Source.Text("{{PAGENAME}}", Some(PageTitle("Test")), None))
+          .toRequest
     ),
     (
       "parse",
@@ -486,13 +493,17 @@ object CoreExamples:
       "patrol",
       0,
       "action=patrol&token=123ABC&rcid=230672766",
-      () => PatrolParams().token("123ABC").rcid(RecentChangeId(230672766)).toRequest
+      () =>
+        PatrolParams(PatrolParams.Target.RecentChange(RecentChangeId(230672766)))
+          .token("123ABC")
+          .toRequest
     ),
     (
       "patrol",
       1,
       "action=patrol&token=123ABC&revid=230672766",
-      () => PatrolParams().token("123ABC").revid(RevisionId(230672766)).toRequest
+      () =>
+        PatrolParams(PatrolParams.Target.Revision(RevisionId(230672766))).token("123ABC").toRequest
     ),
     (
       "protect",
@@ -529,7 +540,10 @@ object CoreExamples:
       "purge",
       0,
       "action=purge&titles=Main%20Page|API",
-      () => PurgeParams().titles(PageTitle("Main Page"), PageTitle("API")).toRequest
+      () =>
+        PurgeParams()
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"), PageTitle("API"))))
+          .toRequest
     ),
     (
       "purge",
@@ -549,7 +563,7 @@ object CoreExamples:
           QueryParams()
             .prop(QueryParams.Prop.Revisions)
             .meta(QueryParams.Meta.Siteinfo)
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .continue("")
             .toParams ++ RevisionsParams()
             .prop(RevisionsParams.Prop.User, RevisionsParams.Prop.Comment)
@@ -840,9 +854,10 @@ object CoreExamples:
       "action=query&list=allrevisions&arvuser=Example&arvlimit=50",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .list(QueryParams.List.Allrevisions)
-            .toParams ++ AllRevisionsParams().user(UserName("Example")).limit(50).toParams
+          QueryParams().list(QueryParams.List.Allrevisions).toParams ++ AllRevisionsParams()
+            .users(UserFilter.Only(UserName("Example")))
+            .limit(50)
+            .toParams
         )
     ),
     (
@@ -974,9 +989,9 @@ object CoreExamples:
       "action=query&list=blocks&bkusers=Alice|Bob",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .list(QueryParams.List.Blocks)
-            .toParams ++ BlocksParams().users(UserName("Alice"), UserName("Bob")).toParams
+          QueryParams().list(QueryParams.List.Blocks).toParams ++ BlocksParams()
+            .whose(BlocksParams.Whose.Users(Seq(UserName("Alice"), UserName("Bob"))))
+            .toParams
         )
     ),
     (
@@ -986,7 +1001,7 @@ object CoreExamples:
       () =>
         QueryParams()
           .prop(QueryParams.Prop.Categories)
-          .titles(PageTitle("Albert Einstein"))
+          .pages(PageSelection.Titles(Seq(PageTitle("Albert Einstein"))))
           .toRequest
     ),
     (
@@ -996,7 +1011,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams()
-            .titles(PageTitle("Albert Einstein"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Albert Einstein"))))
             .prop(QueryParams.Prop.Info)
             .toParams ++ CategoriesParams().toGeneratorParams
         )
@@ -1008,7 +1023,7 @@ object CoreExamples:
       () =>
         QueryParams()
           .prop(QueryParams.Prop.Categoryinfo)
-          .titles(PageTitle("Category:Foo"), PageTitle("Category:Bar"))
+          .pages(PageSelection.Titles(Seq(PageTitle("Category:Foo"), PageTitle("Category:Bar"))))
           .toRequest
     ),
     (
@@ -1049,14 +1064,20 @@ object CoreExamples:
       0,
       "action=query&prop=contributors&titles=Main%20Page",
       () =>
-        QueryParams().prop(QueryParams.Prop.Contributors).titles(PageTitle("Main Page")).toRequest
+        QueryParams()
+          .prop(QueryParams.Prop.Contributors)
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .toRequest
     ),
     (
       "query+deletedrevisions",
       0,
       "action=query&prop=deletedrevisions&revids=123456",
       () =>
-        QueryParams().prop(QueryParams.Prop.Deletedrevisions).revids(RevisionId(123456)).toRequest
+        QueryParams()
+          .prop(QueryParams.Prop.Deletedrevisions)
+          .pages(PageSelection.Revisions(Seq(RevisionId(123456))))
+          .toRequest
     ),
     (
       "query+deletedrevisions",
@@ -1066,7 +1087,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop(QueryParams.Prop.Deletedrevisions)
-            .titles(PageTitle("Main Page"), PageTitle("Talk:Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"), PageTitle("Talk:Main Page"))))
             .toParams ++ DeletedRevisionsParams()
             .slotsAll()
             .prop(
@@ -1085,7 +1106,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .list(QueryParams.List.Deletedrevs)
-            .titles(PageTitle("Main Page"), PageTitle("Talk:Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"), PageTitle("Talk:Main Page"))))
             .toParams ++ DeletedRevsParams()
             .prop(
               DeletedRevsParams.Prop.User,
@@ -1178,7 +1199,11 @@ object CoreExamples:
       "query+extlinks",
       0,
       "action=query&prop=extlinks&titles=Main%20Page",
-      () => QueryParams().prop(QueryParams.Prop.Extlinks).titles(PageTitle("Main Page")).toRequest
+      () =>
+        QueryParams()
+          .prop(QueryParams.Prop.Extlinks)
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .toRequest
     ),
     (
       "query+exturlusage",
@@ -1215,7 +1240,7 @@ object CoreExamples:
       () =>
         QueryParams()
           .prop(QueryParams.Prop.Fileusage)
-          .titles(PageTitle("File:Example.jpg"))
+          .pages(PageSelection.Titles(Seq(PageTitle("File:Example.jpg"))))
           .toRequest
     ),
     (
@@ -1225,7 +1250,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams()
-            .titles(PageTitle("File:Example.jpg"))
+            .pages(PageSelection.Titles(Seq(PageTitle("File:Example.jpg"))))
             .prop(QueryParams.Prop.Info)
             .toParams ++ FileUsageParams().toGeneratorParams
         )
@@ -1236,7 +1261,7 @@ object CoreExamples:
       "action=query&titles=File:Albert%20Einstein%20Head.jpg&prop=imageinfo",
       () =>
         QueryParams()
-          .titles(PageTitle("File:Albert Einstein Head.jpg"))
+          .pages(PageSelection.Titles(Seq(PageTitle("File:Albert Einstein Head.jpg"))))
           .prop(QueryParams.Prop.Imageinfo)
           .toRequest
     ),
@@ -1247,7 +1272,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams()
-            .titles(PageTitle("File:Test.jpg"))
+            .pages(PageSelection.Titles(Seq(PageTitle("File:Test.jpg"))))
             .prop(QueryParams.Prop.Imageinfo)
             .toParams ++ ImageInfoParams()
             .limit(50)
@@ -1264,7 +1289,11 @@ object CoreExamples:
       "query+images",
       0,
       "action=query&prop=images&titles=Main%20Page",
-      () => QueryParams().prop(QueryParams.Prop.Images).titles(PageTitle("Main Page")).toRequest
+      () =>
+        QueryParams()
+          .prop(QueryParams.Prop.Images)
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .toRequest
     ),
     (
       "query+images",
@@ -1273,7 +1302,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams()
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .prop(QueryParams.Prop.Info)
             .toParams ++ ImagesParams().toGeneratorParams
         )
@@ -1304,7 +1333,11 @@ object CoreExamples:
       "query+info",
       0,
       "action=query&prop=info&titles=Main%20Page",
-      () => QueryParams().prop(QueryParams.Prop.Info).titles(PageTitle("Main Page")).toRequest
+      () =>
+        QueryParams()
+          .prop(QueryParams.Prop.Info)
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .toRequest
     ),
     (
       "query+info",
@@ -1314,7 +1347,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop(QueryParams.Prop.Info)
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .toParams ++ InfoParams().prop(InfoParams.Prop.Protection).toParams
         )
     ),
@@ -1344,7 +1377,11 @@ object CoreExamples:
       "query+iwlinks",
       0,
       "action=query&prop=iwlinks&titles=Main%20Page",
-      () => QueryParams().prop(QueryParams.Prop.Iwlinks).titles(PageTitle("Main Page")).toRequest
+      () =>
+        QueryParams()
+          .prop(QueryParams.Prop.Iwlinks)
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .toRequest
     ),
     (
       "query+langbacklinks",
@@ -1375,7 +1412,7 @@ object CoreExamples:
       () =>
         QueryParams()
           .prop(QueryParams.Prop.Langlinks)
-          .titles(PageTitle("Main Page"))
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
           .redirects()
           .toRequest
     ),
@@ -1423,7 +1460,11 @@ object CoreExamples:
       "query+links",
       0,
       "action=query&prop=links&titles=Main%20Page",
-      () => QueryParams().prop(QueryParams.Prop.Links).titles(PageTitle("Main Page")).toRequest
+      () =>
+        QueryParams()
+          .prop(QueryParams.Prop.Links)
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .toRequest
     ),
     (
       "query+links",
@@ -1432,7 +1473,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams()
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .prop(QueryParams.Prop.Info)
             .toParams ++ LinksParams().toGeneratorParams
         )
@@ -1445,7 +1486,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop(QueryParams.Prop.Links)
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .toParams ++ LinksParams().namespace(Namespace.User, Namespace.Template).toParams
         )
     ),
@@ -1453,7 +1494,11 @@ object CoreExamples:
       "query+linkshere",
       0,
       "action=query&prop=linkshere&titles=Main%20Page",
-      () => QueryParams().prop(QueryParams.Prop.Linkshere).titles(PageTitle("Main Page")).toRequest
+      () =>
+        QueryParams()
+          .prop(QueryParams.Prop.Linkshere)
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .toRequest
     ),
     (
       "query+linkshere",
@@ -1462,7 +1507,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams()
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .prop(QueryParams.Prop.Info)
             .toParams ++ LinksHereParams().toGeneratorParams
         )
@@ -1497,7 +1542,7 @@ object CoreExamples:
       () =>
         QueryParams()
           .prop(QueryParams.Prop.Pageprops)
-          .titles(PageTitle("Main Page"), PageTitle("MediaWiki"))
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"), PageTitle("MediaWiki"))))
           .toRequest
     ),
     (
@@ -1620,7 +1665,11 @@ object CoreExamples:
       "query+redirects",
       0,
       "action=query&prop=redirects&titles=Main%20Page",
-      () => QueryParams().prop(QueryParams.Prop.Redirects).titles(PageTitle("Main Page")).toRequest
+      () =>
+        QueryParams()
+          .prop(QueryParams.Prop.Redirects)
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .toRequest
     ),
     (
       "query+redirects",
@@ -1629,7 +1678,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams()
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .prop(QueryParams.Prop.Info)
             .toParams ++ RedirectsParams().toGeneratorParams
         )
@@ -1642,7 +1691,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop(QueryParams.Prop.Revisions)
-            .titles(PageTitle("API"), PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("API"), PageTitle("Main Page"))))
             .toParams ++ RevisionsParams()
             .slotsAll()
             .prop(
@@ -1662,7 +1711,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop(QueryParams.Prop.Revisions)
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .toParams ++ RevisionsParams()
             .limit(5)
             .prop(
@@ -1681,7 +1730,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop(QueryParams.Prop.Revisions)
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .toParams ++ RevisionsParams()
             .limit(5)
             .prop(
@@ -1701,7 +1750,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop(QueryParams.Prop.Revisions)
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .toParams ++ RevisionsParams()
             .limit(5)
             .prop(
@@ -1710,7 +1759,7 @@ object CoreExamples:
               RevisionsParams.Prop.Comment
             )
             .dir(RevisionsParams.Dir.Newer)
-            .start(Instant.parse("2006-05-01T00:00:00Z"))
+            .start(RevisionsParams.Start.At(Instant.parse("2006-05-01T00:00:00Z")))
             .toParams
         )
     ),
@@ -1828,7 +1877,11 @@ object CoreExamples:
       "query+templates",
       0,
       "action=query&prop=templates&titles=Main%20Page",
-      () => QueryParams().prop(QueryParams.Prop.Templates).titles(PageTitle("Main Page")).toRequest
+      () =>
+        QueryParams()
+          .prop(QueryParams.Prop.Templates)
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .toRequest
     ),
     (
       "query+templates",
@@ -1837,7 +1890,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams()
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .prop(QueryParams.Prop.Info)
             .toParams ++ TemplatesParams().toGeneratorParams
         )
@@ -1850,7 +1903,7 @@ object CoreExamples:
         QueryParams.meta.request(
           QueryParams()
             .prop(QueryParams.Prop.Templates)
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .toParams ++ TemplatesParams().namespace(Namespace.User, Namespace.Template).toParams
         )
     ),
@@ -1900,7 +1953,10 @@ object CoreExamples:
       0,
       "action=query&prop=transcludedin&titles=Main%20Page",
       () =>
-        QueryParams().prop(QueryParams.Prop.Transcludedin).titles(PageTitle("Main Page")).toRequest
+        QueryParams()
+          .prop(QueryParams.Prop.Transcludedin)
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .toRequest
     ),
     (
       "query+transcludedin",
@@ -1909,7 +1965,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams()
-            .titles(PageTitle("Main Page"))
+            .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
             .prop(QueryParams.Prop.Info)
             .toParams ++ TranscludedInParams().toGeneratorParams
         )
@@ -1920,9 +1976,9 @@ object CoreExamples:
       "action=query&list=usercontribs&ucuser=Example",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .list(QueryParams.List.Usercontribs)
-            .toParams ++ UserContribsParams().user(UserName("Example")).toParams
+          QueryParams().list(QueryParams.List.Usercontribs).toParams ++ UserContribsParams(
+            UserContribsParams.By.Users(Seq(UserName("Example")))
+          ).toParams
         )
     ),
     (
@@ -1931,9 +1987,9 @@ object CoreExamples:
       "action=query&list=usercontribs&ucuserprefix=192.0.2.",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .list(QueryParams.List.Usercontribs)
-            .toParams ++ UserContribsParams().userprefix("192.0.2.").toParams
+          QueryParams().list(QueryParams.List.Usercontribs).toParams ++ UserContribsParams(
+            UserContribsParams.By.Prefix("192.0.2.")
+          ).toParams
         )
     ),
     (
@@ -1965,7 +2021,7 @@ object CoreExamples:
       () =>
         QueryParams.meta.request(
           QueryParams().list(QueryParams.List.Users).toParams ++ UsersParams()
-            .users("Example")
+            .which(UsersParams.Which.Names(Seq("Example")))
             .prop(UsersParams.Prop.Groups, UsersParams.Prop.Editcount, UsersParams.Prop.Gender)
             .toParams
         )
@@ -2145,14 +2201,25 @@ object CoreExamples:
       "setnotificationtimestamp",
       0,
       "action=setnotificationtimestamp&entirewatchlist=&token=123ABC",
-      () => SetNotificationTimestampParams().entirewatchlist().token("123ABC").toRequest
+      () =>
+        SetNotificationTimestampParams()
+          .pages(SetNotificationTimestampParams.Pages.All)
+          .token("123ABC")
+          .toRequest
     ),
     (
       "setnotificationtimestamp",
       1,
       "action=setnotificationtimestamp&titles=Main%20Page&token=123ABC",
       () =>
-        SetNotificationTimestampParams().titles(PageTitle("Main Page")).token("123ABC").toRequest
+        SetNotificationTimestampParams()
+          .pages(
+            SetNotificationTimestampParams.Pages.Selected(
+              PageSelection.Titles(Seq(PageTitle("Main Page")))
+            )
+          )
+          .token("123ABC")
+          .toRequest
     ),
     (
       "setnotificationtimestamp",
@@ -2160,8 +2227,12 @@ object CoreExamples:
       "action=setnotificationtimestamp&titles=Main%20Page&timestamp=2012-01-01T00:00:00Z&token=123ABC",
       () =>
         SetNotificationTimestampParams()
-          .titles(PageTitle("Main Page"))
-          .timestamp(Instant.parse("2012-01-01T00:00:00Z"))
+          .pages(
+            SetNotificationTimestampParams.Pages.Selected(
+              PageSelection.Titles(Seq(PageTitle("Main Page")))
+            )
+          )
+          .at(SetNotificationTimestampParams.At.Time(Instant.parse("2012-01-01T00:00:00Z")))
           .token("123ABC")
           .toRequest
     ),
@@ -2216,13 +2287,13 @@ object CoreExamples:
       "unblock",
       0,
       "action=unblock&id=105",
-      () => UnblockParams().id(BlockId(105)).toRequest
+      () => UnblockParams(UnblockParams.Target.Change(BlockId(105))).toRequest
     ),
     (
       "unblock",
       1,
       "action=unblock&user=Bob&reason=Sorry%20Bob",
-      () => UnblockParams().user(UserName("Bob")).reason("Sorry Bob").toRequest
+      () => UnblockParams(UnblockParams.Target.User(UserName("Bob"))).reason("Sorry Bob").toRequest
     ),
     (
       "undelete",
@@ -2313,19 +2384,33 @@ object CoreExamples:
       "watch",
       0,
       "action=watch&titles=Main%20Page&token=123ABC",
-      () => WatchParams().titles(PageTitle("Main Page")).token("123ABC").toRequest
+      () =>
+        WatchParams()
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .token("123ABC")
+          .toRequest
     ),
     (
       "watch",
       1,
       "action=watch&titles=Main%20Page&labels=1%7C2&token=123ABC",
-      () => WatchParams().titles(PageTitle("Main Page")).labels(1L, 2L).token("123ABC").toRequest
+      () =>
+        WatchParams()
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .labels(1L, 2L)
+          .token("123ABC")
+          .toRequest
     ),
     (
       "watch",
       2,
       "action=watch&titles=Main%20Page&unwatch=&token=123ABC",
-      () => WatchParams().titles(PageTitle("Main Page")).unwatch().token("123ABC").toRequest
+      () =>
+        WatchParams()
+          .pages(PageSelection.Titles(Seq(PageTitle("Main Page"))))
+          .unwatch()
+          .token("123ABC")
+          .toRequest
     ),
     (
       "watch",

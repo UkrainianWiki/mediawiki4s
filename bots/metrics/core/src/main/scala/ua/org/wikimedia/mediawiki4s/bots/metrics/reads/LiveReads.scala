@@ -120,7 +120,8 @@ final class LiveReads(
       unified.merged.filter(_.editCount > 0).sortBy(-_.editCount).exists { account =>
         hasEdit(
           wikiOf(Site.wikimedia(account.wiki, account.url)),
-          UserContribsParams().user(UserName(name)).start(lastSecondBefore(at))
+          UserContribsParams(UserContribsParams.By.Users(Seq(UserName(name))))
+            .start(lastSecondBefore(at))
         )
       }
 
@@ -175,7 +176,7 @@ private[metrics] object LiveReads:
     else
       val params = LogEventsParams()
         .`type`(LogEventsParams.Type.Create)
-        .namespace(Namespace.Main)
+        .page(LogEventsParams.Page.InNamespace(Namespace.Main))
         .start(period.from)
         .end(lastSecondBefore(period.until))
         .dir(LogEventsParams.Dir.Newer)
@@ -247,8 +248,7 @@ private[metrics] object LiveReads:
 
   /** The contributions of `names` in `period`, the oldest of each first. */
   private def contributions(names: Vector[String], period: Period): UserContribsParams =
-    UserContribsParams()
-      .user(names.map(UserName(_))*)
+    UserContribsParams(UserContribsParams.By.Users(names.map(UserName(_))))
       .start(period.from)
       .end(lastSecondBefore(period.until))
       .dir(UserContribsParams.Dir.Newer)
@@ -458,8 +458,8 @@ private[metrics] object LiveReads:
 
     private def editsOf(page: PageId, period: Period): Vector[Edit] =
       val params = RevisionsParams()
-        .start(period.from)
-        .end(lastSecondBefore(period.until))
+        .start(RevisionsParams.Start.At(period.from))
+        .end(RevisionsParams.End.At(lastSecondBefore(period.until)))
         .dir(RevisionsParams.Dir.Newer)
       val rows = wiki.pager(Revisions.historyById(page, EditFields, params)).all
       val read = rows.map(row => row.revid -> row.bytes).toMap
@@ -573,7 +573,9 @@ private[metrics] object LiveReads:
       else
         ids.distinct
           .grouped(namesAtOnce)
-          .flatMap(asked => accountsOf(Users(AccountFields, UsersParams().userids(asked*))))
+          .flatMap(asked =>
+            accountsOf(Users(AccountFields, UsersParams().which(UsersParams.Which.Ids(asked))))
+          )
           .map(account => account.id -> account)
           .toMap
 

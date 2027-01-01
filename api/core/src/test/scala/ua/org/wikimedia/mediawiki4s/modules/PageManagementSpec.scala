@@ -435,12 +435,12 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "decode a missing page id and a missing revision id" in {
-    val call = Purge(PurgeParams().pageids(PageId(101)))
+    val call = Purge(PurgeParams().pages(PageSelection.Ids(Seq(PageId(101)))))
     val step = Step.user("action" -> "purge", "pageids" -> "101")(
       json("""{"batchcomplete":true,"purge":[{"pageid":101,"missing":true}]}""")
     )
     runPurge(call, step) shouldBe PurgeResult.Purged(Vector(PurgedPage.MissingId(PageId(101L))))
-    val byRev = Purge(PurgeParams().revids(RevisionId(5001)))
+    val byRev = Purge(PurgeParams().pages(PageSelection.Revisions(Seq(RevisionId(5001)))))
     val revStep = Step.user("action" -> "purge", "revids" -> "5001")(
       json("""{"batchcomplete":true,"purge":[{"revid":5001,"missing":true}]}""")
     )
@@ -507,5 +507,6 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
         .expiry("infinite")
         .reason("r")
     ).request
-    purge.request shouldBe Purge(PurgeParams().titles(purgeTitles.map(PageTitle(_))*)).request
+    purge.request shouldBe
+      Purge(PurgeParams().pages(PageSelection.Titles(purgeTitles.map(PageTitle(_))))).request
   }
