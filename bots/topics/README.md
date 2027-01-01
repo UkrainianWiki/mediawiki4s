@@ -881,7 +881,7 @@ computer that other programs kept busy, `status` took 10.8 to 11.9 seconds when 
 tables are there, with `-Xmx4g`. The commands that look for findings need `-Xmx4g`. With everything kept,
 on the same busy computer, `leaks` took 3 to 4 seconds, `gaps`, `overlaps` and `discuss` 7 to 10, `cuts` 13 to 16, and `wrongs` of a wide topic 9 to 11,
 or up to 33 when others used all the processors. The first that judges makes the vote of the other wikis too, which made `wrongs` take 21 to 36. With a rulebook of 173 entries `rules` took 4 seconds, `diff --blame` 5 to 6,
-and `test --all` 37 to 42, three runs each on that computer. A larger wiki takes more: enwiki's graph needed about 10 GB.
+and `test --all` 37 to 53 on that computer. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network
 
