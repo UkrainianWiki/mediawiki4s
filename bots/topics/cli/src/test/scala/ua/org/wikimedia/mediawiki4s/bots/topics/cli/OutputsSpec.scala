@@ -86,6 +86,33 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
     finally Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"))
   }
 
+  it should "leave what somebody changed after it, and keep and name the old text" in temporary {
+    folder =>
+      val marks = Files.writeString(folder.resolve("marks"), "old")
+      val gone = Files.writeString(folder.resolve("gone"), "rule")
+      val made = folder.resolve("made")
+      val changes =
+        Vector(
+          Change(marks, Some("old"), Some("new")),
+          Change(gone, Some("rule"), None),
+          Change(made, None, Some("new"))
+        )
+      val error = the[Undone] thrownBy Outputs.together(changes) {
+        Vector(marks, gone, made).foreach(Files.writeString(_, "by somebody"))
+        throw IllegalStateException("refused")
+      }
+      Vector(marks, gone, made).map(Files.readString) shouldBe Vector.fill(3)("by somebody")
+      val told = error.getMessage.split("; ").toVector
+      told.head shouldBe "not all could be put back after this: IllegalStateException"
+      told(1) shouldBe s"$made was changed meanwhile and is left so, and was not there before"
+      val kept = Vector(gone, marks).zip(told.drop(2)).map { (file, line) =>
+        val start = s"$file was changed meanwhile and is left so, and its old text is in "
+        line should startWith(start)
+        Files.readString(Path.of(line.stripPrefix(start)))
+      }
+      kept shouldBe Vector("rule", "old")
+  }
+
   it should "tell what failed first and what stays changed, whatever the cleaning up does" in
     temporary { folder =>
       val marks = Files.writeString(folder.resolve("marks"), "old")

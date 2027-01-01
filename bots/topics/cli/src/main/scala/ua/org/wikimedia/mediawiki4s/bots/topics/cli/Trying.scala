@@ -171,7 +171,7 @@ private[cli] final class Trying(
           val date = today()
           val line = lineOf(work, asked, tested, Ruling.Accepted, date)(said, _)
           val file = Rulebook.fileOf(asked.entry)
-          val plan = write(work, folder, log) {
+          val plan = write(work, folder, log, asked.entry) {
             val kept = replacedText(folder, asked, date)
             val change = Option.when(!asked.held)(added(folder, work.book, asked.entry))
             Planned(
@@ -205,7 +205,7 @@ private[cli] final class Trying(
     val tested = tried(work, asked.entry)
     val date = today()
     val line = lineOf(work, asked, tested, Ruling.Rejected, date)(reason, _)
-    val plan = write(work, folder, log) {
+    val plan = write(work, folder, log, asked.entry) {
       if !asked.held then Planned(Vector.empty, line(Vector.empty), None)
       else
         asked.entry match
@@ -394,9 +394,19 @@ private[cli] final class Trying(
 
   private def added(folder: Path, book: Rulebook, entry: Entry): Change = entry match
     case Entry.OfRule(rule) =>
-      val file = folder.resolve(Rulebook.fileOf(entry))
+      val file = ruleFile(folder, rule)
       Change(file, Outputs.textOf(file), Some(rule.text))
     case Entry.OfMark(mark) => marks(folder, entry)(MarksText.withMark(_, mark, book.wiki))
+
+  /** The file of `rule`, refused when it is a link: what that leads to may be another rule. */
+  private def ruleFile(folder: Path, rule: Rule): Path =
+    val name = Rulebook.fileOf(Entry.OfRule(rule))
+    val file = folder.resolve(name)
+    if Files.isSymbolicLink(file) then
+      val why = s"$name is a link, and the file that it leads to would be changed; put a file in " +
+        "its place first"
+      throw NotWritten(why, Vector.empty)
+    file
 
   private def marks(folder: Path, entry: Entry)(changed: String => String): Change =
     val file = folder.resolve(Rulebook.fileOf(entry))
@@ -405,7 +415,7 @@ private[cli] final class Trying(
 
   /** The rule's file moved to `kept`, first there and then gone from its place. */
   private def moved(folder: Path, rule: Rule, kept: String): Vector[Change] =
-    val file = folder.resolve(Rulebook.fileOf(Entry.OfRule(rule)))
+    val file = ruleFile(folder, rule)
     val was = Outputs.textOf(file)
     Vector(Change(folder.resolve(kept), None, was), Change(file, was, None))
 
@@ -430,11 +440,14 @@ private[cli] final class Trying(
       .next()
 
   /** Writes all that `planned` gives or nothing, while no other command writes to the rulebook, and
-    * nothing when the rulebook could not be read after it. The line is added to the log as it is
-    * now, `read` being the log as it was before the entry was tried. A rulebook that somebody
-    * changed since then, or a log that has more than new lines, is left as it is.
+    * nothing when the rulebook could not be read after it, or would not have the accepted `entry`,
+    * or still have the rejected one. The line is added to the log as it is now, `read` being the
+    * log as it was before the entry was tried. A rulebook that somebody changed since then, or a
+    * log that has more than new lines, is left as it is.
     */
-  private def write(work: Opening#Work, folder: Path, read: Log)(planned: => Planned): Planned =
+  private def write(work: Opening#Work, folder: Path, read: Log, entry: Entry)(
+      planned: => Planned
+  ): Planned =
     RulebookLock.holding(folder, Patience) {
       def changed(what: String) =
         throw NotWritten(s"$what was changed meanwhile; try again", Vector.empty)
@@ -444,11 +457,15 @@ private[cli] final class Trying(
       // After the files are read: what changes from here on differs from what the plan was made of.
       if !Rulebook.read(folder).exists(_.version == work.book.version) then changed("the rulebook")
       Outputs.together(plan.changes :+ log.added(plan.line)) {
-        Rulebook.read(folder).left.foreach { errors =>
-          val why =
-            "the rulebook could not be read with this change"
-          throw NotWritten(why, errors.toList.toVector)
-        }
+        Rulebook.read(folder) match
+          case Left(errors) =>
+            val why = "the rulebook could not be read with this change"
+            throw NotWritten(why, errors.toList.toVector)
+          case Right(book) =>
+            val there = book.held(entry).isDefined
+            if there != (plan.line.ruling == Ruling.Accepted) then
+              val has = if there then "still have" else "not have"
+              throw NotWritten(s"the rulebook would $has the entry", Vector.empty)
       }
       plan
     }

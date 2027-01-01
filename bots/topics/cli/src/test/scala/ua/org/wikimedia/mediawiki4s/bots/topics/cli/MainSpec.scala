@@ -2732,6 +2732,22 @@ class MainSpec extends AnyFlatSpec with Matchers:
     log(fx) should have size 1
   }
 
+  it should "write no rule through a link to another file, nor does reject" in fixture { fx =>
+    fx.write(Map("rules/other-stop.rq" -> Rule))
+    val own = bookOf(fx).resolve("rules")
+    Files.createSymbolicLink(own.resolve("light-stop.rq"), own.resolve("other-stop.rq"))
+    val before = files(fx.rules)
+    val typed = Files.writeString(fx.folder.resolve("light-stop.rq"), Rule + "# otherwise\n")
+    def refused(command: String, file: Path): Unit =
+      answered(fx, ExitStatus.Usage, command, file.toString, "--reason", "made up")
+      fx.told.last shouldBe "nothing is written: rules/light-stop.rq is a link, and the file that " +
+        "it leads to would be changed; put a file in its place first"
+      files(fx.rules) shouldBe before
+      Files.isSymbolicLink(own.resolve("light-stop.rq")) shouldBe true: Unit
+    refused("accept", typed)
+    refused("reject", own.resolve("light-stop.rq"))
+  }
+
   it should "leave a read-only file alone, and keep the permissions of others" in fixture { fx =>
     val file = bookOf(fx).resolve("marks.tsv")
     val before = marks(fx)
@@ -2831,6 +2847,13 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Files.readString(kept.resolve("name-follow-20261224.rq")) should endWith("# again\n")
     // An own copy elsewhere is not touched.
     answered(fx, ExitStatus.Ok, "status").mkString should not include "rejected"
+  }
+
+  it should "take out a mark whose line has a CR inside" in fixture { fx =>
+    fx.write(Map("marks.tsv" -> "# own\nlock\tCategory:Lone\tmade\r up\n"))
+    val lines = answered(fx, ExitStatus.Ok, "reject", Idle, "--reason", "it is a topic")
+    lines should contain("taken out of marks.tsv, and a line in log.tsv is written")
+    marks(fx) shouldBe "# own\n"
   }
 
   it should "say that a rule selects no link" in fixture { fx =>
@@ -2934,7 +2957,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val lines = answered(fx, ExitStatus.Ok, "diff", "now", other.toString)
     // The rule and the link are gone, and the file of Physics with its two lines.
     lines.head shouldBe "A and B decide 2 links otherwise; the list of 1 subject differs; " +
-      "5 lines are only in A"
+      "6 lines are only in A"
     lines should contain("stopped in A and not in B, 1 link:")
     lines should contain(
       "  Physics > Isaac Newton: stopped by link stop Physics > Isaac Newton in A, undecided in B"

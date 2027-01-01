@@ -29,9 +29,11 @@ private[topics] object MarksText:
   def without(text: String, mark: Mark, wiki: WikiFile): String =
     joined(text, lines(text).filterNot(read(_, wiki).contains(mark)))
 
-  /** The lines with their breaks, without the byte-order mark. */
+  /** The lines with their breaks, without the byte-order mark. Only a line feed ends one, as for
+    * the reader of the file.
+    */
   private def lines(text: String): Vector[String] =
-    text.stripPrefix(ByteOrderMark).linesWithSeparators.toVector
+    text.stripPrefix(ByteOrderMark).split(s"(?<=$Break)").toVector.filter(_.nonEmpty)
 
   /** The mark's line, its categories with the wiki's own prefix, as a person writes them. */
   private def line(mark: Mark, wiki: WikiFile): String =

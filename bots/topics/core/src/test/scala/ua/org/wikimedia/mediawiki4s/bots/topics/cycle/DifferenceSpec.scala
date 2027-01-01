@@ -116,8 +116,21 @@ class DifferenceSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
     difference.changed.map(_.topic) shouldBe Vector(Some(made.node("Physics")))
     difference.lists.map(_.certain) shouldBe Vector(ListChange(0, 3, 3, 0))
     difference.blame.certain.opened.causes.map(_.articles) shouldBe Vector(3)
-    difference.onlyAfter shouldBe
-      Vector("topic Physics: link follow Physics > Light, made up")
+    difference.onlyAfter shouldBe Vector(
+      "topic Physics: a file of its own",
+      "topic Physics: link follow Physics > Light, made up"
+    )
+  }
+
+  it should "tell a file of a topic that says nothing but its topic" in {
+    val made = MadeGraph(Vector("Physics"), Vector.empty, Vector.empty)
+    def of(files: TopicFile*) =
+      MadeTopic.decider(made, Vector.empty, Vector.empty, Vector.empty, files.toVector)
+    val none = Vector.empty
+    val file = TopicFile(CategoryName("Physics"), none, none, none, none, None, None)
+    val difference = BookDifference.of(of(), of(file))
+    difference.onlyBefore shouldBe empty
+    difference.onlyAfter shouldBe Vector("topic Physics: a file of its own")
   }
 
   it should "tell the lines about projects and ratings, which decide no link" in {

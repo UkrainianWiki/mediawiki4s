@@ -533,7 +533,9 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
           "link\tsideways\tЧас\tФізика\tx",
           "avoid\tQ47\tx",
           "lock\tЧас\t",
-          "avoid\tP425\tpoor data"
+          "avoid\tP425\tpoor data",
+          "avoid\tP1\tpoor data",
+          "avoid\tP1\ttwice"
         )),
         "topics/kozatstvo.tsv" -> (Cossacks ++ Vector(
           "except\tnone-such\tx",
@@ -588,6 +590,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "marks.tsv:19: sideways is not follow, stop or discuss",
       "marks.tsv:20: Q47 is not a property",
       "marks.tsv:21: no reason",
+      "marks.tsv:24: a second avoid of P1, the first at line 23",
       "rules/avoided.rq:4: P425 is avoided: poor data",
       "subjects.tsv:6: both is not general, local or main",
       "subjects.tsv:7: a second subject Фізика, the first at line 1",

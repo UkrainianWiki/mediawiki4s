@@ -58,8 +58,9 @@ private[cli] object Outputs:
     * those made are taken back, and all files are as they were. Each file is replaced whole or not
     * at all, and keeps its permissions; one that is read-only, or that is not any more what the
     * change was made of, fails. A file that is a link stays one: what it leads to is changed. One
-    * that cannot be taken back is told with what failed first, and with the place where its old
-    * text is kept. A part that cannot be removed in the end changes neither.
+    * that cannot be taken back, or that somebody changed after it was written, is told with what
+    * failed first, and with the place where its old text is kept. A part that cannot be removed in
+    * the end changes neither.
     */
   def together(changes: Vector[Change])(check: => Unit): Unit =
     val steps = changes.map(change => Undone.unless(change.file)(Step(change)))
@@ -131,8 +132,14 @@ private[cli] object Outputs:
     /** Takes the change back, or says what could not be. */
     def back(): Option[String] =
       try
-        if held then old.place() else Files.deleteIfExists(file): Unit
-        None
+        if textOf(file) != change.text then
+          stuck = true
+          val was =
+            if held then s"its old text is in ${old.part.toString}" else "was not there before"
+          Some(s"${change.file.toString} was changed meanwhile and is left so, and $was")
+        else
+          if held then old.place() else Files.deleteIfExists(file): Unit
+          None
       catch
         case _: IOException =>
           stuck = true

@@ -59,7 +59,7 @@ private[cycle] object BookLines:
     lines.map(line => s"ratings.tsv: $line")
 
   private def topic(file: TopicFile): Vector[String] =
-    val lines = file.except.map { except =>
+    val lines = Vector("a file of its own") ++ file.except.map { except =>
       val what = except.what match
         case Excepted.OfRule(name)     => name
         case Excepted.OfLock(category) => s"the lock of ${category.value}"

@@ -63,3 +63,11 @@ class MarksTextSpec extends AnyFlatSpec with Matchers:
     MarksText.withMark(windows, Mark.Lock(CategoryName("Time"), "too vague"), wiki) shouldBe
       "\uFEFFlock\tCategory:Time\ttoo vague\r\nlock\tSpace\tvague\r\n"
   }
+
+  it should "keep a CR inside a line, which ends no line" in {
+    val split = "lock\tTime\tva\rgue\n# lock\rlock\tSpace\tvague\n"
+    val time = Mark.Lock(CategoryName("Time"), "vague")
+    MarksText.without(split, time, wiki) shouldBe "# lock\rlock\tSpace\tvague\n"
+    MarksText.withMark(split, time, wiki) shouldBe split
+    MarksText.without(split, Mark.Lock(CategoryName("Space"), "vague"), wiki) shouldBe split
+  }
