@@ -7,8 +7,9 @@ public enum EditRefusal {
   VALUE,
 
   /**
-   * What the page has in the call or around it stands in the way, such as a {@code <noinclude>}: no
-   * change of this parameter may be possible, and a person has to look at the page.
+   * What the page has in the call or around it stands in the way, such as a {@code <noinclude>}. A
+   * value without markup and {@code =} may still go in; if that is refused too, a person has to look
+   * at the page.
    */
   PAGE,
 

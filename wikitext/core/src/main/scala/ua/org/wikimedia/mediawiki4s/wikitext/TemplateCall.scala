@@ -91,13 +91,15 @@ final class TemplateCall private[wikitext] (
     *   - in a call with such a mark in it, a new parameter and any value with markup;
     *   - a parameter without a name after this one that would lose its blanks with a name;
     *   - a call of a function or a variable, or of a name that no page can have;
-    *   - a call of a page read with [[Wikitext.parseTranscluded]];
     *   - an old value that holds another call of the same template; the form with [[Swallowed]] may
     *     drop it;
     *   - a value or a new name with a call, a parameter or a link, in a page that nests nearly as
     *     many as MediaWiki opens; those that do not close count there, and those in a comment or a
     *     tag that is not read. A new parameter without any is refused only where its `|` may be
     *     text.
+    *
+    * A call of a page read with [[Wikitext.parseTranscluded]] is a mistake of the program, for
+    * which there is a plain `IllegalArgumentException`.
     */
   def set(name: String, value: String): Edit = set(name, value, Swallowed.Refuse)
 
@@ -137,8 +139,10 @@ final class TemplateCall private[wikitext] (
     *     arguments;
     *   - an argument that holds another call of the same template; the form with [[Swallowed]] may
     *     drop it;
-    *   - a call of a function or a variable, or of a name that no page can have;
-    *   - a call of a page read with [[Wikitext.parseTranscluded]].
+    *   - a call of a function or a variable, or of a name that no page can have.
+    *
+    * A call of a page read with [[Wikitext.parseTranscluded]] is a mistake of the program, for
+    * which there is a plain `IllegalArgumentException`.
     */
   def remove(name: String): Edit = remove(name, Swallowed.Refuse)
 

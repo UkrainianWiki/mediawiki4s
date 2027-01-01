@@ -45,6 +45,8 @@ class EditRefusalSpec extends AnyFlatSpec with Matchers:
     ofFirst("{{t|a=1<noinclude/>}}")(_.remove("a")) shouldBe Page
     ofFirst("{{t|a| b }}")(_.remove("1")) shouldBe Page
     ofFirst("{{t|b=}|a=1}}")(_.remove("a")) shouldBe Page
+    // The end of the tag is in the page's own comment, so no value helps.
+    ofFirst("<nowiki><ref></nowiki>{{t|a=1<!--</ref>-->}}")(_.set("a", "2")) shouldBe Page
     ofFirst(s"$full{{t|a=1}}")(_.set("a", "[[b]]")) shouldBe Page
   }
 
