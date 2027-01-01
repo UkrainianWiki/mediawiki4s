@@ -50,7 +50,7 @@ final class QueryBuilder[F[_], N <: Tuple, V <: Tuple, S <: Tuple] private[media
     * then a found page's row is read once from all of them and a known page's slice row likewise.
     * Each page is emitted once per chunk of the page set; the same page reached from two chunks
     * (two spellings of one title, two redirects to one target) is emitted in each. A continuation
-    * it hands out is a complete resume token for an equal query.
+    * it hands out is a complete resume token for an equal query on any `Wiki` of the same address.
     */
   def pages: Pager[F, PageResult[Row, Slice]] = run.pages
 

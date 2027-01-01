@@ -251,12 +251,29 @@ had other work, up to several times as much as it has threads.
   counts of what is left out too.
 - The design expected 1.1 thousand million links and 3.5 GB, by 7,938 items.
 
-**The dates beside the links, on 2027-01-01** ([the design](../superpowers/specs/2026-12-31-wikidata-dates-design.md)). Nothing was read but 20 places spread evenly over the packed dump of 2026-12-21, 214,715 items; the folder of the whole is to be made yet.
+**The dates beside the links, on 2027-01-01** ([the design](../superpowers/specs/2026-12-31-wikidata-dates-design.md)). First 20 places spread evenly over the packed dump of 2026-12-21, 214,715 items:
 
 - **Against a script without our code**: the same 147,462 dates, each with its precision, calendar, rank and whether its circumstances are told, and the same counts of what is left out: 42 deprecated, 137 "unknown value", 47 "no value".
 - **The links stay as they are**: 1,201 files of links and pages are the same to the byte as those that the code before the dates makes.
 - **Size**: 340 KB for these dates, 2.3 bytes each, in many small files. Made-up dates in the numbers of the whole dump took 2.6.
 - **Speed of the walk over a line**, one thread, in turns on a computer with other work: 543 to 684 MB/s with the dates, 607 to 670 without, so no difference could be told.
+
+Then the whole dump, on 3 threads with `-Xmx4g`, from and to the same disk, on a computer with other work:
+
+| The whole dump with dates | |
+| --- | ---: |
+| dates of the best rank, others | 76,056,629, 623,669 |
+| properties with dates | 69 |
+| left out: deprecated, unknown, no value, other calendars, unreadable | 47,632, 111,527, 5,555, 24, 0 |
+| size of the dates, of the folder | 122 MB, 2.22 GB |
+| time | 32 min; 1.5 hours of one core |
+| largest memory of the process | 2.7 GB |
+| reading the deaths (P570) of 1956, the vague ones | 5–84 ms, 0.3–0.4 s |
+
+- **The links stay as they are**: all 2,678 files of links and pages are the same to the byte as those of the folder made before the dates.
+- **Dates take 1.6 bytes each**, where the design reckoned 2.6 with made-up ones: 54 million are days of publication (P577), 1.2 bytes each, as many items have the same ones.
+- **Against the query service**, asked on 2027-01-01 for the humans that died in 1956 (the best dates, no coarser than a year): it has 16,077, the folder 16,002, and 15,979 are in both. 98 are only there, 23 only here, and 7 have another precision or calendar.
+  Each of these 128 was looked up in the history of its item: the folder has what the item said on 2026-12-21, and its dates or its kind were changed since; 91 were made after that day.
 
 ## What follows
 

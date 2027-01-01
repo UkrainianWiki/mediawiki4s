@@ -7,7 +7,7 @@ import scala.concurrent.{Await, ExecutionContext}
 import scala.concurrent.duration.*
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, Wiki}
-import ua.org.wikimedia.mediawiki4s.api.{Continuation, ParamValue}
+import ua.org.wikimedia.mediawiki4s.api.{Continuation, ParamValue, WikiMark}
 import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, ModuleUnavailable, Revisions}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import sttp.shared.Identity
@@ -398,6 +398,9 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
   }
 
   private val Key = QueryRun.ChunkKey
+
+  /** What every continuation of `TestWiki.config`'s wiki holds. */
+  private val OfThisWiki = WikiMark.Key -> "https://example.org/w/api.php"
   private val numbered = (1 to 120).map(i => s"T$i")
   private val numberedTitles = numbered.map(PageTitle(_))
 
@@ -422,7 +425,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) =
       setup(q("titles" -> numbered.take(50).mkString("|"))(numberedJson(numbered.take(50))))
     wiki.query.titles(numberedTitles.take(51)).batches.step(None).next.map(_.params) shouldBe
-      Some(Map(Key -> "50"))
+      Some(Map(Key -> "50", OfThisWiki))
     backend.assertExhausted()
   }
 
@@ -437,7 +440,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val first =
       wiki1.query.titles(numberedTitles).prop(counter("alpha", Some(20))).batches.step(None)
     val saved = first.next.get.params
-    saved shouldBe Map(Key -> "20")
+    saved shouldBe Map(Key -> "20", OfThisWiki)
     backend1.assertExhausted()
     val (backend2, wiki2) = setup(
       q(alphaParams :+ ("titles" -> numbered.slice(20, 70).mkString("|"))*)(
@@ -451,7 +454,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
         .batches
         .step(Some(Continuation(saved)))
     second.items.head.pages.flatMap(_.title) shouldBe numberedTitles.slice(20, 70)
-    second.next.map(_.params) shouldBe Some(Map(Key -> "70"))
+    second.next.map(_.params) shouldBe Some(Map(Key -> "70", OfThisWiki))
     backend2.assertExhausted()
   }
 
@@ -469,7 +472,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val step =
       wiki.query.titles(numberedTitles).prop(counter("alpha", Some(20))).batches.step(Some(token))
     step.items.head.pages should have size 50
-    step.next.map(_.params) shouldBe Some(Map(Key -> "50"))
+    step.next.map(_.params) shouldBe Some(Map(Key -> "50", OfThisWiki))
     backend.assertExhausted()
   }
 
@@ -486,12 +489,12 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     backend.sent shouldBe empty
   }
 
-  it should "resume a page-id set from its offset, on another wiki" in {
+  it should "resume a page-id set from its offset, on another Wiki of the same address" in {
     val ids = (1L to 51L).map(PageId(_))
     val (backend1, wiki1) =
       setup(q("pageids" -> (1 to 50).mkString("|"))(numberedJson(numbered.take(50))))
     val saved = wiki1.query.pageIds(ids).batches.step(None).next.get.params
-    saved shouldBe Map(Key -> "50")
+    saved shouldBe Map(Key -> "50", OfThisWiki)
     backend1.assertExhausted()
     val (backend2, wiki2) = setup(q("pageids" -> "51")(numberedJson(Seq("T51"))))
     val resumed = wiki2.query.pageIds(ids).pages.step(Some(Continuation(saved))).items
@@ -502,7 +505,8 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
   "A continuation that fragments takes inside a batch" should "be marked and refused by pages and batches inside F" in {
     val (backend, wiki) = setup(three(0))
     val token = two(wiki).fragments.step(None).next.get
-    token.params shouldBe Map("betacontinue" -> "b1", "continue" -> "||alpha", Key -> "0:2/partial")
+    token.params shouldBe
+      Map("betacontinue" -> "b1", "continue" -> "||alpha", Key -> "0:2/partial", OfThisWiki)
     backend.assertExhausted()
     for pager <- Seq(two(wiki).pages, two(wiki).batches) do
       val e = intercept[IllegalArgumentException](pager.step(Some(token)))
@@ -523,7 +527,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val second = two(wiki).fragments.step(Some(token))
     second.items.map(_.page.title) shouldBe Vector(Some("Example A"), Some("Example B"))
     second.next.map(_.params) shouldBe
-      Some(Map("betacontinue" -> "b2", "continue" -> "||alpha", Key -> "0:2/partial"))
+      Some(Map("betacontinue" -> "b2", "continue" -> "||alpha", Key -> "0:2/partial", OfThisWiki))
     val third = two(wiki).fragments.step(second.next)
     third.items.collect { case PageFragment(Found(PageId(1L), _, _, p, _)) => p.beta } shouldBe
       Vector(Vector(11))
@@ -535,7 +539,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val (backend1, wiki1) =
       setup(q("titles" -> numbered.take(50).mkString("|"))(numberedJson(numbered.take(50))))
     val explicit = wiki1.query.titles(numberedTitles.take(51)).fragments.step(None).next.get
-    explicit.params shouldBe Map(Key -> "50")
+    explicit.params shouldBe Map(Key -> "50", OfThisWiki)
     backend1.assertExhausted()
     val (backend2, wiki2) = setup(q("titles" -> "T51")(numberedJson(Seq("T51"))))
     wiki2.query
@@ -807,7 +811,8 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = setup(q(linksAlpha*)(reply(declinedHead, page(1, "P1", Some(1)))))
     val step = wiki.query.generator(links).prop(alphaDecliner).fragments.step(None)
     // the response did not complete its batch, so the continuation is marked
-    step.next.map(_.params) shouldBe Some(Map("continue" -> "||alpha", Key -> "0/partial"))
+    step.next.map(_.params) shouldBe
+      Some(Map("continue" -> "||alpha", Key -> "0/partial", OfThisWiki))
     backend.assertExhausted()
   }
 

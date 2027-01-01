@@ -402,7 +402,10 @@ private[mediawiki4s] final class Pipeline[F[_]](
       request: ApiRequest,
       encoded: Vector[(String, String)]
   ): Request[String] =
-    val base = basicRequest.header("User-Agent", config.userAgent.value).response(asStringAlways)
+    val base = basicRequest
+      .header("User-Agent", config.userAgent.value)
+      .readTimeout(config.readTimeout)
+      .response(asStringAlways)
     val post =
       if request.write || SessionActions(request.action) then base
       else base.header("Promise-Non-Write-API-Action", "true")

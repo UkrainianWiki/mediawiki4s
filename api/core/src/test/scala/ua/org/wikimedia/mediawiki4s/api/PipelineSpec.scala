@@ -118,6 +118,23 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     backend.sent(1).headers("user-agent") shouldBe TestWiki.userAgent.value
   }
 
+  it should "wait readTimeout for the answer, whichever way a request is sent" in {
+    val scripted = ScriptedBackend.sync(
+      qStep(ok),
+      Step.api("action" -> "parse")(ok),
+      Step.api("action" -> "upload")(ok)
+    )
+    val backend = new Capturing(scripted)
+    val config = TestWiki.config.copy(readTimeout = 5.minutes)
+    val pipeline = new Pipeline(config, backend, VirtualTime[Identity])
+    pipeline.run(q)
+    pipeline.run(ApiRequest("parse", post = true))
+    val file = FilePart("file", "Example.png", "image/png", Array[Byte](1))
+    pipeline.run(ApiRequest("upload", files = Vector(file), write = true))
+    backend.requests.map(_.options.readTimeout) shouldBe Seq.fill(3)(5.minutes)
+    scripted.assertExhausted()
+  }
+
   it should "POST a query longer than 2000 bytes and send files as multipart" in {
     val titles = (1 to 60).map(i => s"Title number $i with a long name")
     val (long, longBackend, _) =
