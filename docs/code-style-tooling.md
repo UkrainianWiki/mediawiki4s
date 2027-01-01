@@ -9,7 +9,8 @@ sbt-scalafix 0.14.10.
 | Check | Where | How |
 |---|---|---|
 | Scalafmt | every project | `sbt scalafmtCheckAll scalafmtSbtCheck` (CI's build job) |
-| Scalafix, `.scalafix.conf` | main code of every project but the bots and `examples`, the generated code included | `sbt "scalafixAll --check"` (CI's build job) |
+| Scalafix, `.scalafix.conf` | main code of every project but core, the packs, the bots and `examples`, the generated code included | `sbt "scalafixAll --check"` (CI's build job) |
+| Scalafix, `api/.scalafix.conf`: `.scalafix.conf` with `NoHandReadId` | `core`, `extWikibase`, `extWikimedia`, `extWikisource`, main code (`apiChecks` in `build.sbt`), the generated code included | `sbt "scalafixAll --check"` (CI's build job) |
 | Scalafix, `bots/.scalafix.conf`: `.scalafix.conf` with `rawRequest` and `effectPolymorphism` | `botsCommon`, `botsOversight`, `botsUi`, `botsPopular`, `botsPopularUi`, `botsPopularCli`, `botsMetrics`, `botsMetricsUi`, `botsMetricsCli`, `botsTopics`, `botsTopicsCli`, main code | `sbt "scalafixAll --check"` (CI's build job) |
 | Scalafix, `.scalafix-test.conf`: `DisableSyntax`, `NestedFlatMap` and `NoQualifiedName` of `.scalafix.conf` | tests of every project | `sbt "scalafixAll --check"` (CI's build job) |
 | Compiler warnings, fatal | every project but the aggregates (`styleChecks` in `build.sbt`); the bots' main code also `-Wtostring-interpolated` (`botsChecks`) | on every compile |
@@ -32,6 +33,7 @@ The rules of `.scalafix.conf`:
 | `NestedFlatMap` (local) | a `flatMap` whose lambda ends in another `flatMap` | for-comprehensions |
 | `NoMagicNumber` (local) | a number other than -1, 0, 1 not named by a `val`, a constant or an enum case | named constants |
 | `NoQualifiedName` (local) | a name written from `java`, `javax`, `scala` or `ua` outside an import, export or package clause (`_root_.` allowed) | imports, not full names |
+| `NoHandReadId` (local; core and the packs only) | an id, a namespace or a title made from a JSON value in place (`PageId(row("pageid").num.toLong)`, a `map` or a case over one), `requiredKey`, `optionalKey` or upickle's `read` of its type, a derived reader (`macroR`) beside `IdCodecs` | an answer's ids are read through a field or a `DeclaredKey`, which `IdKeyCheck` holds to `id-keys.tsv`. A tripwire: a value read into a name or by a helper first is not seen |
 | `RedundantSyntax` | `final` on an object, `new` on a case class, … (rewrites) | (general) |
 | `OrganizeImports` | java and javax, scala, the rest, each a block of its own; one import a package, its names in braces (`groupedImports = Merge`), more than five as the package's wildcard (`coalesceToWildcardImportThreshold = 5`; givens and renames stay named); unused removed (rewrites) | imports, not full names |
 | `ExplicitResultTypes` | a public member without a declared type, a bare reference included (rewrites) | (general) |
@@ -47,7 +49,8 @@ A deliberate exception names its rule on its line, with the reason in a comment 
 `// scalafix:ok DisableSyntax.println` (the console's `Terminal` and `ConsoleOperator`, the
 generator's `Main`) or
 `// scalafix:ok DisableSyntax.rawRequest` (a read the bindings cannot make yet, with the binding it
-waits for) or `// scalafix:ok DisableSyntax.null` (reflection's read of a static field, a missing
+waits for), `// scalafix:ok NoHandReadId` (a page set's own objects, which are no module's answer)
+or `// scalafix:ok DisableSyntax.null` (reflection's read of a static field, a missing
 console under test). A marker at the end of an expression that spans several lines covers the whole
 expression. A file whose purpose is the exception says so once, at its top:
 `// scalafix:off DisableSyntax.var` in the bot's `FakeSite`, an in-memory wiki whose state is
@@ -64,15 +67,16 @@ catches those.
   (`OrganizeImports` with `removeUnused`, `ExplicitResultTypes`) read SemanticDB, which
   `styleChecks` turns on (`semanticdbEnabled := true`) only for the projects it covers.
   sbt-scalafix caches its results by a configuration file's own text, not the files it
-  `include`s: after a change to `.scalafix.conf`, the bots' results (`bots/.scalafix.conf`) are
+  `include`s: after a change to `.scalafix.conf`, the results of the bots, core and the packs (`bots/.scalafix.conf`, `api/.scalafix.conf`) are
   stale locally until `sbt 'set Global / scalafixCaching := false' scalafixAll` (CI starts
   without a cache).
-- **The three local rules** live as source in `scalafix-rules/` and are loaded with
+- **The four local rules** live as source in `scalafix-rules/` and are loaded with
   `"file:scalafix-rules/{Rule}.scala"`: Scalafix compiles them itself (Scala 2.13 source against
-  `scalafix-core`), so the build has no rules project. All three are syntactic. `NoQualifiedName`
+  `scalafix-core`), so the build has no rules project. All four are syntactic. `NoQualifiedName`
   flags the root of a selection chain (`java` in `java.util.Locale`), so a name written in full
   counts once however long it is, and a string or a comment is never code; it cannot tell a
-  package from a local value named `java` or `scala`, which nothing here has. The other two cannot
+  package from a local value named `java` or `scala`, which nothing here has. `NoHandReadId` goes by the names of the id and title types and leaves alone what stands in a
+  `using` clause, the reader of a field or a key. The other two cannot
   tell an effect `F` from a collection: `NestedFlatMap` flags a `flatMap` ending in a `flatMap` on either
   (three steps or more read better as a `for` on both), and leaves a `flatMap` that ends in a `map`
   alone (two steps). `NoMagicNumber` allows -1, 0 and 1, a literal that is the whole right-hand

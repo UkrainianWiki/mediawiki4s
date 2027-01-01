@@ -6,8 +6,8 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.Protection
+import ua.org.wikimedia.mediawiki4s.query.*
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
-import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate, PropModule, RowOf, SliceOf}
 import ua.org.wikimedia.mediawiki4s.record.PageRecord
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 

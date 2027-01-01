@@ -181,15 +181,17 @@ The rule is syntactic. For the names of `ValueKind.Names` it flags:
 - `T(arg)` where `arg` selects `num`, `numOpt`, `str` or `strOpt`, or calls `requiredKey`, `optionalKey` or `wholeNumber`;
 - `x.map(T(_))` and `x.map(v => T(…))` where `x` or the function's body holds one of those;
 - `requiredKey[T]` and `optionalKey[T]`;
-- an import of `IdCodecs` outside the package `json`.
+- upickle's `read[T]`, and a derived reader (`macroR`) in a file that imports `IdCodecs`. The import alone is no sign: a selection's fields and a `DeclaredKey` need it.
+
+What stands in a `using` clause is left alone: it is the reader of a field or a key.
 
 Its message: "an id, namespace or title read by hand: declare it with DeclaredKey, so that IdKeyCheck sees it".
 
-- [ ] **Step 1: Write the rule and try it** on a scratch file with the lines `PageId(x("pageid").num.toLong)`, `y.map(_.num.toLong).map(RevisionId(_))`, `PageTitle(x("title").str)` and `requiredKey[LogId](o, "delete", "logid")` (each flagged), and `PageId(5)` and `pages.map(PageId(_))` (neither). Remove the file; the local rules have no spec of their own.
-- [ ] **Step 2: Run** `sbt "core/scalafix --check"` and the packs'. Every hit is moved to `DeclaredKey`, or is one of Task 3's exceptions and gets `// scalafix:ok NoHandReadId` with its reason.
-- [ ] **Step 3: Write the documents,** within `DocumentsSpec`'s sizes.
-- [ ] **Step 4: Check the whole build:** `sbt scalafmtAll scalafmtSbt "scalafixAll --check" test compatCheck`, and `sbt generateModules coverageReport` leaves no difference. Expected: all pass.
-- [ ] **Step 5: Commit:** `build: a rule against ids read by hand from an answer`
+- [x] **Step 1: Write the rule and try it** on a scratch file with the lines `PageId(x("pageid").num.toLong)`, `y.map(_.num.toLong).map(RevisionId(_))`, `PageTitle(x("title").str)` and `requiredKey[LogId](o, "delete", "logid")` (each flagged), and `PageId(5)` and `pages.map(PageId(_))` (neither). Remove the file; the local rules have no spec of their own.
+- [x] **Step 2: Run** `sbt "core/scalafix --check"` and the packs'. Every hit is moved to `DeclaredKey`, or is one of Task 3's exceptions and gets `// scalafix:ok NoHandReadId` with its reason.
+- [x] **Step 3: Write the documents,** within `DocumentsSpec`'s sizes.
+- [x] **Step 4: Check the whole build:** `sbt scalafmtAll scalafmtSbt "scalafixAll --check" test compatCheck`, and `sbt generateModules coverageReport` leaves no difference. Expected: all pass.
+- [x] **Step 5: Commit:** `build: a rule against ids read by hand from an answer`
 
 ### Before each pull request
 

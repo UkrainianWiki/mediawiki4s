@@ -343,7 +343,10 @@ private[mediawiki4s] final class QueryRun[F[_], R, P](
     val interwiki = query
       .flatMap(_.value.get("interwiki"))
       .fold(Vector.empty[PageResult.Interwiki])(
-        _.arr.toVector.map(e => PageResult.Interwiki(PageTitle(e("title").str), e("iw").str))
+        // the page set's own list, the answer of no module that id-keys.tsv could name
+        _.arr.toVector.map(e =>
+          PageResult.Interwiki(PageTitle(e("title").str), e("iw").str) // scalafix:ok NoHandReadId
+        )
       )
     val withPages = pages.foldLeft(acc)((a, page) => addPage(a, asObj("page", page)))
     withPages.copy(

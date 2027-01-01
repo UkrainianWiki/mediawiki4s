@@ -133,19 +133,20 @@ Tools check what they can, on the whole build;
 [docs/code-style-tooling.md](docs/code-style-tooling.md) gives the reasons and the tools left out:
 
 - **Scalafix** (`.scalafix.conf`, and for the bots `bots/.scalafix.conf`, which adds the raw-request
-  and `F[_]` rules): `DisableSyntax` (no `var`, `null`, `return`, XML or pattern in a `val`, no
+  and `F[_]` rules, and for core and the packs `api/.scalafix.conf`, which adds `NoHandReadId`): `DisableSyntax` (no `var`, `null`, `return`, XML or pattern in a `val`, no
   tuple accessor `._N`, no `println(` outside the console's edge, for the bots no raw request:
   `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`, `.copy(post`, no
   `sttp.monad`, `MonadError` or `F[_]`: the bots are plain blocking code),
   `RedundantSyntax`,
   `OrganizeImports` (java and javax, scala, the rest, each a block of its own; one import a
   package, more than five names as its wildcard),
-  `ExplicitResultTypes`, and three
+  `ExplicitResultTypes`, and four
   rules of this repository in `scalafix-rules/`, loaded from source: `NestedFlatMap` (a `flatMap`
   whose lambda ends in another `flatMap`), `NoMagicNumber` (a number other than -1, 0 and 1
   that is not the whole right-hand side of a `val`, in the expression of a capitalised `val` or an
-  argument of an enum case's parent) and `NoQualifiedName` (a name written from `java`, `javax`,
-  `scala` or `ua` outside an import, export or package clause). Run `sbt "scalafixAll --check"`,
+  argument of an enum case's parent), `NoQualifiedName` (a name written from `java`, `javax`,
+  `scala` or `ua` outside an import, export or package clause) and, for core and the packs,
+  `NoHandReadId` (an id, namespace or title read from an answer without a field or a `DeclaredKey`). Run `sbt "scalafixAll --check"`,
   which CI's build job runs: every project's main code (`examples`' is the documents' code and
   left out) and, with the lighter `.scalafix-test.conf` (`DisableSyntax`, `NestedFlatMap` and
   `NoQualifiedName`), its tests; `sbt {project}/scalafix` applies what a rule can rewrite (imports,

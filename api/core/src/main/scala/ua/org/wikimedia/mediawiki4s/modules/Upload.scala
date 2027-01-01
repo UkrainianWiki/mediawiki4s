@@ -7,8 +7,8 @@ import scala.util.Try
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
-import ua.org.wikimedia.mediawiki4s.model.{UploadResult, UploadWarning}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.model.{UploadResult, UploadWarning}
 import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.FileName
 
@@ -262,6 +262,9 @@ object Upload:
       case Some(other) => List(UploadWarning.Other("warnings", ujson.write(other)))
       case None        => Nil
 
+  // A warning's value is a name, an array of names or anything else, which is kept as `Other`, and
+  // its key is the code matched here: no key of one kind, so none is declared.
+  // scalafix:off NoHandReadId
   private def warning(code: String, value: ujson.Value): UploadWarning =
     (code, value) match
       case ("exists", ujson.Str(name))            => UploadWarning.Exists(FileName(name))
@@ -272,3 +275,4 @@ object Upload:
         UploadWarning.Duplicate(names.map(n => FileName(n.str)).toList)
       case ("nochange", _) => UploadWarning.NoChange
       case _               => UploadWarning.Other(code, ujson.write(value))
+  // scalafix:on NoHandReadId

@@ -196,12 +196,12 @@ described under [The dump tables](#the-dump-tables); the others are:
 `NameFilesSpec` fails for a line whose module no set generates; codegen's `IdKeys` refuses a malformed line, an unknown
   kind, a module pattern and two lines that would give one key path its kind by their order, and
   core's test `IdKeyCheck` (run by core and the packs on their own bindings) fails for a selection
-  field whose kind (`Fields.Spec.kind`, recorded from `query.ValueKind` where the field is built) is
+  field or a decoder's `DeclaredKey` whose kind (recorded from `query.ValueKind` where it is built) is
   not its key's, for an id-like key (`id`, or a name ending in `id` or `ids`) or a title-like one
   (a name ending in `title`) read as a plain value
-  that is neither in the file nor in its `LeftOut` table, and for a line no field reads. A nested
-  path is read by a model's own reader, out of the check's sight, and is listed in its `Nested`
-  table with that reader. A new id, namespace or title field of a selection gets a line here.
+  that is neither in the file nor in its `LeftOut` table, and for a line that neither reads,
+  unless `ReadOutside` lists it as one of a module without a binding. A new id, namespace or title
+  that a binding reads gets a line here.
 
 ### MediaWiki added or changed a parameter
 
