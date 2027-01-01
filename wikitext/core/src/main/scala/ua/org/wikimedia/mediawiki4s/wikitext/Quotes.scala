@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import java.lang.StringBuilder as Written
 
+import scala.annotation.tailrec
 import scala.util.matching.Regex
 
 /** The apostrophes of a line that mean bold and italic (`Parser::doQuotes`). */
@@ -17,25 +18,51 @@ private[wikitext] object Quotes:
   def inLines(text: String): String =
     if text.contains("''") then text.split("\n", -1).map(html).mkString("\n") else text
 
-  /** `line` with tags in place of the apostrophes that mean something. */
-  def html(line: String): String =
-    if !line.contains("''") then line
+  /** Apostrophes that mean something, from `start` until `end`: bold, italic or both. */
+  final case class Mark(start: Int, end: Int, isBold: Boolean, isItalic: Boolean)
+
+  /** Those of `line`, in their order. */
+  def marksOf(line: String): Vector[Mark] =
+    if !line.contains("''") then Vector.empty
     else
       val runs = Run.findAllMatchIn(line).toVector
       val lengths = runs.map(run => meant(run.matched.length))
       val isUneven = isOdd(lengths.count(_ != Italic)) && isOdd(lengths.count(_ != Bold))
       val shifted = if isUneven then italicMeant(before(line, runs, lengths), lengths) else None
-      val tags = Tags()
-      val end = runs
+      runs
         .zip(lengths)
         .zipWithIndex
-        .foldLeft(0):
-          case (from, ((run, length), n)) =>
-            val isShifted = shifted.contains(n)
-            val kept = run.matched.length - length + (if isShifted then 1 else 0)
-            tags.text(line.substring(from, run.start) + "'".repeat(kept))
-            tags.mark(if isShifted then Italic else length)
-            run.end
+        .map:
+          case ((run, length), n) =>
+            val counting = if shifted.contains(n) then Italic else length
+            Mark(run.end - counting, run.end, counting != Italic, counting != Bold)
+
+  /** Gives `read` the marks of each line of `text` that has some, by their places in `text`, and
+    * where the line ends.
+    */
+  def inEachLine(text: String)(read: (Vector[Mark], Int) => Unit): Unit =
+    @tailrec def from(at: Int): Unit =
+      val next = text.indexOf("''", at)
+      if next >= 0 then
+        val start = text.lastIndexOf('\n', next) + 1
+        val end = text.indexOf('\n', next) match
+          case none if none < 0 => text.length
+          case place            => place
+        val marks = marksOf(text.substring(start, end))
+        read(marks.map(it => it.copy(start = it.start + start, end = it.end + start)), end)
+        from(end)
+    from(0)
+
+  /** `line` with tags in place of the apostrophes that mean something. */
+  def html(line: String): String =
+    val marks = marksOf(line)
+    if marks.isEmpty then line
+    else
+      val tags = Tags()
+      val end = marks.foldLeft(0): (from, mark) =>
+        tags.text(line.substring(from, mark.start))
+        tags.mark(mark)
+        mark.end
       tags.text(line.substring(end))
       tags.finished()
 
@@ -62,10 +89,12 @@ private[wikitext] object Quotes:
       .orElse(first(!_.endsWith(" ")))
       .orElse(bolds.headOption)
 
-  /** Whether `text` ends with a word of one letter, a letter that is one byte to MediaWiki. */
+  /** Whether `text` ends with a word of one letter, a letter that is one byte to MediaWiki. What
+    * stands for a node is none.
+    */
   private def isOneLetter(text: String): Boolean =
     text.length > 1 && text.init.last == ' ' && text.last != ' ' &&
-      text.last < '\u0080'
+      text.last < '\u0080' && text.last != Siblings.Marker
 
   /** What is open: nothing, one, or both, the outer one first. After five apostrophes it is not
     * known yet which is the outer one ([[Unsettled]]).
@@ -82,11 +111,10 @@ private[wikitext] object Quotes:
     def text(piece: String): Unit =
       (if open == Open.Unsettled then waiting else out).append(piece): Unit
 
-    def mark(length: Int): Unit =
-      length match
-        case Italic => italic()
-        case Bold   => bold()
-        case _      => both()
+    def mark(mark: Mark): Unit =
+      if !mark.isBold then italic()
+      else if !mark.isItalic then bold()
+      else both()
 
     private def italic(): Unit =
       open match

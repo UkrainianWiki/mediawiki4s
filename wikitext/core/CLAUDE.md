@@ -15,7 +15,7 @@
 - `WikiSyntax` is what a wiki decides: `of(titles, words)` with the wiki's own words is exact, `wikimedia(titles)` knows the English ones only.
 - `webLinks` is a reading of its own too (`WebLinkReader` on `SourceLines`), and reads `nodes` and `tables`. `AddressRules` has where an address ends, for it, for the words of cells and items and for the renderer: a change there changes the HTML.
 - `tags` is one too (`TagReader`), and reads `tables` for the borders of cells. What a tag is, and where it ends, is in `SourceLines`, for tables, lists and links to the web as well. `TagAttributes` reads attributes, here and for the renderer's `AttributeFilter` in `expand`: a change there changes the HTML. `HtmlTags.attributes` is a second reader, for how many cells one covers: it gives what is no name too, as a call among the attributes. `tags` and `webLinks` go over the rows of siblings that `SiblingRows` gives.
-- Not there yet: bold and italic (stage 2).
+- `emphasis` is one too (`EmphasisReader`), and makes texts of the marks that `Quotes.marksOf` finds in each line. The renderer calls it too, so a change there changes the HTML. `webLinks` asks `Document.marks` what a `'''` or `''''` in the word of an address means, and only then, since that reads the marks of the whole page. `Borders` cuts the lines at cells and headings, for it and for `webLinks`.
 
 ## Editing
 

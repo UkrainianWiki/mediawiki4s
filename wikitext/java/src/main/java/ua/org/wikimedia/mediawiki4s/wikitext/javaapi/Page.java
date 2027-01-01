@@ -24,8 +24,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Document;
  * reads many pages keeps the values and not the pages.
  *
  * <p>Templates are found and not expanded. Among the nodes, tables ({@code {| … |}}) and lists are
- * text, as links to the web and tags of HTML are: {@link #tables()}, {@link #lists()}, {@link
- * #webLinks()} and {@link #tags()} read them. Bold and italic are text here.
+ * text, as links to the web, tags of HTML and the marks of bold and italic are: {@link #tables()},
+ * {@link #lists()}, {@link #webLinks()}, {@link #tags()} and {@link #emphasis()} read them.
  */
 public final class Page {
 
@@ -41,6 +41,7 @@ public final class Page {
   private @Nullable List<WikiList> lists;
   private @Nullable List<WebLink> webLinks;
   private @Nullable List<HtmlTag> tags;
+  private @Nullable List<Emphasis> emphasis;
 
   Page(Document document) {
     this.document = document;
@@ -273,6 +274,25 @@ public final class Page {
     if (made == null) {
       made = Scala.list(document.tags(), tag -> new HtmlTag(document, tag));
       tags = made;
+    }
+    return made;
+  }
+
+  /**
+   * The bold and italic texts that {@code ''}, {@code '''} and {@code '''''} make, at any depth and in
+   * the order of the text, a wider one before those in it, as MediaWiki reads them.
+   *
+   * <p>Each line is read by itself, and so is each cell, each label of a link, each caption and each
+   * value of a call. A mark without an end is given too, often with nothing in it, for which the page
+   * shows nothing. {@code <b>} and {@code <i>} are among the {@link #tags()}.
+   *
+   * @return the texts
+   */
+  public List<Emphasis> emphasis() {
+    List<Emphasis> made = emphasis;
+    if (made == null) {
+      made = Scala.list(document.emphasis(), one -> new Emphasis(document, one));
+      emphasis = made;
     }
     return made;
   }

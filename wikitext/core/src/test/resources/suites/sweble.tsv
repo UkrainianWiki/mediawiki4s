@@ -4,7 +4,7 @@ nopkg-basic/block-list-2	stage 3		a list
 nopkg-basic/block-list-deflist-inline-1	stage 3		a list	
 nopkg-basic/block-list-deflist-inline-2	stage 3		a list	
 nopkg-basic/block-list-deflist-inline-3	stage 3		a list	
-nopkg-basic/block-list-deflist-inline-4	stage 3		bold or italic text, a list	
+nopkg-basic/block-list-deflist-inline-4	stage 3		a list	
 nopkg-basic/block-list-deflist-inline-5	stage 3		a list	
 nopkg-basic/block-section	stage 3		a list	
 nopkg-basic/block-semipre	stage 3		preformatted lines	
@@ -18,18 +18,16 @@ nopkg-basic/block-table-indented-1	stage 3		a table, a list
 nopkg-basic/block-table-indented-2	stage 3		a table, a list	
 nopkg-basic/block-table-indented-3	stage 3		a table, a list	
 nopkg-basic/block-table-indented-4	stage 3		a list	
-nopkg-basic/funny-codepoints	stage 2		bold or italic text	
 nopkg-basic/inline-internal-link-2	exception	links:1	a link with an empty label	text
-nopkg-basic/inline-mix	stage 3		an entity, bold or italic text, preformatted lines	
+nopkg-basic/inline-mix	stage 3		an entity, preformatted lines	
 nopkg-basic/inline-plain-external-link-2	stage 3		a rule	
 nopkg-basic/inline-signature	stage 3		a list	
 nopkg-basic/inline-xmlref	stage 2		an entity	
 nopkg-basic/lct-content-4	stage 3		a list	
 nopkg-basic/lct-content-5	stage 3		a table	
 nopkg-basic/lct-content-6	stage 3		a rule	
-nopkg-basic/lct-content-8	stage 2		bold or italic text	
 nopkg-basic/lct-scope-2	stage 3		a table	
-nopkg-basic/nested-list	stage 3		bold or italic text, a list	
+nopkg-basic/nested-list	stage 3		a list	
 nopkg-basic/nesting-11	stage 3		a table	
 nopkg-basic/nesting-5	stage 3		a list	
 nopkg-basic/nesting-6	stage 3		a table	
@@ -46,30 +44,29 @@ nopkg-basic/p-hr-3	stage 3		a rule
 nopkg-basic/p-text-1	stage 3		preformatted lines	
 nopkg-basic/special-magicword	stage 3		a list	
 nopkg-basic/tbody	exception	elements:1	an element that MediaWiki does not allow	its tags are text
-nopkg-basic/ticks-2	stage 3		bold or italic text, a list, preformatted lines	
-nopkg-basic/ticks-3	stage 2		bold or italic text	
+nopkg-basic/ticks-2	stage 3		a list, preformatted lines	
+nopkg-basic/ticks-3	exception	emphasis:3	a text that is both, or both that begin at one place, with the other one outside	the one that ends last is outside, and the italic one where both end together
 nopkg-basic/tmpl-in-link-title-1	exception	links:1	a template as the target of a link	a link
 nopkg-basic/xml-attr-with-parser-entity-1	exception	elements:12	an attribute whose name a call gives	only the call knows the name
 nopkg-basic/xml-attr-with-parser-entity-2	exception	elements:6	an attribute whose name a call gives	only the call knows the name
-nopkg-complex/page-1	stage 3	elements:12	an entity, bold or italic text, a table, a list, preformatted lines, an element that the repair of the page begins again or moves	the HTML has it too, and the page writes only the tags that are read
-nopkg-complex/page-2	stage 3	elements:6	an entity, bold or italic text, a table, a list, the tag of an extension that the suite does not name, an element that the repair of the page moves	an extension's tag; where the wiki lacks the extension it is text; the HTML has the others too
-nopkg-complex/page-3	stage 3		bold or italic text, a list	
-nopkg-complex/page-4	stage 3		an entity, bold or italic text, a table, a list	
-nopkg-complex/page-5	stage 3		an entity, bold or italic text, a table, a list	
-nopkg-complex/page-6	stage 3	elements:1	bold or italic text, a list, the tag of an extension that the suite does not name	an extension's tag; where the wiki lacks the extension it is text
+nopkg-complex/page-1	stage 3	elements:12	an entity, a table, a list, preformatted lines, an element that the repair of the page begins again or moves	the HTML has it too, and the page writes only the tags that are read
+nopkg-complex/page-2	stage 3	elements:6 emphasis:3	an entity, a table, a list, the tag of an extension that the suite does not name, an element that the repair of the page moves, a text that is both, or both that begin at one place, with the other one outside	an extension's tag; where the wiki lacks the extension it is text; the HTML has the others too; the one that ends last is outside, and the italic one where both end together
+nopkg-complex/page-3	stage 3		a list	
+nopkg-complex/page-4	stage 3		an entity, a table, a list	
+nopkg-complex/page-5	stage 3		an entity, a table, a list	
+nopkg-complex/page-6	stage 3	elements:1	a list, the tag of an extension that the suite does not name	an extension's tag; where the wiki lacks the extension it is text
 nopkg-complex/page-7	stage 3		the body that Sweble gives a table	
 nopkg-complex/page-8	exception	templates:2	comments on lines of their own, one of them of two lines	each comment takes its line's end with it
-nopkg-complex/page-9	stage 3		an entity, bold or italic text, a list, a rule, preformatted lines	
-nopkg-complex/page-10	stage 3		bold or italic text, a table, a list	
+nopkg-complex/page-9	stage 3		an entity, a list, a rule, preformatted lines	
+nopkg-complex/page-10	stage 3		a table, a list	
 nopkg-regression/beware-text	exception	elements:2	an element that the repair of the page begins again or moves	the HTML has it too, and the page writes only the tags that are read
 nopkg-regression/cpp	exception	elements:1	an element that MediaWiki does not allow	its tags are text
 nopkg-regression/def_list-1	stage 3		a list	
 nopkg-regression/issue-35-1	exception	addresses:1 elements:6	an address in the attribute of an <a>, the tag of an extension that the suite does not name	no tag of wikitext: its source is shown as text, with the address in it as a link too; an extension's tag; where the wiki lacks the extension it is text
 nopkg-regression/issue-35-2	exception	elements:1	an element that MediaWiki does not allow	its tags are text
-nopkg-regression/issue-91-adjacent-ticks	stage 2		bold or italic text	
+nopkg-regression/issue-91-adjacent-ticks	exception	emphasis:3	a text that is both, or both that begin at one place, with the other one outside	the one that ends last is outside, and the italic one where both end together
 nopkg-regression/issue-91-attribute-quotes	stage 3		a table	
 nopkg-regression/issue-91-comment-own-line	stage 3		a table	
-nopkg-regression/issue-91-empty-ticks	stage 2		bold or italic text	
 nopkg-regression/issue-91-pre-at-cell-start	stage 3		a table, preformatted lines	
 nopkg-regression/issue-91-table-markers	stage 3		a table, preformatted lines	
 nopkg-regression/link-in-table-crashes	stage 3		a table	
@@ -80,14 +77,13 @@ nopkg-regression/nesting-7	exception	headings:1	a heading's line that goes on in
 nopkg-regression/ref-exttag-with-template-body	stage 2		an extension's tag with attributes	
 nopkg-regression/sweble-issue-1	stage 3		a table	
 nopkg-regression/table-1	stage 3		a table	
-nopkg-regression/table-2	stage 3		bold or italic text	
+nopkg-regression/table-2	exception	emphasis:4	a mark without an end in a cell in HTML	the text ends with the cell in the HTML; ours goes on to the end of the line
 nopkg-regression/table-caption-1	stage 3		a table	
-nopkg-regression/table-with-comments-1	stage 3		bold or italic text, a table	
+nopkg-regression/table-with-comments-1	stage 3		a table	
 nopkg-regression/table-with-templates-1	stage 3		a table	
 nopkg-regression/table-with-templates-2	stage 3		a table	
 nopkg-regression/table-with-templates-3	stage 3		a table	
 nopkg-regression/tbody-with-spaces	stage 3		a table	
-nopkg-regression/ticks-1	stage 2		bold or italic text	
 nopkg-regression/xml_attribute-1	stage 3		a table	
 nopkg-regression/xml_attribute-2	stage 3		a table	
 nopkg-regression/xml_attribute-3	stage 3		a table	
@@ -109,18 +105,16 @@ nopkg-scopes/x20	exception	elements:1	an element that the repair of the page beg
 nopkg-scopes/x21	stage 3	elements:1	a list, an element that the repair of the page begins again or moves	the HTML has it too, and the page writes only the tags that are read
 nopkg-tree/block-table-7	stage 3	elements:1	a table, an element that MediaWiki does not allow	its tags are text
 nopkg-tree/br_end_tag	exception	elements:1	an end </br> as an element	<br />; ours tells the end that is written
-nopkg-tree/horrible-1	stage 2		bold or italic text	
-nopkg-tree/horrible-1b	stage 2		bold or italic text	
-nopkg-tree/horrible-2	stage 2		bold or italic text	
-nopkg-tree/horrible-3	stage 2		bold or italic text	
-nopkg-tree/horrible-4	stage 2	elements:4	bold or italic text, an element that the repair of the page begins again or moves	the HTML has it too, and the page writes only the tags that are read
-nopkg-tree/ignore_throws_exception	stage 3	elements:3	an entity, bold or italic text, a table, a list, the tag of an extension that the suite does not name	an extension's tag; where the wiki lacks the extension it is text
+nopkg-tree/horrible-1	exception	emphasis:1	bold or italic text that begins before a link and ends in it	the label is read by itself, and the text goes on behind the link
+nopkg-tree/horrible-1b	exception	emphasis:1	bold or italic text that begins before a link and ends in it	the label is read by itself, and the text goes on behind the link
+nopkg-tree/horrible-2	exception	emphasis:3	a mark without an end before the end of a tag	one text, which the repair of the page cuts at the end of the tag
+nopkg-tree/horrible-4	exception	elements:4 emphasis:6	an element that the repair of the page begins again or moves, marks without an end, which the repair of the page begins again or moves	the HTML has it too, and the page writes only the tags that are read; each is one text to the end of its line
+nopkg-tree/ignore_throws_exception	stage 3	elements:3	an entity, a table, a list, the tag of an extension that the suite does not name	an extension's tag; where the wiki lacks the extension it is text
 nopkg-tree/ignored_stuff-02	stage 3		preformatted lines	
 nopkg-tree/ignored_stuff-03	stage 3		preformatted lines	
 nopkg-tree/ilink_test-02	exception	elements:1	an element that the repair of the page begins again or moves	the HTML has it too, and the page writes only the tags that are read
 nopkg-tree/misnested-tags-12.2.8.1	exception	elements:1	an element that the repair of the page begins again or moves	the HTML has it too, and the page writes only the tags that are read
 nopkg-tree/misnested-tags-12.2.8.2	exception	elements:1	an element that the repair of the page begins again or moves	the HTML has it too, and the page writes only the tags that are read
-nopkg-tree/native_bold_and_italics	stage 2		bold or italic text	
 nopkg-tree/native_list-01	stage 3		a list	
 nopkg-tree/native_list-02	stage 3	elements:4	a list, an element that the repair of the page begins again or moves	the HTML has it too, and the page writes only the tags that are read
 nopkg-tree/native_list_and_html-01	stage 3		a list	

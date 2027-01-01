@@ -19,29 +19,30 @@ private final class WebLinkReader(document: Document, nodes: Vector[Node], borde
   private val lines = SourceLines(document.source, nodes, document.syntax)
   private lazy val source = CellSource(document, SourceLines.flat(nodes))
 
-  /** The text of the lines with a mark for each `''`, and an end of a line for what stands in a
-    * table and in no cell of it, and for what ends a heading.
+  /** The text of the lines with a mark for each `''`, and an end of a line for what ends a link in
+    * a table and in a heading.
     */
   private val text: String =
-    val quotes = Words.Quotes.findAllMatchIn(lines.text).toVector
-    val cuts = if nodes.isEmpty then Vector.empty else borders.in(nodes.head.span.start, lines.end)
-    val headings = headingsIn(nodes)
-    if quotes.isEmpty && cuts.isEmpty && headings.isEmpty then lines.text
+    val cut = Borders.cut(lines, nodes, borders)
+    if !cut.contains("''") then cut
     else
-      val chars = lines.text.toCharArray
-      quotes.foreach: run =>
-        (run.start + Words.shownOf(run.end - run.start) until run.end)
-          .foreach(chars(_) = Siblings.Marker)
-      cuts.foreach: cut =>
-        val start = lines.at(cut.start)
-        // One that stands in a tag is cut when that is read.
-        if start < chars.length && lines.place(start) == cut.start then
-          (start until lines.at(cut.end)).foreach(chars(_) = '\n')
-      headings.foreach: heading =>
-        val end = lines.beforeBlanks(0, lines.at(heading.span.end))
-        val start = (end - heading.level).max(0)
-        (start until end).filter(chars(_) == '=').foreach(chars(_) = '\n')
+      val chars = cut.toCharArray
+      val words = WordsOfAddresses(cut)
+      Words.Quotes
+        .findAllMatchIn(cut)
+        .foreach: run =>
+          val length = run.end - run.start
+          val marked =
+            // What these mean the whole line tells, and it takes reading it. No other address ends.
+            if MaybeShifted(length) && words.hasAddress(run.start) then isMark
+            else (at: Int) => at >= run.start + Words.shownOf(length)
+          (run.start until run.end).filter(marked).foreach(chars(_) = Siblings.Marker)
       String(chars)
+
+  /** Whether the apostrophe at `at` is one of a mark. */
+  private def isMark(at: Int): Boolean =
+    val place = lines.place(at)
+    document.marks.hold(Span(place, place + 1))
 
   def read(): Vector[WebLink] =
     val found = Vector.newBuilder[WebLink]
@@ -112,16 +113,24 @@ private final class WebLinkReader(document: Document, nodes: Vector[Node], borde
 
 private[wikitext] object WebLinkReader:
 
-  /** Places that do not overlap, in the order of the text. */
-  final class Places(spans: Vector[Span]):
-    private val starts = spans.map(_.start).toArray
+  /** So many apostrophes may have one more that is text than their number tells. */
+  private val MaybeShifted = Set(3, 4)
 
-    def in(from: Int, until: Int): Vector[Span] =
-      spans.slice(NodeRow.lastUpTo(starts, from - 1) + 1, NodeRow.lastUpTo(starts, until - 1) + 1)
+  /** Tells of places in `text`, each behind the one before, whether an address may reach there. */
+  private final class WordsOfAddresses(text: String):
 
-    /** Whether `span` stands in one of them. */
-    def hold(span: Span): Boolean =
-      spans.lift(NodeRow.lastUpTo(starts, span.start)).exists(_.end >= span.end)
+    // scalafix:off DisableSyntax.var
+    private var at = 0
+    private var isIn = false
+    // scalafix:on DisableSyntax.var
+
+    def hasAddress(until: Int): Boolean =
+      while at < until do
+        val char = text.charAt(at)
+        if char <= ' ' then isIn = false
+        else if char == ':' || char == '/' then isIn = true
+        at += 1
+      isIn
 
   private val Nowhere = Places(Vector.empty)
 
@@ -154,7 +163,7 @@ private[wikitext] object WebLinkReader:
   def read(document: Document): Vector[WebLink] =
     if !mayHaveLinks(document.source.indexOf(_) >= 0) then Vector.empty
     else
-      val borders = bordersOf(document.tables)
+      val borders = Borders.of(document.tables)
       val found = Vector.newBuilder[WebLink]
       val left = mutable.Stack(Row(document.nodes, Nowhere, isLabel = false))
       while left.nonEmpty do
@@ -215,38 +224,16 @@ private[wikitext] object WebLinkReader:
         .read()
         .filterNot(link => link.isBare || options.hold(Span(link.span.start, link.span.start)))
 
-  private def isFile(document: Document, link: Node.Link): Boolean =
+  def isFile(document: Document, link: Node.Link): Boolean =
     LinkTarget.of(targetOf(document, link), document.syntax).contains(LinkTarget.File)
 
   private def targetOf(document: Document, link: Node.Link): String =
     Siblings(document.source, link.target.nodes).text
 
   /** Whether `part` of a file tells where its picture leads to or what stands for it. */
-  private def isOption(document: Document, part: Part): Boolean =
+  def isOption(document: Document, part: Part): Boolean =
     val text = Blanks.trimmed(Siblings(document.source, part.nodes).text)
     Options.exists: (id, word) =>
       text.startsWith(word) || document.syntax.insideWord(id, text).isDefined
 
   private val Options = Map("img_link" -> "link=", "img_alt" -> "alt=")
-
-  /** The headings whose lines [[SourceLines.flat]] gives. No depth takes stack. */
-  private def headingsIn(nodes: Vector[Node]): Vector[Node.Heading] =
-    val found = Vector.newBuilder[Node.Heading]
-    val left = mutable.Stack(nodes)
-    while left.nonEmpty do
-      left
-        .pop()
-        .foreach:
-          case heading: Node.Heading =>
-            found += heading
-            left.push(heading.children): Unit
-          case _ => ()
-    found.result()
-
-  /** In the order of the text. `tables` are all of the page, those in cells of others too. */
-  private def bordersOf(tables: Vector[Table]): Places =
-    val spans = tables.flatMap: table =>
-      val cells = table.caption.toVector ++ table.rows.flatMap(_.cells)
-      (table.attributes +: table.rows.map(_.attributes)) ++
-        cells.map(cell => Span(cell.span.start, cell.content.start))
-    Places(spans.filter(span => span.start < span.end).sortBy(_.start))
