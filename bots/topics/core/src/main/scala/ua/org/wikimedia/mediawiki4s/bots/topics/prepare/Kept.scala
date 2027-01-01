@@ -26,8 +26,10 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
   * other origin took their place (a second one of a day is `.service-2.tsv.gz`). Beside a graph are
   * the ratings of its articles, `ratings-{wiki}-{yyyyMMdd}.tsv.gz`, when the rulebook names their
   * categories. The projects of other wikis that topics are compared with are
-  * `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, their names percent-encoded. Nothing is ever removed
-  * but what belongs to a graph that is kept anew: its mark and its ratings.
+  * `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, their names percent-encoded. Beside them lie the
+  * copies of statements ([[StatementsCopy]]) and the [[KeptSelections]]. Nothing is ever removed
+  * but what belongs to a graph that is kept anew (its mark and its ratings) and, by `prepare`,
+  * selections whose graph or statements are gone.
   */
 final class Kept(val folder: Path):
   import Kept.*

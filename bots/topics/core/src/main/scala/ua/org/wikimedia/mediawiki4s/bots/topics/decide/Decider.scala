@@ -7,7 +7,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
 /** Decides every link of `facts` by a rulebook. For a link the first of these that speaks decides:
   *
-  *   1. a `link` of the topic's file;
+  *   1. a `link` of the topic's file, whether it follows, stops or is to be discussed, which stops
+  *      too;
   *   2. a `link` of `marks.tsv`;
   *   3. a lock on the link's parent, unless the parent is the topic itself or the topic's file
   *      excepts the lock: stopped;
@@ -18,26 +19,18 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
   * has all its conditions and more ([[rule.Specificity]]). What is left decides: follow, stop, or,
   * when rules of both directions are left, stop, and the link is contested.
   *
-  * A rule is run once, however often it is asked for, and a rule that uses `?topic` once for each
-  * topic; a decider made by [[withEntry]] or [[without]] shares the runs. Several threads may ask
-  * at once.
+  * A rule is run once, however often it is asked for, and what it says of the topic alone is judged
+  * once for each topic; only a rule that joins `?topic` to the link is run again for each. A
+  * decider made by [[withEntry]] or [[without]] shares the runs. The decisions are kept too.
+  * Several threads may ask at once.
   */
-final class Decider private (
+final class Decider private[topics] (
     facts: Facts,
     rulebook: Rulebook,
-    run: (Rule, Option[CategoryNode]) => LinkSet,
-    runs: Once[(Vector[Clause], Option[CategoryNode]), LinkSet]
+    selected: Selections
 ):
 
-  def this(facts: Facts, book: Rulebook) =
-    this(facts, book, RuleEngine(facts).run, Once())
-
-  /** A decider whose rules `run` runs. */
-  private[topics] def this(
-      facts: Facts,
-      book: Rulebook,
-      run: (Rule, Option[CategoryNode]) => LinkSet
-  ) = this(facts, book, run, Once())
+  def this(facts: Facts, book: Rulebook) = this(facts, book, Selections.of(facts))
 
   private val graph = facts.graph
   private val (resolved, unresolved) = rulebook.resolve(graph)
@@ -54,14 +47,18 @@ final class Decider private (
   /** The decisions for the topic of the category `topic`. */
   def topic(topic: CategoryNode): Decisions = decisions(Some(topic))
 
+  private val decided = Once[Option[CategoryNode], Decisions]()
+
+  private def decisions(topic: Option[CategoryNode]): Decisions = decided(topic)(decide(topic))
+
   /** The links that `rule` selects without a topic, whatever decides them. */
   def selects(rule: Rule): LinkSet = selected(rule, None)
 
   /** A decider of the rulebook with `entry` in it ([[book.Rulebook.withEntry]]). */
-  def withEntry(entry: Entry): Decider = Decider(facts, rulebook.withEntry(entry), run, runs)
+  def withEntry(entry: Entry): Decider = Decider(facts, rulebook.withEntry(entry), selected)
 
   /** A decider of the rulebook without `entry` ([[book.Rulebook.without]]). */
-  def without(entry: Entry): Decider = Decider(facts, rulebook.without(entry), run, runs)
+  def without(entry: Entry): Decider = Decider(facts, rulebook.without(entry), selected)
 
   // For each rule, the rules that have all its conditions and more, by their names.
   private lazy val narrower: Map[String, Set[String]] =
@@ -70,24 +67,21 @@ final class Decider private (
       rule.name -> names.toSet
     }.toMap
 
-  private def selected(rule: Rule, topic: Option[CategoryNode]): LinkSet =
-    val own = topic.filter(_ => rule.usesTopic)
-    runs(rule.where -> own)(run(rule, own))
-
-  private def decisions(topic: Option[CategoryNode]): Decisions =
+  private def decide(topic: Option[CategoryNode]): Decisions =
     val file = topic.flatMap(resolved.topics.get)
     // The topic's links take the place of the wiki's.
-    val marks = resolved.links ++ file.fold(Map.empty[LinkId, Mark.Link])(_.links)
+    val marks = resolved.links ++ file.fold(Map.empty[LinkId, Mark.OfLink])(_.links)
     val locked = resolved.locks.keySet -- topic -- file.fold(Set.empty)(_.exceptLocks)
     val excepted = file.fold(Set.empty[String])(_.exceptRules)
     val rules = resolved.rules.filterNot(rule => excepted(rule.name))
 
     def set(links: Iterable[LinkId]): LinkSet = LinkSet.of(graph.links, links)
     def marked(direction: Direction): LinkSet =
-      set(marks.collect { case (link, mark) if mark.direction == direction => link })
+      set(marks.collect { case (link, mark: Mark.Link) if mark.direction == direction => link })
 
+    val discussed = marks.collect { case (link, mark: Mark.Discuss) => link -> mark }
     val markedFollow = marked(Direction.Follow)
-    val markedStop = marked(Direction.Stop)
+    val markedStop = marked(Direction.Stop) | set(discussed.keys)
     val lockStop =
       set(locked.flatMap(graph.linksFrom(_).map(LinkId(_)))) - markedFollow - markedStop
     // What a link or a lock decides, the rules do not.
@@ -130,4 +124,4 @@ final class Decider private (
         .map(_.name)
       winning.filterNot(name => winning.exists(narrower(name))).min
 
-    Decisions(followed, stopped, (follows & stops) - above, entry)
+    Decisions(followed, stopped, (follows & stops) - above, discussed, entry)
