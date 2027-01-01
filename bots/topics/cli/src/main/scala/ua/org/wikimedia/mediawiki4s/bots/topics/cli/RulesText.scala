@@ -8,16 +8,29 @@ import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTa
 /** What `rules` prints. */
 private[cli] object RulesText:
 
-  def apply(found: RulePairs): Vector[String] =
-    val idle = found.needs.filter(_.isIdle).map(_.rule.name)
-    val none =
-      if idle.isEmpty then
+  /** The rules of a rulebook; of those named in `unfetched` not all the statements that they ask
+    * for are kept.
+    */
+  def apply(found: RulePairs, unfetched: Set[String]): Vector[String] =
+    if found.needs.isEmpty then Vector("the rulebook has no rule")
+    else
+      val (unknown, idle) =
+        found.needs.filter(_.isIdle).map(_.rule.name).partition(unfetched)
+      val needless = Option.when(idle.nonEmpty) {
+        "without one of these every link is as it is, and as contested, for the wiki, the subjects " +
+          s"and the topics with a file: ${idle.mkString(", ")}; of two that say the same take out " +
+          "one, then look again"
+      }
+      val silent = Option.when(unknown.nonEmpty) {
+        "nothing is known of these, as not all the statements that they ask for are fetched: " +
+          unknown.mkString(", ")
+      }
+      val all = Option.when(idle.isEmpty && unknown.isEmpty) {
         "every rule decides a link that the others leave otherwise, or shows that one is contested"
-      else
-        s"without one of these every link is as it is, and as contested: ${idle.mkString(", ")}; " +
-          "of two that say the same take out one, then look again"
-    needs(found.needs) ++ Vector("", none, "") ++ pairs(found.pairs) ++
-      Vector("", s"${Words.counted(found.apart, "pair")} of rules with no link in common")
+      }
+      (needs(found.needs) :+ "") ++ needless ++ silent ++ all ++ Vector("") ++
+        pairs(found.pairs) ++
+        Vector("", s"${Words.counted(found.apart, "pair")} of rules with no link in common")
 
   private def needs(all: Vector[RuleNeed]): Vector[String] = lines(
     Columns[RuleNeed](

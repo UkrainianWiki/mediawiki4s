@@ -42,14 +42,6 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
             s"wins, or put it in the place of that one $everywhere:"
       thin(moves).toVector ++ Vector(where, mark.line)
 
-  /** What to know before the line of a link that moves the articles `moves`: that the judges speak
-    * of few of them.
-    */
-  def thin(moves: Judged): Option[String] = Option.when(moves.isThin) {
-    s"only ${Words.number(moves.judged)} of ${Words.number(moves.articles)} " +
-      s"${if moves.judged == 1 then "is" else "are"} judged: the numbers say little"
-  }
-
   /** Where a person's line for a link stands. */
   def held(standing: Standing): String =
     s"a person's line stands in ${place(standing)}: ${Shown.line(standing.mark.name)}"
@@ -85,6 +77,14 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
     }
 
 private[cli] object OfferText:
+
+  /** What to know of numbers about the articles `moves`, which come or leave: that the judges speak
+    * of few of them.
+    */
+  def thin(moves: Judged): Option[String] = Option.when(moves.isThin) {
+    s"only ${Words.number(moves.judged)} of ${Words.number(moves.articles)} " +
+      s"${if moves.judged == 1 then "is" else "are"} judged: the numbers say little"
+  }
 
   val Marks: String = "marks.tsv"
 

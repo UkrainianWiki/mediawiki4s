@@ -46,6 +46,17 @@ object SubjectChange:
     val both = before.shared(after)
     ListChange(before.size, after.size, after.size - both, before.size - both)
 
+/** What the joined judges say of the articles that come into the lists by which an entry is judged,
+  * and of those that go, each counted for every subject whose list it enters or leaves.
+  *
+  * @param certain
+  *   whether the lists are the certain ones, by which an entry that follows is judged, else those
+  *   with the undecided
+  */
+final case class Weighed(certain: Boolean, come: Judged, go: Judged):
+
+  def both: Judged = come + go
+
 /** A link that the entry selects, with what the rulebook that has the entry says of it. */
 final case class ShownLink(link: LinkId, now: Decided)
 
@@ -67,6 +78,8 @@ final case class Led(cause: Cause, opened: Boolean)
   *   what is behind the link in each subject, for a link to discuss
   * @param topics
   *   what each subject gains and loses, in the rulebook's order
+  * @param weighed
+  *   what the judges say of the articles that come or go, `None` for an entry that no number judges
   * @param shown
   *   links that it selects, drawn at random, for a person to read
   */
@@ -80,6 +93,7 @@ final case class Tested(
     blame: Blame,
     discussed: Option[Discussed],
     topics: Vector[SubjectChange],
+    weighed: Option[Weighed],
     shown: Vector[ShownLink]
 ):
 
@@ -112,6 +126,11 @@ object Tested:
     */
   def of(decider: Decider, entry: Entry, judges: => Judges, run: LocalDate, shown: Int): Tested =
     Trials(decider, judges, run, shown)(entry)
+
+  /** The direction that the numbers judge an entry by, `None` for one that they do not judge. */
+  private[cycle] def judging(entry: Entry): Option[Direction] = entry match
+    case Entry.OfMark(Mark.Discuss(_, _, _)) => None
+    case other                               => direction(other)
 
   /** Whether an entry follows links or stops them, `None` when it decides none. */
   private[cycle] def direction(entry: Entry): Option[Direction] = entry match

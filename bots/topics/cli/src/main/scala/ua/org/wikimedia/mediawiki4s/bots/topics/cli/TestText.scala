@@ -45,21 +45,33 @@ private[cli] object TestText:
         s"accepted as a question, without a verdict: ${verdict.why}$said"
       case other => s"accepted, though by the numbers it ${would(other)}$said"
 
-  /** What stands beside a verdict. */
-  def warning(verdict: Verdict): Vector[String] =
-    verdict.note
+  /** What stands beside the verdict, and that the judges speak of few of the articles that move. */
+  def warning(tested: Tested): Vector[String] =
+    tested.trial.verdict.note
       .map(note => if note.startsWith("warning") then note else s"note: $note")
-      .toVector
+      .toVector ++ thin(tested)
 
-  /** What the log keeps: the person's words, what was written besides, the verdict and the first
-    * links behind it, with the count of all that are decided otherwise.
+  private def thin(tested: Tested): Option[String] =
+    for
+      weighed <- tested.weighed
+      few <- OfferText.thin(weighed.both)
+    yield s"of the ${lists(weighed)} articles that come or go $few"
+
+  private def lists(weighed: Weighed): String =
+    if weighed.certain then "certain" else "certain and undecided"
+
+  /** What stands between the parts of a reason in the log. */
+  val Between: String = " | "
+
+  /** What the log keeps: what was `said`, the person's words first, the verdict and the first links
+    * behind it, with the count of all that are decided otherwise.
     */
-  def logged(names: Names, tested: Tested, reason: String, besides: Option[String]): String =
+  def logged(names: Names, tested: Tested, said: Vector[String]): String =
     val verdict = tested.trial.verdict
     val by = verdict match
       case Verdict.Unjudged(_) | Verdict.ToDiscuss => would(verdict)
       case _                                       => s"by the numbers it ${would(verdict)}"
-    val numbers = s"$by${verdict.note.fold("")(note => s"; $note")}"
+    val numbers = (by +: (verdict.note ++ thin(tested)).toVector).mkString("; ")
     val links = tested.leading.take(Logged).map { led =>
       val sign = if led.opened then "+" else "-"
       s"${names.link(led.cause.link)} $sign${Words.number(led.cause.articles)}"
@@ -69,14 +81,12 @@ private[cli] object TestText:
       if changed <= links.size then "links"
       else s"${links.size.toString} of the ${Words.number(changed)} links decided otherwise"
     val behind = Option.when(links.nonEmpty)(s"$count: ${links.mkString("; ")}")
-    (Vector(reason) ++ besides ++ Vector(numbers) ++ behind).mkString(" | ")
+    (said ++ Vector(numbers) ++ behind).mkString(Between)
 
   /** The lines below the answer. */
   def apply(names: Names, tested: Tested): Vector[String] =
-    does(tested) ++ behind(names, tested) ++ numbers(tested) ++ leftOut(names, tested) ++ topics(
-      names,
-      tested
-    ) ++ BlameText(names, tested.blame) ++
+    does(tested) ++ behind(names, tested) ++ numbers(tested) ++ leftOut(names, tested) ++
+      topics(names, tested) ++ judged(tested) ++ BlameText(names, tested.blame) ++
       shown(names, tested)
 
   private def does(tested: Tested): Vector[String] =
@@ -131,6 +141,17 @@ private[cli] object TestText:
     val rest = s"${Words.counted(same.size, "subject")} without a change"
     if changed.isEmpty then Vector("", s"no list of a subject changes ($rest)")
     else ("" +: ListsText(names, changed)) :+ rest
+
+  private def judged(tested: Tested): Vector[String] =
+    tested.weighed.filter(_.both.articles > 0).toVector.flatMap { weighed =>
+      val moves = Vector("come" -> weighed.come, "go" -> weighed.go)
+      val head =
+        s"what the judges say of the ${lists(weighed)} articles that come or go, all subjects together:"
+      Vector("", head) ++ moves.collect {
+        case (word, of) if of.articles > 0 =>
+          s"  $word, ${Words.number(of.articles)}: ${Findings.judged(of)}"
+      }
+    }
 
   private def shown(names: Names, tested: Tested): Vector[String] =
     if tested.shown.isEmpty then Vector.empty
@@ -207,8 +228,13 @@ private[cli] object BlameText:
   private def moved(names: Names, what: String, of: Moved): Vector[String] =
     if of.opened.whole == 0 && of.closed.whole == 0 then Vector("", s"$what: none comes or goes")
     else
+      // The same number is in both wholes: what one link loses and another brings.
+      val stay = of.opened.whole - of.gained
+      val both = Option.when(stay > 0) {
+        s"  ${Words.number(stay)} more go by one link and come by another, so the lists keep them"
+      }
       Vector("", s"$what: ${Words.number(of.gained)} come and ${Words.number(of.lost)} go") ++
-        shift(names, "opening", "bring", of.opened) ++ shift(
+        both ++ shift(names, "opening", "bring", of.opened) ++ shift(
           names,
           "closing",
           "take away",
@@ -218,7 +244,8 @@ private[cli] object BlameText:
   private def shift(names: Names, how: String, does: String, of: Shift): Vector[String] =
     if of.whole == 0 then Vector.empty
     else
-      val head = s"  links by $how $does ${Words.number(of.whole)}:"
+      val head =
+        s"  links by $how $does ${Words.number(of.whole)}, each counted with those above it done:"
       val causes = of.causes.zipWithIndex.flatMap { (cause, at) =>
         val parts = cause.parts.take(Topics).map { part =>
           s"${names.title(part.topic)} ${Words.number(part.articles)}"

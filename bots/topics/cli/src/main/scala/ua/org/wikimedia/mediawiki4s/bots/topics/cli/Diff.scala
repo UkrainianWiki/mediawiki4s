@@ -73,7 +73,10 @@ private[cli] final class Diff(opening: Opening, stdout: String => Unit, tell: St
       Side.OfBook(typed, opening.rulebook(common.copy(rules = Some(folder))))
 
   private def warnings(work: Opening#Work, a: Side, b: Side): Vector[String] =
-    Vector(a, b).flatMap {
+    val (ofA, ofB) = (decider(work, a).notes.map(_.text), decider(work, b).notes.map(_.text))
+    // What both name and the run lacks makes no difference.
+    val gone = ofA.diff(ofB).map(a.typed -> _) ++ ofB.diff(ofA).map(b.typed -> _)
+    gone.map((typed, text) => s"warning: $typed: $text in the run") ++ Vector(a, b).flatMap {
       case Side.OfRule(typed, rule) =>
         val forbidden = work.book.refusals(Entry.OfRule(rule)).map(_.message)
         val lacking = Lacking.rules(work.statements, Vector(rule)).map(_.text)

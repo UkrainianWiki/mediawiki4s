@@ -75,7 +75,7 @@ private[cli] final class Trying(
       val tested = tried(work, asked.entry)
       val verdict = tested.trial.verdict
       answer(
-        (earlier :+ TestText.would(verdict)) ++ TestText.warning(verdict) ++ about(asked) ++
+        (earlier :+ TestText.would(verdict)) ++ TestText.warning(tested) ++ about(asked) ++
           TestText(Names(work.graph), tested)
       )
     after(work, Vector(asked.entry))
@@ -114,7 +114,7 @@ private[cli] final class Trying(
     val notes = asked.zip(rows).map { (of, row) =>
       val earlier = VerdictLog.rejection(lines, of.entry).map(TestText.before)
       val replaced = of.replaced.map(old => s"replaces: ${TestText.old(old)}")
-      row.entry -> (earlier.toVector ++ replaced ++ unused(of) ++ row.notes)
+      row.entry -> (earlier.toVector ++ replaced ++ compared(of) ++ unused(of) ++ row.notes)
     }
     answer(TrialsText(rows, notes.distinct))
     after(work, asked.map(_.entry))
@@ -159,14 +159,16 @@ private[cli] final class Trying(
           val replaced = old.map(entry => s"replaced: $entry")
           val said = reason.getOrElse(unsaid(verdict, asked.entry))
           val date = today()
-          val line = lineOf(work, tested, Ruling.Accepted, date)(said, _)
+          val line = lineOf(work, asked, tested, Ruling.Accepted, date)(said, _)
           val file = Rulebook.fileOf(asked.entry)
           val plan = write(work, folder, log) {
             val kept = replacedText(folder, asked, date)
             val change = Option.when(!asked.held)(added(folder, work.book, asked.entry))
             Planned(
               kept.map(_.change).toVector ++ change,
-              line(replaced.map(text => text + kept.fold("")(of => s"; it is now ${of.path}"))),
+              line(
+                replaced.map(text => text + kept.fold("")(of => s"; it is now ${of.path}")).toVector
+              ),
               kept.map(of => s"the text that was there is now ${of.path}, which no command reads")
             )
           }
@@ -176,9 +178,10 @@ private[cli] final class Trying(
             else
               s"written: $file, and a line in ${VerdictLog.Name}" +
                 plan.told.fold("")(told => s"; $told")
-          val took = TestText.accepted(verdict, reason) +: TestText.warning(verdict)
+          val took = TestText.accepted(verdict, reason) +: TestText.warning(tested)
           answer(
-            (took :+ written) ++ replaced ++ (named(asked.entry) +: unused(asked).toVector) ++ text
+            (took :+ written) ++ replaced ++ compared(asked) ++
+              (named(asked.entry) +: unused(asked).toVector) ++ text
           )
           after(work, Vector(asked.entry))
 
@@ -190,16 +193,16 @@ private[cli] final class Trying(
     val asked = read(work, typed)
     val tested = tried(work, asked.entry)
     val date = today()
-    val line = lineOf(work, tested, Ruling.Rejected, date)(reason, _)
+    val line = lineOf(work, asked, tested, Ruling.Rejected, date)(reason, _)
     val plan = write(work, folder, log) {
-      if !asked.held then Planned(Vector.empty, line(None), None)
+      if !asked.held then Planned(Vector.empty, line(Vector.empty), None)
       else
         asked.entry match
           case Entry.OfRule(rule) =>
             val kept = free(folder, rule.name, date)
             Planned(
               moved(folder, rule, kept),
-              line(Some(s"taken out: it is now $kept")),
+              line(Vector(s"taken out: it is now $kept")),
               Some(
                 s"taken out: ${Rulebook.fileOf(asked.entry)} is now $kept, which no command reads"
               )
@@ -208,7 +211,7 @@ private[cli] final class Trying(
             val change = marks(folder, asked.entry)(MarksText.without(_, mark, work.book.wiki))
             Planned(
               Vector(change),
-              line(Some(s"taken out: ${TestText.old(asked.entry)}")),
+              line(Vector(s"taken out: ${TestText.old(asked.entry)}")),
               Some(s"taken out of ${Rulebook.fileOf(asked.entry)}")
             )
     }
@@ -218,12 +221,12 @@ private[cli] final class Trying(
     val had = asked.entry match
       case Entry.OfMark(mark) if asked.held => Some(s"it had the reason: ${mark.reason}")
       case _ => asked.replaced.map(old => s"what is there stays: ${TestText.old(old)}")
-    val verdict = tested.trial.verdict
-    answer(
-      Vector(s"rejected: $reason", written) ++ had ++
-        Vector(s"the numbers: ${TestText.would(verdict)}") ++ TestText.warning(verdict) ++
-        (named(asked.entry) +: TestText(Names(work.graph), tested))
-    )
+    val numbers = lacked(work, asked.entry) match
+      case Some(why) => Vector(why, named(asked.entry))
+      case None      =>
+        (s"the numbers: ${TestText.would(tested.trial.verdict)}" +: TestText.warning(tested)) ++
+          compared(asked) ++ (named(asked.entry) +: TestText(Names(work.graph), tested))
+    answer(Vector(s"rejected: $reason", written) ++ had ++ numbers)
     after(work, Vector(asked.entry))
 
   private def refuse(work: Opening#Work, asked: Asked, lines: Vector[String]): Unit =
@@ -256,14 +259,16 @@ private[cli] final class Trying(
       case Entry.OfMark(mark) if asked.held =>
         Some(s"it is in $file already, with the reason: ${mark.reason}")
       case _ => asked.replaced.map(old => s"replaces: ${TestText.old(old)}")
-    val compared = asked.entry match
-      case Entry.OfRule(_) if asked.replaced.isDefined =>
-        Some(
-          "the numbers are of the rulebook without either text and with this one; to compare the " +
-            "two, use diff"
-        )
-      case _ => None
-    (named(asked.entry) +: there.toVector) ++ compared ++ unused(asked)
+    (named(asked.entry) +: there.toVector) ++ compared(asked) ++ unused(asked)
+
+  /** That the numbers of a rule's text do not set it beside the one that the rulebook has. */
+  private def compared(asked: Asked): Option[String] =
+    neither(asked).map(text => s"$text; to compare the two, use diff")
+
+  private def neither(asked: Asked): Option[String] = asked.entry match
+    case Entry.OfRule(_) if asked.replaced.isDefined =>
+      Some("the numbers are of the rulebook without either text and with this one")
+    case _ => None
 
   /** That the words of a typed mark are not those that the rulebook's own keeps. */
   private def unused(asked: Asked): Option[String] = asked.entry match
@@ -303,6 +308,11 @@ private[cli] final class Trying(
     val own = missing(work, entry)
     if own.nonEmpty then throw UsageError(s"${own.mkString("; ")} in the run")
 
+  /** That no trial says anything of an entry that names what the run lacks. */
+  private def lacked(work: Opening#Work, entry: Entry): Option[String] =
+    val gone = missing(work, entry)
+    Option.when(gone.nonEmpty)(s"not tried: ${gone.mkString("; ")} in the run")
+
   /** What the entry names and the run lacks. */
   private def missing(work: Opening#Work, entry: Entry): Vector[String] =
     val having = work.decider.withEntry(entry).notes.map(_.message)
@@ -329,10 +339,17 @@ private[cli] final class Trying(
   /** The log for a command that writes to it. */
   private def needed(folder: Path): Log = logOf(folder).fold(unread => throw unread.error, identity)
 
-  private def lineOf(work: Opening#Work, tested: Tested, ruling: Ruling, date: LocalDate)(
+  private def lineOf(
+      work: Opening#Work,
+      asked: Asked,
+      tested: Tested,
+      ruling: Ruling,
+      date: LocalDate
+  )(
       reason: String,
-      besides: Option[String]
+      besides: Vector[String]
   ): LogLine =
+    val said = reason +: besides
     LogLine(
       date = date,
       run = work.graph.date,
@@ -341,7 +358,9 @@ private[cli] final class Trying(
       entry = VerdictLog.named(tested.entry),
       sha256 = VerdictLog.sha256(tested.entry),
       numbers = LogNumbers.of(tested.trial.before, tested.trial.after),
-      reason = TestText.logged(Names(work.graph), tested, reason, besides)
+      reason = lacked(work, asked.entry) match
+        case Some(why) => (said :+ why).mkString(TestText.Between)
+        case None      => TestText.logged(Names(work.graph), tested, said ++ neither(asked))
     )
 
   private def added(folder: Path, book: Rulebook, entry: Entry): Change = entry match

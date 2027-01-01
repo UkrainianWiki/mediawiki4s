@@ -6,10 +6,31 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
-import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Filled, MadeTopic, Tested}
+import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Blame, Filled, MadeTopic, Tested}
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class TestTextSpec extends AnyFlatSpec with Matchers:
+
+  "The links behind a change" should "say what each is counted after, and what moves by two" in {
+    // Glass is reached by Optics before, and by Light after.
+    val made = MadeTopic(
+      Vector(Filled("Physics", 10, 0, 0), Filled("Optics", 2, 0, 0), Filled("Light", 3, 0, 0)) :+
+        Filled("Glass", 5, 0, 0),
+      Vector("Physics" -> "Optics", "Physics" -> "Light", "Optics" -> "Glass", "Light" -> "Glass"),
+      Vector.empty
+    )
+    val inside = Vector("Optics" -> "Glass", "Light" -> "Glass")
+    def over(child: String) =
+      made.decider(MadeTopic.marks(Direction.Follow, ("Physics" -> child) +: inside))
+    val before = over("Optics")
+    val lines = BlameText(Names(before.facts.graph), Blame.of(before, over("Light")))
+    lines should contain inOrder (
+      "certain articles: 3 come and 2 go",
+      "  5 more go by one link and come by another, so the lists keep them",
+      "  links by opening bring 8, each counted with those above it done:"
+    )
+  }
 
   /** What the log has of a lock on a category from which `children` links lead. */
   private def logged(children: Int): String =
@@ -23,7 +44,7 @@ class TestTextSpec extends AnyFlatSpec with Matchers:
     val decider = made.decider(Vector.empty[Mark])
     val lock = Entry.OfMark(Mark.Lock(CategoryName("Light"), "made up"))
     val tested = Tested.of(decider, lock, made.judges, LocalDate.of(2026, 12, 1), 1)
-    TestText.logged(Names(decider.facts.graph), tested, "my words", None)
+    TestText.logged(Names(decider.facts.graph), tested, Vector("my words"))
 
   "The log" should "say of how many links decided otherwise it names three" in {
     logged(5) should endWith(

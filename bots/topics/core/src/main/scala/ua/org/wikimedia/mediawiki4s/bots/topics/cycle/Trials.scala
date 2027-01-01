@@ -6,7 +6,8 @@ import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, Rulebook}
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, State}
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, LinkSet}
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judges, Subjects, Trial}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
 
 /** Tries entries on the rulebook of `decider`, each alone. What they all need, the lists and the
@@ -70,6 +71,7 @@ final class Trials(decider: Decider, judges: => Judges, run: LocalDate, shown: I
         case _ => None
       ,
       topics = before.all.zip(after.all).map(SubjectChange.of),
+      weighed = weighed(before, after, entry, judging),
       shown = Drawn(links, s"${VerdictLog.sha256(entry)} ${run.format(BASIC_ISO_DATE)}", shown)
         .map(link => ShownLink(link, Decided(is.state(link), is.by(link))))
     )
@@ -87,6 +89,31 @@ final class Trials(decider: Decider, judges: => Judges, run: LocalDate, shown: I
   private def isToday(other: Decider): Boolean =
     val held: Rulebook = decider.entered
     other.entered == held
+
+  /** What the judges say of what comes and goes, silent about what is behind a link to discuss, as
+    * for the verdict.
+    */
+  private def weighed(
+      before: Subjects,
+      after: Subjects,
+      entry: Entry,
+      judges: Judges
+  ): Option[Weighed] = Tested.judging(entry).map { direction =>
+    val certain = direction == Direction.Follow
+    def articles(list: SubjectList): ArticleSet = if certain then list.certain else list.possible
+    val each = before.all.zip(after.all).zipWithIndex.map { case ((was, is), at) =>
+      val judgement =
+        judges.of(Judge.Joined, at).map(_.without(SubjectList.behind(was, is)))
+      def told(moved: ArticleSet): Judged =
+        judgement.fold(Judged.none.copy(articles = moved.size))(Judged.in(moved, _))
+      Weighed(certain, told(articles(is) - articles(was)), told(articles(was) - articles(is)))
+    }
+    Weighed(
+      certain,
+      each.map(_.come).foldLeft(Judged.none)(_ + _),
+      each.map(_.go).foldLeft(Judged.none)(_ + _)
+    )
+  }
 
   /** The links that `entry` speaks of, one of the decider's rulebook. */
   private def selection(decider: Decider, entry: Entry): LinkSet =

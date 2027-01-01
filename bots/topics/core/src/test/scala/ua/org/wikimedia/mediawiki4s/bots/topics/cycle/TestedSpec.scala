@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.State
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Measured, Trial, Verdict}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{MadeJudges, Measured, Trial, Verdict}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
@@ -82,6 +82,26 @@ class TestedSpec extends AnyFlatSpec with Matchers:
     (change.possible.before, change.possible.after) shouldBe ((100 + Many + 9, 100))
   }
 
+  it should "tell what the judges say of the articles that come or go" in {
+    // By the lists that judge its direction: those with the undecided for one that stops.
+    tested(lock).weighed shouldBe
+      Some(Weighed(false, Judged.none, Judged(Many + 9, Many, 0, 9)))
+    Tested
+      .of(made.decider(Vector.empty[Mark]), Entry.OfMark(follow), made.judges, Run, Shown)
+      .weighed shouldBe Some(Weighed(true, Judged(40, 40, 0, 0), Judged.none))
+    // Without a judge nothing is said of any of them.
+    val silent = MadeJudges.of(decider.facts.graph.articles, Vector.empty)
+    Tested.of(decider, lock, silent, Run, Shown).weighed.map(_.both) shouldBe
+      Some(Judged(Many + 9, 0, 0, 0))
+  }
+
+  it should "tell no such thing of an entry that no number judges" in {
+    val nested = Mark.Nested(CategoryName("Light"), CategoryName("Physics"), "made up")
+    val asked = Mark.Discuss(CategoryName("Physics"), CategoryName("Light"), "is it physics?")
+    Vector[Mark](nested, asked).map(mark => tested(Entry.OfMark(mark)).weighed) shouldBe
+      Vector(None, None)
+  }
+
   it should "show the same links for the same entry and run" in {
     val shown = tested(lock).shown
     shown should have size Shown
@@ -140,6 +160,7 @@ class TestedSpec extends AnyFlatSpec with Matchers:
       val of = tried(direction)
       of.topics.map(_.toDiscuss) shouldBe Vector(9)
       of.trial.unjudged shouldBe 9
+      of.weighed.map(_.both) shouldBe Some(Judged(14, 5, 0, 0))
       of.trial.verdict.note.get should startWith(
         "warning: 9 of the articles that come or go are behind links to discuss, so nobody judges " +
           "them here"

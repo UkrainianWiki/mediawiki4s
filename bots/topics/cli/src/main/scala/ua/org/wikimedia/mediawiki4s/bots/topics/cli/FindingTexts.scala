@@ -103,7 +103,7 @@ private[cli] object GapsText:
         case Left(why)   => Vector(s"    ${offers.none(why)}")
         case Right(mark) =>
           // A link with a topic that no judge speaks of has no line.
-          offers.thin(link.judged).map("    " + _).toVector ++
+          OfferText.thin(link.judged).map("    " + _).toVector ++
             Vector(s"    to follow it for every topic, in ${OfferText.Marks}:", mark.line)
       val says = said(link.judged, link.toDiscuss, link.unjudged)
       s"  ${Words.number(link.articles)}  ${names.link(link.link)}: $says" +: line

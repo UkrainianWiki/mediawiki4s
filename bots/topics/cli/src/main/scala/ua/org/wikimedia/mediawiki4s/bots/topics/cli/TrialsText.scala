@@ -47,7 +47,7 @@ private[cli] object TriedRow:
         val sign = if led.opened then "+" else "-"
         s"${names.link(led.cause.link)} $sign${Words.number(led.cause.articles)}"
       },
-      TestText.warning(verdict)
+      TestText.warning(tested)
     )
 
   /** An entry of which no trial is made. */

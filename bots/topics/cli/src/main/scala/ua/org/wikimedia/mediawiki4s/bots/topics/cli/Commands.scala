@@ -204,7 +204,10 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   private def rules(work: Opening#Work): Unit =
     work.warn()
-    RulesText(RulePairs.of(work.decider)).foreach(line => wiring.stdout(s"$line\n"))
+    val unfetched =
+      work.book.rules.filter(rule => Lacking.rules(work.statements, Vector(rule)).nonEmpty)
+    RulesText(RulePairs.of(work.decider), unfetched.map(_.name).toSet)
+      .foreach(line => wiring.stdout(s"$line\n"))
     Lacking.rules(work.statements, work.book.rules).foreach(note => wiring.tell(note.text))
 
   // list

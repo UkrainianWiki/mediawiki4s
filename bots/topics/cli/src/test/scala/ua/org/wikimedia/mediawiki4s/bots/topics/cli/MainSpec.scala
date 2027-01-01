@@ -19,7 +19,7 @@ import sttp.client4.testing.{BackendStub, ResponseStub}
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Typed
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Filed, FiledGraph, Typed}
 import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.project.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.{MadeLinks, MadeRun}
@@ -1059,8 +1059,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "light-stop    stop          1        1      1                0                0",
         "name-follow   follow        1        0      0                0                0",
         "",
-        "without one of these every link is as it is, and as contested: again-follow, " +
-          "name-follow; of two that say the same take out one, then look again",
+        "without one of these every link is as it is, and as contested, for the wiki, the " +
+          "subjects and the topics with a file: again-follow, name-follow; of two that say the same take out one, then look again",
         "",
         "rule          other rule   both select  of the rule's  of the other's  they say",
         "------------  -----------  -----------  -------------  --------------  ------------",
@@ -1070,6 +1070,28 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "",
         "0 pairs of rules with no link in common"
       )
+  }
+
+  it should "not call a rule needless whose statements are not fetched" in fresh { fx =>
+    val rule = Rule.replace("FILTER", "?child schema:about/wdt:P31 wd:Q5 .\nFILTER")
+    fx.write(Map("rules/class-stop.rq" -> rule))
+    fx.kept.keep(graph, Checking.Checked): Unit
+    StatementsCopy.keep(
+      statements(Today, Vector.empty),
+      fx.kept.statementsFile(Wiki, Today)
+    )
+    val lines = answered(fx, ExitStatus.Ok, "rules")
+    lines should contain(
+      "nothing is known of these, as not all the statements that they ask for are fetched: " +
+        "class-stop"
+    )
+    lines.filter(_.startsWith("without one")).mkString should not include "class-stop"
+    lines.mkString should not include "every rule decides"
+  }
+
+  it should "say so when there is no rule" in fixture { fx =>
+    Files.delete(fx.rules.resolve(Wiki).resolve("rules/name-follow.rq"))
+    answered(fx, ExitStatus.Ok, "rules") shouldBe Vector("the rulebook has no rule")
   }
 
   // list
@@ -2182,6 +2204,23 @@ class MainSpec extends AnyFlatSpec with Matchers:
     files(fx.rules) shouldBe before
   }
 
+  private val FewJudged =
+    "of the certain articles that come or go only 0 of 3 are judged: the numbers say little"
+
+  it should "say of how many articles that come or go a judge speaks" in fixture { fx =>
+    fx.write(Map("subjects.tsv" -> "general\tCategory:Science\n"))
+    val lines = answered(fx, ExitStatus.Ok, "test", Follow)
+    lines should contain(FewJudged)
+    lines should contain inOrder (
+      "what the judges say of the certain articles that come or go, all subjects together:",
+      "  come, 3: 0 belong, 0 differ between the wikis, 0 clearly wrong, 3 not judged"
+    )
+    answered(fx, ExitStatus.Ok, "test", Follow, Idle) should
+      contain(s"  link follow Science > Physics: $FewJudged")
+    answered(fx, ExitStatus.Ok, "accept", Follow) should contain(FewJudged)
+    log(fx).head.last should include(s"; $FewJudged | ")
+  }
+
   it should "say that an entry gains nothing, and that it is there already" in fixture { fx =>
     answered(fx, ExitStatus.Ok, "test", Idle).head should startWith("would be left out: ")
     val held = "link | stop | Physics | Isaac Newton | other words"
@@ -2436,6 +2475,27 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Files.readString(bookOf(fx).resolve("rules/light-stop.rq")) shouldBe Files.readString(file)
   }
 
+  private val Neither = "the numbers are of the rulebook without either text and with this one"
+
+  it should "say that the numbers of a rule do not compare it with its other text" in fixture {
+    fx =>
+      fx.write(Map("rules/light-stop.rq" -> Rule))
+      val file = fx.folder.resolve("light-stop.rq")
+      Files.writeString(file, Rule.replace("another matter", "no topic"))
+      val told = s"$Neither; to compare the two, use diff"
+      answered(fx, ExitStatus.Ok, "test", file.toString) should contain(told)
+      answered(fx, ExitStatus.Ok, "test", file.toString, Idle) should
+        contain(s"  rules/light-stop.rq: $told")
+      answered(fx, ExitStatus.Ok, "reject", file.toString, "--reason", "made up") should contain(
+        told
+      )
+      log(fx).last.last should startWith(s"made up | $Neither | ")
+      answered(fx, ExitStatus.Ok, "accept", file.toString, "--reason", "better") should contain(
+        told
+      )
+      log(fx).last.last should include(s"; it is now rejected/light-stop.rq | $Neither | ")
+  }
+
   it should "keep the text of a rule that it replaces, as reject keeps one" in fixture { fx =>
     fx.write(Map("rules/light-stop.rq" -> Rule))
     val file = fx.folder.resolve("light-stop.rq")
@@ -2468,6 +2528,39 @@ class MainSpec extends AnyFlatSpec with Matchers:
     answered(fx, ExitStatus.Ok, "accept", Idle, "--reason", "it is no topic").head should
       startWith("accepted, though by the numbers it would be left out: ")
     log(fx).head.last should startWith("it is no topic | by the numbers it would be left out: ")
+  }
+
+  it should "take a title with an apostrophe, and refuse a tab or a bar in a reason" in fixture {
+    fx =>
+      val odd = "Newton's_\"$HOME\""
+      val made = FiledGraph(
+        Wiki,
+        graph.date,
+        Vector(Filed("Science", None), Filed(odd, None)),
+        Vector("Science" -> odd),
+        Vector.empty
+      )
+      fx.kept.keep(made.graph, Checking.Checked): Unit
+      fx.write(Map("marks.tsv" -> "", "rules/name-follow.rq" -> Rule))
+      val title = CategoryName(odd).value
+      val why = Vector("--reason", "it isn't one of these")
+      answered(fx, ExitStatus.Ok, Vector("accept", s"lock\t$title\tisn't physics") ++ why*)
+      marks(fx) shouldBe s"lock\tCategory:$title\tisn't physics\n"
+      log(fx).head(4) shouldBe s"lock $title"
+      log(fx).head.last should startWith("it isn't one of these | ")
+      answered(fx, ExitStatus.Usage, "accept", Idle, "--reason", "one\ttwo") shouldBe empty
+    Vector("lock\tScience\tone\ttwo", "lock | Science | one | two").foreach { typed =>
+      answered(fx, ExitStatus.Usage, "accept", typed) shouldBe empty
+      fx.told.last shouldBe "the entry cannot be read: a line is: lock, category, reason"
+    }
+    answered(
+      fx,
+      ExitStatus.Usage,
+      "accept",
+      "lock | Science | one\nlock | Science | two"
+    ) shouldBe
+      empty
+    log(fx) should have size 1
   }
 
   it should "take what the numbers cannot judge by its own reason" in fixture { fx =>
@@ -2628,6 +2721,16 @@ class MainSpec extends AnyFlatSpec with Matchers:
     tested(1) should startWith("would be accepted: ")
   }
 
+  it should "say that an entry was not tried when the run lacks what it names" in fixture { fx =>
+    val gone = "lock | Gone | made up"
+    val lines = answered(fx, ExitStatus.Ok, "reject", gone, "--reason", "it is gone")
+    lines should contain("not tried: no category Gone in the run")
+    lines.mkString("\n") should not include "the numbers"
+    marks(fx) should not include "Gone"
+    log(fx).head.last shouldBe "it is gone | taken out: lock Gone, with the reason: made up | " +
+      "not tried: no category Gone in the run"
+  }
+
   it should "leave all as it was when the rulebook needs the entry" in fixture { fx =>
     fx.write(
       Map("topics/science.tsv" -> "topic\tCategory:Science\nexcept\tname-follow\tmade up\n")
@@ -2727,6 +2830,18 @@ class MainSpec extends AnyFlatSpec with Matchers:
       Vector(Vector("Physics", "4", "+1", "0", "5", "+1", "0"))
     lines should contain("no link is behind it: lines of the topics' files are")
     lines.mkString("\n") should not include "no list"
+  }
+
+  it should "tell of each side what it names and the run lacks, unless the other does too" in fixture {
+    fx =>
+      val typed = "lock\tCategory:Nowhere\tmade up\n"
+      against(fx, Map("marks.tsv" -> (book("marks.tsv") + typed)))
+      val other = fx.path("other")
+      fx.told.filter(_.contains("no category")) shouldBe
+        Vector(s"warning: $other: marks.tsv:3: no category Nowhere in the run")
+      answered(fx, ExitStatus.Ok, "diff", other, "now"): Unit
+      fx.told.filter(_.contains("no category")) shouldBe
+        Vector(s"warning: $other: marks.tsv:3: no category Nowhere in the run")
   }
 
   it should "name the lines that change neither a link nor a list" in fixture { fx =>
