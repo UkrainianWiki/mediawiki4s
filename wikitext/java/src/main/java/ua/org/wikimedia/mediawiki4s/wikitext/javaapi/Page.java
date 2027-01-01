@@ -24,8 +24,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Document;
  * reads many pages keeps the values and not the pages.
  *
  * <p>Templates are found and not expanded. Among the nodes, tables ({@code {| … |}}) and lists are
- * text: {@link #tables()} and {@link #lists()} read them. Tags of HTML, links to the web, bold and
- * italic are text here.
+ * text, as links to the web are: {@link #tables()}, {@link #lists()} and {@link #webLinks()} read
+ * them. Tags of HTML, bold and italic are text here.
  */
 public final class Page {
 
@@ -39,6 +39,7 @@ public final class Page {
   private @Nullable List<Category> categories;
   private @Nullable List<Table> tables;
   private @Nullable List<WikiList> lists;
+  private @Nullable List<WebLink> webLinks;
 
   Page(Document document) {
     this.document = document;
@@ -228,6 +229,26 @@ public final class Page {
     if (made == null) {
       made = Scala.list(document.lists(), list -> new WikiList(document, list));
       lists = made;
+    }
+    return made;
+  }
+
+  /**
+   * The links to the web, in brackets and bare, at any depth and in the order of the text, as
+   * MediaWiki makes them.
+   *
+   * <p>An address in a value of a call, {@code {{cite web|url=https://example.org}}}, is given though
+   * only the call knows whether it makes a link of it. Not found is one in the name of an argument,
+   * as in {@code {{a|https://example.org?b=c}}}, whose value is {@code c}, one that a call begins,
+   * and one in a tag whose content is no wikitext here, such as a caption of {@code <gallery>}.
+   *
+   * @return the links
+   */
+  public List<WebLink> webLinks() {
+    List<WebLink> made = webLinks;
+    if (made == null) {
+      made = Scala.list(document.webLinks(), link -> new WebLink(document, link));
+      webLinks = made;
     }
     return made;
   }

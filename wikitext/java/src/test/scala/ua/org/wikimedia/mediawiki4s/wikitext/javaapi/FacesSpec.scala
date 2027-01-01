@@ -61,7 +61,8 @@ class FacesSpec extends AnyFlatSpec with Matchers:
     Pair("GridPlace", ScalaFace.members[own.GridPlace], classOf[TableGrid.Place]),
     Pair("TableRecord", ScalaFace.members[own.TableRecord], classOf[TableRecord]),
     Pair("WikiList", ScalaFace.members[own.WikiList], classOf[WikiList]),
-    Pair("ListItem", ScalaFace.members[own.ListItem], classOf[ListItem])
+    Pair("ListItem", ScalaFace.members[own.ListItem], classOf[ListItem]),
+    Pair("WebLink", ScalaFace.members[own.WebLink], classOf[WebLink])
   )
 
   private def withoutLast(member: ScalaFace.Member): ScalaFace.Member =
