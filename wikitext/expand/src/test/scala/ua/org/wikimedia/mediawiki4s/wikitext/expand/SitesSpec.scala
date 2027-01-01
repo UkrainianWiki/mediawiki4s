@@ -40,6 +40,23 @@ class SitesSpec extends AnyFlatSpec with Matchers:
     expand(in("uk"), text).problems shouldBe empty
   }
 
+  "A category without a page" should "be told of where the language has variants" in {
+    val texts = templates()
+    val source = new PageSource:
+      export texts.pages
+      def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
+        titles.map(title => title -> title.value.endsWith("Є")).toMap
+      override def categorySizes(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
+        titles.map(_ -> CategorySize(1, 0, 0)).toMap
+    val text = "{{PAGESINCATEGORY:A}}{{PAGESINCATEGORY:A|R}}{{PAGESINCATEGORY:Є}}"
+    def told(language: String) =
+      val done = Expander(in(language), source).expand(Page, text, Answers.saved.at)
+      done.text shouldBe "111"
+      done.problems.map(_.kind)
+    told("sr") shouldBe Vector(Kind.Variants(PageTitle("Категорія:A")))
+    told("uk") shouldBe empty
+  }
+
   "A text for several ways of writing" should "be told of where the language has them" in {
     val source = templates("A" -> "x -{y}- z", "B" -> "b", "C" -> "-{")
     def told(language: String, text: String) =

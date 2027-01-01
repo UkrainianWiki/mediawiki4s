@@ -42,6 +42,10 @@ class FactsOfPagesSpec extends AnyFlatSpec with Matchers:
       asked += "numbers"
       Some(SiteInfo.Numbers(1, 2, 3, 4, 5, 6, 7, Map("user" -> 5, "bot" -> 8)))
 
+    override def categorySizes(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
+      asked += s"categories ${titles.mkString("|")}"
+      titles.map(_ -> CategorySize(12, 3, 4)).toMap
+
   private def expand(
       text: String,
       source: PageSource = Facts(),
@@ -144,6 +148,46 @@ class FactsOfPagesSpec extends AnyFlatSpec with Matchers:
   "The members of a group" should "be none of the group of all accounts, for which the API tells them" in {
     expand("{{NUMBERINGROUP:bot}} {{NUMBERINGROUP:user}} {{NUMBERINGROUP:User}}").text shouldBe
       "8 0 0"
+  }
+
+  "The size of a category" should "be a problem when the source does not know it" in {
+    for text <- Vector("{{PAGESINCATEGORY:A}}", "{{PAGESINCATEGORY:A|files|R}}") do
+      val done = expand(text, Expanding.templates())
+      isProblem(done, text, Kind.NoFunction("pagesincategory"))
+      done.used.notKnown shouldBe Set(PageTitle("Категорія:A"))
+  }
+
+  it should "be asked for once, and only when it is needed" in {
+    val source = Facts()
+    expand("{{#if:|{{PAGESINCATEGORY:A}}}}", source).used.categories shouldBe empty
+    source.asked shouldBe empty
+    val done = expand(
+      "{{PAGESINCATEGORY:A}} {{PAGESINCATEGORY:a|pages}} {{PAGESINCATEGORY:_A#b|subcats|R}} " +
+        "{{PAGESINCATEGORY:A|R|files}}",
+      source
+    )
+    done.text shouldBe "12 5 3 4"
+    done.used.categories shouldBe Set(PageTitle("Категорія:A"))
+    source.asked shouldBe Vector("categories Категорія:A")
+  }
+
+  it should "be 0 for what is no title, without a question" in {
+    val source = Facts()
+    val done = expand("{{PAGESINCATEGORY:}} {{PAGESINCATEGORY:A[b}} {{PAGESINCATEGORY::A}}", source)
+    done.text shouldBe "0 0 0"
+    done.problems shouldBe empty
+    source.asked shouldBe empty
+  }
+
+  it should "be 0 past the limit, without a question" in {
+    val source = Facts()
+    val expander = Expander(Answers.saved.site, source, Limits.Default.copy(expensive = 1))
+    val text =
+      "{{PAGESINCATEGORY:A}} {{PAGESINCATEGORY:B}} {{PAGESINCATEGORY:A|pages}} {{PAGESINCATEGORY:B}}"
+    val done = expander.expand(Expanding.Page, text, at)
+    done.text shouldBe "12 0 5 0"
+    done.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("expensive"))
+    source.asked shouldBe Vector("categories Категорія:A")
   }
 
   "The numbers of a wiki" should "be a problem when the source does not know them" in {

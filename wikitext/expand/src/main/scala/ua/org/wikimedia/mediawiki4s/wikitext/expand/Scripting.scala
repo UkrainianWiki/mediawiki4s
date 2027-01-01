@@ -203,6 +203,11 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   /** What the wiki counts, `None` when the source does not know it. */
   def numbers: Option[SiteInfo.Numbers] = run.pages.numbers
 
+  /** How many pages the category `title` has, `None` when the source does not know it. Who asks
+    * counts it by [[expensive]].
+    */
+  def categorySize(title: Title): Option[CategorySize] = run.pages.categorySize(title)
+
   /** The number of the page `title`, which is there. */
   def id(title: Title): Long = run.pages.id(title).value
 

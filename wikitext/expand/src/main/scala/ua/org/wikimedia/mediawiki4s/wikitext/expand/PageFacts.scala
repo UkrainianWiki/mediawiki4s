@@ -13,7 +13,8 @@ private[expand] object PageFacts:
     "defaultsort" -> (call => Result.Text(defaultSort(call))),
     "displaytitle" -> (call => Result.Text(displayTitle(call))),
     "revisionid" -> (call => Result.Text(revisionOf(call))),
-    "pagesize" -> (call => Result.Text(sizeOf(call)))
+    "pagesize" -> (call => Result.Text(sizeOf(call))),
+    "pagesincategory" -> categorySize
   )
 
   val Variables: Map[String, Run => String] =
@@ -41,6 +42,26 @@ private[expand] object PageFacts:
           case _                              => 0L
       .toString
     if run.site.syntax.isWord("rawsuffix", call(1)) then size else run.numbers.written(size)
+
+  /** How many pages the category that a call names has (`CoreParserFunctions::pagesincategory`): 0
+    * for what is no title. The word for a plain number may stand before or after the kind of pages;
+    * any other word is for all of them.
+    */
+  private def categorySize(call: PlainCall): Result =
+    val run = call.run
+    def isWord(id: String, text: String) = run.site.syntax.isWord(id, text)
+    val (kind, form) =
+      if isWord("rawsuffix", call(1)) then (call(2), call(1)) else (call(1), call(2))
+    val size = run.titles.inNamespace(Namespace.Category, call.first) match
+      case Some(title) => run.categorySize(title)
+      case None        => CategorySize.Empty
+    val number =
+      if isWord("pagesincategory_all", kind) then size.all
+      else if isWord("pagesincategory_pages", kind) then size.pages
+      else if isWord("pagesincategory_subcats", kind) then size.subcategories
+      else if isWord("pagesincategory_files", kind) then size.files
+      else size.all
+    NumberFunctions.shown(call, number, form)
 
   /** The revision of the page that a call names (`CoreParserFunctions::revisionid`). */
   private def revisionOf(call: PlainCall): String =

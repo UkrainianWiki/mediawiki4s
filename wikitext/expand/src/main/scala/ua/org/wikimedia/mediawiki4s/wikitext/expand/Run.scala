@@ -90,6 +90,7 @@ private[expand] final class Run(
   /** The calls that gave the tags. */
   private val places = ByIdentity[Span]
 
+  private val categories = mutable.HashMap.empty[PageTitle, CategorySize]
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
 
@@ -187,6 +188,22 @@ private[expand] final class Run(
 
   /** Whether `title` is the page itself, which the wiki knows without a question. */
   def isOfPage(title: Title): Boolean = titles.pageTitle(title) == titles.pageTitle(page)
+
+  /** How many pages the category `title` has for `{{PAGESINCATEGORY:…}}`. The first question about
+    * it counts; past the limit it is empty for the rest of the page. A wiki whose language has
+    * variants looks for a category without a page by its name in the others.
+    */
+  def categorySize(title: Title): CategorySize =
+    categories.getOrElseUpdate(
+      titles.pageTitle(title), {
+        if Languages.hasVariants(site.general.lang) then isPage(title.copy(fragment = None)): Unit
+        if !mayAsk() then CategorySize.Empty
+        else
+          pages
+            .categorySize(title)
+            .getOrElse(throw Unsupported(Kind.NoFunction("pagesincategory")))
+      }
+    )
 
   /** Counts a question of `#ifexist` or of a module, and tells whether it may be asked. */
   def mayAsk(): Boolean =
