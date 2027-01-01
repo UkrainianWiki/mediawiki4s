@@ -1,5 +1,7 @@
 # Tables written in HTML
 
+Approved 2027-01-01.
+
 `Document.tables` reads `{| … |}` only. This design adds `<table>`, and `<tr>`, `<td>`, `<th>` and `<caption>` inside a `{| … |}`. It continues [the design of tables and lists](2026-12-30-wikitext-tables-lists-design.md), which left them for later.
 
 ## Why
