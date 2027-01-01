@@ -14,7 +14,8 @@
 - `TemplateCall` and `TableRecord` (a row of `Table.records`, still a `Map` of its cells) are `Fields`: `as`, `to` and `over` read them into a named tuple or a case class by `FieldReader`s and `FieldNames`, and tell all `FieldErrors`. Only the names and the readers are inlined (`FieldPlan`); the reading is an ordinary method.
 - `WikiSyntax` is what a wiki decides: `of(titles, words)` with the wiki's own words is exact, `wikimedia(titles)` knows the English ones only.
 - `webLinks` is a reading of its own too (`WebLinkReader` on `SourceLines`), and reads `nodes` and `tables`. `AddressRules` has where an address ends, for it, for the words of cells and items and for the renderer: a change there changes the HTML.
-- Not there yet: HTML tags, bold and italic (stage 2).
+- `tags` is one too (`TagReader`), and reads `tables` for the borders of cells. What a tag is, and where it ends, is in `SourceLines`, for tables, lists and links to the web as well. `TagAttributes` reads attributes, here and for the renderer's `AttributeFilter` in `expand`: a change there changes the HTML. Both readings go over the rows of siblings that `SiblingRows` gives.
+- Not there yet: bold and italic (stage 2).
 
 ## Editing
 

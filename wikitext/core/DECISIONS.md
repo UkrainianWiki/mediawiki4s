@@ -167,6 +167,22 @@ Known gaps:
 - A category goes from the page before links are read, so `https://example.org/a[[Category:B]]c` has the address `https://example.org/ac` there and `https://example.org/a` here.
 - A heading with braces or brackets that never close does not end an address in it: `== [[a https://example.org/b=`.
 
+### Tags of HTML (`Document.tags`)
+
+[The design](../../docs/superpowers/specs/2027-01-01-wikitext-inline-design.md); [checked against MediaWiki](../../docs/research/2027-01-01-wikitext-html-tags.md).
+
+- **Each tag by itself, and not a tree of elements:** pages close tags in another order than they open them, and a tree would have to mend that, so its parts would stand nowhere in the source. Among the nodes a tag is text, so no reading or edit of calls changed with it.
+- **What is written is given,** also what MediaWiki leaves out of the HTML: a `<td>` outside a table, a second `</b>`, an `onclick`.
+- **The end of a tag** is the next one of its name that belongs to no later tag, as an editor marks it, and not where the element ends in the HTML: of `<b>a<i>b</b>c</i>` MediaWiki ends the `<i>` at the `</b>` and begins it again. A tag that may leave its end out (`<li>`, `<dt>`, `<dd>`, `<td>`, `<th>`, `<tr>`, `<p>` and the like) has none behind the end of what is around it.
+- **Across a link, and not across a call:** tags are read before links, as MediaWiki does, so `<b>[[a|b</b>c]]` has its end. A call gives a text of its own, and what it does with a tag in a value only the call knows.
+- **In the same cell:** MediaWiki ends all that is open at the border of a cell, so a tag in one cell has no end in the next.
+- **Attributes** are read by the same code as the renderer's (`TagAttributes`), before it takes out what is not allowed. What `<nowiki>` holds counts as if it stood in the tag, so a quote in it ends a value. The tag of another extension in a value is there as it is written.
+
+Known gaps:
+
+- `<meta>` and `<link>`, which MediaWiki allows with some attributes (`itemprop`), are not given.
+- A tag in the name of a template or of its argument is not found, nor one in a tag that holds no wikitext here, such as a caption of `<gallery>`.
+
 ### Parameters and rows as values (`Fields`)
 
 [The design](../../docs/superpowers/specs/2026-12-30-wikitext-named-fields-design.md).
@@ -217,7 +233,7 @@ Looked up in MediaWiki 1.47 (`scripts/wikitext-truth.sh names`).
 Known gaps:
 
 - Switches in the name of a call that MediaWiki leaves as text are missed: `{{subst:A__NOTOC__}}`, `{{#nosuch:__NOTOC__}}`.
-- A switch in the attribute of an HTML tag, `<span title="__NOTOC__">`, counts, though MediaWiki does not take it: HTML tags are not read yet.
+- A switch in the attribute of an HTML tag, `<span title="__NOTOC__">`, counts, though MediaWiki does not take it.
 - `{{{{{|safesubst:}}}safesubst:lc:A}}`, a template for MediaWiki, is told as `lc`.
 - `{{#tag:ref<nowiki/>|x}}` is told as `tag` alone, without the tag that it makes.
 

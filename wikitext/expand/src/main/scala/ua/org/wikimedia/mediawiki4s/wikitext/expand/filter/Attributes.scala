@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand.filter
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Tag, TagPlace}
 import ua.org.wikimedia.mediawiki4s.wikitext.TagAttributes
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Tag, TagPlace}
 
 /** An attribute of a tag, its value without codes. */
 final private[wikitext] case class Attribute(name: String, value: String)

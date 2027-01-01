@@ -5,7 +5,7 @@ object ReadingWikitext:
 
   def read(): Unit =
     import ua.org.wikimedia.mediawiki4s.Wiki
-    import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
+    import ua.org.wikimedia.mediawiki4s.wikitext.{Span, WikiSyntax, Wikitext}
 
     val syntax = WikiSyntax.wikimedia(Wiki("commons.wikimedia.org").site.titleCodec)
     val text = "{{Information|description=An example|author=[[User:ExampleUser|Example]]}}"
@@ -67,6 +67,17 @@ object ReadingWikitext:
     )
     println(cited.webLinks.map(link => link.target -> link.words))
     // Vector((https://example.org/a,Some(The report)), (https://example.org/b,None))
+
+    val built = Wikitext.parse(
+      "Built <span class=\"year\">1650</span>,<br>burnt <span class=\"year\">1711</span>.",
+      syntax
+    )
+    val texts =
+      for
+        tag <- built.tags if tag.attributes.get("class").contains("year")
+        end <- tag.end
+      yield built.text(Span(tag.span.end, end.span.start))
+    println(texts) // Vector(1650, 1711)
 
   def fields(): Unit =
     import ua.org.wikimedia.mediawiki4s.title.TitleCodec
