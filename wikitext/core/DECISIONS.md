@@ -66,8 +66,8 @@ The marks of a table are cut as `Parser::handleTables` does, line by line, and t
 - **One piece:** no `|`, `!!` or end of a line counts in a call, a parameter, a comment, an extension's tag, or a tag of HTML that MediaWiki allows (it has
   written the attributes in codes by then). In a link they do: `[[a||b]]` is cut. `{{!}}` is the `|` that it gives.
 - **A row without a cell** is none, a table that is not closed ends with the page, and a text after `|}` belongs to the cell around the table.
-- **Marks know only marks.** `|-` ends a row, a cell or a caption that a mark has begun. After a `<td>` without a mark it ends nothing and stands in that cell's text, and a `<td>` after it goes on
-  in the same row; a `|` after it begins a new one. A `|}` or a `</table>` ends a table of either kind, and the marks of a `{|` that a `</table>` has ended are text.
+- **Marks know only marks.** `|-` ends a row, a cell or a caption that a mark has begun. After a `<td>` without a mark it ends nothing, and a `<td>` after it goes on
+  in the same row; a `|` after it begins a new one. Such a line is in the cell's `text` but not in its `words`, since MediaWiki takes it out. A `|}` or a `</table>` ends a table of either kind, and the marks of a `{|` that a `</table>` has ended are text.
 - **Tags end what they end in HTML 5:** `<tr>`, `<td>`, `<th>` and `<caption>` need no end, a `<td>` needs no `<tr>`, `</td>` does not end a `<th>`, and a tag in no table is text. `<tbody>`,
   `<thead>`, `<tfoot>` and `<col>` are text, as MediaWiki does not allow them, and `<td/>` begins a cell.
 - **A table that begins in no cell** of the one around it, nor in its caption, ends that one: it stands beside it in `tables`, and not in it.
@@ -94,6 +94,8 @@ Known gaps:
 - `words` takes the `;` from `; a : b` but leaves the ` : `, takes quotes away by their runs without pairing them as MediaWiki does, and leaves
   `{{{⏎!}}` as it is written.
 - MediaWiki gives a `{| … |}` in which no mark begins a cell an empty one, also when it has rows in HTML; here it has only those that are written.
+- A `|-` after a `<td>` without a mark gives its attributes to no row: the row of the next `|` has none, though MediaWiki writes them there. Its line is in the cell before.
+- A comment in the name of a tag (`<ta<!-- -->ble>`) hides a table from a page that has no other.
 - A link over two cells in HTML (`[[a|b</td><td>c]]`) is cut, as one over `||` is; MediaWiki makes the link of both halves.
 - A call in a value without quotes may give a blank and another attribute: `style={{a}}` with `red colspan=2` covers two columns, and nothing tells of it. In quotes it cannot.
 - `words` keeps behaviour switches and the links to other languages, and has nothing of the lists that `{{#tag:references}}` makes.

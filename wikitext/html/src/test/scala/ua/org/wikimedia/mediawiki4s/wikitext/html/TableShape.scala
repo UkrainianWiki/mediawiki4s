@@ -84,7 +84,7 @@ object TableShape:
 
   /** The source of `cell` without the tables in it and the `:` before them. */
   def sourceOf(page: Document, cell: TableCell): String =
-    val inside = cell.tables.map(_.withIndent)
+    val inside = cell.without
     val starts = cell.content.start +: inside.map(_.end)
     val ends = inside.map(_.start) :+ cell.content.end
     starts.zip(ends).map((from, until) => page.text(Span(from, until))).mkString(" ")

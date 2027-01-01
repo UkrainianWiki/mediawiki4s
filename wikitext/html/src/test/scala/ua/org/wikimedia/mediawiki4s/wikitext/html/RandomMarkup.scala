@@ -197,7 +197,8 @@ object RandomMarkup:
     val random = Random(seed)
     Vector.fill(count):
       val length = 2 + random.nextInt(if random.nextInt(4) == 0 then 40 else 14)
-      Vector
+      val start = one(random, Vector("\n{|\n|", "\n{|\n|-\n<td>", "<table><tr><td>", ""))
+      start + Vector
         .fill(length)(one(random, if random.nextInt(6) == 0 then Texts else OfHtmlTables))
         .mkString
 

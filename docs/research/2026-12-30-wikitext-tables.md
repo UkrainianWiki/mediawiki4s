@@ -69,8 +69,8 @@ Its own reader was held against the new one before it was replaced, on 1,225 kep
 
 Measured again 2027-01-01, after [the parser learnt to read](../superpowers/specs/2027-01-01-wikitext-html-tables-design.md) `<table>`, and `<tr>`, `<td>`, `<th>` and `<caption>` in tables of both kinds. What is above is from before it, on the same pages.
 
-- **Made-up cases:** 84 more pages, and the rows, cells and captions are MediaWiki's in 83, the words in 82. The reasons of the others stand in `TablesAsMediaWikiSpec`: an empty row that MediaWiki adds, a link over two cells, and words that a tag of HTML parts.
-- **Random texts:** 3,000 of marks and 3,000 of marks with tags have the tables of our renderer with its repair of tags. Where a mark is among the text of a cell or of no cell, only the rows and cells are compared.
+- **Made-up cases:** 89 more pages, and the rows, cells, captions and words are MediaWiki's in 85. The reasons of the others stand in `TablesAsMediaWikiSpec`: an empty row that MediaWiki adds, a link over two cells, words that a tag of HTML parts, and a text in no cell that MediaWiki moves.
+- **Random texts:** 3,000 of marks and 3,000 of marks with tags have the tables of our renderer with its repair of tags. Where a second caption stands in no cell, only the rows and cells are compared. A reviewer compared 16,000 more, with comments, headings and footnotes, with MediaWiki itself; the rows and cells looked at differ only by a `<td>` in a footnote, which MediaWiki lets out of it.
 
 | Wiki | Tables | Of them in HTML | With MediaWiki's rows and cells | With its words too | Rows | Cells |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

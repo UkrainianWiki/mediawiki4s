@@ -296,9 +296,10 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     only("{|\n| a\n<TD CLASS=\"x\">b</td >\n| c\n|}") shouldBe Vector(Vector("a", "b", "c"))
     only("{|\n|-\n<td>a</td>\n| b\n|}") shouldBe Vector(Vector("a"), Vector("b"))
     only("{|\n|-\n<td>a</td>\n|-\n<td>b</td>\n|}") shouldBe Vector(Vector("a", "b"))
-    // A `|-` ends only what a mark has begun, so it is text here.
+    // A `|-` ends only what a mark has begun. Its line shows nothing, as in MediaWiki.
     val left = page("{|\n<tr><td>a\n|- b\n| c\n|}")
     left.tables.head.rows.map(row => left.text(row.span)) shouldBe Vector("<tr><td>a\n|- b", "| c")
+    left.tables.head.rows.flatMap(_.cells).map(_.words) shouldBe Vector("a", "c")
     val headed = page("{|\n! a !! b\n|-\n<tr><td>1</td><td>2</td></tr>\n|}").tables.head
     headed.column("b").map(_.map(_.text)) shouldBe Some(Vector("2"))
     headed.loose shouldBe empty

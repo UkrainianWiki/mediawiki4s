@@ -104,8 +104,15 @@ final class TableCell private[wikitext] (
     val attributes: Span,
     val isHeader: Boolean,
     private[wikitext] val covered: Covered,
-    val tables: Vector[Table]
+    val tables: Vector[Table],
+    rowMarks: Vector[Span]
 ):
+
+  /** What stands in the [[content]] and shows nothing of its own: the [[tables]], and the lines
+    * with a `|-` that end nothing, since no mark has begun the cell.
+    */
+  private[wikitext] lazy val without: Vector[Span] =
+    (tables.map(_.withIndent) ++ rowMarks).sortBy(_.start)
 
   /** How many rows and columns the cell covers, at most as many as a browser lets it: 65,534 and
     * 1,000. `rowspan="0"`, all the rows that follow, is 65,534.
@@ -129,11 +136,10 @@ final class TableCell private[wikitext] (
     * it is written, since only the wiki knows its words. Every run of blanks is one, a no-break
     * space and a `<br>` too.
     */
-  lazy val words: String = source.words(content, tables.map(_.withIndent))
+  lazy val words: String = source.words(content, without)
 
   /** Whether the [[words]] are written as one piece, so that no two texts were joined. */
-  private[wikitext] def isTogether: Boolean =
-    source.isTogether(content, tables.map(_.withIndent))
+  private[wikitext] def isTogether: Boolean = source.isTogether(content, without)
 
   /** Whether `node`, one of the page's, stands in it. */
   def contains(node: Node): Boolean = node.span.start >= span.start && node.span.end <= span.end

@@ -115,7 +115,8 @@ private final class TableReader(
 
     def mark(tag: TableTag.RowMark): Unit =
       if piece.exists(one => tag.ends.contains(one.kind)) then endPiece(tag.before)
-      if tag.endsRow then endRow(tag.before)
+      if tag.endsRow && !isInCaption then endRow(tag.before)
+      piece.foreach(_.rowMarks += lines.span(tag.start, tag.until))
       rowMark = Option.when(row.isEmpty && piece.isEmpty)(tag)
 
     def begin(tag: TableTag.Begin): Unit = tag.kind match
@@ -139,11 +140,14 @@ private final class TableReader(
         rowMark = None
         piece = Some(OpenPiece(tag, isLoose = false))
 
+    /** A caption needs its own end, or a mark that ends it. */
+    private def isInCaption: Boolean = piece.exists(_.kind == Kind.Caption)
+
     /** An end without its beginning in this table does nothing. */
     def end(tag: TableTag.End): Unit =
       val end = lines.after(tag.until - 1)
       if tag.kind == Kind.Row then
-        if !piece.exists(_.kind == Kind.Caption) then endRow(tag.before, Some(end))
+        if !isInCaption then endRow(tag.before, Some(end))
       else if piece.exists(_.kind == tag.kind) then endPiece(tag.before, Some(end))
 
     /** Ends the cell or the caption that is open, if any: its text at `before`, and it itself at
@@ -192,6 +196,9 @@ private final class TableReader(
   private final class OpenPiece(tag: TableTag.Begin, val isLoose: Boolean):
     val tables: mutable.ArrayBuffer[Table] = mutable.ArrayBuffer.empty
 
+    /** The `|-` lines that do not end it. */
+    val rowMarks: mutable.ArrayBuffer[Span] = mutable.ArrayBuffer.empty
+
     def kind: Kind = tag.kind
 
     def made(before: Int, end: Option[Int]): TableCell =
@@ -203,7 +210,8 @@ private final class TableReader(
         tag.attributes,
         kind == Kind.Header,
         tag.covered,
-        tables.toVector
+        tables.toVector,
+        rowMarks.toVector
       )
 
 private[wikitext] object TableReader:

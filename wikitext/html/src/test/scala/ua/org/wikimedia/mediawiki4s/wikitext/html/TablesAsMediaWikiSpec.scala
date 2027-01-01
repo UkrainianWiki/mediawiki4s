@@ -32,6 +32,7 @@ class TablesAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     "html-18" -> "the words are parted by a tag that the repair leaves out",
     "html-33" -> "MediaWiki adds an empty row where no mark of the {| begins one",
     "html-81" -> "a link over two cells, which MediaWiki reads after it has cut them",
+    "html-89" -> "a text in no cell of the inner table, which MediaWiki moves into the outer cell",
     "texts-15" -> "the words do not tell a switch from text"
   )
 
@@ -93,7 +94,7 @@ class TablesAsMediaWikiSpec extends AnyFlatSpec with Matchers:
       val html = tables.read(filtered(text)).replaceAll(s"$AddedRow\\s*</table>", "</table>")
       val theirs = TableShape.ofHtml(Tidy.tidied(html))
       val isSame =
-        if hasMarksInText(page) then ours.map(bareOf) == theirs.map(bareOf)
+        if hasLooseCaption(page) then ours.map(bareOf) == theirs.map(bareOf)
         else ours.map(lettersOf) == theirs.map(lettersOf)
       Option.when(!isSame)(
         s"${text.replace("\n", "⏎")}\n  ours      $ours\n  renderer  $theirs"
@@ -106,14 +107,12 @@ class TablesAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     cell.tables.flatMap(_.loose).map(page.text)
 
   /** Whether a table of `page` may have a second caption, which is among its loose text and is not
-    * moved, or a `|-` in the text of a cell.
+    * moved.
     */
-  private def hasMarksInText(page: Document): Boolean =
-    val cells = page.tables.flatMap(table => table.rows.flatMap(_.cells) ++ table.caption)
+  private def hasLooseCaption(page: Document): Boolean =
     page.tables
       .flatMap(_.loose)
-      .exists(span => page.text(span).matches("(?is)(\\|[|+]|<caption).*")) ||
-    cells.exists(cell => page.text(cell.content).contains("\n|-"))
+      .exists(span => page.text(span).matches("(?is)(\\|[|+]|<caption).*"))
 
   /** What MediaWiki puts into a `{|` that has no mark of a row or a cell. */
   private val AddedRow = "<tr><td></td></tr>"
