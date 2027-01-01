@@ -1,10 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import java.nio.file.Files
-
-import scala.jdk.CollectionConverters.*
-import scala.util.Using
-
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
@@ -291,29 +286,17 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
       empty
   }
 
-  "The models" should "list every key they read" in {
-    val dir =
-      BindingStyle.sourceDir("api/core", "src/main/scala/ua/org/wikimedia/mediawiki4s/model")
-    val models =
-      Using.resource(Files.list(dir))(_.iterator.asScala.filter(Files.isRegularFile(_)).toVector)
-    val objectName = """(?m)^(?:private\[mediawiki4s\] )?object (\w+):""".r
-    val companions =
-      for
-        file <- models
-        text = Files.readString(file)
-        if text.contains("DeclaredKey")
-        found <- objectName.findAllMatchIn(text)
-      yield Class.forName(s"ua.org.wikimedia.mediawiki4s.model.${found.group(1)}$$")
-    companions.size should be > 10
-    companions.flatMap { cls =>
-      IdKeyCheck.unlisted(cls.getField("MODULE$").get(null)) // scalafix:ok DisableSyntax.null
-    } shouldBe empty
-  }
-
   it should "name only modules of the recorded sets" in {
     val known =
       Vector("assessments", "core", "wikibase", "wikimedia", "wikisource")
         .flatMap(SetSnapshot(_).paths)
         .toSet + "*"
     IdKeyCheck.lines.map(_.module).filterNot(known) shouldBe empty
+  }
+
+  "The sources of core" should "read no key that they do not declare, the models' too" in {
+    DeclaredKeyUses.problems(
+      Seq(BindingStyle.sourceDir("api/core", "src/main/scala/ua/org/wikimedia/mediawiki4s")),
+      objects :+ SessionUserInfo.getClass
+    ) shouldBe empty
   }

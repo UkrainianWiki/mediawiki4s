@@ -14,13 +14,17 @@ import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields}
   * its whole path; the table gives the kind each key holds, per module path or for every module
   * (`*`). A binding's selections are its public zero-argument methods that return a `Fields`, its
   * declared keys those that return a `DeclaredKey` or a `Vector` of them (`private[mediawiki4s]` is
-  * public in the class file); a key it holds in another way fails, since the check could not read
-  * it. A field or key whose kind differs from its key's, one that reads an id-like key (`id`, or a
-  * name ending in `id` or `ids`) or a title-like key (`title`, or a name ending in `title`) as no
-  * kind without a line or an entry of [[LeftOut]], and a line nothing reads all fail. Core and the
-  * packs each run it on their own binding objects, through [[BindingStyle]]; the `*` lines are
-  * checked by core's run. What a computed field or a decoder reads without a declared key is
-  * outside it: the scalafix rule `NoHandReadId` refuses the usual forms of that.
+  * public in the class file); a member that holds one in another way (a private one, another
+  * collection, a nested object) fails, since the check could not read it. A key that a binding
+  * takes from another object, or from a model it reads, is no member of it: [[DeclaredKeyUses]]
+  * finds those in the sources, and what it says it cannot tell is a review's. A field or key whose
+  * kind differs from its key's, one that reads an id-like key (`id`, or a name ending in `id` or
+  * `ids`) or a title-like key (`title`, or a name ending in `title`) as no kind without a line or
+  * an entry of [[LeftOut]], and a line nothing reads all fail. Core and the packs each run it on
+  * their own binding objects, through [[BindingStyle]]; the `*` lines are checked by core's run.
+  * What a computed field or a decoder reads without a declared key, and a key made inside a method,
+  * are outside it: the scalafix rule `NoHandReadId` refuses the second and the usual forms of the
+  * first. That a declared key is read at all is not checked.
   */
 object IdKeyCheck:
 
@@ -89,10 +93,16 @@ object IdKeyCheck:
           "private[mediawiki4s] member of the binding object, by itself or in a Vector"
       )
     }
+    publicKeys(binding).map((member, key) => Keyed(module, member, key.path, key.kind))
+
+  /** The keys that the public zero-argument methods of an object give, by themselves or in a
+    * `Vector`, each with the method's name.
+    */
+  private[modules] def publicKeys(holder: AnyRef): Vector[(String, DeclaredKey[?])] =
     for
-      method <- walked
-      key <- keysOf(method.invoke(binding))
-    yield Keyed(module, method.getName, key.path, key.kind)
+      method <- holder.getClass.getMethods.toVector.filter(isWalked).sortBy(_.getName)
+      key <- keysOf(method.invoke(holder))
+    yield method.getName -> key
 
   /** The members of a model's companion that are a key and are not in its `keys`, which the
     * bindings that read the model declare.

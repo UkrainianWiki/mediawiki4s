@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.modules.{
   BindingStyle,
   BindingSupport,
+  DeclaredKeyUses,
   IdKeyCheck,
   ModuleMeta,
   ModuleUnavailable,
@@ -235,7 +236,8 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     val noTitle = the[IllegalArgumentException] thrownBy call.decode(
       response("""{"entities":{"-1":{"site":"examplewiki","missing":""}}}""")
     )
-    noTitle.getMessage should include("key title is absent")
+    noTitle.getMessage shouldBe
+      """wbgetentities: key title is absent in {"site":"examplewiki","missing":""}"""
     val noAnswer = the[IllegalArgumentException] thrownBy call.decode(response("""{"success":1}"""))
     noAnswer.getMessage should include("entities")
   }
@@ -354,6 +356,11 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
       )
     )
     noText.getMessage should include("key text is absent")
+    val noTitle = the[IllegalArgumentException] thrownBy WbSearchEntities("example", "en").decode(
+      response("""{"search":[{"id":"Q1","match":{}}]}""")
+    )
+    noTitle.getMessage shouldBe
+      """wbsearchentities: key search[].title is absent in {"id":"Q1","match":{}}"""
     val noHits = the[IllegalArgumentException] thrownBy
       WbSearchEntities("example", "en").decode(response("""{"success":1}"""))
     noHits.getMessage should include("search")
@@ -489,4 +496,14 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     IdKeyCheck.mismatches(fields, IdKeyCheck.lines, IdKeyCheck.LeftOut) shouldBe empty
     IdKeyCheck.unused(fields, IdKeyCheck.lines, modules, wildcards = false) shouldBe empty
     IdKeyCheck.staleLeftOut(fields, IdKeyCheck.LeftOut, modules) shouldBe empty
+  }
+
+  it should "read no key that it does not declare, the pack's models too" in {
+    DeclaredKeyUses.problems(
+      Seq(
+        BindingStyle
+          .sourceDir("api/ext-wikibase", "src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase")
+      ),
+      objects
+    ) shouldBe empty
   }

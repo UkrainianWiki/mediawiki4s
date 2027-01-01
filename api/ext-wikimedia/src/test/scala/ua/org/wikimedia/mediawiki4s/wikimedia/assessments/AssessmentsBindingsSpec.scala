@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.assessments
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
@@ -125,6 +126,14 @@ class AssessmentsBindingsSpec extends AnyFlatSpec with Matchers:
 
   it should "send a name with a separator as one project" in {
     ProjectPages("A|B").params should contain("wppprojects" -> Multi(Seq("A|B")))
+  }
+
+  it should "fail naming itself, the key and the row for a page without its id" in {
+    val answer = """{"query":{"projects":{"Physics":[{"ns":0,"title":"Atom"}]}}}"""
+    val thrown = the[IllegalArgumentException] thrownBy
+      ProjectPages("Physics").decodeBatch(ApiResponse(ujson.read(answer), Nil, None, true))
+    thrown.getMessage shouldBe
+      """projectpages: key pageid is absent in {"ns":0,"title":"Atom"}"""
   }
 
   // Against the snapshot
