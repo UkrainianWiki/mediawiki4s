@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.WikiMark
 import sttp.client4.UriContext
 import sttp.model.Uri
 
@@ -138,6 +139,18 @@ class ResumeTokenSpec extends AnyFlatSpec with Matchers with EitherValues:
     val read = ApiRequest("query", Vector("list" -> single("allpages")))
     readOf(read).at(None, 2).encode shouldBe
       """{"continue":{},"read":"5ece2b9d1cacafba","skip":2}"""
+  }
+
+  it should "be the token printed before continuations named their wiki" in {
+    val continuation = Continuation(Map("apcontinue" -> "B", "continue" -> "-||"))
+    readOf(allPages).at(Some(continuation), 1).encode shouldBe
+      """{"continue":{"apcontinue":"B","continue":"-||"},"read":"5f0695218a1ffac1","skip":1}"""
+  }
+
+  it should "leave out the key that names the wiki" in {
+    val continuation = Continuation(Map("apcontinue" -> "B", "continue" -> "-||"))
+    val marked = WikiMark(TestReads.Endpoint).marked(continuation)
+    readOf(allPages).at(Some(marked), 1) shouldBe readOf(allPages).at(Some(continuation), 1)
   }
 
   it should "depend on the row mode" in {

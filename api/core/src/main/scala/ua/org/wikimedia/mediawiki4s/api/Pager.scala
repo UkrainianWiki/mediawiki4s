@@ -19,12 +19,18 @@ final case class Batch[+A](
   * older `query-continue`). The pagers of `wiki.query` add a key of their own, the place in the
   * page set, which is never sent, so their position may hold it alone. To a caller a
   * [[Continuation]] is opaque: it is given back whole. The loop is stack-safe for every `F`.
+  *
+  * A continuation that a pager of a `Wiki` hands out also names its wiki, by the address of its
+  * API, so it can be stored: an equal pager of any `Wiki` of that address goes on from it, and one
+  * of another wiki refuses it.
   */
 trait Pager[F[_], A]:
 
   /** One step, from the start or from a continuation: one request, but for `pages` and `batches` of
     * `wiki.query`, whose step sends as many as a batch takes to be complete. An answer whose
-    * continuation is the one it was asked with does not advance and fails with `DecodeError`.
+    * continuation is the one it was asked with does not advance and fails with `DecodeError`. A
+    * continuation of another wiki fails with `IllegalArgumentException` inside `F`, before a
+    * request is sent.
     */
   def step(continuation: Option[Continuation]): F[Batch[A]]
   def all: F[Vector[A]] // stack-safe for every F

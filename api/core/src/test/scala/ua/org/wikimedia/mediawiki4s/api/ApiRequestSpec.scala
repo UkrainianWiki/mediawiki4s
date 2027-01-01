@@ -75,6 +75,14 @@ class ApiRequestSpec extends AnyFlatSpec with Matchers:
       .toMap shouldBe Map("continue" -> Single("-||"), "cmcontinue" -> Single("page|X|1"))
   }
 
+  it should "leave out the library's own keys, which are never sent" in {
+    val own =
+      Map("mediawiki4s-wiki" -> "https://example.org/w/api.php", "mediawiki4s-batch" -> "50")
+    ApiRequest("query")
+      .continued(Continuation(own + ("continue" -> "-||")))
+      .params shouldBe Vector("continue" -> Single("-||"))
+  }
+
   "Continuation.fromJson" should "keep every key and render a number without a fraction" in {
     Continuation
       .fromJson(ujson.read("""{"sroffset":10,"continue":"-||"}"""))
