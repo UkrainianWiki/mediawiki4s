@@ -53,10 +53,12 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 
 ### Headings
 
-- The headings are the preprocessor's, which are the page's sections. One between `<noinclude>` marks on its own line (`<noinclude>== a ==</noinclude>`)
-  is none, though the page shows one.
-- A heading behind a comment on its line (`<!-- a -->== b ==`) is not in the tree either, as in the preprocessor's, though the page shows it: MediaWiki
-  takes comments out before it looks for headings again.
+- The headings with a number are the preprocessor's, which are the page's sections.
+- **A line that begins with a comment or a mark of transclusion** (`<!-- a -->== b ==`, `<noinclude>== b ==</noinclude>`) is a heading without a number
+  (`ShownHeadings`): MediaWiki looks for headings once more when these are taken out, and shows one that is no section. In a `<ref>` it shows none.
+  None of the 107,302 headings in 15,145 pages of the Ukrainian Wikipedia (2026-12-01) is written so.
+
+Known gap: where only the end of a line has such a mark (`== a ==</noinclude>`), or a link that is never closed keeps the preprocessor from seeing one, no heading is given.
 
 ### Tables (`Document.tables`)
 

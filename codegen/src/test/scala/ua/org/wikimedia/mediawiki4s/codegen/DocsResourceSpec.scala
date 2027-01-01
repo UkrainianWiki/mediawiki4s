@@ -222,6 +222,17 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers with LoneElement:
     ).num shouldBe 100
   }
 
+  it should "carry each module's answer keys, and those of every answer at the top" in {
+    val keys = IdKeys.parse("*\tpageid\tPageId\nquery+samples\ttitle\tPageTitle\n")
+    val json = docs(
+      Generator.generate(sample, names, open, sampleIds, sampleTitles, sampleSums, keys, Map.empty)
+    )
+    def pairs(v: ujson.Value) = v.arr.toVector.map(k => k("path").str -> k("kind").str)
+    pairs(json("sharedAnswerKeys")) shouldBe Vector("pageid" -> "PageId")
+    pairs(moduleOf(json, "query+samples")("answerKeys")) shouldBe Vector("title" -> "PageTitle")
+    moduleOf(json, "sampleedit")("answerKeys").arr shouldBe empty
+  }
+
   it should "say whether a module takes dynamic parameters" in {
     moduleOf(docs(g), "sampleedit")("dynamicParameters").bool shouldBe false
     val dynamic = sample.copy(modules = sample.modules.map { m =>

@@ -5,7 +5,7 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
 /** The lines of `marks.tsv`, and the `link` lines of a topic's file. */
 private[book] object MarkLines:
 
-  private val LinkUsage = "link, follow or stop, parent, child, reason"
+  private val LinkUsage = "link, follow, stop or discuss, parent, child, reason"
 
   def mark(wiki: WikiFile, line: Line): Either[ReadError, Mark] =
     line.word match
@@ -16,11 +16,22 @@ private[book] object MarkLines:
       case Word.Avoid  => avoid(line)
       case other       => Left(line.error(s"unknown word $other"))
 
-  def link(wiki: WikiFile, line: Line): Either[ReadError, Mark.Link] =
+  /** The mark of `text`, which is one line and of no file: its error has no line's number. */
+  def alone(wiki: WikiFile, text: String): Either[ReadError, Mark] =
+    def error(message: String): ReadError =
+      BookFiles.error(BookReader.MarksName, None, message)
+    // The file's CRs are dropped too.
+    Line.all(BookReader.MarksName, text.replace("\r", "")) match
+      case Vector()     => Left(error("the line says nothing"))
+      case Vector(line) => mark(wiki, line).left.map(found => error(found.message))
+      case _            => Left(error("more than one line"))
+
+  def link(wiki: WikiFile, line: Line): Either[ReadError, Mark.OfLink] =
     line.cells match
       case Vector(_, way, from, to, why) =>
+        val asks = way == Word.Discuss
         for
-          direction <- line.direction(way)
+          direction <- if asks then Right(None) else line.direction(way).map(Some(_))
           parent <- line.category(wiki, from)
           child <- line.category(wiki, to)
           _ <- Either.cond(
@@ -28,8 +39,10 @@ private[book] object MarkLines:
             (),
             line.error(s"a link from ${parent.value} to itself")
           )
-          reason <- line.reason(why)
-        yield new Mark.Link(direction, parent, child, reason)
+          reason <- if asks then line.question(why) else line.reason(why)
+        yield direction match
+          case Some(says) => new Mark.Link(says, parent, child, reason)
+          case None       => new Mark.Discuss(parent, child, reason)
       case _ => Left(line.wrongCells(LinkUsage))
 
   private def lock(wiki: WikiFile, line: Line): Either[ReadError, Mark] =
@@ -82,7 +95,7 @@ private[book] object MarkLines:
     * each other.
     */
   def clashes(marks: Vector[(Line, Mark)]): Vector[ReadError] =
-    val repeated = Repeated(marks.flatMap((line, mark) => same(mark).map(key => (line, key)))) {
+    val repeated = Repeated(marks.flatMap((line, mark) => once(mark).map(key => (line, key)))) {
       (line, what, first) => line.error(s"a second $what, the first at line ${first.toString}")
     }
     val shares = marks.reverse.collect { case (line, share: Mark.Share) =>
@@ -109,15 +122,21 @@ private[book] object MarkLines:
       }
     }
 
+  /** What a link has one line for, whatever that says of it. */
+  def same(link: Mark.OfLink): Same =
+    val (parent, child) = link match
+      case Mark.Link(_, parent, child, _) => (parent, child)
+      case Mark.Discuss(parent, child, _) => (parent, child)
+    val what = s"link from ${parent.value} to ${child.value}"
+    Same(Vector(Word.Link, parent.value, child.value), what)
+
   /** What a mark may stand only once for, and how a message names it. */
-  private def same(mark: Mark): Option[Same] =
+  private def once(mark: Mark): Option[Same] =
     mark match
       case Mark.Lock(category, _) =>
         Some(Same(Vector(Word.Lock, category.value), s"lock of ${category.value}"))
-      case Mark.Link(_, parent, child, _) =>
-        val what = s"link from ${parent.value} to ${child.value}"
-        Some(Same(Vector(Word.Link, parent.value, child.value), what))
-      case Mark.Share(a, b, _, _) =>
+      case link: (Mark.Link | Mark.Discuss) => Some(same(link))
+      case Mark.Share(a, b, _, _)           =>
         val pair = Vector(a, b).sorted.map(_.value)
         val what = s"share of ${pair.mkString(" and ")}"
         Some(Same(Word.Share +: pair, what))

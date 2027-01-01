@@ -2,6 +2,7 @@
  "mediawiki": "1.48.0-wmf.8",
  "modules": [
   {
+   "answerKeys": [],
    "className": "EntityTermsParams",
    "description": null,
    "dynamicParameters": false,
@@ -143,6 +144,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "PageTermsParams",
    "description": null,
    "dynamicParameters": false,
@@ -284,6 +286,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbContentLanguagesParams",
    "description": null,
    "dynamicParameters": false,
@@ -416,6 +419,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbEntityUsageParams",
    "description": null,
    "dynamicParameters": false,
@@ -659,6 +663,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbListEntityUsageParams",
    "description": null,
    "dynamicParameters": false,
@@ -902,6 +907,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbSubscribersParams",
    "description": null,
    "dynamicParameters": false,
@@ -1064,6 +1070,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WikibaseParams",
    "description": null,
    "dynamicParameters": false,
@@ -1133,6 +1140,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbAvailableBadgesParams",
    "description": null,
    "dynamicParameters": false,
@@ -1150,6 +1158,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbCheckConstraintParametersParams",
    "description": null,
    "dynamicParameters": false,
@@ -1234,6 +1243,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbCheckConstraintsParams",
    "description": null,
    "dynamicParameters": false,
@@ -1444,6 +1454,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbCreateClaimParams",
    "description": null,
    "dynamicParameters": false,
@@ -1882,6 +1893,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbCreateRedirectParams",
    "description": null,
    "dynamicParameters": false,
@@ -2131,6 +2143,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbEditEntityParams",
    "description": null,
    "dynamicParameters": false,
@@ -2647,6 +2660,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbFormatEntitiesParams",
    "description": null,
    "dynamicParameters": false,
@@ -2749,6 +2763,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbFormatValueParams",
    "description": null,
    "dynamicParameters": false,
@@ -3082,6 +3097,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbGetClaimsParams",
    "description": null,
    "dynamicParameters": false,
@@ -3301,6 +3317,12 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "WbGetEntitiesParams",
    "description": null,
    "dynamicParameters": false,
@@ -3688,6 +3710,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbGraphQlParams",
    "description": null,
    "dynamicParameters": false,
@@ -3705,6 +3728,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbLinkTitlesParams",
    "description": null,
    "dynamicParameters": false,
@@ -4020,6 +4044,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WblMergeLexemesParams",
    "description": null,
    "dynamicParameters": false,
@@ -4335,6 +4360,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbMergeItemsParams",
    "description": null,
    "dynamicParameters": false,
@@ -4707,6 +4733,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbParseValueParams",
    "description": null,
    "dynamicParameters": false,
@@ -5169,6 +5196,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbRemoveClaimsParams",
    "description": null,
    "dynamicParameters": false,
@@ -5484,6 +5512,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbRemoveQualifiersParams",
    "description": null,
    "dynamicParameters": false,
@@ -5832,6 +5861,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbRemoveReferencesParams",
    "description": null,
    "dynamicParameters": false,
@@ -6180,6 +6210,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbSearchEntitiesParams",
    "description": null,
    "dynamicParameters": false,
@@ -6534,6 +6565,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbSetAliasesParams",
    "description": null,
    "dynamicParameters": false,
@@ -7098,6 +7130,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbSetClaimParams",
    "description": null,
    "dynamicParameters": false,
@@ -7479,6 +7512,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbSetClaimValueParams",
    "description": null,
    "dynamicParameters": false,
@@ -7884,6 +7918,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbSetDescriptionParams",
    "description": null,
    "dynamicParameters": false,
@@ -8382,6 +8417,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbSetLabelParams",
    "description": null,
    "dynamicParameters": false,
@@ -8880,6 +8916,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbSetQualifierParams",
    "description": null,
    "dynamicParameters": false,
@@ -9351,6 +9388,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbSetReferenceParams",
    "description": null,
    "dynamicParameters": false,
@@ -9798,6 +9836,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbSetSiteLinkParams",
    "description": null,
    "dynamicParameters": false,
@@ -10347,6 +10386,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WbsGetSuggestionsParams",
    "description": null,
    "dynamicParameters": false,
@@ -10738,5 +10778,35 @@
   }
  ],
  "package": "ua.org.wikimedia.mediawiki4s.wikibase.generated",
- "set": "wikibase"
+ "set": "wikibase",
+ "sharedAnswerKeys": [
+  {
+   "kind": "RevisionId",
+   "path": "lastrevid"
+  },
+  {
+   "kind": "LogId",
+   "path": "logid"
+  },
+  {
+   "kind": "Namespace",
+   "path": "ns"
+  },
+  {
+   "kind": "PageId",
+   "path": "pageid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "parentid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "revid"
+  },
+  {
+   "kind": "UserId",
+   "path": "userid"
+  }
+ ]
 }

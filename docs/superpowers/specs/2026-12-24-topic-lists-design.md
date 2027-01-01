@@ -167,6 +167,7 @@ that nothing decides is undecided.
 | **rule** | every link with these facts is followed, or stopped | the parent is a split: follow |
 | **lock** | nothing below this category is followed, from any topic; the category itself, with its own articles, may still be reached | Абстрактні поняття |
 | **link** | this one link is followed or stopped, as a person judged it | Час > Майбутнє: stop |
+| **link, to discuss** | whether this one link belongs is for the wiki to decide; until then it stops | Біологія > Організми: is every species biology? |
 | **except** | a named rule or lock does not hold for this topic | the Cossacks: not the rule on events |
 | **inside** | an article with this statement belongs to this topic | chess: sport (P641) is chess |
 | **outside** | an article with this statement does not, whatever the links say | physics: a taxon |
@@ -176,6 +177,9 @@ that nothing decides is undecided.
 - `except`, `inside` and `outside` speak of a topic and stand in its file; the others in the wiki's rulebook.
 - **A lock is for a vague category, one whose members have nothing in common.** A sound category that
   leaks is not locked: the links below it are looked at, which `leaks` shows one step further on request.
+- **A link to discuss is a stop, and no verdict** (the owner's decision). Some links raise a question of what a topic covers, which
+  no judge answers. They are collected with the question, and stop the analysis whatever the wiki decides later. They are never
+  counted as a mistake. A person replaces the word by `follow` or `stop`, with the discussion as the reason.
 - `except` only takes an entry away; the next one that fits decides, or the link is undecided. To
   follow, the topic's file has a rule or link of its own.
 - `inside` and `outside` take the statement's own value; `with subclasses` widens it, which is where
@@ -218,7 +222,7 @@ FILTER NOT EXISTS { ?topic schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 
 
 ### Who wins
 
-`link` wins over `lock`, `lock` over `rule`. Of two rules that disagree, one that has all the other's
+`link` wins over `lock`, `lock` over `rule`; a link to discuss counts as a `link`, and a topic's own `link` wins over the wiki's. Of two rules that disagree, one that has all the other's
 conditions and more wins; otherwise **stop wins**, the careful choice, and the link is reported as
 contested. The metrics show no difference to "follow wins" today. In the two turns about 1.6% of the links were. The order
 of lines never matters.
@@ -235,7 +239,9 @@ bots/topics/rules/uk.wikipedia/
   rules/place-stop.rq
   marks.tsv                 locks, links, shares, nested, avoid: plain facts, one a line
   topics/kozatstvo.tsv      what holds for one topic only
+  concepts.tsv              where Wikidata's statements mislead when articles are judged by them
   log.tsv                   written by the tool alone
+  rejected/{name}.rq        rules that `reject` took out, old texts that `accept` replaced; not read
 ```
 
 `marks.tsv`, tab-separated, the last field always the reason:
@@ -243,6 +249,7 @@ bots/topics/rules/uk.wikipedia/
 ```
 lock	Категорія:Абстрактні поняття	holds structures of anything
 link	stop	Категорія:Час	Категорія:Майбутнє	planning and strategy hang under it
+link	discuss	Категорія:Біологія	Категорія:Організми	is every species an article of biology?
 avoid	P47	neighbouring countries share all their articles
 ```
 
@@ -254,19 +261,35 @@ except	event-stop	uprisings and wars are the topic itself
 except	organisation-stop	so are hosts and regiments
 ```
 
+`concepts.tsv`, whose lines are explained [below](#wikidata-the-first-judge):
+
+```
+lock	Q795052	individual: every person is one, and biology and philosophy have it as a facet
+topic	Категорія:Біологія	in	Q16521	taxon: every article about a species has this class
+topic	Категорія:Астрономія	out	Q22719	spaceflight: engineering, and holds every astronaut
+```
+
 **The log** has a line for every entry accepted or rejected: the date, the dump, the entry with its text's SHA-256, the
-verdict, and the metrics before and after. The rulebook stays short and the evidence is not lost. A rejected rule is only
-in the log, which `test` looks into before it tries one again.
+verdict, and the metrics before and after. The rulebook stays short and the evidence is not lost. A rejected rule is
+in `rejected/`, which no reader takes as rules, and in the log, which `test` looks into before it tries one again. Its reason holds the person's words, the verdict of the numbers and
+the first three links behind the change, and the old reason of a mark that was replaced or taken out. What the numbers would leave
+out, and what takes the place of another entry, needs a person's reason as a rejected entry does. `accept` and `reject` write the entry's file and the log together, or neither, and none when the
+rulebook could not be read with the change, nor when somebody changed it since the entry was tried; a line added to the log
+since then is kept. A lock of the operating system keeps two of them from writing at once.
 
 ## The cycle
 
-1. **Find.** Three lists, each ranked by what an answer would settle:
+1. **Find.** Five lists, each ranked by what an answer would settle:
+   - `wrongs`: the links by which clearly wrong articles come into a topic, each with what stopping it would take away
+     and what it would cost; what to **stop** first (see "Where a way leaves its topic").
    - `leaks`: undecided places on the ways from the topics to categories foreign to them; what to **stop**.
      The foreign pairs are a list in the repository, which grows whenever a person sees something foreign.
    - `gaps`: undecided links that would bring the most articles into the topics' certain part, grouped by what they
-     have in common (the words of the names, the facts); what to **follow**.
+     have in common (the words of the names, the facts); what to **follow**, after a look at what the judges say of these articles.
    - `overlaps`: pairs of subjects above their ceiling, with the links that bring the shared articles; what to stop
      or to **declare**.
+   - `cuts`: stopped links that keep a topic's own articles out of both parts of its list, grouped by the entry that stops
+     them; what to **follow** again. Nobody sees a wrong stop otherwise.
 2. **Propose.** A person writes an entry, or the tool offers some: a lock for a category on many ways, a
    rule from facts that a group shares, a model's suggestion with its reason. All in the same form.
 3. **Test.** `test` shows, before anything changes: how many links the entry decides, how many of these were
@@ -277,6 +300,80 @@ in the log, which `test` looks into before it tries one again.
    person says of one is kept as a `link` entry.
 5. **Apply and measure.** The state is written down: links followed, stopped, contested and undecided, and each
    topic's certain and undecided articles. Then again from 1.
+
+**A change is traced to its links** (decided). A number says that something changed, not what to do. So `test` names the links
+that caused the change, ranked by what each brings, with the way that leads to them; and `diff` compares two rules or two
+rulebooks as one query without the other (`diff A B`, each a rule's file, a rulebook's folder or `now`; with `--blame` also the links behind it). When `event-stop` was narrowed, overlap over possible links rose from 72% to 84%:
+of 6,424 links it freed, nine brought 68% of that, "Відчуття > Зір" and "Регіонознавство > Європеїстика" first.
+
+What a link brings is what is lost without it alone, or gained with it alone, counted exactly over the graph with its loops; the
+best is taken and the rest counted again, until one brings under 1% of the change or ten are named. What is left over is told
+as a remainder: small links, and articles that come only when two links open, or go only when two close. Links that close are
+taken before links that open. So an article that comes by one link instead of another is told as lost and as gained; beside that stand the net
+numbers, what is in the lists after the change and was not before it, and the reverse. An article that a topic's `inside` or `outside`
+line decides is not counted, and how many such the links moved is told. Taking `event-stop` out of today's rulebook changes 10,738 links and brings 55,500 articles into
+the possible lists; ten links bring 59% of them. Putting it back takes the same articles away, but seven links explain only 46% and no
+other closes 1% alone: what one link is enough to open, several must close.
+
+### What the lists of the cycle count
+
+Every number is exact, over the graph with its loops: what a group of links brings is walked with all of them open, so an article that
+two of them bring counts once, and one that needs two of them counts too. Whatever a limit leaves out is told with its number.
+
+- **A gap's group** is a word that both names of a link share. Names are compared as the rules compare them, cut at spaces and in lower
+  case, without endings. Left out are words of under three letters and words that over 1% of all categories have, on ukwiki
+  "засновані", "області" or "україни", which say nothing of a link. Without a shared word it is a shared statement, else the link
+  stands alone. A link is in one group only, that of the word most links share.
+- **A gap is not advice.** The largest are ranked by their articles, not by how good these are: the 609 links with the word
+  "україні" would settle 36,414 articles, of which 384 belong and 9,365 are clearly wrong. The judges' numbers stand beside each.
+  A link that settles nothing alone, because all behind it is undecided too, is in no gap; it comes up when the links behind it are decided.
+- **A cut is ranked by what belongs**, not by all it takes, since a good stop keeps out many times more. `taxon-stop` keeps 4,928
+  articles that belong out of biology and 353 clearly wrong ones; the lock on "Абстрактні поняття" keeps 1,422 belonging out of medicine, and
+  457,762 clearly wrong ones.
+- **A cut may need several links open.** An entry often stops links in a row, with nothing of the topic between them, and then no single
+  one brings anything. So a cut tells three things apart: what the links named bring, what further ones would bring one after another, and what comes only
+  when several are open together. For the last it names the outer links, where the ways to it leave the topic, each with what lies behind it when all links of
+  the entry are open. Of the 4,928 articles that `taxon-stop` keeps out, 778 are such; "Костисті > Остаріофізи" has the most behind it,
+  276.
+- **An overlap tells three things apart too**: the shared articles each of which some one further link, stopped alone, would take away; what goes
+  only when several more links are stopped beside those named; and what stays shared whatever is stopped, since both subjects hold it themselves.
+  The second depends on how many links are named, for each may move articles out of it; the last number of a cut never depends on that limit. So
+  the two are not printed under one label. Each link says which of the two subjects loses the articles. A pair
+  has one ceiling, for its certain and its possible articles alike: accepting the `share` line offered for the possible ones mostly silences the certain ones too.
+- **A leak on a long way counts everywhere on it**, so the categories just below a subject stand in the list beside the vague one
+  that joins the ways of several. The number of subjects tells them apart: "Зір" joins 13 ways of 3 subjects, "Розділи
+  філософії" 7 of one. A `lock` line is offered only for a place that leads several subjects astray and is no subject itself; for the others
+  the list says why not.
+
+### Where a way leaves its topic
+
+A way slides out of its topic: physics by Оптика (91 of its own articles belong, 9 differ, 16 are clearly wrong), Світло 13/0/3, Зір
+8/4/22, Зображування 2/1/4, Образотворче мистецтво 0/1/45. The first category that is wholly wrong lies too deep to be the place to cut. So
+for each **foreign** place, a category of whose own articles more are clearly wrong than belong, a shortest way to it is read, and the
+mark stands on the first link at which two things hold: the share of what belongs says where the topic is left, the wrong articles say where the harm begins.
+
+- **Where the topic is left:** the steepest fall of the share over all steps of the way, or the earliest that is at least half as steep.
+- **Where the harm begins:** the share may fall only because the wikis differ, which is no fault (a category 0/780/0 of football). So from
+  that fall on the mark moves down to the first foreign place. One that lies below a fall always gets a mark; one on whose way
+  the share falls nowhere is told apart, never dropped.
+- **What takes part:** two constants, 5 articles and one half. A category with fewer than 5 judged articles has no share, and one with fewer than 5 that belong or
+  are wrong is not foreign, however many differ. Beside them, each share is taken with one more article that belongs and one more that does
+  not, and a fall counts only beyond one standard error.
+
+The rule was changed twice after real lists had been seen, for reasons that name no link: the first version marked categories of
+which most articles belong, the second lost the places below them. The two constants stayed as they were first chosen. Halving or doubling them leaves
+the first ten findings of physics as they are and nine or ten of medicine's, but only five or six of philosophy's when the 5 changes; the one
+half hardly matters. Philosophy would explain more with a 2 or a 3; that is no reason to choose it here, only one to look at again.
+
+Ways with the same marked link are one finding. The findings are ranked by the clearly wrong articles that only their link brings, and
+after each the rest is counted again without it. The first ten explain 98% of what is clearly wrong in physics, 94% in medicine, 76% in
+literature, but **14% in philosophy**, where most comes by several ways at once and no single link takes it away.
+
+**Nothing is left out silently.** A marked link that brings no wrong article alone is told apart, with the places behind it, how many wrong articles these
+hold, and the links further down the way with what each brings alone. After philosophy's first ten findings these are 15,769 links, with places that
+hold 413,754 clearly wrong articles of their own. The same links down the way stand beside each finding, for the mark may be one step too high:
+medicine's first is "Нейропсихологія > Когнітивна нейробіологія", and "Обчислювальна нейробіологія > Штучний інтелект" below it, the plainer cut, brings
+nearly as much.
 
 **The judged links hold the ground gained.** A rule's error is the share of `link` entries it would decide
 otherwise. `test` and `status` show it for every rule, with the number it rests on.
@@ -293,6 +390,11 @@ A topic is a category and, optionally, a file with entries that hold only for it
   `inside`; never one that is `outside`;
 - **undecided**: reached, but only with an undecided link on every way; given with the links that would settle
   the most articles.
+
+**Behind a link to discuss** are the articles that stand otherwise than they would if exactly these links were followed:
+those that would be certain and are not, and those that would be undecided and are in no part. They are told as a number of their own, by
+link and each article once in the total; an article may be behind several of these links. One that an undecided link brings too stays in the undecided part, and is told among them: most species
+are undecided in biology today (36,523 of the 36,715 behind "Біологія > Організми"). `--past-discussed` gives the list with the links followed.
 
 A topic's first link matters most: while "Фізика > Розділи фізики" is undecided, nothing below it is
 certain. `gaps` for one topic shows such links first. Each row has the page id,
@@ -426,6 +528,22 @@ A statements file is made in one of two ways:
    [the Internet Archive](https://archive.org/details/wikimediadownloads) was of April 2022, so a
    person who wants Wikidata as it was makes such a file every month.
 
+**What is fetched** (24 December 2026, the first way, for ukwiki):
+
+| For | Whole | Of the wiki's pages |
+|---|---|---|
+| the rules | P279 5,277,813; P425 8,779 | P31, P301, P971, P4224 (P31 also of the categories' topics) |
+| judging articles by Wikidata ([below](#wikidata-the-first-judge)) | P361 5,514,213; P1269 291,818; P2579 12,908 | P106 627,477; P101 81,622; P136 150,621; P921 23,769; P641 162,082 |
+
+"Has part" (P527, 2,830,812) is left out: "part of" (P361) is mostly its mirror. What is lost is a part that only
+the whole names, which stays without that step. The judge's eight sets took 140 seconds, 100 of them for a first
+answer that was cut and asked again. They bring the file from 32 to 62 MB, its loading from 5.8 to 7.7
+seconds and its memory from 130 to 243 MB. Of P361 and P1269 the judge needs only the statements of the wiki's
+own articles and those that name a topic (one in eight): keeping these alone would save 78 MB and two seconds,
+which is not worth a file whose sets are not what its first line says. The text is the source; a binary copy beside it (120 MB, the
+numbers sorted by item) is loaded in 0.5 seconds instead of 5. It names the text's size and time, and is made again from the
+text when it is missing, cut or of another one.
+
 **The statements' date is always checked**, whichever way the file was made. The output names it, and warns when it
 is over 45 days from the main wiki's run: for an older period a rule may then admit an article by a statement
 made later. With `--folder` only a kept statements file is used, never the service.
@@ -523,9 +641,11 @@ it, once the tool reads them.
 
 | Metric | What it is | Better |
 |---|---|---|
-| **right** | of the certain articles, the share that belongs by the vote | up |
-| **found** | of the articles that belong by the vote, the share that is certain | up |
+| **right** | of the certain articles, the share that belongs by the judges | up |
+| **found** | of the articles that belong by the judges, the share that is certain | up |
 | **score** | F0.5 of the two: a wrong article costs more than a missing one | up |
+| **kept** | of the articles that belong by the judges, the share still reached over all but stopped links: what a wrong stop takes away | up |
+| **wrong** | of the judged articles, the share that is clearly wrong (below), for the certain and for the possible ones | down |
 | **settled** | the share of links that are followed or stopped | up |
 | **leaks** | how many of the foreign pairs can still be reached, over undecided links too | down |
 | **error** | of the links a person has judged, the share an entry decides otherwise | down |
@@ -533,30 +653,179 @@ it, once the tool reads them.
 `right`, `found` and `score` are means over the 24 topics, given apart for general and Ukrainian ones, with the
 worst topic named.
 
-**Who says what belongs: a vote.** An article counts when at least two of dewiki, ruwiki, plwiki and frwiki have
+**Who says what belongs: two judges.** Wikidata's statements first ([below](#wikidata-the-first-judge)), and where
+they are silent a vote of other wikis. In the vote an article counts when at least two of dewiki, ruwiki, plwiki and frwiki have
 it, and belongs when more than half of those put it under the topic, each tree cut by the walk at 0.1. One
 drifted tree is outvoted, which one reference alone could not offer.
+A reference has no voice for a general topic that holds over 3 times the median share of the references'
+articles (its physics holds poets and kings); a note names it. Fewer than half of them can lose their voice so.
+For a local topic it keeps its voice and only the note is written: ruwiki may simply cover Ukraine more.
+An article is **clearly wrong** for a topic when two or more references with a voice have it and none
+of them has it under the topic. Where only some have it the trees differ, which is no fault.
+
+### Wikidata, the first judge
+
+The owner's decision of 24 December. The trees of other wikis drift and cannot say why an article is where it is;
+a statement of Wikidata has a type, and so a chain of them is a reason that a person can read:
+`occupation: chemist, works in chemistry`.
+
+**The concepts of a topic.** A topic is about the main topic (P301) of its category's item. One step from there lead
+"kind of" (P279), "part of" (P361), "facet of" (P1269) and, for an occupation, its field (P425); then come the kinds of all
+that was reached, and the occupations of the topic's kinds and parts. "Studied by" (P2579) is no such step: physics
+studies every physical object.
+
+**An article** is, for a topic,
+
+- **in**, when its item is such a concept or a statement of it names one: class (P31), occupation (P106), field of
+  work (P101), genre (P136), main subject (P921), sport (P641), kind of, part of, facet of; or when it is studied by the
+  topic itself;
+- **out** of a general topic, when it is not in it but in another general one, and the two are neither `nested` nor declared to
+  `share`. Nothing is out of a local topic, which crosses the general ones by design;
+- else **silent**: no statement is no evidence.
+
+**The two together.** Wikidata's word counts, and the vote's where Wikidata is silent. An article that is in by one and clearly
+wrong by the other, or out and belonging, is **contradicted**: Wikidata counts, the scores tell how many there are, and
+each can be shown with both reasons, a find for whoever edits either. **Clearly wrong** is what is out by Wikidata, or
+silent there and clearly wrong by the vote. A topic is judged when the judges judge 100 articles or more
+for it and one is in; that does not depend on the rulebook, so two rulebooks are always judged in the same topics. A verdict prints
+the numbers of each judge alone beside the joined ones.
+
+**Vague concepts.** The classes drift as the trees do, but each drift goes through a concept that has a name.
+`Typed.widest(topic, count)` lists the concepts one step from a topic by the articles that come in by them, and how many of these by it
+alone. `concepts.tsv` corrects them, each line with its reason:
+
+- `lock`, item: nothing below it belongs, for any topic. The concept's own article stays; a topic that is about it
+  or is given it is not touched;
+- `topic`, category, `in`, item: the concept is given to this topic, such as what it studies;
+- `topic`, category, `out`, item: the statements do not lead to this topic by it. It is for a concept that is not the topic's
+  by its own label. One that is stays, and the narrowest concept below it that lets the wrong articles in is taken out: chemistry
+  keeps "chemical technique" and loses the laboratory techniques of biology below it, with inbreeding and cloning.
+
+The judge says nothing, and names what to fetch, unless each set of statements it reads was fetched for the items it needs: "part of"
+of the wiki's pages alone, which a topic's file may ask for, would lose the chains through items without a page.
+
+Measured on ukwiki's run of 1 December with the statements of 24 December. Before the file and with it, articles in:
+
+| Topic | Before | With the file |
+|---|---|---|
+| Фізика | 62,412 | 5,310 |
+| Математика | 248,356 | 14,616 |
+| Біологія | 355,223 | 109,680 |
+| Хімія | 4,653 | 10,871 |
+| Медицина | 37,848 | 12,482 |
+| Музика | 41,882 | 41,882 |
+| Футбол | 71,542 | 71,542 |
+| Шахи | 3,395 | 3,395 |
+| Птахи | 415 | 415 |
+| Астрономія | 3,130 | 43,143 |
+| Філософія | 461,325 | 6,298 |
+| Література | 33,925 | 47,599 |
+
+The local topics, which no line names, stay as they are.
+
+Of the locks the widest were "individual" (327,703 articles, in biology and in philosophy), "mathematical concept" (241,735;
+not locked itself, but the two kinds of relation below it that hold every worker and every event) and theoretical philosophy
+(275,511; locked at science, below it). Locks were chosen by reading the chains, the vote's opinion beside them, so the agreement below
+is not independent of them.
+
+**Coverage and agreement.** Of 1,445,165 articles 1,397,526 have a statement that is read, but most say nothing of the 24
+topics (a village, a year): 346,312 are in at least one. For the general topics, of the articles that the vote judges:
+
+| Topic | in | out | silent | most wikis have it: in, out | none has it: in, out | contradicted |
+|---|---|---|---|---|---|---|
+| Фізика | 3,540 | 156,331 | 441,901 | 36%, 18% | 0.1%, 26% | 1,779 |
+| Математика | 10,672 | 182,471 | 547,216 | 87%, 1% | 0.4%, 24% | 3,079 |
+| Біологія | 32,214 | 127,587 | 441,971 | 85%, 6% | 0.2%, 22% | 3,229 |
+| Хімія | 7,777 | 185,366 | 547,216 | 71%, 6% | 0.1%, 25% | 1,118 |
+| Медицина | 8,417 | 184,726 | 547,216 | 45%, 35% | 0.3%, 24% | 5,404 |
+| Музика | 26,212 | 166,931 | 547,216 | 90%, 1% | 0.2%, 23% | 1,648 |
+| Футбол | 48,594 | 144,549 | 547,216 | 100%, 0% | 0.0%, 21% | 257 |
+| Шахи | 2,128 | 191,015 | 547,216 | 97%, 0% | 0.0%, 26% | 48 |
+| Птахи | 359 | 154,979 | 585,021 | 2%, 0% | 0.0%, 21% | 151 |
+| Астрономія | 26,429 | 166,714 | 547,216 | 90%, 1% | 0.0%, 23% | 594 |
+| Філософія | 4,849 | 167,350 | 440,864 | 63%, 10% | 0.4%, 26% | 2,447 |
+| Література | 28,094 | 165,049 | 547,216 | 77%, 2% | 0.9%, 23% | 6,285 |
+
+Together it says "in" of 81% of what most wikis have there and "out" of 4%, and "in" of 0.2% of what none has. Of species of
+birds it is silent for "Птахи": their class is taxon, and what a taxon is below (P171) is not read. The wikis know them all.
+
+**Where "out" is weak.** It rests on another subject alone. A film about a singer is out of music because its genre is
+literature's; Alan Turing is out of chess as a mathematician. Without `share` lines the subjects that a person
+would name (physics with mathematics, chemistry and astronomy; medicine with biology and chemistry; biology with chemistry)
+throw each other's articles out: with these six lines, tried before two concepts were narrowed, the contradictions fell from 26,063 (now 26,039) to 19,977 over the 12
+topics and the clearly wrong of the certain from 11.0% to 8.3%, and `main-combined-follow` is no longer refused, for its two pairs
+may then share. So `share` and `nested` lines come before verdicts. `nested` of birds in
+biology is in the rulebook already, since the taxa given to biology would put every bird out of "Птахи".
+
+**Local topics.** Wikidata has almost nothing in for them (5 to 198 articles): their items have few parts. A line that
+joins a field with a country (`topic … both Q638 Q212`) could judge more, with Ukraine taken by P17 and P27: 2,342 articles for "Українська музика", 3,041 for "Українська література", 12,259 for "Спорт в Україні", 4,597 for
+"Релігія в Україні" and 24,019 for "Архітектура України"; more than half of what most wikis have in the last three, a third to a half in the
+first two.
+It needs statements that are not fetched (P17, P27, P495, and P131 up to the country) and a kind of line of its own, so it is left to the second plan.
 
 ### How an entry is judged
 
 `test` scores the rulebook with and without the entry. Reach and overlap are counted twice: over followed
 links (what is certain) and over all but stopped ones (what is possible).
 
+**Many entries at once.** `test A B C` and `test --all` try each entry alone against the same rulebook and give a table. The graph, the statements, the
+judges and the lists and numbers of today's rulebook are made once and changed by nothing; a trial owns the lists that its entry changes and
+what the links behind them need. Where no link that a list comes to is decided otherwise, a trial takes today's walk itself: a follow
+rule leaves the possible lists of all 24 topics alone, a stop rule the certain ones of most. A trial of a rule was measured to own up to 471 MB on ukwiki, beside 1.2 GB that all share; half of the
+free memory divided by that is how many run at once (three with `-Xmx4g`). The number changes no answer.
+
+**What a rule selects is kept between commands**, as a set of links of 133 KB, under a name made of everything that it depends on: the rule's text,
+the topic for a rule that joins `?topic` to the link, the graph's file, the statements' file and the format number of the rule engine, which is raised whenever a rule may select
+other links than before. So nothing old can be found, and nothing has to be compared. A file that is cut or changed has another sum and is made again.
+
+The command `rules` sets these sets beside each other: how many links each two rules both select, whether they agree, and which
+rules could go without a link changing its state.
+
+**The overlap that judges a stop** is the articles in two or more general topics as a share of **all the wiki's
+articles**. As a share of the articles in any topic (the tables above) it can rise when links are cut: a lock
+that took 180,000 articles out of every topic "raised" it by 8 points. Of all articles it never does, and it
+is in reach's unit, so the tenth below compares like with like.
+
+**What is behind a link to discuss is not judged**, on either side: the judges' answers about these articles are left out for the
+topic, both when the entry on trial is such a link and when it is another. Else biology would be punished for 36,132 species it was told not to
+hold, or paid for them. With six such links as a trial biology's `found` is 9.5% where it was 5.2%, its `score` 0.329 for 0.209; `right` is the same,
+0.864. Literature, whose songs are mostly clearly wrong, stays at 0.756 (0.754). The entry itself has no verdict by numbers.
+
+**Scores with such links are not to be compared with scores without them.** Biology's list is no better at 0.329 than at 0.209: fewer
+articles are asked about. A trial compares like with like, for both its sides leave out the same; two rulebooks, or two lines of the log,
+do so only when they leave out the same. So `test` says it, and the log has a column `left_out`, the number of judged articles left out.
+
+An entry may open or close another way to such articles. Then the numbers do not speak of all that it does: the verdict carries a warning with how many of the
+articles that come or go are behind links to discuss, `test` tells it by subject, and `accept` needs a reason. `wrongs` and `gaps` do not judge
+them either, whatever other way brings them, and say how many they left out.
+
+**The general topics judge.** `right`, `score`, `kept`, `wrong` and the halves are taken over the general topics that
+the joined judges judge; the local ones are printed beside. Without a judged general topic reach and overlap alone
+decide, and with fewer than five there is no interval; the verdict says so. `right`, `score` and `wrong` rise or
+fall only when the mean changes by 0.002 or more and the 90% interval lies on that side of 0: a change may be
+certain and still of no size.
+
 | Result | Verdict proposed |
 |---|---|
 | a follow entry that adds a loop, or puts a subject inside another that is not `nested` | refuse |
-| a follow entry: certain reach (from the root or from a main subject) rises, no undeclared pair goes above its ceiling, `right` does not fall | accept |
-| a stop or a lock: possible overlap falls, and possible reach loses less than a tenth of what overlap loses | accept |
-| either makes its own metric worse, or `score` falls with a 90% interval below 0 | reject |
+| a follow entry: certain reach (from the root or from a main subject) rises, no undeclared pair goes above its ceiling, `right` does not fall, no more of the certain is clearly wrong | accept |
+| a stop or a lock: possible overlap falls, and possible reach and `kept` each lose less than a tenth of what overlap loses | accept |
+| a stop: `kept` of one general topic falls by more than 5 points; a follow entry: `wrong` of one rises by more than 5 points | leave out, the topic named, whatever the mean says |
+| `right` or `score` of one general topic falls by more than 0.05 | only a warning beside the verdict: categories may differ, but not bring what is clearly wrong (the owner's principle) |
+| nothing is harmed and nothing gained but `settled`, by 0.1 point or more | accept, "settles links only" |
+| either makes its own metric worse, or `score` falls (by 0.002 or more, the 90% interval below 0) | reject |
 | anything else, no change at all among it | leave out, with the numbers: what cannot be shown to help is only something to maintain |
 
 The tenth is a first value, as the ceilings are; both are looked at again after the first rulebook.
 
-- **Halves.** Entries are chosen on one half of the topics and checked on the other. An entry that helps only the
-  half it was chosen on is not accepted. The interval is drawn again and again over the topics.
+- **Halves.** Entries are chosen on one half of the topics and checked on the other. An entry whose score rises
+  by more than 0.002 on one half (the even or the odd general topics) and falls by more than 0.002 on the
+  other is not accepted; one that leaves the other half as it is does no harm. The interval is drawn again and again over the topics.
 - A person confirms the verdicts, all at once if they like, and may overrule any with a reason.
 
 ### What the vote says of the first rules
+
+Measured with throwaway code before either judge was built.
 
 Score 0.472 with everything on (general 0.648, Ukrainian 0.295). The change when one thing is taken away:
 
@@ -593,7 +862,7 @@ and the output says so.
 - `dumps/categories` (published, `mediawiki4s-dumps-categories`, on `dumps/core`): a `CategoryGraph` of one run.
 - `bots/topics/core` (unpublished): the facts, the rulebook, the engine that runs the rules and decides links,
   the leaks, the test of an entry, the lists.
-- `bots/topics/cli` (unpublished): `leaks`, `gaps`, `overlaps`, `test`, `accept`, `reject`, `list`, `explain`, `status`.
+- `bots/topics/cli` (unpublished): `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `test`, `accept`, `reject`, `diff`, `list`, `explain`, `status`, `rules`.
 - `bots/topics/rules/{wiki}/`: the rules, the marks, the topics' files, the foreign pairs and the log.
 
 In order, each usable alone: the graph and the facts, with `explain`; the rulebook with every kind of entry, and
@@ -610,6 +879,7 @@ Not part of this work, but the rulebook is shaped for it: an entry names categor
 gives its reason, so it can be read outside the tool. Possible uses, each with the community's agreement
 and a design of its own:
 
+- the table of `discuss`, pasted by a person, to ask what a topic covers;
 - a report page, kept by a bot, of new links that a rule stops;
 - a tracking category or a warning from the category's own template or module;
 - a site script that warns while a category is being added;

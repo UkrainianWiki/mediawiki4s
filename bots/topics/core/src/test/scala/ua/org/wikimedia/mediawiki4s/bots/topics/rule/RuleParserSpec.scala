@@ -333,7 +333,11 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
       "\\\\d{1001}",
       "\\\\x{61}{1001}",
       "(?x)a{2 000}",
-      "(?ix)a#{\\n{2 000}"
+      "(?ix)a#{\\n{2 000}",
+      "(?x)a b",
+      "(?i)a(?s-m)(?mx:b c)",
+      // The blank hides the quantifiers of groups that may match nothing.
+      "(?x)" + "() ?" * 22
     ).foreach { pattern =>
       withClue(pattern) {
         at(Labelled + s"""FILTER(REGEX(?c, "$pattern"))""", Some(Third + 1), "REGEX")
@@ -387,7 +391,7 @@ class RuleParserSpec extends AnyFlatSpec with Matchers:
       "\\\\{2000}",
       "\\\\x{1F600}",
       "\\\\Qa{2000}\\\\E",
-      "(?x)a b"
+      "(?i-x)a b[(?x)]"
     ).foreach { pattern =>
       withClue(pattern)(parsed(Labelled + s"""FILTER(REGEX(?c, "$pattern"))"""))
     }

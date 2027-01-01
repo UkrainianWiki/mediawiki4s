@@ -123,7 +123,7 @@
 {"id":"tree/headings-9","tree":[{"kind":"heading","at":[0,24],"level":2,"title":"[[A]] <ref>b</ref>"},{"kind":"link","at":[3,8],"target":"A"},{"kind":"tag","at":[9,21],"name":"ref","content":"b"}],"back":true,"lacks":["file","language"]}
 {"id":"tree/headings-10","tree":[{"kind":"template","at":[0,18],"name":"Card","args":[{"name":"1","value":"\n== A ==\n","place":true}]},{"kind":"heading","at":[8,15],"level":2,"title":"A"}],"back":true,"lacks":["file","language"]}
 {"id":"tree/headings-11","tree":[{"kind":"tag","at":[0,26],"name":"nowiki","content":"\n== A ==\n"},{"kind":"heading","at":[27,34],"level":2,"title":"B"}],"back":true,"lacks":["file","language"]}
-{"id":"tree/headings-12","tree":[{"kind":"comment","at":[0,10]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-12","tree":[{"kind":"comment","at":[0,10]},{"kind":"heading","at":[10,17],"level":2,"title":"A"}],"back":true,"lacks":["file","language"]}
 {"id":"tree/headings-13","tree":[{"kind":"heading","at":[0,6],"level":1,"title":"= A"}],"back":true,"lacks":["file","language"]}
 {"id":"tree/headings-14","tree":[{"kind":"heading","at":[0,6],"level":1,"title":"A ="}],"back":true,"lacks":["file","language"]}
 {"id":"tree/headings-15","tree":[],"back":true,"lacks":["file","language"]}

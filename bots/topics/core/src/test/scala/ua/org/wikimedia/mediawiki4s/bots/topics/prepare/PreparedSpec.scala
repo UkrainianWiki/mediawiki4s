@@ -568,6 +568,21 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       service.asked should have size 18
   }
 
+  it should "be kept when they have a set of every item and that of the pages is wanted" in prepared {
+    fx =>
+      val whole = Wanted(Property.PartOf, Scope.Whole)
+      val file = fx.keepSets(Today, Wiki, StatementSource.forRules(Wiki) :+ whole)
+      val service = Service()
+      fx.preparation.statements(Wiki, Set(Property.PartOf), service.source, Today)
+      service.asked shouldBe empty
+      fx.told.last shouldBe Preparing.StatementsKept(file, StatementOrigin.Service, Today)
+      // Fetched again for another property, P361 is asked once, of every item.
+      fx.preparation.statements(Wiki, Set(Property.PartOf, Sport), service.source, Today)
+      service.asked.count(_.contains("wdt:P361 ")) shouldBe 2
+      Statements.read(file).toOption.get.fetched.filter(_.property == Property.PartOf) shouldBe
+        Vector(whole)
+  }
+
   it should "be fetched again when today's file is another wiki's" in prepared { fx =>
     val other = "yy.wikipedia"
     val file = fx.keepSets(Today, other, StatementSource.forRules(other))
@@ -716,10 +731,43 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       own.checking shouldBe Unchecked
     }
 
+  it should "be a graph alone for a wiki without statements" in temporary { folder =>
+    val fx = Fixture(folder)
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    the[PrepareError.NoGraph] thrownBy Prepared.graph(Wiki, None, fx.kept) should have message
+      "no graph of xx.wikipedia is kept"
+    fx.preparation.graph(Wiki, None, Runs.in(folder)): Unit
+    Prepared.graph(Wiki, None, fx.kept).date shouldBe Day
+    Prepared.graph(Wiki, Some(Day), fx.kept).wiki shouldBe Wiki
+    val other = Some(LocalDate.of(2026, 11, 1))
+    a[PrepareError.NoGraph] should be thrownBy Prepared.graph(Wiki, other, fx.kept)
+  }
+
+  it should "tell of missing statements before the graph is loaded" in temporary { folder =>
+    val fx = Fixture(folder)
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    fx.preparation.graph(Wiki, None, Runs.in(folder)): Unit
+    // What is loaded at once is loaded by other threads, whose errors do not come from here.
+    def here(error: PrepareError) = error.getStackTrace.map(_.getClassName) should
+      contain(classOf[PreparedSpec].getName)
+    val none =
+      the[PrepareError.NoStatements] thrownBy Prepared.open(Wiki, None, None, None, fx.kept)
+    none should have message "no statements are kept for xx.wikipedia"
+    here(none)
+    val no = folder.resolve("no")
+    val file = the[PrepareError.NoFile] thrownBy
+      Prepared.open(Wiki, None, None, Some(no), fx.kept)
+    file should have message s"no such file: $no"
+    here(file)
+  }
+
   it should "tell what is not kept" in temporary { folder =>
     val fx = Fixture(folder)
     def open(run: Option[LocalDate]) = Prepared.open(Wiki, run, None, None, fx.kept)
+    // The graph is not there either, and the statements are told first.
     a[PrepareError.NoStatements] should be thrownBy open(None)
+    a[PrepareError.NoFile] should be thrownBy
+      Prepared.open(Wiki, None, None, Some(folder.resolve("no")), fx.kept)
     val file = fx.keepStatements(Today)
     the[PrepareError.NoGraph] thrownBy open(None) should have message
       "no graph of xx.wikipedia is kept"

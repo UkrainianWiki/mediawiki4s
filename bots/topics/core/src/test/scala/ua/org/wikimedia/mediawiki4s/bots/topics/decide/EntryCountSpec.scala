@@ -34,7 +34,7 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
       .fold(error => fail(error.message), identity)
 
   private val book = Rulebook(
-    WikiFile("en.example", "Category", CategoryName("A"), Vector.empty),
+    WikiFile("en.example", "Category", CategoryName("A"), Vector.empty, None),
     Vector(
       rule("split", "follow", "?parent rdfs:label ?p . FILTER(CONTAINS(?p, \" за \"))"),
       rule("all", "stop", ""),
@@ -42,9 +42,12 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
     ),
     Vector(
       new Mark.Link(Direction.Stop, CategoryName("B за C"), CategoryName("D"), "made up"),
+      Mark.Discuss(CategoryName("A"), CategoryName("B за C"), "made up"),
       Mark.Lock(CategoryName("D"), "made up"),
       Mark.Lock(CategoryName("Gone"), "made up")
     ),
+    Vector.empty,
+    Vector.empty,
     Vector.empty,
     Vector.empty,
     Vector.empty,
@@ -57,21 +60,22 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
   "The counts" should "say of each entry how many links it selects and decides" in {
     val facts = small.facts
     EntryCount.all(facts.graph, Decider(facts, book)) shouldBe Vector(
-      EntryCount("all", Direction.Stop, 4, 1),
-      EntryCount("instance", Direction.Stop, 0, 0),
-      EntryCount("split", Direction.Follow, 2, 1),
-      EntryCount("lock D", Direction.Stop, 1, 1),
-      EntryCount("link stop B за C > D", Direction.Stop, 1, 1)
+      EntryCount("all", Some(Direction.Stop), 4, 0),
+      EntryCount("instance", Some(Direction.Stop), 0, 0),
+      EntryCount("split", Some(Direction.Follow), 2, 1),
+      EntryCount("lock D", Some(Direction.Stop), 1, 1),
+      EntryCount("link discuss A > B за C", None, 1, 1),
+      EntryCount("link stop B за C > D", Some(Direction.Stop), 1, 1)
     )
   }
 
   "The notes" should "name what the rules and the topics' files ask for and the statements lack" in {
-    val sport = Statement(Property.parse("P641").get, ItemId(1), false, "made up")
+    val country = Statement(Property.parse("P17").get, ItemId(1), false, "made up")
     val topic =
       TopicFile(
         CategoryName("A"),
         Vector.empty,
-        Vector(sport),
+        Vector(country),
         Vector.empty,
         Vector.empty,
         None,
@@ -83,11 +87,11 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
       Lacking.notes(none, asking).map(_.text)
     notes(Vector.empty) shouldBe Vector(
       "rules/instance.rq: no P31 statements: fetch them",
-      "topic A: no P641 statements: fetch them"
+      "topic A: no P17 statements: fetch them"
     )
     // What was fetched and has no rows is told of no more.
     notes(StatementSource.forRules("en.example")) shouldBe
-      Vector("topic A: no P641 statements: fetch them")
-    notes(StatementSource.forTopics("en.example", Set(sport.property))) shouldBe
+      Vector("topic A: no P17 statements: fetch them")
+    notes(StatementSource.forTopics("en.example", Set(country.property))) shouldBe
       Vector("rules/instance.rq: no P31 statements: fetch them")
   }

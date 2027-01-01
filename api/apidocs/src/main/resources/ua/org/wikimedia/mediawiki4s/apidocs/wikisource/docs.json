@@ -2,6 +2,7 @@
  "mediawiki": "1.48.0-wmf.9",
  "modules": [
   {
+   "answerKeys": [],
    "className": "ImageForPageParams",
    "description": [
     {
@@ -131,6 +132,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ProofreadParams",
    "description": [
     {
@@ -169,6 +171,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ProofreadInfoParams",
    "description": [
     {
@@ -295,6 +298,12 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "ProofreadPagesInIndexParams",
    "description": [
     {
@@ -522,5 +531,35 @@
   }
  ],
  "package": "ua.org.wikimedia.mediawiki4s.wikisource.generated",
- "set": "wikisource"
+ "set": "wikisource",
+ "sharedAnswerKeys": [
+  {
+   "kind": "RevisionId",
+   "path": "lastrevid"
+  },
+  {
+   "kind": "LogId",
+   "path": "logid"
+  },
+  {
+   "kind": "Namespace",
+   "path": "ns"
+  },
+  {
+   "kind": "PageId",
+   "path": "pageid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "parentid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "revid"
+  },
+  {
+   "kind": "UserId",
+   "path": "userid"
+  }
+ ]
 }
