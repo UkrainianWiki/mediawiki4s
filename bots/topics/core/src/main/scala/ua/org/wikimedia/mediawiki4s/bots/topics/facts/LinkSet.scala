@@ -42,6 +42,18 @@ final class LinkSet private (val links: Int, words: Array[Long]):
         bits(at, left & (left - 1))
     (0 until LinkSet.words(links)).foreach(at => bits(at, this.bits(at)))
 
+  /** Whether `holds` of one of them; none is asked after it. */
+  def exists(holds: LinkId => Boolean): Boolean =
+    @tailrec def bits(at: Int, left: Long): Boolean =
+      left != 0 && {
+        holds(LinkId(at * LinkSet.WordLinks + JavaLong.numberOfTrailingZeros(left))) ||
+        bits(at, left & (left - 1))
+      }
+    words.indices.exists(at => bits(at, words(at)))
+
+  /** The links that one of the two holds and the other does not. */
+  def apart(other: LinkSet): LinkSet = LinkSet(links, Bits.joined(words, wordsOf(other))(_ ^ _))
+
   /** The words of `other`, a set of the same graph. */
   private def wordsOf(other: LinkSet): Array[Long] =
     require(links == other.links, "the sets are of two graphs")
@@ -68,6 +80,9 @@ object LinkSet:
 
   /** The set without a link, of a graph that has `links` of them. */
   def empty(links: Int): LinkSet = LinkSet(links, new Array[Long](words(links)))
+
+  /** The set of every link of a graph that has `links` of them. */
+  def all(links: Int): LinkSet = LinkSet(links, Bits.all(links))
 
   /** The set of `held`, of a graph that has `links` links. */
   def of(links: Int, held: Iterable[LinkId]): LinkSet =

@@ -50,7 +50,8 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
 
   private val Day = LocalDate.of(2026, 12, 1)
   private val Today = LocalDate.of(2026, 12, 24)
-  private val Sport = Property.parse("P641").get
+  private val Country = Property.parse("P17").get
+  private val Always = StatementSource.forRules(Wiki) ++ StatementSource.forJudging(Wiki)
 
   /** Runs that no spec may ask for. */
   private val noRuns: Runs = new Runs:
@@ -94,7 +95,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       file
 
     def keepStatements(date: LocalDate): Path =
-      keepSets(date, Wiki, StatementSource.forRules(Wiki))
+      keepSets(date, Wiki, Always)
 
   private def prepared(test: Fixture => Unit): Unit = temporary(folder => test(Fixture(folder)))
 
@@ -533,16 +534,20 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       Some(NoRatings.NotForWiki)
   }
 
-  "The statements" should "be fetched for the rules and the topics, and kept" in prepared { fx =>
-    val service = Service()
-    fx.preparation.statements(Wiki, Set(Sport), service.source, Today)
-    val file = fx.kept.statementsFile(Wiki, Today)
-    val read = Statements.read(file).toOption.get
-    (Property.Rules + Sport).foreach(property => read.size(property) shouldBe 1)
-    // Seven sets of the rules and one of the topics, each counted and then asked.
-    service.asked should have size 16
-    fx.told.last shouldBe Preparing.StatementsMade(file)
-    fx.told.count { case _: Preparing.Fetching => true; case _ => false } shouldBe 16
+  "The statements" should "be fetched for the rules, the judge and the topics, and kept" in prepared {
+    fx =>
+      val service = Service()
+      fx.preparation.statements(Wiki, Set(Country), service.source, Today)
+      val file = fx.kept.statementsFile(Wiki, Today)
+      val read = Statements.read(file).toOption.get
+      (Property.Rules ++ Property.Judging + Country).foreach(property =>
+        read.size(property) shouldBe 1
+      )
+      // Seven sets of the rules, eight of the judge and one of the topics, each counted and then
+      // asked.
+      service.asked should have size 32
+      fx.told.last shouldBe Preparing.StatementsMade(file)
+      fx.told.count { case _: Preparing.Fetching => true; case _ => false } shouldBe 32
   }
 
   it should "not be fetched again on the same day" in prepared { fx =>
@@ -557,27 +562,26 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
 
   it should "be fetched again when today's file lacks a set, with what it has beside" in prepared {
     fx =>
-      val rules = StatementSource.forRules(Wiki)
-      val other = Wanted(Property.parse("P106").get, Scope.PagesOf(Wiki))
-      val file = fx.keepSets(Today, Wiki, rules :+ other)
+      val other = Wanted(Property.parse("P276").get, Scope.PagesOf(Wiki))
+      val file = fx.keepSets(Today, Wiki, Always :+ other)
       val service = Service()
-      fx.preparation.statements(Wiki, Set(Sport), service.source, Today)
-      val sport = Wanted(Sport, Scope.PagesOf(Wiki))
-      fx.told.head shouldBe Preparing.StatementsLack(file, Vector(sport))
-      Statements.read(file).toOption.get.fetched shouldBe rules :+ sport :+ other
-      service.asked should have size 18
+      fx.preparation.statements(Wiki, Set(Country), service.source, Today)
+      val country = Wanted(Country, Scope.PagesOf(Wiki))
+      fx.told.head shouldBe Preparing.StatementsLack(file, Vector(country))
+      Statements.read(file).toOption.get.fetched shouldBe Always :+ country :+ other
+      service.asked should have size 34
   }
 
   it should "be kept when they have a set of every item and that of the pages is wanted" in prepared {
     fx =>
       val whole = Wanted(Property.PartOf, Scope.Whole)
-      val file = fx.keepSets(Today, Wiki, StatementSource.forRules(Wiki) :+ whole)
+      val file = fx.keepSets(Today, Wiki, Always)
       val service = Service()
       fx.preparation.statements(Wiki, Set(Property.PartOf), service.source, Today)
       service.asked shouldBe empty
       fx.told.last shouldBe Preparing.StatementsKept(file, StatementOrigin.Service, Today)
       // Fetched again for another property, P361 is asked once, of every item.
-      fx.preparation.statements(Wiki, Set(Property.PartOf, Sport), service.source, Today)
+      fx.preparation.statements(Wiki, Set(Property.PartOf, Country), service.source, Today)
       service.asked.count(_.contains("wdt:P361 ")) shouldBe 2
       Statements.read(file).toOption.get.fetched.filter(_.property == Property.PartOf) shouldBe
         Vector(whole)
@@ -595,7 +599,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     Files.write(fx.kept.statementsFile(Wiki, Today), Array[Byte](1, 2))
     val service = Service()
     fx.preparation.statements(Wiki, Set.empty, service.source, Today)
-    service.asked should have size 14
+    service.asked should have size 30
     fx.kept.statements(Wiki) shouldBe Vector(Today, Day)
   }
 
@@ -605,7 +609,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       val dump = DumpStatements(ItemLinks.open(MadeLinks.in(folder)))
       def prepare(): Unit =
         fx.told.clear()
-        fx.preparation.statements(Wiki, Set(Sport), dump, Today)
+        fx.preparation.statements(Wiki, Set(Country), dump, Today)
       // The service's of the dump's own day, which nobody can fetch again
       val file = fx.keepSets(MadeLinks.Day, Wiki, StatementSource.forRules(Wiki))
       val service = Files.readAllBytes(file)

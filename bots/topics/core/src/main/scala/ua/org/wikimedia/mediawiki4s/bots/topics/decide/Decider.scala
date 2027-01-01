@@ -25,7 +25,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
   * Several threads may ask at once.
   */
 final class Decider private[topics] (
-    facts: Facts,
+    private[topics] val facts: Facts,
     rulebook: Rulebook,
     selected: Selections
 ):

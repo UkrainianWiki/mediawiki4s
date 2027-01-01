@@ -56,8 +56,13 @@ object Property:
   val Rules: Set[Property] =
     Set(InstanceOf, SubclassOf, MainTopic, FieldOfOccupation, CombinesTopics, Contains)
 
-  /** What a rule may use: beside [[Rules]] what is only had when a rule names it, and then of the
-    * wiki's pages and of the topics of its categories.
+  /** What judging articles by their statements asks about beside [[Rules]]. */
+  val Judging: Set[Property] =
+    Set(PartOf, FacetOf, StudiedBy, Occupation, FieldOfWork, Genre, MainSubject, Sport)
+
+  /** What a rule may use: beside [[Rules]] what is had of every item when articles are to be
+    * judged, else only when a rule names it, and then of the wiki's pages and of the topics of its
+    * categories.
     */
   val InRules: Set[Property] = Rules + PartOf
 

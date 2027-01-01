@@ -24,3 +24,10 @@ class LongSetSpec extends AnyFlatSpec with Matchers:
     set.exists(_ > 9) shouldBe false
     LongSet().exists(_ => true) shouldBe false
   }
+
+  it should "tell the place of a number" in {
+    val set = LongSet()
+    (0L until 100L).foreach(number => set.add(number * 3))
+    set.place(27) shouldBe Some(9)
+    set.place(28) shouldBe None
+  }
