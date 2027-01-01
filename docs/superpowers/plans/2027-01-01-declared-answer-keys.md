@@ -128,15 +128,15 @@ private[mediawiki4s] object DeclaredKey:
   def apply[A](path: String)(using FieldReader[A])(using ValueKind[A]): DeclaredKey[A]
 ```
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `required` gives the value, and for an absent, `null` or wrongly typed one fails with `IllegalArgumentException` whose message has the whole path;
   - `optional` and `optionalId` by the comments above;
   - a reader given explicitly, `DeclaredKey[BlockId]("id")(using BindingSupport.wholeNumber.map(BlockId(_)))`, reads `7` and `"7"` and keeps the kind `BlockId`;
   - `DeclaredKey[UserId]("merged[].id")` reads `id` of the object given;
   - `at` changes the path, not the key read;
   - `kind` is `Some("PageId")` for a `PageId`.
-- [ ] **Step 2: See them fail; Step 3: implement; Step 4: see them pass** (`sbt "core/testOnly *DeclaredKeySpec"`).
-- [ ] **Step 5: Commit:** `feat(core): DeclaredKey, a key of an answer with the type read from it`
+- [x] **Step 2: See them fail; Step 3: implement; Step 4: see them pass** (`sbt "core/testOnly *DeclaredKeySpec"`).
+- [x] **Step 5: Commit:** `feat(core): DeclaredKey, a key of an answer with the type read from it`
 
 ### Task 3: the decoders read through declared keys
 
