@@ -9,23 +9,25 @@ The topics tool: which articles of a wiki belong to a topic ([README](README.md)
 
 ## The packages
 
-- `facts`: what the rules are asked about, and where Wikidata's part comes from.
-- `rule`: one rule, read and run.
+- `facts`: what the rules are asked about, and where Wikidata's part comes from; sets of links, and work done at once.
+- `rule`: one rule, read and run, and the links that it selected, kept.
 - `project`: the projects of other wikis.
 - `book`: the rulebook's files.
 - `decide`: from the rulebook to the links.
 - `list`: from the links to a topic's articles.
 - `prepare`: what a run needs, made and kept.
 
-A new file goes in the package of its job, never in `topics` itself, where only the fixtures of specs are. No two packages refer to each other: each uses only those above it in this list, and `prepare` only `facts` and `project`.
+A new file goes in the package of its job, never in `topics` itself, where only the fixtures of specs are. No two packages refer to each other: each uses only those above it in this list, `prepare` all but `list`.
 
 ## Deciding the links
 
-- **The rulebook** (`rules/{wiki}/`, package `book`) decides every link of the category graph. `Rulebook.read` gives every error of every file; `resolve` puts the graph's nodes in the place of titles and notes what is gone.
+- **The rulebook** (`rules/{wiki}/`, package `book`) decides every link of the category graph. `Rulebook.read` gives every error of every file; `resolve` puts the graph's nodes in the place of titles and notes what is gone. `Mark.read` reads one line of `marks.tsv` as the reader of the files does.
 - **A category is a `CategoryName`, an article a `PageTitle`:** `WikiFile.category` and `article` make them of what a person wrote, in NFC and without the prefix. A label in a rule that has an underscore names no category (`Facts.labelled`), though `CategoryName` would read it as a space.
 - **A rule** (package `rule`) is a closed part of SPARQL 1.1. `RuleParser` refuses the rest with its line. `RuleEngine` runs it link by link, 30 s at most; `Repetitions` refuses a pattern that would escape that limit. Our engine must answer as Jena does: `JenaAgreesSpec` and `RandomRulesSpec` compare the two, so a new form of a rule goes there too.
+- **What a rule says of the topic alone** (`Parts`: the clauses that shared variables join to `?topic` and to neither end of the link) is judged once for a topic, and the rest run once for all topics. Both are kept in `Selections`, which deciders made of one another share, and between commands in `KeptSelections`: a file for each rule, named by its text, the topic, the files of the graph and the statements, and `RuleEngine.Format`. **Raise that number whenever a rule may select other links.** A rule that joins `?topic` to the link runs whole for each topic.
+- **A link to discuss** (`Mark.Discuss`) stops, and is no verdict: `Decisions.discussed` has these links apart, and `Decisions.pastDiscussed` is the same with them followed.
 - **`Decider`:** a `link` wins over a `lock`, a lock over the rules, a rule over one of the other direction whose conditions it has and more (`Specificity`). Else stop wins, and the link is `contested`. The order of files and lines never matters.
-- **`TopicList`** gives a topic's certain and undecided articles, never mixed. `Explain` gives the ways to one article, `EntryCount` what each entry decides.
+- **`TopicList`** gives a topic's certain and undecided articles, never mixed. `Explain` gives the ways to one article, `EntryCount` what each entry decides. The links that would settle the most are worked out only when `TopicSummary.settle` is asked for.
 - **Ratings** (`ratings.tsv`, `ArticleRatings`) are kept as the wiki has them, every project's. Only `TopicList` chooses: the topic's project (`TopicProject`: named by its file, else of its name) first, for `importance` it alone. `list` and `status` read them (`Prepared.ratings`), `explain` does not.
 - **A project of another wiki** (`TheirProject`, named by a topic's file) is only compared with a list (`Comparison`, `list --beside`). Its words never go into `quality`, `importance` or `ratings`, and a list is the same with it and without.
 
@@ -36,9 +38,12 @@ A new file goes in the package of its job, never in `topics` itself, where only 
 - **A run asked for that cannot be used is a `PrepareError.NoRun`** that names the nearest complete ones. It is never replaced by another.
 - **What is known of a graph's files** is an empty file beside it: `.checked`, or `.mounted` for a mounted copy of the site, whose SHA-1s are not compared. Without either every command says so, and `prepare` without `--folder` makes the graph again, unless the site no longer has the run. For a mounted one only `prepare` and `status` say so; it is kept while `prepare` reads a mounted copy, and made again when it reads the site.
 - **The ratings of a run** are kept beside its graph and removed when that graph is made anew. `prepare` never fails for them (`RatingsNotMade`), and a list without them says why (`NoRatings`).
-- **`StatementSource`** counts each set first and asks again when it does not come whole, since the service cuts long answers. A file of another wiki is refused. `prepare` fetches again unless today's file has every set that the rulebook needs.
+- **`StatementSource`** counts each set first and asks again when it does not come whole, since the service cuts long answers. A file of another wiki is refused. `prepare` fetches again unless today's file has every set that the rulebook needs; a set of every item stands for that of the wiki's pages (`Wanted.covers`). The sets for judging articles (`forJudging`) are not fetched yet.
 - **`StatementAnswers`** is what statements are taken from: the service (`StatementSource`) or the links of a dump (`DumpStatements`, `--wikidata`), whose day is the dump's. `Kept` has one file a day; one of the other source is put aside (`Kept.putAside`), one of a cut dump always made again.
 - **`ProjectSource`** is where the projects of other wikis are read from: `ReplicaProjects` first when `Access.found` finds a way to the replicas, then the API. Both give the same articles of a project. The next is asked when one fails or has none (`ProjectElsewhere`); `prepare` never fails for a project (`ProjectNotMade`), and then the older file stays. Only a tunnel that does not read or has no account stops it.
+- **The copy of the statements** (`StatementsCopy`) is beside their file, holds all that it says, the origin too, and is made again when its format or the file is another. Raise the format's number with each change of what it holds.
+- **The kept selections** whose graph or statements are gone are removed by `prepare`, which says so.
+- `prepare --graph-only` needs no rulebook and asks nothing of Wikidata or the replicas.
 - A User-Agent set without a contact is refused; with `--folder` none is needed.
 - A command warns when the statements are over 45 days from the run (`Prepared.Near`).
 
