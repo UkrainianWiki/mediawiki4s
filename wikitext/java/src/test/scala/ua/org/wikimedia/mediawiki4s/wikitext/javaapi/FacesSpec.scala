@@ -53,7 +53,15 @@ class FacesSpec extends AnyFlatSpec with Matchers:
     Pair("Node.Parameter", ScalaFace.members[own.Node.Parameter], classOf[Node.Parameter]),
     Pair("Node.Extension", ScalaFace.members[own.Node.Extension], classOf[Node.Extension]),
     Pair("Node.Heading", ScalaFace.members[own.Node.Heading], classOf[Node.Heading]),
-    Pair("Node.Link", ScalaFace.members[own.Node.Link], classOf[Node.Link])
+    Pair("Node.Link", ScalaFace.members[own.Node.Link], classOf[Node.Link]),
+    Pair("Table", ScalaFace.members[own.Table], classOf[Table]),
+    Pair("TableRow", ScalaFace.members[own.TableRow], classOf[TableRow]),
+    Pair("TableCell", ScalaFace.members[own.TableCell], classOf[TableCell]),
+    Pair("TableGrid", ScalaFace.members[own.TableGrid], classOf[TableGrid]),
+    Pair("GridPlace", ScalaFace.members[own.GridPlace], classOf[TableGrid.Place]),
+    Pair("TableRecord", ScalaFace.members[own.TableRecord], classOf[TableRecord]),
+    Pair("WikiList", ScalaFace.members[own.WikiList], classOf[WikiList]),
+    Pair("ListItem", ScalaFace.members[own.ListItem], classOf[ListItem])
   )
 
   private def withoutLast(member: ScalaFace.Member): ScalaFace.Member =
@@ -113,6 +121,15 @@ class FacesSpec extends AnyFlatSpec with Matchers:
       ScalaFace.cases[own.EditRefusal].map(FacesSpec.constant)
     EditRefusal.values.map(_.name).toVector shouldBe
       ScalaFace.cases[own.EditRefusal].map(FacesSpec.constant)
+  }
+
+  "the kinds of lists and the lacks of a grid" should "be the same" in {
+    own.ListKind.values.map(ListKind.of(_).name).toVector shouldBe
+      ScalaFace.cases[own.ListKind].map(FacesSpec.constant)
+    own.TableGrid.Lack.values.map(TableGrid.Lack.of(_).name).toVector shouldBe
+      ScalaFace.cases[own.TableGrid.Lack].map(FacesSpec.constant)
+    ListKind.values.length shouldBe own.ListKind.values.length
+    TableGrid.Lack.values.length shouldBe own.TableGrid.Lack.values.length
   }
 
   private def isShown(member: JavaMember): Boolean =

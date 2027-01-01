@@ -23,8 +23,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Document;
  * both are kept as long as the page, and take several times the memory of its text. A program that
  * reads many pages keeps the values and not the pages.
  *
- * <p>Templates are found and not expanded. Tables ({@code {| … |}}), lists, tags of HTML, links to
- * the web, bold and italic are text here.
+ * <p>Templates are found and not expanded. Among the nodes, tables ({@code {| … |}}) and lists are
+ * text: {@link #tables()} and {@link #lists()} read them. Tags of HTML, links to the web, bold and
+ * italic are text here.
  */
 public final class Page {
 
@@ -36,6 +37,8 @@ public final class Page {
   private @Nullable List<Template> templates;
   private @Nullable List<Node.Link> links;
   private @Nullable List<Category> categories;
+  private @Nullable List<Table> tables;
+  private @Nullable List<WikiList> lists;
 
   Page(Document document) {
     this.document = document;
@@ -66,7 +69,7 @@ public final class Page {
   /**
    * The source of a node, or of a part or an argument of one, as it is written.
    *
-   * @param piece a piece of this page, such as a {@link Node}
+   * @param piece a piece of this page, such as a {@link Node} or a {@link Table}
    * @return its text
    * @throws IllegalArgumentException for a piece of another page, also of one with the same text
    */
@@ -184,6 +187,47 @@ public final class Page {
     if (made == null) {
       made = Scala.list(document.categories(), category -> new Category(document, category));
       categories = made;
+    }
+    return made;
+  }
+
+  /**
+   * The tables that the page writes as {@code {| … |}}, in the order in which they begin, one in a
+   * cell of another too, cut where MediaWiki cuts them.
+   *
+   * <p>What only a call could tell is not here: a table that a template makes, or one in an argument
+   * of a call. {@link Table#loose()} tells of the calls that may stand for rows. The text of the page
+   * with its templates expanded has these tables too, and is read in the same way. Tables written as
+   * HTML are not read.
+   *
+   * @return the tables
+   */
+  public List<Table> tables() {
+    List<Table> made = tables;
+    if (made == null) {
+      made = Scala.list(document.tables(), table -> new Table(document, table));
+      tables = made;
+    }
+    return made;
+  }
+
+  /**
+   * The lists that lines with {@code *}, {@code #}, {@code :} and {@code ;} make, those in no other
+   * list, in the order of the text, as MediaWiki makes them.
+   *
+   * <p>What only a call could tell is not here: a list that a template makes, or one in an argument
+   * of a call. The text of the page with its templates expanded has these lists too, and is read in
+   * the same way. Lists written as HTML are not read, and a {@code :} before a table makes none. The
+   * line of a redirect, {@code #REDIRECT [[Example]]}, is given as a list though the page shows none:
+   * {@link Wiki#redirect(String)} tells whether a text is one.
+   *
+   * @return the lists
+   */
+  public List<WikiList> lists() {
+    List<WikiList> made = lists;
+    if (made == null) {
+      made = Scala.list(document.lists(), list -> new WikiList(document, list));
+      lists = made;
     }
     return made;
   }

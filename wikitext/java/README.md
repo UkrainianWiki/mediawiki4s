@@ -61,6 +61,37 @@ for (String name : List.of("1", "2")) {
 return text; // {{Card|3=stone}}
 ```
 
+## Tables and lists
+
+`tables()` gives the tables that the page writes as `{| … |}`, and `lists()` the lists of lines with `*`, `#`, `:` and `;`, both as MediaWiki cuts them. A cell's or an item's `text()` is its wikitext, and `words()` what a reader sees of it:
+
+```java
+Page results =
+    wiki.parse(
+        """
+        {| class="wikitable"
+        ! Name !! Place !! Photos
+        |-
+        | [[User:ExampleUser|Example]] || rowspan="2" | 1 || 12
+        |-
+        | Another || 7
+        |}""");
+Table table = results.tables().get(0);
+for (TableRecord row : table.records().orElse(List.of())) {
+  String name = row.cell("Name").map(TableCell::words).orElse("");
+  System.out.println(name + ": " + row.cell("Place").map(TableCell::words).orElse("none"));
+  // Example: 1, Another: 1
+}
+System.out.println(table.rows().get(1).cells().get(0).text()); // [[User:ExampleUser|Example]]
+
+Page cities = wiki.parse("* [[Kyiv]]\n** [[Podil]]\n* [[Lviv]]");
+for (ListItem item : cities.lists().get(0).items()) {
+  System.out.println(item.words() + ", under it " + item.lists().size()); // Kyiv 1, Lviv 0
+}
+```
+
+`records()` has the rows by the words of their headings, `column` one column and `grid()` a merged cell in every place that it covers. Where the page does not tell the columns apart, the first two are empty and `grid().lack()` may tell why. **Look at `loose()` before you count the rows:** a call may make rows, and only the wiki knows them. Tables and lists in HTML are not read. All this is as in Scala, and told at more length [there](../core/README.md).
+
 ## What a wiki decides
 
 Wikis differ in the names of their namespaces and in the words of their functions. `Wiki.english()` knows MediaWiki's own. For any other wiki save, once, what it says of itself, and give that to `Wiki.ofSiteInfo`, which asks no wiki:
@@ -107,4 +138,4 @@ val years = page.templates("Card").map { it.value("year").getOrNull() }
 check(years == listOf("1650", null)) { "values: $years" }
 ```
 
-Templates are found and not expanded. **Tables, lists, HTML tags, links to the web, bold and italic are text here:** the Scala module reads tables and lists, this one does not yet. What else it lacks and where it differs is in [its list of decisions](DECISIONS.md).
+Templates are found and not expanded. **HTML tags, links to the web, bold and italic are text here,** and so are tables and lists among the nodes. What it lacks beside the Scala module and where it differs is in [its list of decisions](DECISIONS.md).
