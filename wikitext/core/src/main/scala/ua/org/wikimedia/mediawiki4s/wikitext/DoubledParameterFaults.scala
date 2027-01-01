@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
+import java.util.HashSet
+
 /** Finds the parameters that a template is given more than once. A function may get one name for
   * several values, as `{{#switch:}}` does, and what a name with a call in it is only the wiki
   * knows.
@@ -9,10 +11,25 @@ private[wikitext] object DoubledParameterFaults:
   def in(page: Document): Vector[Fault] =
     for
       call <- page.templates
-      if call.plain.arguments.size > 1 && call.repeatsName && call.title.nonEmpty
+      if call.plain.arguments.sizeIs > 1 && mayRepeat(
+        page,
+        call.plain.arguments
+      ) && call.repeatsName && call.title.nonEmpty
       positions <- positionsByName(call)
       fault <- faultOf(page, call, positions)
     yield fault
+
+  /** Whether two names may be the same: told fast, since few calls repeat one. The number of an
+    * argument without a name may be that of a name which begins with a digit.
+    */
+  private def mayRepeat(page: Document, arguments: Vector[Argument]): Boolean =
+    val names = HashSet[String](arguments.size)
+    val hasNumbers = arguments.exists(_.name.isEmpty)
+    arguments.exists:
+      case Argument(Some(part), _) =>
+        val name = Blanks.trimmed(page.kept(part))
+        !names.add(name) || (hasNumbers && name.headOption.exists(_.isDigit))
+      case _ => false
 
   private def positionsByName(call: TemplateCall): Vector[Vector[Int]] =
     call.parameters.map(_.name).distinct.map(call.positionsOf)

@@ -44,7 +44,11 @@ private[wikitext] object TagMarks:
 
   /** The places of one `mark` of a comment. Each is looked for alone: `<!-->` has both. */
   def marksIn(text: String, mark: String): Vector[Tag] =
-    Regex.quote(mark).r.findAllMatchIn(text).map(tagOf(mark, _)).toVector
+    Iterator
+      .iterate(text.indexOf(mark))(at => text.indexOf(mark, at + mark.length))
+      .takeWhile(_ >= 0)
+      .map(at => Tag(mark, Span(at, at + mark.length - 1), closesItself = false))
+      .toVector
 
   private def tagOf(name: String, found: Regex.Match): Tag =
     Tag(name, spanOf(found), closesItself = false)

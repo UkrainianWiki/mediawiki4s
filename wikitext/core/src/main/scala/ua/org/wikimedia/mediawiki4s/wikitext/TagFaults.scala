@@ -2,22 +2,25 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import scala.annotation.tailrec
 
-import TagFaults.Contents
+import TagFaults.*
 import TagMarks.*
 
-/** Finds the tags of extensions and the comments of `page` that lack a beginning or an end. `nodes`
-  * are all of the page, with the links still text.
+/** Finds the tags of extensions of `page` that lack their other end, and the ends of comments that
+  * lack a beginning.
+  *
+  * @param texts
+  *   the texts of the tree with a tag of an extension or the end of a comment, in the order of the
+  *   page
+  * @param extensions
+  *   its tags that were read, in any order
   */
-private[wikitext] final class TagFaults(page: Document, nodes: Vector[Node]):
+private[wikitext] final class TagFaults(
+    page: Document,
+    texts: Vector[Span],
+    extensions: Vector[Node.Extension]
+):
 
   private val source = page.source
-
-  /** Only a text with one of these has a mark of a tag or of a comment. */
-  private val texts: Vector[Span] = nodes.collect:
-    case Node.Text(span)
-        if source.indexOf('<', span.start, span.end) >= 0 ||
-          source.indexOf(CommentEnd, span.start, span.end) >= 0 =>
-      span
 
   /** The tags that open and are text, each with the place where it begins. */
   private val opened: Vector[(String, Int)] =
@@ -31,8 +34,8 @@ private[wikitext] final class TagFaults(page: Document, nodes: Vector[Node]):
     opened.groupMap((name, _) => name)((_, at) => at).view.mapValues(_.toArray).toMap
 
   /** The tags that were read, but lack what ends them: what was taken for it is another's. */
-  val unclosed: Vector[Node.Extension] = nodes.collect:
-    case tag: Node.Extension if lacksAngle(tag) || holdsItsOwn(tag) => tag
+  val unclosed: Vector[Node.Extension] =
+    extensions.filter(tag => lacksAngle(tag) || holdsItsOwn(tag)).sortBy(_.span.start)
 
   private val unclosedStarts: Set[Int] = unclosed.map(_.span.start).toSet
 
@@ -44,7 +47,7 @@ private[wikitext] final class TagFaults(page: Document, nodes: Vector[Node]):
       case (name, at) if !isTaken(name, at) =>
         Fault(FaultKind.UnclosedTag(name), pieceFrom(at), Vector.empty)
     unclosed.map(tag => Fault(FaultKind.UnclosedTag(tag.tag), opening(tag), Vector.empty)) ++
-      asText ++ strayEnds ++ comments
+      asText ++ strayEnds
 
   /** What shows `tag`, one of [[unclosed]]: its opening tag as far as it is its own. */
   def opening(tag: Node.Extension): Span = pieceFrom(tag.span.start)
@@ -103,24 +106,32 @@ private[wikitext] final class TagFaults(page: Document, nodes: Vector[Node]):
       text <- texts
       written = page.text(text)
       mark <- closingsIn(written).filter(isExtension) ++ marksIn(written, CommentEnd)
-    yield
       // A mark has its last character, and a span the place behind it.
-      val span = Span(text.start + mark.span.start, text.start + mark.span.end + 1)
-      Fault(FaultKind.StrayEnd, span, Vector.empty)
+      span = Span(text.start + mark.span.start, text.start + mark.span.end + 1)
+      if mark.name != CommentEnd || !isArrow(span)
+    yield Fault(FaultKind.StrayEnd, span, Vector.empty)
 
-  private def comments: Vector[Fault] = nodes.collect:
-    case Node.Comment(span) if isOpen(span) =>
-      val start = source.indexOf(CommentStart, span.start)
-      Fault(FaultKind.UnclosedComment, Span(start, start + CommentStart.length), Vector.empty)
-
-  private def isOpen(comment: Span): Boolean =
-    val inside = source.indexOf(CommentStart, comment.start) + CommentStart.length
-    source.indexOf(CommentEnd, inside, comment.end) < 0
+  /** Whether the end of a comment at `span` is an arrow of the prose, as in `a --> b`: something
+    * stands before and behind it in its line. What is left of a comment is at an end of the line or
+    * of a value, or behind another comment.
+    */
+  private def isArrow(span: Span): Boolean =
+    val before = page.source.lastIndexWhere(!isGap(_), span.start - 1)
+    val after = page.source.indexWhere(!isGap(_), span.end)
+    val isFirst = before < 0 || page.source.charAt(before) == '\n' ||
+      page.source.startsWith(CommentEnd, before + 1 - CommentEnd.length)
+    val isLast = after < 0 || EndsValue.contains(page.source.charAt(after))
+    !isFirst && !isLast
 
   /** The marks of transclusion are none: a page may begin one and never end it. */
   private def isExtension(tag: Tag): Boolean = page.syntax.words.extensionTags(tag.name)
 
-private object TagFaults:
+private[wikitext] object TagFaults:
+
+  /** What ends a line, a value or a link. */
+  private val EndsValue = "\n|}]"
+
+  private def isGap(char: Char): Boolean = char == ' ' || char == '\t'
 
   /** The contents of tags of one name, in the order of the text. None is in another. */
   private final class Contents(spans: Vector[Span]):

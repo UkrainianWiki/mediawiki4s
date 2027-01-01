@@ -38,6 +38,10 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
   it should "be told when one of its two ends is missing" in {
     faults("{{a|b}") shouldBe Vector(UnclosedCall -> "{{")
     faults("[[a] b") shouldBe Vector(UnclosedLink -> "[[")
+    faults("[[a]b]") shouldBe Vector(UnclosedLink -> "[[")
+    faults("[a]]") shouldBe Vector(StrayEnd -> "]]")
+    faults("[[[a]], b]]") shouldBe Vector(StrayEnd -> "]]")
+    faults("{a|b}}") shouldBe Vector(StrayEnd -> "}}")
   }
 
   it should "be told when a link keeps a call open" in {
@@ -61,6 +65,7 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
   it should "be sound in pairs" in {
     sound("{{a}}", "[[a]]", "{a}", "[a]", "{{{1|}}}", "-{a}-", "[[File:A.jpg|thumb|[[b]] c]]")
     sound("[https://example.org a [b]]", "[[https://example.org 1]]", "[[https://example.org a] b]")
+    sound("[[a|(0; 1]]]", "[[a|(0; 1] b]]", "[[[a]]]", "[[a] b]]", "[[a]]]", "{{a}}}", "a[b[1]]")
   }
 
   it should "be sound in a table" in {
@@ -126,6 +131,10 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
     faults("<ref>a</ref>b</REF >") shouldBe Vector(StrayEnd -> "</REF >")
     faults("a -->") shouldBe Vector(StrayEnd -> "-->")
     faults("<!-- a --> b -->") shouldBe Vector(StrayEnd -> "-->")
+    faults("a <!-- <!-- b --> --> c") shouldBe Vector(StrayEnd -> "-->")
+    faults("a\n --> b") shouldBe Vector(StrayEnd -> "-->")
+    faults("{{a|b=c --> |d=e -->}}") shouldBe Vector(StrayEnd -> "-->", StrayEnd -> "-->")
+    faults("[[a|b -->]]") shouldBe Vector(StrayEnd -> "-->")
   }
 
   it should "be told at the first of two when it takes the end of the next" in {
@@ -148,6 +157,10 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
       "<nowiki></ref> --></nowiki>",
       "{{#tag:ref|a}}",
       "<math>a --> b</math>",
+      "a --> b",
+      "[[a]] --> [[b]], c<sub>d</sub>--> e",
+      "{{a|1 --> 2}}",
+      "<!-- a --> b --> c",
       "<!-- a -->",
       "a\n <!-- b --> <!-- c --> \nd",
       "<!-- <!-- a -->"
