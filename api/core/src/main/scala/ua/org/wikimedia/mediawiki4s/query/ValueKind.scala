@@ -19,9 +19,13 @@ trait ValueKind[A]:
 
 object ValueKind extends ValueKind.Fallback:
 
+  /** The names of the title types, each a text in an answer. */
+  private[mediawiki4s] val TitleNames: Set[String] =
+    Set("PageTitle", "FileTitle", "CategoryTitle", "FileName", "CategoryName", "TitleText")
+
   /** The names a kind may have: the id types of the shared model, `Namespace` and the title types.
     */
-  val Names: Set[String] = Set(
+  val Names: Set[String] = TitleNames ++ Set(
     "PageId",
     "RevisionId",
     "UserId",
@@ -32,13 +36,7 @@ object ValueKind extends ValueKind.Fallback:
     "AbuseLogId",
     "AbuseFilterId",
     "FileArchiveId",
-    "Namespace",
-    "PageTitle",
-    "FileTitle",
-    "CategoryTitle",
-    "FileName",
-    "CategoryName",
-    "TitleText"
+    "Namespace"
   )
 
   private def named[A](kind: String): ValueKind[A] =

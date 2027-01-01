@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Two pull requests. PR 1 (Task 1, branch `declared-answer-keys`): the table's lines, the regenerated files and `Links.OtherWiki`. PR 2 (Tasks 2–5, branch `declared-answer-keys-code`, stacked on PR 1). Each is merged only when the owner approves it.
-- What a decoder gives for a valid answer does not change. An error keeps its class; its text may now name the key.
+- What a decoder gives for a valid answer does not change. An error keeps its class; its text may now name the key. `null` for a required `pageid`, `ns` or `title`, and a value of the wrong type for a protection's `source`, a `blockid` or an optional `pageid`, were read and now fail.
 - A key's path is its place in the answer object, as in `id-keys.tsv`: `[]` for an array's elements, `*` for an object's values under keys that vary.
 - The model types, their constructors and their public givens keep their signatures (`sbt compatCheck`).
 - The generated files are never edited by hand. Warnings are fatal; scalafix and scalafmt must pass. Use `SBT_OPTS=-Xmx5g`.
@@ -128,15 +128,15 @@ private[mediawiki4s] object DeclaredKey:
   def apply[A](path: String)(using FieldReader[A])(using ValueKind[A]): DeclaredKey[A]
 ```
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `required` gives the value, and for an absent, `null` or wrongly typed one fails with `IllegalArgumentException` whose message has the whole path;
   - `optional` and `optionalId` by the comments above;
   - a reader given explicitly, `DeclaredKey[BlockId]("id")(using BindingSupport.wholeNumber.map(BlockId(_)))`, reads `7` and `"7"` and keeps the kind `BlockId`;
   - `DeclaredKey[UserId]("merged[].id")` reads `id` of the object given;
   - `at` changes the path, not the key read;
   - `kind` is `Some("PageId")` for a `PageId`.
-- [ ] **Step 2: See them fail; Step 3: implement; Step 4: see them pass** (`sbt "core/testOnly *DeclaredKeySpec"`).
-- [ ] **Step 5: Commit:** `feat(core): DeclaredKey, a key of an answer with the type read from it`
+- [x] **Step 2: See them fail; Step 3: implement; Step 4: see them pass** (`sbt "core/testOnly *DeclaredKeySpec"`).
+- [x] **Step 5: Commit:** `feat(core): DeclaredKey, a key of an answer with the type read from it`
 
 ### Task 3: the decoders read through declared keys
 
@@ -150,10 +150,10 @@ private[mediawiki4s] object DeclaredKey:
 - Consumes: `DeclaredKey`.
 - Produces: on each binding object, `private[mediawiki4s]` vals of type `DeclaredKey[…]` or `Vector[DeclaredKey[?]]`. A model that a binding reads holds its keys relative to its row in `private[mediawiki4s] val keys: Vector[DeclaredKey[?]]`, and the binding declares them at their place: `Parse` has `ParsedLink.keys.map(_.at("links[]"))` and the same at `templates[]`.
 
-- [ ] **Step 1: Pin what the specs do not.** For each decoder, add to its spec the cases of the Review Focus that it lacks (none as 0, `""`, `null` or absent; a number as text), and see them pass on the old code. `Block`'s ids take a number or a text and read anything not above 0 as `None`; `AllDeletedRevisions`' `pageid` and `userinfo`'s `id` are 0 for none.
-- [ ] **Step 2: Move `core`'s writes** (`Block`, `Delete`, `Edit`, `Move`, `Protect`, `Purge`, `Undelete`, `Upload`), run `core/test`, commit.
-- [ ] **Step 3: Move `core`'s reads and models,** the seven id-holding `macroR` readers replaced by written ones that ignore unknown keys and keep the defaults of `redirect` and `via`, run `core/test`, commit.
-- [ ] **Step 4: Move the packs,** run their tests, commit.
+- [x] **Step 1: Pin what the specs do not.** For each decoder, add to its spec the cases of the Review Focus that it lacks (none as 0, `""`, `null` or absent; a number as text), and see them pass on the old code. `Block`'s ids take a number or a text and read anything not above 0 as `None`; `AllDeletedRevisions`' `pageid` and `userinfo`'s `id` are 0 for none.
+- [x] **Step 2: Move `core`'s writes** (`Block`, `Delete`, `Edit`, `Move`, `Protect`, `Purge`, `Undelete`, `Upload`), run `core/test`, commit.
+- [x] **Step 3: Move `core`'s reads and models,** the seven id-holding `macroR` readers replaced by written ones that ignore unknown keys and keep the defaults of `redirect` and `via`, run `core/test`, commit.
+- [x] **Step 4: Move the packs,** run their tests, commit.
 
 These stay as they are, each with the rule's exception and its reason in Task 5: `PageResult`, `TitleMap`, `QueryRun`; `Revisions.pagesOf`'s page header; `RevisionDelete.ItemId.read`; `Upload`'s warnings; `AbuseLog`'s `filter_id` and `revid`.
 
@@ -165,11 +165,11 @@ These stay as they are, each with the rule's exception and its reason in Task 5:
 **Interfaces:**
 - Produces: `IdKeyCheck.declared(module: String, binding: AnyRef): Vector[Keyed]`, the public (in bytecode) zero-argument members that give a `DeclaredKey` or a `Vector` of them, `Keyed.key` being the whole path. `fields(objects)` includes them.
 
-- [ ] **Step 1: Write the failing tests** in `IdKeyCheckSpec`, on sample objects: a declared key of another kind than its line, one without a line, a line that nothing declares, and a nested path each give one problem that names the module and the path; a key held in a `lazy val` and one in a `Vector` are found; a shared line (`*`) matches `pageid` at the top of an answer and not `links[].pageid`.
-- [ ] **Step 2: See them fail; Step 3: implement.** A nested line is now read by a declared key as a plain one is by a field. Remove from `ReadOutside` and `Nested` every entry that names a reader; those of modules without a binding stay. Run `session.UserInfo`'s keys as the module `query+userinfo`.
-- [ ] **Step 4: Run** `sbt core/test extWikimedia/test extWikibase/test extWikisource/test`. Expected: PASS. A problem it finds in a real decoder is a finding: report it, do not only silence it.
-- [ ] **Step 5: Mutation check.** Change `Edit`'s `newrevid` key to read a `PageId` with the decoder adapted, see the check fail with `edit` and `newrevid` in its message, and put it back.
-- [ ] **Step 6: Commit:** `test(core): IdKeyCheck holds the decoders' declared keys to id-keys.tsv`
+- [x] **Step 1: Write the failing tests** in `IdKeyCheckSpec`, on sample objects: a declared key of another kind than its line, one without a line, a line that nothing declares, and a nested path each give one problem that names the module and the path; a key held in a `lazy val` and one in a `Vector` are found; a shared line (`*`) matches `pageid` at the top of an answer and not `links[].pageid`.
+- [x] **Step 2: See them fail; Step 3: implement.** A nested line is now read by a declared key as a plain one is by a field. Remove from `ReadOutside` and `Nested` every entry that names a reader; those of modules without a binding stay. Run `session.UserInfo`'s keys as the module `query+userinfo`.
+- [x] **Step 4: Run** `sbt core/test extWikimedia/test extWikibase/test extWikisource/test`. Expected: PASS. A problem it finds in a real decoder is a finding: report it, do not only silence it.
+- [x] **Step 5: Mutation check.** Change `Edit`'s `newrevid` key to read a `PageId` with the decoder adapted, see the check fail with `edit` and `newrevid` in its message, and put it back.
+- [x] **Step 6: Commit:** `test(core): IdKeyCheck holds the decoders' declared keys to id-keys.tsv`
 
 ### Task 5: the rule, and the documents
 
@@ -181,15 +181,17 @@ The rule is syntactic. For the names of `ValueKind.Names` it flags:
 - `T(arg)` where `arg` selects `num`, `numOpt`, `str` or `strOpt`, or calls `requiredKey`, `optionalKey` or `wholeNumber`;
 - `x.map(T(_))` and `x.map(v => T(…))` where `x` or the function's body holds one of those;
 - `requiredKey[T]` and `optionalKey[T]`;
-- an import of `IdCodecs` outside the package `json`.
+- upickle's `read[T]`, and a derived reader (`macroR`) in a file that imports `IdCodecs`. The import alone is no sign: a selection's fields and a `DeclaredKey` need it.
+
+What stands in a `using` clause is left alone: it is the reader of a field or a key.
 
 Its message: "an id, namespace or title read by hand: declare it with DeclaredKey, so that IdKeyCheck sees it".
 
-- [ ] **Step 1: Write the rule and try it** on a scratch file with the lines `PageId(x("pageid").num.toLong)`, `y.map(_.num.toLong).map(RevisionId(_))`, `PageTitle(x("title").str)` and `requiredKey[LogId](o, "delete", "logid")` (each flagged), and `PageId(5)` and `pages.map(PageId(_))` (neither). Remove the file; the local rules have no spec of their own.
-- [ ] **Step 2: Run** `sbt "core/scalafix --check"` and the packs'. Every hit is moved to `DeclaredKey`, or is one of Task 3's exceptions and gets `// scalafix:ok NoHandReadId` with its reason.
-- [ ] **Step 3: Write the documents,** within `DocumentsSpec`'s sizes.
-- [ ] **Step 4: Check the whole build:** `sbt scalafmtAll scalafmtSbt "scalafixAll --check" test compatCheck`, and `sbt generateModules coverageReport` leaves no difference. Expected: all pass.
-- [ ] **Step 5: Commit:** `build: a rule against ids read by hand from an answer`
+- [x] **Step 1: Write the rule and try it** on a scratch file with the lines `PageId(x("pageid").num.toLong)`, `y.map(_.num.toLong).map(RevisionId(_))`, `PageTitle(x("title").str)` and `requiredKey[LogId](o, "delete", "logid")` (each flagged), and `PageId(5)` and `pages.map(PageId(_))` (neither). Remove the file; the local rules have no spec of their own.
+- [x] **Step 2: Run** `sbt "core/scalafix --check"` and the packs'. Every hit is moved to `DeclaredKey`, or is one of Task 3's exceptions and gets `// scalafix:ok NoHandReadId` with its reason.
+- [x] **Step 3: Write the documents,** within `DocumentsSpec`'s sizes.
+- [x] **Step 4: Check the whole build:** `sbt scalafmtAll scalafmtSbt "scalafixAll --check" test compatCheck`, and `sbt generateModules coverageReport` leaves no difference. Expected: all pass.
+- [x] **Step 5: Commit:** `build: a rule against ids read by hand from an answer`
 
 ### Before each pull request
 

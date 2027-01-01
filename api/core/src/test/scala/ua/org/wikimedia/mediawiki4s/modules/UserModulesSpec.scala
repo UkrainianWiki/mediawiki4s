@@ -409,7 +409,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     invalid.getMessage should (include("users") and include("name"))
     val missing = the[IllegalArgumentException] thrownBy
       list.decodeBatch(response("""{"query":{"users":[{"missing":true}]}}"""))
-    missing.getMessage should (include("users") and include("userid"))
+    missing.getMessage shouldBe """users: key userid is absent in {"missing":true}"""
   }
 
   it should "follow the continuation" in {

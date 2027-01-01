@@ -65,7 +65,12 @@ object AbuseLog:
             )
         )
       case Some(number: ujson.Num) =>
-        Some(FilterRef.Local(AbuseFilterId(BindingSupport.wholeNumber.read(number))))
+        // the key holds a local filter's number or a global one's text, so it has no one kind
+        Some(
+          FilterRef.Local(
+            AbuseFilterId(BindingSupport.wholeNumber.read(number)) // scalafix:ok NoHandReadId
+          )
+        )
       case Some(other) =>
         throw IllegalArgumentException(
           s"key $FilterIdKey is no filter: ${ApiResponse.shown(other)}"
@@ -120,7 +125,9 @@ object AbuseLog:
   val revid: Fields["revid" *: EmptyTuple, Option[RevisionId] *: EmptyTuple] =
     BindingSupport.optionalBy("revid", Gate.anyOf("revid"), "revid") {
       case ujson.Str("") => None
-      case other         => Some(RevisionId(BindingSupport.wholeNumber.read(other)))
+      // a field of the selection, computed for the "" above, which a declared key would refuse
+      case other =>
+        Some(RevisionId(BindingSupport.wholeNumber.read(other))) // scalafix:ok NoHandReadId
     }
 
   /** `aflprop=details`: the variables the filter saw, as the server exports them: always an object,

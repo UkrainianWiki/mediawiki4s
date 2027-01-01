@@ -1,30 +1,39 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import java.lang.reflect.Modifier
+import java.lang.reflect.{Method, Modifier, Type}
 import java.nio.charset.StandardCharsets
-import ua.org.wikimedia.mediawiki4s.query.Fields
+import scala.util.Try
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields}
 
-/** The response side's id check: every binding's selection fields against `id-keys.tsv`
+/** The response side's id check: the keys that every binding reads, through its selections' fields
+  * or through keys it declares for its hand-written decoders, against `id-keys.tsv`
   * (`codegen/src/main/resources/id-keys.tsv`, on the test classpath), both ways.
   *
   * A field records the kind of value it reads where it is built (`Fields.Spec.kind`: the name of an
-  * id type or of a title type, or `Namespace`); the table gives the kind each key holds, per module
-  * path or for every module (`*`); a binding's selections are its public zero-argument methods that
-  * return a `Fields`. A field whose kind differs from its key's, a field that reads an id-like key
-  * (`id`, or a name ending in `id` or `ids`) or a title-like key (`title`, or a name ending in
-  * `title`) as no kind without a line or an entry of [[LeftOut]], and a line no field reads all
-  * fail. Core and the packs each run it on their own binding objects, through [[BindingStyle]]; the
-  * `*` lines are checked by core's run. Computed fields and the hand-written decoders are outside
-  * it (their keys are no field's), and so are the nested keys a model's own reader reads inside one
-  * selection, which [[Nested]] lists with that reader.
+  * id type or of a title type, or `Namespace`), and so does a declared key (`DeclaredKey.kind`), by
+  * its whole path; the table gives the kind each key holds, per module path or for every module
+  * (`*`). A binding's selections are its public zero-argument methods that return a `Fields`, its
+  * declared keys those that return a `DeclaredKey` or a `Vector` of them (`private[mediawiki4s]` is
+  * public in the class file); a member that holds one in another way (a private one, another
+  * collection, a nested object) fails, since the check could not read it. A key that a binding
+  * takes from `PageKeys`, or that a model it names reads, is no member of it: [[DeclaredKeyUses]]
+  * finds those in the sources, and its text says which others a review must find. A field or key
+  * whose kind differs from its key's, one that reads an id-like key (`id`, or a name ending in `id`
+  * or `ids`) or a title-like key (`title`, or a name ending in `title`) as no kind without a line
+  * or an entry of [[LeftOut]], and a line nothing reads all fail. Core and the packs each run it on
+  * their own binding objects, through [[BindingStyle]]; the `*` lines are checked by core's run.
+  * What a computed field or a decoder reads without a declared key, and a key made inside a method,
+  * are outside it: the scalafix rule `NoHandReadId` refuses the second and the usual forms of the
+  * first. That a declared key is read at all is not checked.
   */
 object IdKeyCheck:
 
   /** A line of id-keys.tsv. */
   final case class Line(module: String, path: String, kind: String)
 
-  /** A selection field of a binding: the binding's module path, the field's label, the key it reads
-    * and the kind it records.
+  /** A selection field of a binding, or a key it declares: the binding's module path, the field's
+    * label or the declaring member's name, the key it reads (a declared key's whole path) and the
+    * kind it records.
     */
   final case class Keyed(module: String, label: String, key: String, kind: Option[String])
 
@@ -56,8 +65,8 @@ object IdKeyCheck:
     try read(new String(stream.readAllBytes(), StandardCharsets.UTF_8))
     finally stream.close()
 
-  /** The selection fields of the binding objects, each object's module path from its params class
-    * (an object without one fails, naming it, rather than being passed over).
+  /** The selection fields and the declared keys of the binding objects, each object's module path
+    * from its params class (an object without one fails, naming it, rather than being passed over).
     */
   def fields(objects: Seq[Class[?]]): Vector[Keyed] =
     objects.toVector.flatMap { cls =>
@@ -66,8 +75,79 @@ object IdKeyCheck:
         .getOrElse(
           throw IllegalStateException(s"${cls.getName}: a binding object without a params class")
         )
-      keyed(meta.path, cls.getField("MODULE$").get(null)) // scalafix:ok DisableSyntax.null
+      val binding = cls.getField("MODULE$").get(null) // scalafix:ok DisableSyntax.null
+      keyed(meta.path, binding) ++ declared(meta.path, binding)
     }
+
+  /** The keys that `binding` declares: every [[query.DeclaredKey]] that a public zero-argument
+    * method of it gives, by itself or in a `Vector`. A key it holds so that this walk does not find
+    * it (a private member, another collection, a nested object) fails, naming the member.
+    */
+  def declared(module: String, binding: AnyRef): Vector[Keyed] =
+    val cls = binding.getClass
+    val walked = cls.getMethods.toVector.filter(isWalked).sortBy(_.getName)
+    val own = holders(cls).filterNot(walked.map(_.getName).toSet)
+    (own.map(name => s"${cls.getName}: $name") ++ nestedHolders(cls)).headOption.foreach { where =>
+      throw IllegalStateException(
+        s"$module: $where holds a DeclaredKey that the check cannot read: declare it as a " +
+          "private[mediawiki4s] member of the binding object, by itself or in a Vector"
+      )
+    }
+    publicKeys(binding).map((member, key) => Keyed(module, member, key.path, key.kind))
+
+  /** The keys that the public zero-argument methods of an object give, by themselves or in a
+    * `Vector`, each with the method's name.
+    */
+  private[modules] def publicKeys(holder: AnyRef): Vector[(String, DeclaredKey[?])] =
+    for
+      method <- holder.getClass.getMethods.toVector.filter(isWalked).sortBy(_.getName)
+      key <- keysOf(method.invoke(holder))
+    yield method.getName -> key
+
+  /** The members of a model's companion that are a key and are not in its `keys`, which the
+    * bindings that read the model declare.
+    */
+  def unlisted(model: AnyRef): Vector[String] =
+    val cls = model.getClass
+    val listed =
+      Try(cls.getMethod("keys")).toOption.fold(Vector.empty)(m => keysOf(m.invoke(model)))
+    val held = cls.getDeclaredFields.toVector.flatMap { field =>
+      field.setAccessible(true)
+      keysOf(field.get(model))
+    }
+    held
+      .filterNot(key => listed.exists(_.path == key.path))
+      .map(key => s"${cls.getName} ${key.path}")
+
+  private def keysOf(value: Any): Vector[DeclaredKey[?]] = value match
+    case key: DeclaredKey[?] => Vector(key)
+    case several: Vector[?]  => several.collect { case key: DeclaredKey[?] => key }
+    case _                   => Vector.empty
+
+  private val KeyType = classOf[DeclaredKey[?]].getName
+
+  private def isWalked(method: Method): Boolean =
+    val returned = method.getReturnType
+    method.getParameterCount == 0 && !Modifier.isStatic(method.getModifiers) && !method.isBridge &&
+    !method.isSynthetic && (returned == classOf[DeclaredKey[?]] || returned == classOf[Vector[?]])
+
+  /** The names of the members of a class, whatever their access, that hold keys by their type. */
+  private def holders(cls: Class[?]): Vector[String] =
+    val methods = cls.getDeclaredMethods.toVector.collect {
+      case m if m.getParameterCount == 0 && holdsKeys(m.getGenericReturnType) => m.getName
+    }
+    val fields = cls.getDeclaredFields.toVector.collect {
+      case f if holdsKeys(f.getGenericType) => f.getName
+    }
+    (methods ++ fields).distinct
+
+  private def holdsKeys(tpe: Type): Boolean = tpe.getTypeName.contains(KeyType)
+
+  /** The holders of the objects nested in a class, at any depth. */
+  private def nestedHolders(cls: Class[?]): Vector[String] =
+    val outer = Try(Class.forName(cls.getName.stripSuffix("$"), true, cls.getClassLoader)).toOption
+    val inner = (outer.toVector :+ cls).flatMap(_.getDeclaredClasses).distinct.filterNot(_ == cls)
+    inner.flatMap(c => holders(c).map(name => s"${c.getName}: $name") ++ nestedHolders(c))
 
   /** Every field of the public zero-argument methods of `binding` that return a `Fields` (its
     * selections; one taking arguments or a private one is not walked), each once: a computed field,
@@ -155,10 +235,8 @@ object IdKeyCheck:
       else None
     }.distinct
 
-  private def nested(path: String): Boolean = path.contains('.') || path.contains("[]")
-
-  /** The lines of `modules`, and with `wildcards` the `*` lines, that no field reads; nested lines
-    * are [[nestedProblems]]'.
+  /** The lines of `modules`, and with `wildcards` the `*` lines, that no field or declared key
+    * reads.
     */
   def unused(
       fields: Seq[Keyed],
@@ -179,7 +257,6 @@ object IdKeyCheck:
     val outside = readOutside.map((module, path, _) => (module, path)).toSet
     lines.toVector
       .filter(l => modules(l.module) || (wildcards && l.module == AnyModule))
-      .filterNot(l => nested(l.path))
       .filterNot(l => outside((l.module, l.path)))
       .filterNot { l =>
         fields.exists(f =>
@@ -201,17 +278,6 @@ object IdKeyCheck:
             !fields.exists(f => f.module == module && f.key == key && f.kind.isEmpty) =>
         s"$module $key ($reason): no field reads it"
     }
-
-  /** A nested line without an entry of `nested` (module, path, reader), and an entry without its
-    * line.
-    */
-  def nestedProblems(lines: Seq[Line], nested: Seq[(String, String, String)]): Vector[String] =
-    val listed = nested.map((module, path, _) => (module, path)).toSet
-    val nestedLines = lines.filter(l => this.nested(l.path)).map(l => (l.module, l.path)).toSet
-    (nestedLines -- listed).toVector.sorted.map((m, p) =>
-      s"$m $p: no entry of IdKeyCheck.Nested"
-    ) ++
-      (listed -- nestedLines).toVector.sorted.map((m, p) => s"$m $p: no line of id-keys.tsv")
 
   /** The id-like and title-like keys read as plain values, with the reason (the kinds the opaque
     * ids leave out, as `NameFilesSpec`'s `LeftOut` does on the request side).
@@ -235,97 +301,30 @@ object IdKeyCheck:
       case (module, path, _) if !held((module, path)) => s"$module $path: no line of id-keys.tsv"
     }
 
-  /** The lines of id-keys.tsv that no field of a binding's selection reads, with where they are
-    * read: by a model's own reader (a fixed row), or only by `apidocs`' link graph, for the answers
-    * of modules that have no binding yet (`mwx`'s chains): (module, path, where).
+  /** The lines of id-keys.tsv that no binding reads, for the answers of modules that have none yet:
+    * only `apidocs`' link graph (`mwx`'s chains) reads them: (module, path, why).
     */
   val ReadOutside: Vector[(String, String, String)] = Vector(
-    ("block", "id", "Block's decoder"),
-    ("block", "userID", "Block's decoder"),
-    ("delete", "title", "Delete's decoder"),
-    ("edit", "newrevid", "Edit's decoder"),
-    ("edit", "oldrevid", "Edit's decoder"),
-    ("edit", "title", "Edit's decoder"),
-    ("move", "from", "Move's decoder"),
-    ("move", "talkfrom", "Move's decoder"),
-    ("move", "talkto", "Move's decoder"),
-    ("move", "to", "Move's decoder"),
-    ("protect", "title", "Protect's decoder"),
-    ("purge", "title", "Purge's decoder"),
     ("query+allcategories", "category", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+alldeletedrevisions", "title", "AllDeletedRevisions' page reader"),
     ("query+allfileusages", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+allimages", "name", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+allimages", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+alllinks", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+allpages", "title", "model.PageEntry's reader"),
-    ("query+allrevisions", "title", "AllRevisions' page reader"),
     ("query+alltransclusions", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+allusers", "blockid", "Users' block reader"),
-    ("query+backlinks", "title", "model.Backlink's reader"),
-    ("query+categorymembers", "title", "model.CategoryMember's reader"),
     ("query+deletedrevs", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+embeddedin", "title", "model.EmbeddedInPage's reader"),
     ("query+exturlusage", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+filearchive", "name", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+filearchive", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+geosearch", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+images", "title", "Images' row reader"),
     ("query+imageusage", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+iwbacklinks", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+langbacklinks", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+links", "title", "model.PageLink's reader"),
     ("query+mostviewed", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+pageswithprop", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+prefixsearch", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+projectpages", "title", "wikimedia.assessments.ProjectPages' page reader"),
     ("query+protectedtitles", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+random", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+templates", "title", "model.PageLink's reader"),
-    ("query+userinfo", "id", "session.UserInfo's decoder"),
-    ("query+users", "blockid", "Users' block reader"),
-    ("query+watchlist", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+watchlistraw", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("undelete", "title", "Undelete's decoder"),
-    ("upload", "filename", "Upload's decoder")
-  )
-
-  /** The nested key paths of id-keys.tsv, each read by a model's own reader inside one selection,
-    * where the selection's reflection cannot see it, or by no binding yet: (module, path, the
-    * reader or why there is none).
-    */
-  val Nested: Vector[(String, String, String)] = Vector(
-    ("move", "subpages-talk[].from", "Move's decoder"),
-    ("move", "subpages-talk[].to", "Move's decoder"),
-    ("move", "subpages[].from", "Move's decoder"),
-    ("move", "subpages[].to", "Move's decoder"),
-    ("parse", "categories[].category", "model.ParsedCategory's reader"),
-    ("parse", "iwlinks[].title", "model.ParsedWikiLink's reader"),
-    ("parse", "langlinks[].title", "model.ParsedLanguageLink's reader"),
-    ("parse", "links[].ns", "model.ParsedLink's reader"),
-    ("parse", "links[].title", "model.ParsedLink's reader"),
-    ("parse", "sections[].fromtitle", "model.ParsedSection.ofSections"),
-    ("parse", "templates[].ns", "model.ParsedLink's reader"),
-    ("parse", "templates[].title", "model.ParsedLink's reader"),
-    ("parse", "tocdata.sections[].fromTitle", "model.ParsedSection.ofContents"),
-    ("query+backlinks", "redirlinks[].ns", "model.Backlink's reader"),
-    ("query+backlinks", "redirlinks[].pageid", "model.Backlink's reader"),
-    ("query+backlinks", "redirlinks[].title", "model.Backlink's reader"),
-    ("query+globaluserinfo", "merged[].id", "wikimedia.model.MergedAccount's reader"),
-    ("query+info", "protection[].source", "model.Protection's reader"),
-    ("query+proofread", "proofread.quality_text", "wikisource.Proofread's decoder"),
-    ("query+proofreadinfo", "proofreadnamespaces.index.id", "wikisource.ProofreadInfo's decoder"),
-    ("query+proofreadinfo", "proofreadnamespaces.page.id", "wikisource.ProofreadInfo's decoder"),
-    (
-      "query+proofreadinfo",
-      "proofreadqualitylevels[].category",
-      "wikisource.ProofreadInfo's decoder"
-    ),
     ("query+querypage", "results[].title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+siteinfo", "general.mainpage", "SiteInfo's decoder"),
-    ("query+siteinfo", "general.nofollownsexceptions[]", "SiteInfo.linkRules' decoder"),
-    ("query+siteinfo", "namespacealiases[].id", "SiteInfo's decoder"),
-    ("query+siteinfo", "namespaces.*.id", "SiteInfo's decoder"),
-    ("wbsearchentities", "search[].pageid", "wikibase.WbSearchEntities' decoder"),
-    ("wbsearchentities", "search[].title", "wikibase.WbSearchEntities' decoder")
+    ("query+random", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+watchlist", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+watchlistraw", "title", "no binding yet: apidocs' link graph (mwx's chains)")
   )

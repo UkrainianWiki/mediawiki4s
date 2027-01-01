@@ -2,11 +2,10 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.assessments
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.model.PageKeys
+import ua.org.wikimedia.mediawiki4s.model.PageKeys.{NsKey, PageIdKey, TitleKey}
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, KeyFailure, ListModule}
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.{Assessment, ProjectPage}
 
 import BindingSupport.{answerObjectOf, objectOf, propGenerator, requiredKey, sized}
@@ -32,6 +31,8 @@ export generated.ProjectPagesParams
   */
 object ProjectPages:
 
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = PageKeys.keys
+
   private val meta = ProjectPagesParams.meta
   private val ProjectsKey = "projects"
   private val AssessmentKey = "assessment"
@@ -46,7 +47,7 @@ object ProjectPages:
       def generatorParams: Vector[(String, ParamValue)] = generator.generatorParams
       def decodeBatch(response: ApiResponse): Vector[ProjectPage] =
         ModuleUnavailable.check(meta, response)
-        pagesOf(response)
+        KeyFailure.within(meta.name)(pagesOf(response))
 
   /** The answer has the pages under the name of their project, not in an array of its own. */
   private def pagesOf(response: ApiResponse): Vector[ProjectPage] =
@@ -59,9 +60,9 @@ object ProjectPages:
   private def pageOf(row: ujson.Value): ProjectPage =
     val page = objectOf(row, meta.name)
     ProjectPage(
-      requiredKey[PageId](page, meta.name, "pageid"),
-      requiredKey[Namespace](page, meta.name, "ns"),
-      requiredKey[PageTitle](page, meta.name, "title"),
+      PageIdKey.required(page),
+      NsKey.required(page),
+      TitleKey.required(page),
       page.value.get(AssessmentKey).map { value =>
         val rating = objectOf(value, AssessmentKey)
         Assessment(
