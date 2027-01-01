@@ -29,6 +29,9 @@ private final class TableReader(
   private val html = lines.tableTags.iterator.buffered
   private val calls = marks.callLines.iterator.buffered
   private val open = mutable.Stack.empty[OpenTable]
+
+  /** The `{|`s among them, so that none is looked for among many tables of HTML. */
+  private val openWithMarks = mutable.Stack.empty[OpenTable]
   private val done = Vector.newBuilder[Table]
   private val headingEnds = headings.map(_.span.end).toArray
 
@@ -51,7 +54,7 @@ private final class TableReader(
   private def callsBefore(until: Int): Unit =
     while calls.headOption.exists(_.start < until) do
       val line = calls.next()
-      open.find(!_.isHtml).foreach(_.addCall(line))
+      openWithMarks.headOption.foreach(_.addCall(line))
 
   private def take(tag: TableTag): Unit =
     callsBefore(tag.start)
@@ -68,11 +71,14 @@ private final class TableReader(
   /** A table in no cell of another one ends that, and stands beside it. */
   private def beginTable(tag: TableTag.Begin): Unit =
     while open.headOption.exists(_.piece.isEmpty) do close(tag.before, lines.place(tag.before))
-    open.push(OpenTable(tag)): Unit
+    val table = OpenTable(tag)
+    open.push(table): Unit
+    if !tag.isHtml then openWithMarks.push(table): Unit
 
   /** Ends the innermost table, whose last cell ends at `before`, at `end` of the source. */
   private def close(before: Int, end: Int): Unit =
     val closed = open.pop()
+    if openWithMarks.headOption.exists(_ eq closed) then openWithMarks.pop(): Unit
     closed.endRow(before)
     val table = closed.made(end)
     done += table
@@ -94,8 +100,6 @@ private final class TableReader(
     private val rows = Vector.newBuilder[TableRow]
     private val loose = Vector.newBuilder[Span]
     private val from = lines.place(tag.start)
-
-    def isHtml: Boolean = tag.isHtml
 
     /** The text before `until` that no tag has taken; what is in no piece of it is loose. */
     def textUntil(until: Int): Unit =

@@ -360,6 +360,8 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       (times("<table><td>a") + times("</table>"), Times),
     "tables of both kinds in one another" ->
       (("{|\n| a <table><tr><td>\n") * (Times / 2), Times),
+    "calls in HTML tables in one another" ->
+      ("{|\n| a" + times("<table><td>") + times("\n{{a}}"), Times + 1),
     "ends of HTML tables" -> ("<table><td>" + times("</table></td>"), 1),
     "HTML tables without the end of their tag" -> ("<table><td>" + times("<table "), 1),
     "rows in HTML without a cell" -> ("<table>" + times("<tr>\n{{a}}"), 1),

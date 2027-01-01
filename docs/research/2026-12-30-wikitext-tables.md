@@ -64,3 +64,28 @@ Its own reader was held against the new one before it was replaced, on 1,225 kep
 - **On the 338 pages** every figure is the same, for each year from 2012 to 2026. One report has a cell that begins with `+` (`|+100`), which MediaWiki takes for a second caption, so its HTML has two and the row lacks a cell: the bot now says that the table has text in no cell, where it was silent. In another report a table that nobody closed hides no heading any more, so four tables have their right section, which changes no figure.
 - **On the pages of the nine wikis**, which the bot does not read, 70 differ: nearly all are templates, whose `<noinclude>` and `<includeonly>` the old reader took for text.
 - **Refused tables:** the bot reads nothing of a table whose columns are not known, and says why. None of the 2,710 tables on the pages above that it could read is one. On the pages of the nine wikis there are 13: 12 have a call among a cell's attributes, one has cells in HTML.
+
+## Tables in HTML
+
+Measured again 2027-01-01, after [the parser learnt to read](../superpowers/specs/2027-01-01-wikitext-html-tables-design.md) `<table>`, and `<tr>`, `<td>`, `<th>` and `<caption>` in tables of both kinds. What is above is from before it, on the same pages.
+
+- **Made-up cases:** 84 more pages, and the rows, cells and captions are MediaWiki's in 83, the words in 82. The reasons of the others stand in `TablesAsMediaWikiSpec`: an empty row that MediaWiki adds, a link over two cells, and words that a tag of HTML parts.
+- **Random texts:** 3,000 of marks and 3,000 of marks with tags have the tables of our renderer with its repair of tags. Where a mark is among the text of a cell or of no cell, only the rows and cells are compared.
+
+| Wiki | Tables | Of them in HTML | With MediaWiki's rows and cells | With its words too | Rows | Cells |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Arabic Wikipedia | 101 | 75 | 101 | 87 | 858 | 1,770 |
+| German Wikipedia | 60 | 3 | 60 | 59 | 267 | 674 |
+| English Wikipedia | 74 | 60 | 74 | 73 | 642 | 2,740 |
+| English Wikivoyage | 78 | 6 | 78 | 78 | 125 | 308 |
+| English Wiktionary | 10 | 5 | 10 | 8 | 71 | 196 |
+| French Wikipedia | 109 | 62 | 109 | 103 | 739 | 3,781 |
+| Japanese Wikipedia | 65 | 64 | 65 | 65 | 368 | 617 |
+| Polish Wikipedia | 59 | 16 | 59 | 57 | 373 | 1,158 |
+| Ukrainian Wikipedia | 113 | 61 | 113 | 113 | 733 | 1,752 |
+| **all** | **669** | **352** | **669 (100%)** | **643 (96%)** | 4,176 | 12,996 |
+
+- **The 26 with other words** differ in what `words` is known to leave or to keep: links to other languages (14, all Arabic), the coordinates that `<maplink>` writes (6), a list made by `{{#tag:references}}` (2), files that the test wiki lacks (2), a footnote's number (1) and a run of apostrophes (1).
+- **What is told of them:** 28 have loose text and 4 a grid that is not whole, though all are right.
+- **The metrics bot** reads the same of its 1,563 pages for each year from 2012 to 2026, to the last figure. Its refused tables are 13 as before, all on the pages of the nine wikis: 12 for a call among a cell's attributes, and one whose row lacks a cell.
+- **Time,** measured as above, on another day: the longest list 2.3 ms, the longest article 20 ms (now 7 tables) and 24 ms with every cell's place and words, the article with 11 tables 9 ms (now 16) and 21 ms. Hostile texts of 100,000 tags and tables keep to the limit of their spec.
