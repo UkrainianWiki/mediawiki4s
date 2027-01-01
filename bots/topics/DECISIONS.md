@@ -25,7 +25,7 @@ A new decision or gap goes here.
 
 ## Known gaps
 
-- `reject` of a rule to which the file of another rule is a link is refused only when the rulebook is read back. Killed before that, it leaves a rulebook that cannot be read, until the file is moved back from `rejected/`.
+- `reject` of a rule to which the file of another rule is a link is refused only when the rulebook is read back. Killed in the middle, it leaves a rulebook that cannot be read, until the file is moved back from `rejected/` under its old name.
 - `missing` of `list --beside` rests on the items: an article here without its item, or with a wrong one, is counted as missing, and so is one written after the run.
 - `prepare` has not been run against Wikimedia's own replicas, so nobody knows yet how long they take beside the API.
 
