@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import static ua.org.wikimedia.caller.Refusals.assertRefusesNull;
-import static ua.org.wikimedia.caller.Refusals.refusal;
 
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -15,6 +14,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.SiteInfoException;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki;
 
 /**
@@ -25,7 +25,8 @@ class WikiTest {
 
   /** Checks that an answer is refused in few words, with {@code told} among them. */
   private static void assertRefuses(String json, String told) {
-    String message = refusal(() -> Wiki.ofSiteInfo(json));
+    String message =
+        assertThrows(SiteInfoException.class, () -> Wiki.ofSiteInfo(json)).getMessage();
     assertTrue(message.length() < 300, () -> "too long: " + message);
     assertTrue(message.contains(told), message);
   }

@@ -80,14 +80,16 @@ private[wikitext] final class Surroundings(page: Document):
   private lazy val marks: Places =
     Places(InclusionMark.findAllMatchIn(page.source).map(spanOf).toVector)
 
-  /** Why `argument` cannot be put at `at`, or `None` when it can. Its name and the comments in it
-    * may be the page's own; `added` is what is new.
+  /** Why `argument` cannot be put at `at`, in kind and in words, or `None` when it can. Its name
+    * and the comments in it may be the page's own; `added` is what is new.
     */
-  def conflict(argument: String, added: String, at: Int): Option[String] =
+  def conflict(argument: String, added: String, at: Int): Option[(EditRefusal, String)] =
     if mayOpenTag(argument, page.syntax) then
-      Some("a tag in it is not closed, so it could take what follows the call")
-    else if endsWhatIsOpen(argument, at) then Some("it ends a tag that is open before it")
-    else if openBrackets(added) > 0 && hasNoRoomFor(argument) then Some(TooManyOpen)
+      Some(EditRefusal.Value -> "a tag in it is not closed, so it could take what follows the call")
+    else if endsWhatIsOpen(argument, at) then
+      Some(EditRefusal.Value -> "it ends a tag that is open before it")
+    else if openBrackets(added) > 0 && hasNoRoomFor(argument) then
+      Some(EditRefusal.Page -> TooManyOpen)
     else None
 
   /** Why the source in `span` cannot be taken away, or `None` when it can. */

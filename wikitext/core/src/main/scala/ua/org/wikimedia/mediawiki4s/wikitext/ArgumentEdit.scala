@@ -30,7 +30,7 @@ private[wikitext] final class ArgumentEdit(
         changesOf(n)
       case None =>
         checkMarks(name + value)
-        if call.isCut then refuse("the call has a mark such as <noinclude> in it")
+        if call.isCut then refuse(EditRefusal.Page, "the call has a mark such as <noinclude> in it")
         Vector(added)
 
   // A parameter that is there
@@ -67,7 +67,10 @@ private[wikitext] final class ArgumentEdit(
       Vector(Edit.Change(span, s"|${before(old, place)}$value"))
     else
       if call.isCut then
-        refuse("it needs a name, and the call has a mark such as <noinclude> in it")
+        refuse(
+          EditRefusal.Page,
+          "it needs a name, and the call has a mark such as <noinclude> in it"
+        )
       checkNamed(s"$name=$written", value, old.span.start)
       Edit.Change(span, s"|$name=${before(old, place)}$value") +: namesAfter(n)
 
@@ -119,7 +122,7 @@ private[wikitext] final class ArgumentEdit(
     val layout = call.lastNamed.fold(ArgumentLayout.Plain)(ArgumentLayout.of(page, _))
     val written = layout.argument(name, value)
     checkNamed(written, name + value, at)
-    if page.surroundings.mayTakePipeAsText then refuse(Surroundings.TooManyOpen)
+    if page.surroundings.mayTakePipeAsText then refuse(EditRefusal.Page, Surroundings.TooManyOpen)
     Edit.Change(Span(at, at), s"${lineBefore(layout)}|$written")
 
   /** What has to stand before the `|` of a new parameter so that it begins a line as the last one
@@ -136,25 +139,29 @@ private[wikitext] final class ArgumentEdit(
   /** Blanks after a named value are not in it, but they end the name of a tag that is open. */
   private def checkLast(last: Span): Unit =
     if page.surroundings.hasOpenTag(last) then
-      refuse("the last parameter of the call would read differently")
+      refuse(EditRefusal.Page, "the last parameter of the call would read differently")
 
   // Checks
 
   /** A mark in a value could hide the rest of the page from those that transclude it. */
   private def checkMarks(text: String): Unit =
-    if Surroundings.mayBeMark(text) then refuse("a mark such as <noinclude> is in it")
+    if Surroundings.mayBeMark(text) then
+      refuse(EditRefusal.Value, "a mark such as <noinclude> is in it")
 
   /** Where the page is transcluded, a call with a mark in it may be read otherwise, so that a value
     * with any markup could be a part of what stands around it.
     */
   private def checkPlain(): Unit =
     if value.exists(Markup.contains(_)) then
-      refuse("the call has a mark such as <noinclude> in it, and the value has markup")
+      refuse(
+        EditRefusal.Page,
+        "the call has a mark such as <noinclude> in it, and the value has markup"
+      )
 
   /** `added` is what the page does not have yet of the `argument`. */
   private def checkNamed(argument: String, added: String, at: Int): Unit =
     if !readsAs(argument, Some(name), value) then
-      refuse("the name or the value would not be read back as given")
+      refuse(EditRefusal.Value, "the name or the value would not be read back as given")
     checkSurroundings(argument, added, at)
 
   private def checkSurroundings(argument: String, added: String, at: Int): Unit =

@@ -79,7 +79,7 @@ final class TemplateCall private[wikitext] (
     *
     * The page read again has this value for this name, and every other parameter and call as
     * before, also where another page transcludes it. Where that cannot be promised, the change is
-    * refused with an `IllegalArgumentException` whose message tells the name and not the value:
+    * refused with an [[EditRefusedException]] whose message tells the name and not the value:
     *   - a value or a name that would read differently: with a `|` or a `}}` outside links and
     *     calls, a bracket or a tag that is not closed, a comment, or, but for the value of a
     *     parameter without a name, blanks at its ends;
@@ -128,7 +128,7 @@ final class TemplateCall private[wikitext] (
     *
     * The page read again has no value for this name, and every other parameter and call as before,
     * also where another page transcludes it. Where that cannot be promised, the removal is refused
-    * with an `IllegalArgumentException` whose message tells the name and not the value:
+    * with an [[EditRefusedException]] whose message tells the name and not the value:
     *   - in a call with a `<noinclude>`, `<onlyinclude>` or `<includeonly>` in it;
     *   - an argument with a part of a tag, in a page with such a mark;
     *   - a parameter without a name after this one that would lose its blanks with a name;

@@ -212,15 +212,15 @@ public final class Page {
    *
    * @param edits changes of this page's own calls
    * @return the new text
-   * @throws IllegalArgumentException for a change of another page, also of one with the same text,
-   *     and for changes that overlap
+   * @throws EditRefusedException for changes that overlap
+   * @throws IllegalArgumentException for a change of another page, also of one with the same text
    */
   public String edited(Collection<Edit> edits) {
     List<ua.org.wikimedia.mediawiki4s.wikitext.Edit> all = new ArrayList<>();
     for (Edit edit : requireNonNull(edits, "edits")) {
       all.add(requireNonNull(edit, "edits").own());
     }
-    return document.edited(Scala.vector(all));
+    return EditRefusedException.told(() -> document.edited(Scala.vector(all)));
   }
 
   /**
@@ -228,7 +228,9 @@ public final class Page {
    *
    * @param edits changes of this page's own calls
    * @return the new text
-   * @throws IllegalArgumentException as {@link #edited(Collection)} does
+   * @throws EditRefusedException for changes that overlap
+   * @throws IllegalArgumentException for a change of another page, as {@link #edited(Collection)}
+   *     has it
    */
   public String edited(Edit... edits) {
     return edited(Arrays.asList(requireNonNull(edits, "edits")));

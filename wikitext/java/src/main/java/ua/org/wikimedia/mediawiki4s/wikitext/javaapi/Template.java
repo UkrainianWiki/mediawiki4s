@@ -149,7 +149,7 @@ public final class Template {
    * @param name the parameter; one without a name has its number, {@code "1"} for the first
    * @param value its new value
    * @return the change, for this page alone
-   * @throws IllegalArgumentException when the change is refused; the message never has the value
+   * @throws EditRefusedException when the change is refused; the message never has the value
    */
   public Edit set(String name, String value) {
     return set(name, value, Swallowed.REFUSE);
@@ -169,14 +169,13 @@ public final class Template {
    * @param value its new value
    * @param swallowed what to do with the other calls
    * @return the change, for this page alone
-   * @throws IllegalArgumentException when the change is refused
+   * @throws EditRefusedException when the change is refused
    */
   public Edit set(String name, String value, Swallowed swallowed) {
-    return new Edit(
-        call.set(
-            requireNonNull(name, "name"),
-            requireNonNull(value, "value"),
-            requireNonNull(swallowed, "swallowed").own()));
+    requireNonNull(name, "name");
+    requireNonNull(value, "value");
+    requireNonNull(swallowed, "swallowed");
+    return new Edit(EditRefusedException.told(() -> call.set(name, value, swallowed.own())));
   }
 
   /**
@@ -190,7 +189,7 @@ public final class Template {
    *
    * @param name the parameter; one without a name has its number
    * @return the change, for this page alone
-   * @throws IllegalArgumentException when the change is refused; the message never has the value
+   * @throws EditRefusedException when the change is refused; the message never has the value
    */
   public Edit remove(String name) {
     return remove(name, Swallowed.REFUSE);
@@ -203,12 +202,12 @@ public final class Template {
    * @param name the parameter
    * @param swallowed what to do with the other calls
    * @return the change, for this page alone
-   * @throws IllegalArgumentException when the change is refused
+   * @throws EditRefusedException when the change is refused
    */
   public Edit remove(String name, Swallowed swallowed) {
-    return new Edit(
-        call.remove(
-            requireNonNull(name, "name"), requireNonNull(swallowed, "swallowed").own()));
+    requireNonNull(name, "name");
+    requireNonNull(swallowed, "swallowed");
+    return new Edit(EditRefusedException.told(() -> call.remove(name, swallowed.own())));
   }
 
   /**
