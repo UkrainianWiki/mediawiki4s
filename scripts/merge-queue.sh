@@ -10,6 +10,7 @@
 # It needs `flock`, so Linux. CONTRIBUTING.md, "Pull requests".
 set -uo pipefail
 [ $# -gt 0 ] || { sed -n '2,3p' "$0" >&2; exit 2; }
+command -v flock >/dev/null || { echo "flock is needed (util-linux)" >&2; exit 2; }
 for number in "$@"; do [[ "$number" =~ ^[0-9]+$ ]] || { echo "not a number: $number" >&2; exit 2; }; done
 
 place="${XDG_CACHE_HOME:-$HOME/.cache}/mediawiki4s/merge-queue"
@@ -97,6 +98,6 @@ merge() {
 exec 9>>"$place/lock"
 if ! flock -n 9; then
   say "$* waits for its turn"
-  flock 9
+  flock 9 || stop "no lock on the queue"
 fi
 for number in "$@"; do merge "$number"; done
