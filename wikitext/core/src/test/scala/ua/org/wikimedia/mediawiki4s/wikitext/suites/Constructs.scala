@@ -17,7 +17,8 @@ final case class Constructs(
     tags: Vector[Tag],
     tables: Vector[TablePart],
     webLinks: Vector[Link],
-    elements: Vector[HtmlElement]
+    elements: Vector[HtmlElement],
+    emphasis: Vector[Emphasised] = Vector.empty
 ):
 
   /** The same as pieces, to be compared one by one. */
@@ -46,7 +47,8 @@ final case class Constructs(
     "addresses" -> webLinks.flatMap(it =>
       Piece("address", it.target) +: it.text.map(Piece("label", _)).toVector
     ),
-    "elements" -> elements.flatMap(_.pieces)
+    "elements" -> elements.flatMap(_.pieces),
+    "emphasis" -> emphasis.map(_.piece)
   )
 
 object Constructs:
@@ -83,6 +85,21 @@ object Constructs:
     def of(tag: HtmlTag): HtmlElement =
       HtmlElement(tag.name, tag.attributes.toVector.map((name, value) => name -> Some(value)))
 
+  /** A bold or an italic text, whose own marks are left out. One that is both is two, the italic
+    * one first.
+    */
+  final case class Emphasised(isBold: Boolean, text: Option[String]):
+    def piece: Piece = Piece(
+      if isBold then "bold" else "italic",
+      text.map(_.replaceAll("<!--.*?-->|''+", ""))
+    )
+
+  object Emphasised:
+    def of(page: Document, one: Emphasis): Vector[Emphasised] =
+      val text = Some(page.text(one.content))
+      Option.when(one.isItalic)(Emphasised(isBold = false, text)).toVector ++
+        Option.when(one.isBold)(Emphasised(isBold = true, text))
+
   /** What the parser reads. A call that no page can be the target of is left out, since the wiki
     * shows it as text: [[TemplateCall.isCallable]] tells which.
     */
@@ -101,7 +118,8 @@ object Constructs:
       tables = tablesIn(page),
       webLinks =
         page.webLinks.map(link => Link(page.text(link.address), link.label.map(page.text))),
-      elements = page.tags.filterNot(_.isEnd).map(HtmlElement.of)
+      elements = page.tags.filterNot(_.isEnd).map(HtmlElement.of),
+      emphasis = page.emphasis.flatMap(Emphasised.of(page, _))
     )
 
   /** The parts of all tables in the order of the text. A row that no `|-` begins is not one of its

@@ -81,6 +81,17 @@ class EmphasisReaderSpec extends AnyFlatSpec with Matchers:
       Vector("a [[File:a.jpg|thumb|b\nc'' d]] e", " d")
   }
 
+  it should "be read over all that a file is given, before the links in it" in {
+    found("[[File:a.jpg|thumb|a [[b|''c]] d'' e]] ''f").map((_, _, content) => content) shouldBe
+      Vector("c]] d", "f")
+    found("[[File:a.jpg|''b|c'' d]]").map((_, _, content) => content) shouldBe Vector("b|c")
+    found("[[File:a.jpg|alt=''b''|link=''c''|'''d''']]")
+      .map((_, _, content) => content)
+      .shouldBe(Vector("d"))
+    found("[[File:a.jpg|[[File:b.jpg|''c<ref>'''d'''</ref>'']]]]")
+      .map((_, _, content) => content) shouldBe Vector("c<ref>'''d'''</ref>", "d")
+  }
+
   it should "be read by themselves in a cell, a footnote and a value" in {
     found("{|\n| ''a || b''\n| class=\"''x''\" | '''c'''\n|}") shouldBe
       Vector(("i", "''a ", "a "), ("i", "''", ""), ("b", "'''c'''", "c"))

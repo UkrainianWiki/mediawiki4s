@@ -93,7 +93,7 @@ private[wikitext] object EmphasisReader:
       // MediaWiki has the cells of a table in HTML in one line.
       val borders = Borders.of(document.tables.filterNot(_.isHtml))
       val found = Vector.newBuilder[Emphasis]
-      val left = mutable.Stack(Row(document.nodes, isOneLine = false))
+      val left = mutable.Stack(Row(document.nodes, isOneLine = false, Nowhere))
       while left.nonEmpty do
         val row = left.pop()
         val nodes = SourceLines.flat(row.nodes)
@@ -101,20 +101,52 @@ private[wikitext] object EmphasisReader:
           val lines = SourceLines(document.source, row.nodes, document.syntax)
           val text = Borders.cut(lines, row.nodes, borders)
           Quotes.inEachLine(if row.isOneLine then text.replace('\n', ' ') else text):
-            (marks, end) => found ++= EmphasisReader(lines).read(marks, end)
+            (marks, end) =>
+              found ++= EmphasisReader(lines)
+                .read(marks, end)
+                .filterNot(one => row.hidden.hold(one.span))
         nodes.foreach(node => left.pushAll(inside(document, node)): Unit)
       found.result().sortBy(one => (one.span.start, -one.span.end))
 
-  /** Siblings. The label of a link and the caption of a file are one line. */
-  private final case class Row(nodes: Vector[Node], isOneLine: Boolean)
+  /** Siblings. The label of a link and the caption of a file are one line; what stands in `hidden`
+    * is not shown.
+    */
+  private final case class Row(nodes: Vector[Node], isOneLine: Boolean, hidden: Places)
 
-  private def inside(document: Document, node: Node): Vector[Row] =
-    val (isLink, isHidden) = node match
-      case link: Node.Link =>
-        val target = Siblings(document.source, link.target.nodes).text
-        (true, LinkTarget.category(target, document.syntax.titles).isDefined)
-      case _ => (false, false)
-    if isHidden then Vector.empty else SiblingRows.inside(document, node).map(Row(_, isLink))
+  private val Nowhere = Places(Vector.empty)
+
+  private def inside(document: Document, node: Node): Vector[Row] = node match
+    case link: Node.Link if WebLinkReader.isFile(document, link) =>
+      // MediaWiki reads the marks of all that a file is given before the links in it.
+      val options = link.parts.filter(WebLinkReader.isOption(document, _)).map(_.span)
+      Vector(Row(opened(partsOf(link)), isOneLine = true, Places(options)))
+    case link: Node.Link =>
+      val target = Siblings(document.source, link.target.nodes).text
+      if LinkTarget.category(target, document.syntax.titles).isDefined then Vector.empty
+      else SiblingRows.inside(document, node).map(Row(_, isOneLine = true, Nowhere))
+    case _ => SiblingRows.inside(document, node).map(Row(_, isOneLine = false, Nowhere))
+
+  /** What `link` has behind its target, with the `|` between. */
+  private def partsOf(link: Node.Link): Vector[Node] =
+    link.parts
+      .zip(link.target +: link.parts)
+      .flatMap((part, before) => Node.Text(Span(before.span.end, part.span.start)) +: part.nodes)
+
+  /** `nodes` with what stands in them in the place of each link. No depth takes stack. */
+  private def opened(nodes: Vector[Node]): Vector[Node] =
+    val found = Vector.newBuilder[Node]
+    val left = mutable.Stack(nodes.iterator)
+    while left.nonEmpty do
+      if !left.top.hasNext then left.pop(): Unit
+      else
+        left.top.next() match
+          case link: Node.Link =>
+            val end = link.parts.lastOption.getOrElse(link.target).span.end
+            val all = Node.Text(Span(link.span.start, link.target.span.start)) +:
+              (link.target.nodes ++ partsOf(link)) :+ Node.Text(Span(end, link.span.end))
+            left.push(all.iterator): Unit
+          case node => found += node
+    found.result()
 
   /** Whether there are two apostrophes, which a comment may part. */
   private def hasQuotes(source: String, nodes: Vector[Node]): Boolean =

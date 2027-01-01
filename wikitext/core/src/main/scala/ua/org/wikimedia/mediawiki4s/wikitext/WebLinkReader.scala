@@ -192,14 +192,14 @@ private[wikitext] object WebLinkReader:
         .read()
         .filterNot(link => link.isBare || options.hold(Span(link.span.start, link.span.start)))
 
-  private def isFile(document: Document, link: Node.Link): Boolean =
+  def isFile(document: Document, link: Node.Link): Boolean =
     LinkTarget.of(targetOf(document, link), document.syntax).contains(LinkTarget.File)
 
   private def targetOf(document: Document, link: Node.Link): String =
     Siblings(document.source, link.target.nodes).text
 
   /** Whether `part` of a file tells where its picture leads to or what stands for it. */
-  private def isOption(document: Document, part: Part): Boolean =
+  def isOption(document: Document, part: Part): Boolean =
     val text = Blanks.trimmed(Siblings(document.source, part.nodes).text)
     Options.exists: (id, word) =>
       text.startsWith(word) || document.syntax.insideWord(id, text).isDefined
