@@ -1,6 +1,6 @@
 # Resume tokens that name their wiki
 
-Date: 2027-01-01. Status: for approval. The first of four pieces the owner chose on 2027-01-01 from [the response-metadata design](2026-12-24-response-metadata-design.md) ("The query engine's resume token names its wiki") and its known gaps. The others get designs of their own, in this order: id reads outside selections; users, timestamps and tags in the link graph; answer keys of modules without a binding.
+Date: 2027-01-01. Status: approved by the owner on 2027-01-01. The first of four pieces the owner chose on 2027-01-01 from [the response-metadata design](2026-12-24-response-metadata-design.md) ("The query engine's resume token names its wiki") and its known gaps. The others get designs of their own, in this order: id reads outside selections; users, timestamps and tags in the link graph; answer keys of modules without a binding.
 
 ## Intent
 
