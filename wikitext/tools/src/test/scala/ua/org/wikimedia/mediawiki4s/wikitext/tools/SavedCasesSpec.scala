@@ -43,22 +43,22 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "tell a difference that we tell from a silent one" in {
-    counted(page("{{PAGESINCATEGORY:A}}", "x")) shouldBe
+    counted(page("{{CASCADINGSOURCES:A}}", "x")) shouldBe
       Vector(
         SavedCount(
           "made up",
           "call",
-          "pagesincategory",
+          "cascadingsources",
           0,
           told = 1,
           Vector.empty,
-          Vector("NoFunction:pagesincategory")
+          Vector("NoFunction:cascadingsources")
         )
       )
   }
 
   it should "never count a page as right while we tell that we lack the name" in {
-    val one = counted(page("{{PAGESINCATEGORY:A}}", "{{PAGESINCATEGORY:A}}")).head
+    val one = counted(page("{{CASCADINGSOURCES:A}}", "{{CASCADINGSOURCES:A}}")).head
     (one.same, one.told, one.silent) shouldBe (0, 1, Vector.empty)
   }
 
@@ -89,7 +89,7 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
         page("{{uc:b}}", "C"),
         page(two, "B"),
         page(two, "C").copy(page = PageCase("a-2", "Zz", two, Map.empty)),
-        page("{{PAGESINCATEGORY:{{lc:b}}}}", "x"),
+        page("{{CASCADINGSOURCES:{{lc:b}}}}", "x"),
         page("a", "a")
       )
     )
@@ -119,7 +119,7 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
         page("{{uc:b}}", "B"),
         page("{{uc:c}}", "D").copy(page = PageCase("a-2", "Zz", "{{uc:c}}", Map.empty)),
         page("a", "a"),
-        page("{{PAGESINCATEGORY:A}}", "x")
+        page("{{CASCADINGSOURCES:A}}", "x")
       )
     )
     SavedCases.of("made up", saved).pages shouldBe Vector(
@@ -129,8 +129,8 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
         "made up",
         "a-1",
         "call",
-        "pagesincategory",
-        Some("{{PAGESINCATEGORY:A}}"),
+        "cascadingsources",
+        Some("{{CASCADINGSOURCES:A}}"),
         isLacking = true
       )
     )

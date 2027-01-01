@@ -168,7 +168,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **`PageSource.numbers` tells them**, asked once a page and only by a page that needs one (`Used.readsNumbers`). Without them the calls are the problems `NoVariable` and `NoFunction`.
 - **A group that the source does not name has no members.** The names of groups are read in any case. The groups that an account is in by itself (`user`, `autoconfirmed`, `*`) have none in
   MediaWiki, which counts the rows of the others; the API gives all accounts for `user`, which the functions leave out.
-- **The pages of a category or a namespace** (`{{PAGESINCATEGORY:}}`, `{{PAGESINNAMESPACE:}}`) are not here: the problem `NoFunction`.
+- **The pages of a category** (`{{PAGESINCATEGORY:}}`) come from `PageSource.categorySizes`, asked once a category. A source that does not know them leaves the call as it is written, with the problem
+  `NoFunction`. They are never counted from the texts of the pages: most pages have their categories from templates, so the number would be too small without a word.
+  - The first question about a category counts towards `Limits.expensive`. Past the limit it has 0 pages for the rest of the page, as in MediaWiki, and modules, which keep their own count, fail.
+  - Where the wiki's language has variants, a category without a page of its own is the problem `Variants`: MediaWiki would look for it by its name in the others. So a source that knows the size there, but not whether the category has a page, leaves the call as it is written with the problem `PageNotKnown`. Past the limit this is not asked.
+  - These problems, and that of the limit, are told at every call, since a call that is given up takes its problems with it; the source is asked once.
+- **The pages of a namespace** (`{{PAGESINNAMESPACE:}}`) are not here: the problem `NoFunction`. A wiki has to allow them (`$wgAllowSlowParserFunctions`).
 
 ## Coordinates (`{{#coordinates:}}`)
 

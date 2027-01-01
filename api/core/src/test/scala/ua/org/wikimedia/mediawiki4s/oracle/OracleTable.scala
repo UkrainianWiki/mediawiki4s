@@ -471,8 +471,28 @@ object OracleTable:
       "hidden"
     )
 
+  /** The names of the titles are read as for every query (`TitleMap`). */
+  private val categoryInfo: Vector[Accepted] = Vector(
+    PresenceNotSeeded(
+      "query+categoryinfo",
+      OracleModules.ByNames,
+      "query.converted",
+      "a title found in another variant of the wiki's language, which has none here"
+    ),
+    PresenceNotSeeded(
+      "query+categoryinfo",
+      OracleModules.ByNames,
+      "query.redirects",
+      "a request with redirects=1, which CategoryInfo.byNames does not send"
+    )
+  ) ++ unread(
+    "query+categoryinfo",
+    "TitleMap reads it, but only a true one, of a title that the server had to encode, changes what it gives"
+  )("query.normalized[].fromencoded")
+
   val entries: Vector[Accepted] =
     Vector(
+      categoryInfo,
       expandTemplates,
       paramInfo,
       parse,

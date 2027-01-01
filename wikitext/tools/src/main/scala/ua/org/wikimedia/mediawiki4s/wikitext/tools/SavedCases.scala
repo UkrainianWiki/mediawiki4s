@@ -116,11 +116,13 @@ object SavedCases:
       of("protections", Answers.savedProtections),
       of("last revisions", Answers.savedRevisions),
       of("numbers of the wiki", Answers.savedNumbers),
+      of("sizes of categories", Answers.savedCategories),
       withModules("modules", SavedModules.answers),
       withModules("messages of modules", Answers.savedIn("/modules/messages.jsonl")),
       withModules("pages of data", Answers.savedIn("/modules/json.jsonl")),
       withModules("styles by modules", SavedModules.styles),
       withModules("facts by modules", SavedModules.facts),
+      withModules("sizes of categories by modules", SavedModules.categories),
       withModules("functions called by modules", SavedModules.calls),
       items
     ) ++ Vector(
