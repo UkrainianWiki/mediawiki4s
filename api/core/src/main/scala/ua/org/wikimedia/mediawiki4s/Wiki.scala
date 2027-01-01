@@ -50,9 +50,29 @@ final class Wiki[F[_]] private (
     */
   private[mediawiki4s] def withWriteSlot[A](body: Pacing => F[A]): F[A] = core.withWriteSlot(body)
 
+  private val mark = WikiMark(config.endpoint)
+
+  /** The pager of `step`, whose continuations name this wiki ([[api.WikiMark]]): each `next` is
+    * marked, and a continuation of another wiki fails inside `F` before `step` runs, which never
+    * sees the mark. Every pager of this wiki's own requests is made here; one mapped from another
+    * pager has its continuations marked already.
+    */
+  private[mediawiki4s] def ownPager[A](step: Option[Continuation] => F[Batch[A]]): Pager[F, A] =
+    // The inner pager compares what the server sent, so a position that does not advance is found
+    // also when the caller's continuation has no mark.
+    val unmarked = Pager.fromStep(monad, runtime)(step)
+    Pager.fromStep(monad, runtime) { continuation =>
+      for
+        position <- continuation.fold(monad.unit(Option.empty[Continuation])) { token =>
+          mark.opened(token).fold(monad.error, own => monad.unit(Some(own)))
+        }
+        batch <- unmarked.step(position)
+      yield batch.copy(next = batch.next.map(mark.marked))
+    }
+
   /** Every response of the request, following its continuation. */
   def pager(request: ApiRequest): Pager[F, ApiResponse] =
-    Pager.fromStep(monad, runtime) { continuation =>
+    ownPager { continuation =>
       monad.flatMap(monad.suspend(core.execute(withContinuation(request, continuation)))) {
         response =>
           monad.map(nextOf(response))(next => Batch(Vector(response), next, response.warnings))
@@ -61,7 +81,7 @@ final class Wiki[F[_]] private (
 
   /** The items of every response of `call.request`, which is read when a step runs. */
   def pager[A](call: PagedCall[A]): Pager[F, A] =
-    Pager.fromStep(monad, runtime) { continuation =>
+    ownPager { continuation =>
       val sent = monad.handleError(
         monad.suspend(core.execute(withContinuation(call.request, continuation)))
       ) { case e: WikiError => monad.error(call.mapError(e)) }

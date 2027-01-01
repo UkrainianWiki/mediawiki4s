@@ -47,6 +47,7 @@ private[expand] final class Templates(
   private val made = mutable.Map.empty[PageTitle, Option[LastRevision]]
   private val guarded = mutable.Map.empty[PageTitle, Vector[OwnProtection]]
   private val disambiguations = mutable.Map.empty[PageTitle, Boolean]
+  private val categories = mutable.Map.empty[PageTitle, Option[CategorySize]]
   private val ids = mutable.Map.empty[PageTitle, PageId]
   private val models = mutable.Map.empty[PageTitle, String]
   private val told = mutable.LinkedHashMap.empty[FileName, FileAnswer]
@@ -55,6 +56,9 @@ private[expand] final class Templates(
   private val ofPage = mutable.Set.empty[FileName]
   private val missing = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
+
+  /** Those of [[notKnown]] of which the source does not know whether they are there. */
+  private val notKnownToBe = mutable.Set.empty[PageTitle]
 
   /** The tables of Commons, by their names there: a page of the wiki may be called the same. */
   private val tables = mutable.Map.empty[TitleText, Option[RevisionId]]
@@ -87,6 +91,7 @@ private[expand] final class Templates(
       guarded.keySet.toSet,
       counted.isDefined,
       disambiguations.keySet.toSet,
+      categories.keySet.toSet,
       clockOffset
     )
 
@@ -105,7 +110,15 @@ private[expand] final class Templates(
   /** Whether `title` is there. */
   def ask(title: Title): Boolean =
     val name = titles.pageTitle(title)
-    val isThere = source.exist(Vector(name)).getOrElse(name, notKnownTo(name))
+    if notKnownToBe(name) then notKnownTo(name)
+    val isThere = source
+      .exist(Vector(name))
+      .getOrElse(
+        name, {
+          notKnownToBe += name
+          notKnownTo(name)
+        }
+      )
     asked(name) = isThere
     isThere
 
@@ -246,6 +259,13 @@ private[expand] final class Templates(
       name,
       source.disambiguations(Vector(name)).getOrElse(name, notKnownTo(name))
     )
+
+  /** How many pages the category `title` has; asked for once. */
+  def categorySize(title: Title): Option[CategorySize] =
+    val name = titles.pageTitle(title)
+    val size = categories.getOrElseUpdate(name, source.categorySizes(Vector(name)).get(name))
+    if size.isEmpty then notKnown += name
+    size
 
   /** What the wiki counts; asked for once. */
   def numbers: Option[SiteInfo.Numbers] =

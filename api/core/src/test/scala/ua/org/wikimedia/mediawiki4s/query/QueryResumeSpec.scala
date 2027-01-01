@@ -4,11 +4,13 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.api.{Continuation, ParamValue}
+import ua.org.wikimedia.mediawiki4s.api.{Continuation, ParamValue, WikiMark}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import sttp.shared.Identity
 
-/** The consumer's view: store `continuation.params`, build everything again on another `Wiki`. */
+/** The consumer's view: store `continuation.params`, build everything again on another `Wiki` of
+  * the same address.
+  */
 class QueryResumeSpec extends AnyFlatSpec with Matchers:
 
   private val Key = QueryRun.ChunkKey
@@ -30,7 +32,7 @@ class QueryResumeSpec extends AnyFlatSpec with Matchers:
     q(alphaParams :+ ("titles" -> titles.mkString("|"))*)(pagesReply(titles))
 
   private def noReservedKey(backend: ScriptedBackend[Identity]) =
-    backend.sent.foreach(_.params.keySet should not contain Key)
+    backend.sent.foreach(_.params.keySet should contain noneOf (Key, WikiMark.Key))
 
   "A stored continuation" should "resume a batched title query in a fresh pager" in {
     val (backend1, wiki1) = setup(titlesStep(numbered.take(50)))
@@ -40,7 +42,7 @@ class QueryResumeSpec extends AnyFlatSpec with Matchers:
       .batches
       .step(None)
     val saved: Map[String, String] = first.next.get.params
-    saved shouldBe Map(Key -> "50")
+    saved shouldBe Map(Key -> "50", WikiMark.Key -> "https://example.org/w/api.php")
     backend1.assertExhausted()
     noReservedKey(backend1)
 

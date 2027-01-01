@@ -48,7 +48,7 @@ private[wikitext] object NumberFunctions:
     run.pages.numbers.getOrElse(throw Unsupported(unknown))
 
   /** `number` in the page's language, or plain when `form` is the word for that. */
-  private def shown(call: PlainCall, number: Long, form: String): Result =
+  private[expand] def shown(call: PlainCall, number: Long, form: String): Result =
     val run = call.run
     Result.Text(
       if run.site.syntax.isWord("rawsuffix", form) then number.toString

@@ -89,6 +89,9 @@ object Answers:
   lazy val savedRevisions: Answers = savedIn("/expansions/revisions.jsonl")
   lazy val savedNumbers: Answers = savedIn("/expansions/numbers-of-wiki.jsonl")
 
+  /** Of a Ukrainian wiki: pages that tell how many pages categories have. */
+  lazy val savedCategories: Answers = savedIn("/expansions/categories.jsonl")
+
   /** Of a Ukrainian wiki: pages with the addresses of files. */
   lazy val savedFileAddresses: Answers = savedIn("/expansions/file-paths.jsonl")
 

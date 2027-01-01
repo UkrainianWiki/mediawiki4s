@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryName, PageTitle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.api.PagedCall
 import ua.org.wikimedia.mediawiki4s.model
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
@@ -88,7 +89,61 @@ class CategoryInfoSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
-  it should "refuse a caller's cicontinue inside F, sending nothing" in {
+  "The sizes of categories by their names" should "be told of those without a page too" in {
+    val asked = Seq(
+      "action" -> "query",
+      "titles" -> "Category:Example|Category:no page|Category:Nothing|Category:A[b",
+      "prop" -> "categoryinfo"
+    )
+    val backend = ScriptedBackend.sync(
+      Step.api(asked*)(Reply.json("""{"continue":{"cicontinue":"2","continue":"||"},"query":{
+        |"normalized":[{"fromencoded":false,"from":"Category:no page","to":"Категорія:No page"},
+        |{"fromencoded":false,"from":"Category:Example","to":"Категорія:Example"},
+        |{"fromencoded":false,"from":"Category:Nothing","to":"Категорія:Nothing"}],
+        |"pages":[{"ns":14,"title":"Категорія:No page","missing":true,
+        |"categoryinfo":{"size":12,"pages":5,"files":4,"subcats":3,"hidden":false}},
+        |{"ns":14,"title":"Категорія:Nothing","missing":true},
+        |{"title":"Category:A[b","invalidreason":"bad","invalid":true},
+        |{"pageid":101,"ns":14,"title":"Категорія:Example"}]}}""".stripMargin)),
+      Step.api(asked ++ Seq("cicontinue" -> "2", "continue" -> "||")*)(
+        Reply.json(
+          """{"batchcomplete":true,"query":{
+          |"normalized":[{"fromencoded":false,"from":"Category:no page","to":"Категорія:No page"},
+          |{"fromencoded":false,"from":"Category:Example","to":"Категорія:Example"}],
+          |"pages":[{"ns":14,"title":"Категорія:No page","missing":true},
+          |{"pageid":101,"ns":14,"title":"Категорія:Example",
+          |"categoryinfo":{"size":3,"pages":1,"files":1,"subcats":1,"hidden":true}}]}}""".stripMargin
+        )
+      )
+    )
+    val names = Seq("Example", "no page", "Nothing", "A[b").map(CategoryName(_))
+    Wiki(TestWiki.config, backend).pager(CategoryInfo.byNames(names)).all shouldBe Vector(
+      CategoryName("no page") -> model.CategoryInfo(12, 5, 4, 3),
+      CategoryName("Example") -> model.CategoryInfo(3, 1, 1, 1, hidden = true)
+    )
+    backend.assertExhausted()
+  }
+
+  it should "be asked by titles as by names" in {
+    def sent(call: PagedCall[?]) = call.request.params
+    sent(CategoryInfo.byNames(Seq(Category("Example")))) shouldBe
+      sent(CategoryInfo.byNames(Seq(CategoryName("Example"))))
+  }
+
+  it should "not be asked for none or for too many" in {
+    val backend = ScriptedBackend.sync()
+    val wiki = Wiki(TestWiki.config, backend)
+    def refused(names: Seq[CategoryName]) =
+      (the[IllegalArgumentException] thrownBy wiki
+        .pager(CategoryInfo.byNames(names))
+        .all).getMessage
+    refused(Seq.empty) shouldBe "titles is empty: give CategoryInfo.byNames at least one category"
+    refused(Seq.tabulate(501)(number => CategoryName(s"A$number"))) shouldBe
+      "titles has 501 categories, at most 500 in one request: split them over several requests"
+    backend.assertExhausted()
+  }
+
+  "CategoryInfo in a query" should "refuse a caller's cicontinue inside F, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val query = Wiki(TestWiki.config, backend).query
       .titles(Seq(PageTitle("Category:Example")))

@@ -53,6 +53,11 @@ enum AssertAs(val value: String):
   *   `IllegalStateException` before a token is fetched or anything is sent, so a bot whose
   *   credentials are missing never edits anonymously (which would publish the host's address). A
   *   dry-run write is not affected, nor are the session's own requests.
+  * @param readTimeout
+  *   how long each attempt waits for the wiki's answer. An attempt that ends so counts as a failed
+  *   connection: it is made again when `retry` allows, except a write, which the wiki may have
+  *   done. The backend does the waiting: those on Java's `HttpClient` wait so for the headers and
+  *   without a limit for the rest of the body.
   */
 final case class WikiConfig(
     endpoint: Uri,
@@ -65,18 +70,22 @@ final case class WikiConfig(
     onWarning: ApiMessage => Unit = WikiConfig.logWarning,
     onDryRun: ApiRequest => Unit = WikiConfig.logDryRun,
     assertAs: AssertAs = AssertAs.User,
-    anonymousWrites: Boolean = false
+    anonymousWrites: Boolean = false,
+    readTimeout: FiniteDuration = WikiConfig.DefaultReadTimeout
 ):
   require(
     maxConcurrent >= 1 && maxConcurrent <= WikiConfig.MostConcurrent,
     s"maxConcurrent must be 1 to ${WikiConfig.MostConcurrent}: $maxConcurrent"
   )
+  require(readTimeout > Duration.Zero, s"readTimeout must be positive: $readTimeout")
 
 object WikiConfig:
 
   private val DefaultMaxLag = 5
 
   private val DefaultWriteInterval = 10.seconds
+
+  private val DefaultReadTimeout = 1.minute
 
   /** The most requests of one wiki in flight at once. */
   private val MostConcurrent = 3

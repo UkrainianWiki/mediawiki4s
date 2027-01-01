@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
-import ua.org.wikimedia.mediawiki4s.title.{Category, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.api.ApiCall
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
@@ -383,6 +383,14 @@ object OracleModules:
 
   private def titlesOf(seeded: Seeded): Vector[String] = seeded.titles.keys.toVector.sorted
 
+  /** The seeded categories, each with a small first letter, so that the answer tells under which
+    * title it has each.
+    */
+  private def categoriesOf(seeded: Seeded): Vector[CategoryName] =
+    titlesOf(seeded).collect { case s"Category:$name" =>
+      CategoryName(s"${name.head.toLower}${name.tail}")
+    }
+
   private def titleSet(seeded: Seeded): (String, ParamValue) = Titles -> Multi(titlesOf(seeded))
 
   private def revisionSet(seeded: Seeded): (String, ParamValue) =
@@ -475,11 +483,12 @@ object OracleModules:
       propForm(titleSet(seeded), module)
     )
 
-  /** The labels of the units of other entry points: `AllUsers.active`, `Search.answers` and
-    * `Backlinks.throughRedirects`.
+  /** The labels of the units of other entry points: `AllUsers.active`, `Search.answers`,
+    * `CategoryInfo.byNames` and `Backlinks.throughRedirects`.
     */
   val Active = "active"
   val Answers = "answers"
+  val ByNames = "byNames"
   val ThroughRedirects = "throughRedirects"
 
   /** The modules `paraminfo` describes: the main module (no `group`), a generator
@@ -581,7 +590,11 @@ object OracleModules:
     fixedProp(LinksParams.meta, pageRows("links"))(Links()),
     fixedProp(TemplatesParams.meta, pageRows("templates"))(Templates()),
     fixedProp(ImagesParams.meta, pageRows("images"))(Images()),
-    fixedProp(CategoryInfoParams.meta, Pages)(CategoryInfo()),
+    fixedProp(CategoryInfoParams.meta, Pages)(CategoryInfo()).plus(
+      entryPoint(CategoryInfoParams.meta, ByNames)(seeded =>
+        listForm(CategoryInfo.byNames(categoriesOf(seeded)))
+      )
+    ),
     fixedProp(PagePropsParams.meta, Pages)(PageProps()),
     // list modules of a selection
     selected(

@@ -18,7 +18,7 @@ The scaladoc of each class has its details and its traps: read it before you use
    - A write issued while no credentials are set fails in `F` before anything is sent, unless `WikiConfig.anonymousWrites` is set, so missing credentials never turn into anonymous edits.
    - Only a bot password is logged in again after a lost session. The responder of `clientLogin` runs inside the login, so it must not log in, log out or wait for a request of the same `Wiki`.
 
-4. **Pager** (`api/Pager.scala`): the only continuation loop. The whole `continue` object of an answer is the position, and no key of it is ever named; one that does not advance fails with `DecodeError`. Without `continue`, the older `query-continue` of one module is followed (`ApiResponse.next`).
+4. **Pager** (`api/Pager.scala`): the only continuation loop. The whole `continue` object of an answer is the position, and no key of it is ever named. What a `Wiki`'s pager hands out holds `mediawiki4s-wiki` too (`WikiMark`), the API address, which is never sent: another wiki refuses it inside `F`, before a request; one without the key is taken unchecked. So a new pager of a `Wiki` is made by `Wiki.ownPager`, not `Pager.fromStep`. A position that does not advance fails with `DecodeError`. Without `continue`, the older `query-continue` of one module is followed (`ApiResponse.next`).
 
 5. **Wiki** (`Wiki.scala`): a closed class; a module is a value that `call`, `pager` or `query` runs, never a new method. Constructing one sends nothing. Errors are `WikiError`s, whose one open case is `ModuleError`, a binding's own errors. A module the wiki lacks is `modules.ModuleUnavailable`: from an action's error by `fromError`, for a `meta=` or `list=` module by `check`, which reads the values of an `unrecognizedvalues` warning; the warning's text is never parsed.
 
@@ -42,7 +42,7 @@ The scaladoc of each class has its details and its traps: read it before you use
    - `pages` gives complete pages, at `batchcomplete`; `fragments` what each answer holds, unmerged, in a type of its own, so that code for complete pages does not compile on it; `batches` complete batches with their `TitleMap`.
    - A page's answers are merged as JSON, and a found page's row is decoded once from all of them.
    - An explicit page set is split by the multi-value limit (50, or 500 with `apihighlimits`) and by a module's `pageLimit`; a page reached from two chunks comes twice.
-   - A continuation is a complete resume token, also on another `Wiki`: the server's keys and `mediawiki4s-batch`, which is never sent. One taken by `fragments` inside a batch is marked `/partial`, and `pages` and `batches` refuse it inside `F`.
+   - A continuation is a complete resume token, also on another `Wiki` of the same address: the server's keys, `mediawiki4s-wiki` and `mediawiki4s-batch`; the last two are never sent. One taken by `fragments` inside a batch is marked `/partial`, and `pages` and `batches` refuse it inside `F`.
    - A row is a named tuple of the selected `Fields`; a field not selected does not compile. Absent data is `Option` or `false`, never `""` or `0`.
    - The slice row (`Fields.decodeSlice`) is that of a fragment, or of a page that is not here but known to the wiki: every field an `Option`, `None` when the answer did not carry it.
    - A decoder that fails does so inside `F` with `DecodeError`, which names the prop and the page.
