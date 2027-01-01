@@ -1,0 +1,231 @@
+# Bindings generated from metadata: implementation plan, pull requests 1 to 3
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** record a read module that has no binding, keep the facts of its answer in a metadata file, generate a binding from that file, and measure this on four modules whose bindings exist.
+
+**Architecture:** the response oracle (`api/core`, test package `oracle`) observes modules without a binding too and writes its facts as JSON under `target/response-oracle/`. `codegen` merges that JSON into `codegen/src/main/resources/bindings/{set}/{path}.tsv` and renders `generated/{Module}Binding.scala` from it. The two meet only in the JSON.
+
+**Tech stack:** Scala 3.9.0, sbt 1.13.1, ujson, scalatest (FlatSpec), the container of `docker/README.md`.
+
+**Spec:** [the design](../specs/2027-01-02-binding-metadata-design.md). Pull requests 4 to 6 of its order get a plan after the decision.
+
+## Corrections to the design
+
+Found while reading the code; the design holds them already.
+
+1. **`usercontribs` takes the place of `categorymembers` in the trial.** `CategoryMembers` is a fixed row with a model written by hand, so a generated selection could not run its spec unchanged. `UserContribs` is a selection, and its user is read in a way of its own (`requiredActorById`), which tests the line between regular and irregular.
+2. **A `group` column.** A binding's value often holds several fields (`RecentChanges.ids`), sometimes of several prop values (`visibility`).
+3. **`querypage` is recorded with live rows only.** Rows from the cache need `$wgMiserMode`; the keys they add are settled from the source. It has no prop parameter, so its binding is written by hand.
+4. **A `*` line of `id-keys.tsv` settles a kind** (basis `table`): a person decided it for every module. Any other kind is a suggestion.
+
+## Global constraints
+
+- Starts from a `main` that has #312 and the kinds `UserName` and `Actor` (pull request 1 of [the user links](2027-01-01-user-links.md)).
+- No names of people, accounts, addresses or local paths in files and commits; made-up fixtures (`ExampleUser`, `example.org`). A hit of the private-strings hook is fixed, never bypassed.
+- What a server answered is never committed or printed. Recordings stay under `target/`.
+- Only the disposable container is written to. Its passwords are never printed or saved.
+- An open cell begins with `?`. The generator refuses a file that has one.
+- `recordBinding` never changes a settled cell.
+- "Always" is never filled in from a recording, only suggested (`?always`).
+- No binding of `main` changes, and no metadata file is under `codegen/src/main/resources/bindings/` when pull request 3 ends: the trial's files are test resources.
+- Code style of `CONTRIBUTING.md`; `sbt scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check"` passes before each pull request.
+- Pushing and opening a pull request are for the session that dispatched the work; merging needs the owner's approval of that pull request.
+
+## Review focus
+
+1. A key that came with several prop values only in the request of all values: its `prop` is open, never a guess (Task 3).
+2. A module recorded with no kept row: the command fails and says so, instead of writing an empty file (Task 3).
+3. A key whose Scala name is a member of a named tuple (`size`, `map`) or a keyword (`new`, `type`): refused with the line, unless `field` gives another (Task 5).
+4. A tab, a line break or a comment end (`*/`) in a note: refused when read, as it would break the file or the scaladoc (Tasks 2 and 5).
+5. A second recording with fewer rows, on which a key does not appear: the line stays and is reported as not seen (Task 3).
+
+## Files
+
+| File | Responsibility |
+|---|---|
+| `api/core/src/test/…/oracle/RecordedModules.scala` (new) | the modules observed without a binding, and what each needs by hand |
+| `…/oracle/{Catalogue,Seeder,Report,ResponseOracleSpec}.scala` | the new states, their seeding, the JSON, the run |
+| `codegen/src/main/…/codegen/BindingFile.scala` (new) | the format: read, check, write |
+| `codegen/src/main/…/codegen/Recording.scala` (new) | the oracle's JSON as facts |
+| `codegen/src/main/…/codegen/BindingMerge.scala` (new) | facts into a file |
+| `codegen/src/main/…/codegen/BindingCode.scala` (new) | a file as Scala |
+| `codegen/src/main/…/codegen/{Main,Generator}.scala` | the command, the call |
+| `codegen/src/test/resources/bindings/` (new) | made-up files, then the trial's |
+
+---
+
+# Pull request 1: recording without a binding (branch `binding-recording`)
+
+### Task 1: The states and the recorded modules
+
+**Files:** create `RecordedModules.scala`, `RecordedModulesSpec.scala`; modify `Catalogue.scala`, `Seeder.scala`, `SeederSpec.scala`, `SeedContainerSpec.scala`, `Report.scala`, `ReportSpec.scala`, `ResponseOracleSpec.scala`.
+
+**Interfaces — produces:**
+
+```scala
+object Catalogue:
+  val PartialBlock, RangeBlock, EndlessBlock: StateId
+  val Watched, WatchedUntil, WatchedChanged: StateId
+  val TitleProtected, TitleProtectedUntil: StateId
+  val DeletedFile, DeletedFilePartsHidden: StateId
+
+object RecordedModules:
+  val all: Vector[OracleModule]           // units empty; requests built from ModuleMeta
+  def of(meta: ModuleMeta, byHand: ByHand): OracleModule
+  final case class ByHand(
+      rows: KeyPath,
+      identityValues: Set[String],        // bkprop=user for blocks
+      excludedValues: Set[String],
+      restrictedValues: Set[String],
+      params: Seeded => Vector[(String, ParamValue)]
+  )
+```
+
+and in `{path}.json` of `Report`: each key gets `"singleValued"` (`KeyFacts.singleValued`) and `"matches"`, the kinds whose seeded ids or names every non-zero value of the key was among (`["PageId"]`, never a value); the module gets `"rows"` (the path) and `"keptRows"` (a count).
+
+- [ ] **Step 1: Failing unit specs.** `RecordedModulesSpec`: the paths are exactly `query+allimages`, `query+blocks`, `query+filearchive`, `query+protectedtitles`, `query+querypage`, `query+watchlist`; none is in `OracleModules.all` (this fails when a module gets its binding and keeps its entry here); `plan` of `query+blocks` has one `PropValue` request for each of the 12 values of its snapshot, and one of all. `SeederSpec`: a seeding makes each new state once, in the scripted wiki. `ReportSpec`: the four new JSON members, and that no value of an answer is in the file.
+- [ ] **Step 2:** `sbt "core/testOnly *RecordedModulesSpec *SeederSpec *ReportSpec"`; expected: fails to compile, then fails on the new cases.
+- [ ] **Step 3: Seeding.** All under the run's own titles and the oracle's own accounts.
+  - Blocks: the blocked account of each run stays as it is. `PartialBlock` is on a further container account (added to the container's setup beside `ExampleOracleBlocked`, as the other oracle accounts are), for one page and one namespace; `RangeBlock` on `198.51.100.0/24`, an address range for documentation that no spec edits from; `EndlessBlock` is the existing blocked account if its block has no end, else a label on a block that has none. Blocking again uses `reblock`, so a reused container does not fail.
+  - Watchlist: `action=watch` by `wiki.request` as the account of `Reader.Sysop`, with and without `expiry`; `WatchedChanged` is edited afterwards by the editor. If that account is one another spec reads the watchlist of, say so in the report and take a new one.
+  - `TitleProtected` and `TitleProtectedUntil`: `Protect` with `create=sysop` on titles that do not exist. `DeletedFile`: an upload, then `Delete`; `DeletedFilePartsHidden`: as `OldVersionHidden` hides its parts.
+  - Each step goes through the tolerant seeding too (`scan/SeedAttempts`), so an older MediaWiki that lacks one (watchlist expiry) records a gap.
+- [ ] **Step 4: The run.** `ResponseOracleSpec` observes `RecordedModules.all` after the bound ones, writes their JSON and judges nothing of them, but fails when a module kept no row, when a request was refused that `OracleRefusals` does not expect, or when a new state labels no kept row.
+- [ ] **Step 5:** the same command passes; then with the container up (`docker/README.md`; do not change Docker's global context) `MEDIAWIKI4S_CONTAINER=1 sbt "core/testOnly *ResponseOracleSpec *SeedContainerSpec"`; expected: all pass, and six new files in `target/response-oracle/`. Then the whole `core/test` with the container, twice on the same one: the new states disturb no other spec, and a reused container works.
+- [ ] **Step 6:** `api/core/DECISIONS.md`: a line on the cached rows of `querypage`. Commit `The response oracle records modules without a binding`.
+
+---
+
+# Pull request 2: the metadata file (branch `binding-metadata`)
+
+### Task 2: The format
+
+**Files:** create `BindingFile.scala`, `BindingFileSpec.scala`, `codegen/src/test/resources/bindings/example.tsv`.
+
+**Interfaces — produces:**
+
+```scala
+enum Cell:
+  case Settled(value: String)
+  case Open(suggestion: Option[String])   // "?" or "?PageId"
+
+enum Basis: case Recorded, Table, Source
+
+final case class BindingLine(
+    key: String, group: Cell, field: Option[String], prop: Cell,
+    tpe: Cell, presence: Cell,
+    typeBasis: Option[Basis], presenceBasis: Option[Basis], note: String)
+
+final case class BindingFile(
+    path: String, rows: String, generator: Boolean,
+    default: Option[Vector[String]], lines: Vector[BindingLine]):
+  def open: Vector[(String, String)]      // key and column of each open cell
+  def render: String
+
+object BindingFile:
+  def parse(path: String, text: String): BindingFile   // GenerationError with file and line
+  val Types: Set[String]
+  val Presences: Set[String] = Set("always", "optional", "flag", "none-if-empty")
+```
+
+The file begins with `# {head}: {value}` lines (`rows`, `generator`, `default`), then the header `key group field prop type presence basis note`, then the lines sorted by key. `prop` is `always`, or values joined by `|` (any of them brings the key). `basis` is `{type}/{presence}`, `-` for an open cell. An empty `group` is the prop value's name. `Types` holds `ValueKind.Names` without a copy (a spec in `core` or the loader of `NameFiles` compares, as for `id-keys.tsv`), and `String`, `Long`, `Boolean`, `Instant`, `Json`, `actor`, and each in `Vector[…]`.
+
+- [ ] **Step 1: Failing spec.** `parse(render(f)) == f` for a file with settled, open and suggested cells; `example.tsv` renders to itself; refused, each with its line number: an unknown type, presence or basis; a line with 7 columns; a key twice; an unsorted line; a settled type without a basis; an open cell with one; a note with `*/`; `flag` with a type other than `Boolean`; `none-if-empty` with a type that is neither an id nor a text.
+- [ ] **Step 2:** `sbt "codegen/testOnly *BindingFileSpec"` fails to compile. **Step 3:** implement. **Step 4:** it passes.
+- [ ] **Step 5:** commit `codegen: the metadata file of a module's answer`.
+
+### Task 3: Recording into a file
+
+**Files:** create `Recording.scala`, `BindingMerge.scala`, `BindingMergeSpec.scala`, `codegen/src/test/resources/recordings/*.json` (made up); modify `Main.scala`, `MainSpec.scala`, `build.sbt` (alias `recordBinding`), `codegen/CONTRIBUTING.md`, `codegen/CLAUDE.md`.
+
+**Interfaces:**
+
+- Consumes: the JSON of Task 1, `BindingFile`, the `*` lines of `IdKeys`.
+- Produces:
+
+```scala
+final case class KeyFact(path: String, types: Set[String], presentWith: Set[String],
+    singleValued: Boolean, absentIn: Vector[(String, String)], examplesOnly: Boolean,
+    zeroOrEmptySeen: Boolean, matches: Set[String])
+final case class Recording(path: String, rows: String, keptRows: Int, keys: Vector[KeyFact])
+object Recording:
+  def parse(json: String): Recording
+
+object BindingMerge:
+  final case class Merged(file: BindingFile, contradictions: Vector[String], notSeen: Vector[String])
+  def apply(recording: Recording, everywhere: Map[String, String], before: Option[BindingFile]): Merged
+```
+
+Command: `record-binding {set} {path}`. It writes the file, prints what is open, and ends with status 1 when there are contradictions (the file keeps its settled cells).
+
+Rules for a fact, the first that fits:
+
+| Column | Rule |
+|---|---|
+| `prop` | `singleValued` and not all values: settled; the key in every answer: `always`; else `?` |
+| `type` | two JSON types: `?`; `actor` when `user` comes with `anon` or `temp`; a `*` line: that kind, `table`; name and `matches` agree, or either alone: `?{kind}`; name ends in `timestamp` or `expiry`: `?Instant`; else `String`, `Long`, `Boolean` or `Json`, `recorded` |
+| `presence` | boolean and absent somewhere: `flag`; 0 or `""` seen: `?none-if-empty`; absent in some state: `optional`, `recorded`, with the state in the note; never absent: `?always` |
+
+- [ ] **Step 1: Failing spec,** one made-up recording for each rule above, and: a key seen only in MediaWiki's examples is open in every column; the keys of a folded user (`anon`, `temp`, `userhidden`) have no line of their own; a nested key gets its path; merging the same recording twice changes nothing; a settled cell survives any recording; `always` settled and a state without the key is a contradiction naming key, state and reader; a settled `Long` and a recorded text is one; a settled prop value that did not bring the key is one; a key not seen stays and is in `notSeen`; `keptRows` 0 throws `GenerationError`.
+- [ ] **Step 2:** `sbt "codegen/testOnly *BindingMergeSpec *MainSpec"` fails. **Step 3:** implement. **Step 4:** it passes.
+- [ ] **Step 5: On the real recordings.** `sbt "recordBinding core query+protectedtitles"`, and the other five; read each file against the PHP of the module for a rule that wrote something wrong. Fix the rule, with a made-up case in the spec. The six files are not committed.
+- [ ] **Step 6:** document the command and the format in `codegen/CONTRIBUTING.md`, in `codegen/CLAUDE.md` one sentence and a link (`DocumentsSpec` holds its size). Commit `codegen: recordBinding, a recording merged into the metadata`.
+
+---
+
+# Pull request 3: the generator and the trial (branch `binding-generator`)
+
+### Task 4: The blind recordings
+
+Done **before** Task 5, so that the generator cannot shape them.
+
+- [ ] **Step 1:** a folder `{date}-binding-trial` under `$XDG_CACHE_HOME/mediawiki4s/perf/` (else `~/.cache/mediawiki4s/perf/`) with a README and a script that runs the trial again.
+- [ ] **Step 2:** with the own lines of `query+allusers`, `query+recentchanges`, `query+logevents` and `query+usercontribs` left out of the table (the `*` lines stay), record the four into `codegen/src/test/resources/bindings/trial/recorded/`. Commit them as they are: this is what is measured.
+- [ ] **Step 3: Settling.** A fresh agent copies them to `trial/settled/` and settles each open cell from MediaWiki 1.47's source, the place in the note. It is told not to open the four binding files, their specs and fixtures, `id-keys.tsv`, `docs.json` or the oracle's tables, and to report if it did.
+
+### Task 5: The generator
+
+**Files:** create `BindingCode.scala`, `BindingCodeSpec.scala`, golden files in `codegen/src/test/resources/bindings/golden/`; modify `Generator.scala`, `GeneratorSpec.scala`, `Main.scala`.
+
+**Interfaces — produces:**
+
+```scala
+object BindingCode:
+  /** generated/{Module}Binding.scala; GenerationError lists every open cell. */
+  def render(config: SetConfig, model: ApiModule, file: BindingFile, names: ModuleNames): String
+```
+
+(`SetConfig` and `ApiModule` stand for the types `Renderer.render` takes today; use those.)
+
+The output is `object {Module}Binding` in the set's generated package: one `val` for each group, its `Fields[…, …]` type written out and its scaladoc from the notes; `default`; `apply()`, `apply(fields)`, `apply(fields, params)` by `BindingSupport.selectedList`, or `selectedGenerator` when the head says generator. How a line becomes a field:
+
+| Type and presence | Code |
+|---|---|
+| `always` | `required[A]("field", gate, "key")` |
+| `optional` | `optional[A](…)` |
+| `flag` | `flag(…)` |
+| `none-if-empty` | `optionalId[A]` for an id, `BindingSupport.optionalText` for a text |
+| `actor` | `BindingSupport.actorByFlags` |
+| a nested object or array | a case class `{Module}{Key}` with its reader, by `requiredKey` and `optionalKey` |
+
+The gate is `Gate.Always` or `Gate.anyOf(…)`. `default` is the head's list, else the groups of the prop parameter's default values. `Generator` renders a binding for each module that has a file; with none, its output is the same as today.
+
+- [ ] **Step 1: Failing spec.** `example.tsv` and a made-up module with a nested array render to their golden files; refused: each open cell, all in one message; a field named `size` or `new`; a group whose fields name one label twice; a module whose snapshot has no prop parameter; a prop value the snapshot lacks; a `default` with an unknown group. `generate` without files gives the same map as before.
+- [ ] **Step 2:** `sbt "codegen/testOnly *BindingCodeSpec *GeneratorSpec"` fails. **Step 3:** implement. **Step 4:** it passes, and `sbt generateModules coverageReport` leaves no change in git.
+- [ ] **Step 5:** commit `codegen: a binding generated from its metadata`.
+
+### Task 6: The trial
+
+- [ ] **Step 1: Cells.** A spec `TrialCellsSpec` in `core`'s tests reads `trial/recorded/` and compares `prop`, `type` and `presence` of each line with the existing binding's `Fields` (gate, kind, decoding with and without the key), and prints for each module: settled and right, settled and wrong, open, in the binding and not in the file. It is kept only if it stays useful after the decision; else it goes in the trial's folder.
+- [ ] **Step 2: Code.** On a branch `binding-trial`, never pushed: the four files of `trial/settled/` are put where the generator reads them, and each public object becomes an export of the generated one plus what cannot be generated. The existing specs are not changed. Run `core/test`, `extWikimedia/test`, `apidocs/test`, `examples/test` and the bots' `compile`, then the response oracle with the container.
+- [ ] **Step 3: Figures,** in `docs/research/2027-01-{day}-binding-metadata-trial.md` with versions and conditions: for each module the cells of step 1, the lines written by hand before and after, which specs failed and why, each rule that was written to fit one of the four, and whether the settling agent read something it was told not to.
+- [ ] **Step 4: The limits,** as the design has them: no settled cell wrong; at least three quarters of the cells not open; the existing specs pass with only the irregular parts by hand. A limit missed is reported as missed. No rule is added after the first count without a second count beside the first.
+- [ ] **Step 5:** commit the note, the trial's files and the specs. The owner decides what follows.
+
+---
+
+## Self-review
+
+- Spec coverage: design 1 is Task 1; 2 is Tasks 2 and 3; 3 is Task 5; 5 is Tasks 4 and 6. Design 4, 6 and 7 wait for the decision.
+- The design's "existing specs run unchanged" is why `categorymembers` was replaced (corrections, 1).

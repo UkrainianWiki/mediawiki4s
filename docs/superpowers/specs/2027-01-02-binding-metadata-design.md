@@ -1,6 +1,7 @@
 # Bindings generated from metadata: design
 
-**Status:** for approval. The owner chose on 2027-01-02 to generate bindings from metadata files
+**Status:** approved 2027-01-02, with the corrections of [the plan](../plans/2027-01-02-binding-metadata.md)
+("Corrections to the design") to be confirmed with it. The owner chose on 2027-01-02 to generate bindings from metadata files
 instead of writing one-time drafts. It takes the place of two pieces planned apart: the answer keys
 of modules without a binding, and the bindings of the most used lists.
 
@@ -78,7 +79,7 @@ States to add for the six lists:
 | `protectedtitles` | a title protected against creation, with and without an end |
 | `filearchive` | a deleted file; one with its parts hidden |
 | `allimages` | none: the catalogue's files |
-| `querypage` | a special page with live rows, and one from the cache |
+| `querypage` | a special page with live rows (cached ones need `$wgMiserMode`, which the container has off) |
 
 The facts go to `target/response-oracle/{path}.json` in the format the oracle writes now. An entry
 here is removed when its module gets a binding, whose own entry takes over; a spec fails while a
@@ -93,11 +94,12 @@ selection where it differs from the prop parameter's own default. Then one line 
 | Column | Holds |
 |---|---|
 | `key` | the key, or its path for a nested one (`restrictions.pages[].id`) |
+| `group` | the selection it belongs to (`ids`), where that is not the prop value's name |
 | `field` | the field's name in Scala where it differs (`newpage` for `new`) |
 | `prop` | the prop values that bring it, or `always` |
 | `type` | `PageId`, `PageTitle`, `Instant`, `String`, …, or a shared reader by name (`actor`) |
 | `presence` | `always`, `optional`, `flag`, or `none-if-empty` (0 or `""` means none) |
-| `basis` | for type and presence each: `recorded`, `source` or `name` |
+| `basis` | for type and presence each: `recorded`, `table` (a `*` line of `id-keys.tsv`) or `source` |
 | `note` | why, and the place in MediaWiki's source; it becomes the field's scaladoc |
 
 What the recording fills in by itself:
@@ -109,7 +111,8 @@ What the recording fills in by itself:
 | `true` or missing | `flag` |
 | 0 or `""` seen | presence `?`, with that remark in the note |
 | A JSON string or number of no known kind | `String` or `Long`, with basis `recorded` |
-| A key whose name or values suggest an id, a title, a user or a time | the kind as a suggestion, `?` until a person confirms it |
+| A key with a `*` line in `id-keys.tsv` (`pageid`, `ns`, `revid`, …) | that kind, with basis `table` |
+| Another key whose name or values suggest an id, a title, a user or a time | the kind as a suggestion, `?PageId`, open until a person confirms it |
 | `user` with `anon`, `temp`, `userhidden` | `actor` |
 | Two types for one key | type `?` |
 
@@ -141,7 +144,7 @@ A column or a word is added to the format only when three modules need it.
 
 ### 5. The trial, and the decision
 
-Four modules that have bindings: `allusers`, `recentchanges`, `logevents` and `categorymembers`.
+Four modules that have bindings: `allusers`, `recentchanges`, `logevents` and `usercontribs`.
 Their own lines of `id-keys.tsv` are hidden from the recording. On a branch that is not merged:
 
 1. **Recording alone:** each cell it filled in is compared with the existing binding.
