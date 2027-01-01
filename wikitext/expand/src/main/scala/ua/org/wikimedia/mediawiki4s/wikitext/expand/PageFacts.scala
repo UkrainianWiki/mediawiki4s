@@ -9,6 +9,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.TitleTags
   */
 private[expand] object PageFacts:
 
+  /** The argument behind the first two. */
+  private val Second = 2
+
   val ById: Map[String, PlainCall => Result] = Map(
     "defaultsort" -> (call => Result.Text(defaultSort(call))),
     "displaytitle" -> (call => Result.Text(displayTitle(call))),
@@ -51,7 +54,7 @@ private[expand] object PageFacts:
     val run = call.run
     def isWord(id: String, text: String) = run.site.syntax.isWord(id, text)
     val (kind, form) =
-      if isWord("rawsuffix", call(1)) then (call(2), call(1)) else (call(1), call(2))
+      if isWord("rawsuffix", call(1)) then (call(Second), call(1)) else (call(1), call(Second))
     val size = run.titles.inNamespace(Namespace.Category, call.first) match
       case Some(title) => run.categorySize(title)
       case None        => CategorySize.Empty
