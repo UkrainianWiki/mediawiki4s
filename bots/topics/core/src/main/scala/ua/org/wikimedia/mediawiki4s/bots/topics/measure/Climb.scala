@@ -81,7 +81,17 @@ private[measure] final class Climb(graph: CategoryGraph):
 object Climb:
 
   private val Rounds = 300
-  private val Settled = 0.000001
+  private val Settled = 1e-9
+
+  /** How far under the solved chance a climb may end. The rounds start from 0 and come up to it; in
+    * a loop that a tenth or more of the climbs leave in a round the last one is under it by less
+    * than ten times [[Settled]]. A rounding is far less. It is this small since real trees have
+    * chances that are a little under a limit and not at it: a few millionths.
+    */
+  private val Short = 10 * Settled
+
+  /** Whether the solved chance may be `least` or more, where the rounds gave `chance`. */
+  def isReached(chance: Double, least: Double): Boolean = chance >= least - Short
 
   /** The chance of each category of `graph`, by its number, of coming to `topic`. */
   def chances(graph: CategoryGraph, topic: CategoryNode): IArray[Double] =

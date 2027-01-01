@@ -444,6 +444,94 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     left(Verdict.of(stop, before, halves(cut(0.0, 0.0), 0.02, -0.003))) should include("one half")
   }
 
+  /** The general topics' number that `set` changes, all the same. */
+  private def all(scores: Scores)(set: Voted => Voted): Scores = voted(scores)((v, _) => set(v))
+
+  "A limit" should "hold for a loss of just a tenth of what the overlap loses" in {
+    // 0.15 - 0.14 is a little under 0.01 as a Double, and 0.9 - 0.89 a little over.
+    def reaching(scores: Scores, root: Double) =
+      scores.copy(reachPossible = Reach(root, Some(0.95)))
+    def losing(from: Double, to: Double) = Verdict.of(
+      stop,
+      reaching(before, from),
+      reaching(before, to).copy(overlapPossible = overlap(0.70, 0.50))
+    )
+    left(losing(0.15, 0.14)) should include("reach loses")
+    left(losing(0.90, 0.89)) should include("reach loses")
+    acceptance(losing(0.15, 0.1401)) shouldBe None
+    def keeping(to: Double) = Verdict.of(
+      stop,
+      all(before)(_.copy(kept = 0.15)),
+      all(cut(0.0, 0.0))(_.copy(kept = to))
+    )
+    left(keeping(0.14)) should include("kept loses")
+    acceptance(keeping(0.1401)) shouldBe None
+  }
+
+  it should "hold for a gain of just a hundredth of a point, which is none" in {
+    def reaching(root: Double) = before.copy(reachCertain = Reach(root, Some(0.50)))
+    left(Verdict.of(follow, reaching(0.06), reaching(0.0601))) should include("does not rise")
+    acceptance(Verdict.of(follow, reaching(0.06), reaching(0.0602))) shouldBe None
+    left(Verdict.of(follow, reaching(0.04), reaching(0.0399))) should include("does not rise")
+    rejection(Verdict.of(follow, reaching(0.04), reaching(0.0398))) should include("reach falls")
+    def holding(ofAll: Double) = before.copy(overlapPossible = overlap(ofAll, 0.60))
+    left(Verdict.of(stop, holding(0.04), holding(0.0399))) should include("does not fall")
+    left(Verdict.of(stop, holding(0.06), holding(0.0601))) should include("does not fall")
+  }
+
+  it should "hold for just a tenth of a point of settled links, which is enough" in {
+    def settled(share: Double) = before.copy(settled = share)
+    acceptance(Verdict.of(follow, settled(0.008), settled(0.009))) shouldBe
+      Some("settles links only")
+    left(Verdict.of(follow, settled(0.008), settled(0.0089))) should include("does not rise")
+  }
+
+  it should "hold for one topic that changes by just 5 points, which is not more" in {
+    def one(scores: Scores)(set: Voted => Voted) =
+      voted(scores)((v, at) => if at == 2 then set(v) else v)
+    // Less overlap by 40 points, so that the mean's loss is under a tenth of it.
+    val stopped = before.copy(overlapPossible = overlap(0.40, 0.20))
+    acceptance(Verdict.of(stop, before, one(stopped)(_.copy(kept = 0.85)))) shouldBe None
+    left(Verdict.of(stop, before, one(stopped)(_.copy(kept = 0.849)))) should startWith("cuts")
+    def wrong(share: Double) =
+      Verdict.of(
+        follow,
+        one(before)(_.copy(wrongCertain = 0.09)),
+        one(better)(_.copy(wrongCertain = share))
+      )
+    acceptance(wrong(0.14)) shouldBe None
+    left(wrong(0.141)) should startWith("brings clearly wrong articles")
+    def right(share: Double) = voted(better) { (v, at) =>
+      v.copy(right = if at == 2 then share else 0.82)
+    }
+    acceptance(Verdict.of(follow, before, right(0.75))) shouldBe None
+    acceptance(Verdict.of(follow, before, right(0.749))) should not be None
+  }
+
+  it should "hold for a pair that shares just a point more, which is not more" in {
+    def sharing(scores: Scores, share: Double) = scores.copy(overlapCertain = overlap(0.04, share))
+    val above = sharing(before, 0.06)
+    Verdict.of(follow, above, sharing(better, 0.07)) shouldBe a[Verdict.Accept]
+    Verdict.of(follow, above, sharing(better, 0.071)) shouldBe a[Verdict.Refuse]
+  }
+
+  it should "hold for a half of the topics whose score falls by just 0.002" in {
+    def half(odd: Double) = voted(better) { (v, at) =>
+      v.copy(score = if at % 2 == 0 then 0.62 else odd)
+    }
+    acceptance(Verdict.of(follow, before, half(0.598))) shouldBe None
+    left(Verdict.of(follow, before, half(0.5979))) should include("one half")
+  }
+
+  it should "hold for losses that are none but for a rounding" in {
+    // One topic gains what another loses; as Doubles the sum is a little under 0.
+    def kept(scores: Scores, first: Double, second: Double) = voted(scores) { (v, at) =>
+      v.copy(kept = if at == 0 then first else if at == 1 then second else v.kept)
+    }
+    val (from, to) = (kept(before, 0.01, 0.1), kept(settling(before, 0.002), 0.05, 0.06))
+    acceptance(Verdict.of(stop, from, to)) shouldBe Some("settles links only")
+  }
+
   "A lock and a link" should "be judged by what they do" in {
     val lock = Entry.OfMark(Mark.Lock(CategoryName("Vague"), "made up"))
     acceptance(Verdict.of(lock, before, cut(0.0, 0.0))) shouldBe None

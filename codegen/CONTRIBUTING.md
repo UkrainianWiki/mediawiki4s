@@ -192,7 +192,8 @@ described under [The dump tables](#the-dump-tables); the others are:
   type one of `id-params.tsv`'s, `Namespace` or a title type (`PageTitle`, `FileTitle`,
   `CategoryTitle`, `FileName`, `CategoryName`, `TitleText`): the key a binding's selection reads in the answer
   object it decodes (`parentid`; `merged[].id` for a key of an array's objects) and the kind it
-  holds. The generator does not read it; codegen's `IdKeys` refuses a malformed line, an unknown
+  holds. The generator writes its lines into each set's `docs.json` as the answer keys, and
+`NameFilesSpec` fails for a line whose module no set generates; codegen's `IdKeys` refuses a malformed line, an unknown
   kind, a module pattern and two lines that would give one key path its kind by their order, and
   core's test `IdKeyCheck` (run by core and the packs on their own bindings) fails for a selection
   field whose kind (`Fields.Spec.kind`, recorded from `query.ValueKind` where the field is built) is

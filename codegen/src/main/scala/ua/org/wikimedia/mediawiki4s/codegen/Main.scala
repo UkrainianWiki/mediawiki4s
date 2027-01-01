@@ -458,6 +458,10 @@ object Main:
     val titleProblems = titles.typeProblems(read)
     if titleProblems.nonEmpty then
       throw GenerationError(titleProblems.mkString("title-params.tsv: ", "; ", ""))
+    // A line whose module no set generates is written nowhere; NameFilesSpec holds the table to
+    // the repository's sets, as SumParamsSpec holds sum-params.tsv, since a root of the tests has
+    // sets of its own.
+    val keys = IdKeys.load()
     // A pack's help may link to a module of the core set, on which every pack depends.
     val coreLinks =
       read.find(_.config.name == CoreSet).map(Generator.links(_, names, open)).getOrElse(Map.empty)
@@ -474,7 +478,7 @@ object Main:
         output,
         testOutput,
         docsOutput,
-        Generator.generate(set, names, open, ids, titles, setSums, linked)
+        Generator.generate(set, names, open, ids, titles, setSums, keys, linked)
       )
     }
     val tables = Option.when(Files.isDirectory(snapshots.resolve(TablesFolder))) {

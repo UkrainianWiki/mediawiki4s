@@ -92,10 +92,13 @@ private[metrics] object PageTables:
     )
 
   private def cellOf(page: Shown, cell: TableCell): PageCell =
-    val start = cell.attributes.start.min(cell.content.start)
+    // What stands around its content in HTML are its tags.
+    val source =
+      if page.isHtml(cell) then cell.content
+      else Span(cell.attributes.start.min(cell.content.start), cell.span.end)
     PageCell(
       plain(page.lines(cell.content, cell.tables)),
-      page.lines(Span(start, cell.span.end), cell.tables),
+      page.lines(source, cell.tables),
       cell.isHeader,
       isMerged = cell.rowspan > 1 || cell.colspan > 1,
       isRepeated = false
@@ -119,6 +122,8 @@ private[metrics] object PageTables:
     /** By their beginnings, so that no cell looks through all of them. */
     private val comments =
       page.all.collect { case Node.Comment(span) => span.start -> span }.to(TreeMap)
+
+    def isHtml(cell: TableCell): Boolean = page.text(cell.span).startsWith("<")
 
     /** The lines of `span` that have a text, without the blanks around each and with a mark for
       * each of `tables`. The lines in a template stay as they are.

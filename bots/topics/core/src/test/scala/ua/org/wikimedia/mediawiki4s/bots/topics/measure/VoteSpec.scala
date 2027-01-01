@@ -160,6 +160,64 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     voted(filing(10), filing(10)).belongs(0, article(0)) shouldBe false
   }
 
+  /** Two references alike, where "Sub", with the article 101, is in the categories `parents`; "Mid"
+    * is in the topic, in two that are wholly in it and in seven beside it, so that its chance is
+    * 0.3.
+    */
+  private def under(parents: Vector[String]): (Boolean, Int) =
+    def beside(name: String, count: Int) =
+      (1 to count).toVector.map(n => s"$name${n.toString}")
+    val whole = Vector("A", "B")
+    val others = beside("Beside_", 9) ++ beside("Mid_", 7)
+    val titles = Vector("Mid") ++ whole ++ others
+    val links = whole.map("Topic" -> _) ++
+      (("Topic" +: whole) ++ beside("Mid_", 7)).map(_ -> "Mid") ++ parents.map(_ -> "Sub")
+    val graph = FiledGraph(
+      "nl.example",
+      Day,
+      Vector(Filed("Topic", Some(1)), Filed("Sub", Some(2))) ++ titles.map(Filed(_, None)),
+      links,
+      Vector(FiledArticle(Some(101), Vector("Sub")))
+    )
+    val vote = voted(graph, graph)
+    (vote.belongs(0, article(0)), vote.categoryUnder(0, wiki.node("Sub")))
+
+  it should "cut at a tenth though the climb ends a little under it" in {
+    val beside = (1 to 9).toVector.map(n => s"Beside_${n.toString}")
+    under("Topic" +: beside) shouldBe ((true, 2))
+    // In itself too: p = (1 + p) / 11, a tenth again, to which the rounds only come near.
+    under(Vector("Topic", "Sub") ++ beside) shouldBe ((true, 2))
+    // A third of 0.3, which a Double has a little under 0.1.
+    under("Mid" +: beside.take(2)) shouldBe ((true, 2))
+    under("Mid" +: beside.take(3)) shouldBe ((false, 0))
+    under(Vector("Topic", "Sub", "Mid_1") ++ beside) shouldBe ((false, 0))
+  }
+
+  it should "give a voice to a reference whose topic holds just 3 times the usual share" in {
+    // 3 * 0.3 is a little under 0.9 as a Double.
+    val steady = Vector("de", "ru", "pl").map(tenth(_, 3))
+    voted((steady :+ tenth("fr", 9))*).voices shouldBe Vector(4)
+    voted((steady :+ tenth("fr", 10))*).voices shouldBe Vector(3)
+  }
+
+  it should "count as many references as a byte holds, and refuse more" in {
+    def vote(count: Int) =
+      val (found, _) = Vote.of(
+        wiki.graph,
+        Vector(wiki.node("Topic")),
+        Set.empty,
+        Iterator.tabulate(count)(at =>
+          reference(s"w${at.toString}.example", Day, Vector(101), Vector.empty).graph
+        )
+      )
+      found
+    val most = vote(127)
+    (most.categoryVoices(0, wiki.node("Sub")), most.categoryUnder(0, wiki.node("Sub"))) shouldBe
+      ((127, 127))
+    val refused = the[IllegalArgumentException] thrownBy vote(128)
+    refused.getMessage should include("more than 127 references")
+  }
+
   it should "give a reference without the topic no voice for it" in {
     val without = FiledGraph(
       "fr.example",

@@ -27,11 +27,15 @@ final class Document private[wikitext] (
 
   /** What the page is made of, one after another. */
   lazy val nodes: Vector[Node] =
-    TreeReader.read(source, whole, syntax, reading, LinkReader.read(source, _, syntax))
+    val withLinks = LinkReader.read(source, _, syntax)
+    read(siblings => withLinks(ShownHeadings.in(source, siblings, withLinks)))
 
   /** The same with the links still text. */
   private[wikitext] lazy val nodesWithoutLinks: Vector[Node] =
-    TreeReader.read(source, whole, syntax, reading)
+    read(ShownHeadings.in(source, _, identity))
+
+  private def read(finish: Vector[Node] => Vector[Node]): Vector[Node] =
+    TreeReader.read(source, whole, syntax, reading, finish)
 
   private def whole: Span = Span(0, source.length)
 
@@ -112,13 +116,14 @@ final class Document private[wikitext] (
   /** Every link at any depth, in the order of the text, a file before the links in its caption. */
   def links: Vector[Node.Link] = all.collect { case link: Node.Link => link }.toVector
 
-  /** The tables that the page writes as `{| … |}`, in the order in which they begin, one in a cell
-    * of another too, cut where MediaWiki cuts them. They are read when they are first asked for.
+  /** The tables of the page, written as `{| … |}` or as `<table>`, in the order in which they
+    * begin, one in a cell of another too, cut where MediaWiki cuts them. They are read when they
+    * are first asked for.
     *
     * What only a call could tell is not here: a table that a template makes, or one in an argument
     * of a call. [[Table.loose]] tells of the calls that may stand for rows. The text of the page
-    * with its templates expanded has these tables too, and is read in the same way. Tables written
-    * as HTML are not read.
+    * with its templates expanded has these tables too, and is read in the same way. Most tables in
+    * HTML are made by templates; [[Table.isHtml]] tells them apart.
     */
   lazy val tables: Vector[Table] = TableReader.read(this)
 

@@ -39,4 +39,15 @@ class ChangeSpec extends AnyFlatSpec with Matchers:
     def sure(by: Double) = Change(by, Some(Interval(by, by)))
     Vector(-0.0021, -0.002, -0.0019).map(sure(_).falls) shouldBe Vector(true, true, false)
     Vector(0.0021, 0.002, 0.0019).map(sure(_).rises) shouldBe Vector(true, true, false)
+    // As the numbers of two rulebooks give it: a little under 0.002 as a Double.
+    val computed = 0.022 - 0.02
+    computed should be < 0.002
+    (sure(computed).rises, sure(-computed).falls) shouldBe ((true, true))
+  }
+
+  it should "not fall or rise when an end of the interval is 0 but for a rounding" in {
+    val rounded = 0.1 + 0.2 - 0.3
+    rounded should be > 0.0
+    Change(-0.1, Some(Interval(-0.2, -rounded))).falls shouldBe false
+    Change(0.1, Some(Interval(rounded, 0.2))).rises shouldBe false
   }

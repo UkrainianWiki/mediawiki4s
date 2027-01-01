@@ -82,6 +82,9 @@ object Vote:
     */
   private[measure] val Drift = 3
 
+  /** How many references a vote takes, for the counts of [[CategoryCounts]] are bytes. */
+  private val Most = Byte.MaxValue.toInt
+
   /** A reference: the wiki's articles that it has, and the topics, by their numbers, for which it
     * has a voice.
     */
@@ -115,7 +118,7 @@ object Vote:
 
   /** For one topic, two counts for each of the wiki's categories, by its number: the references
     * with a voice that have it, and those of them that put it under the topic. A byte each, for
-    * there are few references.
+    * there are few references, [[Most]] at most.
     */
   private[measure] final case class CategoryCounts(voices: IArray[Byte], under: IArray[Byte])
 
@@ -125,7 +128,7 @@ object Vote:
     * @param wiki
     *   the reference
     * @param share
-    *   the share of all its articles that it has under the topic
+    *   the articles that it has under the topic, of all its articles
     * @param has
     *   the articles it has
     * @param under
@@ -137,7 +140,7 @@ object Vote:
     */
   private final case class Ballot(
       wiki: String,
-      share: Double,
+      share: Part,
       has: ArticleSet,
       under: ArticleSet,
       hasCategory: IArray[Boolean],
@@ -155,6 +158,8 @@ object Vote:
     *
     * @param local
     *   those of `topics` that are local
+    * @param references
+    *   each of another wiki; more than [[Most]] are an `IllegalArgumentException`
     */
   def of(
       main: CategoryGraph,
@@ -165,8 +170,10 @@ object Vote:
     val items = topics.map(main.item)
     val first = firstByItem(main)
     val categoryItems = itemsOfCategories(main)
-    val polls =
-      references.map(poll(_, items, first, categoryItems, main.articles)).toVector
+    val polls = references.zipWithIndex.map { (reference, at) =>
+      require(at < Most, s"a vote cannot be made of more than ${Most.toString} references")
+      poll(reference, items, first, categoryItems, main.articles)
+    }.toVector
     val counted = AtOnce(topics.zipWithIndex) { (topic, at) =>
       count(main, local(topic), polls.map(_.ballots).flatMap(ballots => ballots(at)))
     }
@@ -260,14 +267,14 @@ object Vote:
         val under = articlesUnder(reference, chances)
         Ballot(
           reference.wiki,
-          Shares.of(under.count(identity), reference.articles),
+          Part(under.count(identity), reference.articles),
           has,
           ArticleSet.where(articles) { article =>
             val other = there(article.value)
             other >= 0 && under(other)
           },
           hasCategory,
-          categories.map(other => other >= 0 && chances(other) >= Cut)
+          categories.map(other => other >= 0 && Climb.isReached(chances(other), Cut))
         )
       }
     }
@@ -305,7 +312,9 @@ object Vote:
       chances: IArray[Double]
   ): IArray[Boolean] =
     val under = new Array[Boolean](reference.articles)
-    reference.allCategories.filter(category => chances(category.value) >= Cut).foreach { category =>
+    val within =
+      reference.allCategories.filter(category => Climb.isReached(chances(category.value), Cut))
+    within.foreach { category =>
       reference.foreachArticle(category)(article => under(article.value) = true)
     }
     IArray.unsafeFromArray(under)
@@ -314,10 +323,10 @@ object Vote:
   private def voiced(ballots: Vector[Ballot], local: Boolean): (Vector[Ballot], Vector[Outlier]) =
     if ballots.isEmpty then (ballots, Vector.empty)
     else
-      val shares = ballots.map(_.share).sorted
-      val usual = Median.of(shares.size, shares(_))
-      val (apart, steady) = ballots.partition(_.share > Drift * usual)
-      val outliers = apart.map(ballot => Outlier(ballot.wiki, ballot.share, usual, local))
+      val usual = Part.usual(ballots.map(_.share))
+      val (apart, steady) = ballots.partition(_.share.isOver(Drift, usual))
+      val outliers =
+        apart.map(ballot => Outlier(ballot.wiki, ballot.share.share, usual.share, local))
       (if local then ballots else steady, outliers)
 
   private def count(main: CategoryGraph, local: Boolean, all: Vector[Ballot]): OfTopic =

@@ -37,7 +37,10 @@ private[measure] object Splits:
   /** A kind with fewer splits has no usual share of its own. */
   private val FewestOfKind = 5
 
-  private final case class Split(category: CategoryNode, kind: String, articles: Int, share: Double)
+  /** @param shared
+    *   the articles in two or more of its children, of all in them
+    */
+  private final case class Split(category: CategoryNode, kind: String, shared: Part)
 
   def apply(graph: CategoryGraph, over: LinkSet, word: String): Vector[SplitOverlap] =
     require(over.links == graph.links, "the links are of another graph")
@@ -75,7 +78,7 @@ private[measure] object Splits:
           // scalafix:on DisableSyntax.var
           (held, shared)
         }
-        Split(category, kind, articles, Shares.of(both, articles))
+        Split(category, kind, Part(both, articles))
       }
 
     val splits = graph.allCategories
@@ -86,19 +89,25 @@ private[measure] object Splits:
         if at > 0 then read(category, name.substring(at + between.length))
         else None
       }
-      .filter(_.articles >= FewestArticles)
+      .filter(_.shared.whole >= FewestArticles)
       .toVector
 
-    def median(shares: Vector[Double]): Double =
-      val sorted = shares.sorted
-      Median.of(sorted.size, sorted(_))
-    lazy val ofAll = median(splits.map(_.share))
-    val usual = splits.groupMap(_.kind)(_.share).map { (kind, shares) =>
-      kind -> (if shares.sizeIs < FewestOfKind then ofAll else median(shares))
+    lazy val ofAll = Part.usual(splits.map(_.shared))
+    val usual = splits.groupMap(_.kind)(_.shared).map { (kind, shares) =>
+      kind -> (if shares.sizeIs < FewestOfKind then ofAll else Part.usual(shares))
     }
     splits
-      .filter(split => split.share > LeastShare && split.share > TimesUsual * usual(split.kind))
-      .sortBy(split => (-split.share, split.category.value))
+      .filter(split =>
+        split.shared.share > LeastShare && split.shared.isOver(TimesUsual, usual(split.kind))
+      )
+      .sortBy(split => (-split.shared.share, split.category.value))
       .map { split =>
-        SplitOverlap(split.category, split.kind, split.articles, split.share, usual(split.kind))
+        val shared = split.shared
+        SplitOverlap(
+          split.category,
+          split.kind,
+          shared.whole,
+          shared.share,
+          usual(split.kind).share
+        )
       }

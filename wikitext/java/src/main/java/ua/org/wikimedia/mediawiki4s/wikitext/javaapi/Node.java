@@ -14,8 +14,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Document;
  * that reads HTML tags and links to the web, a kind may get new methods too, such as the attributes
  * of an {@link Extension}.
  *
- * <p>What is not read yet is a {@link Text} as it is written: the marks of tables ({@code {| … |}})
- * and lists, tags of HTML, links to the web, and the quotes of bold and italic text.
+ * <p>What is no node is a {@link Text} as it is written: the marks of tables ({@code {| … |}}) and
+ * lists, which {@link Page#tables()} and {@link Page#lists()} read, tags of HTML, links to the web,
+ * and the quotes of bold and italic text.
  *
  * <p>Two nodes are equal when they are of the same kind and stand at the same place of the same
  * page. {@link Page#all()} gives those of every depth, however deep a page nests them; a method of
@@ -199,8 +200,9 @@ public abstract sealed class Node extends Piece {
     /**
      * The number of the section that begins here, as {@code action=edit&section=…} names it.
      *
-     * @return the number, from 1; empty for a heading in a call, which begins no section but is
-     *     counted
+     * @return the number, from 1; empty for a heading that begins no section: one in a call, which is
+     *     counted all the same, and one whose line begins with a comment or a mark such as {@code
+     *     <noinclude>}
      */
     public OptionalInt number() {
       return node.number().isEmpty()

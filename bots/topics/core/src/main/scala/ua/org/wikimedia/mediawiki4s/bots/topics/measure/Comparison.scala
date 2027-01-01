@@ -89,11 +89,13 @@ private[measure] final class Comparison(val before: Scores, val after: Scores):
     * looked at, for the trees may differ without a fault.
     */
   def harmed: Option[Compared] =
-    general.minByOption(_.fall).filter(_.fall < -Comparison.TopicLimit)
+    general.minByOption(_.fall).filter(topic => Limit.isOver(-topic.fall, Comparison.TopicLimit))
 
   /** The one that loses the most of the articles that belong, when that is over the limit. */
   def cut: Option[Compared] =
-    general.minByOption(_.change(_.kept)).filter(_.change(_.kept) < -Comparison.TopicLimit)
+    general
+      .minByOption(_.change(_.kept))
+      .filter(topic => Limit.isOver(-topic.change(_.kept), Comparison.TopicLimit))
 
   /** The one whose certain articles come to hold the most that are clearly wrong, when that is over
     * the limit.
@@ -101,7 +103,7 @@ private[measure] final class Comparison(val before: Scores, val after: Scores):
   def spoiled: Option[Compared] =
     general
       .maxByOption(_.change(_.wrongCertain))
-      .filter(_.change(_.wrongCertain) > Comparison.TopicLimit)
+      .filter(topic => Limit.isOver(topic.change(_.wrongCertain), Comparison.TopicLimit))
 
   /** The mean change of the score over the even and over the odd ones of the general topics. */
   private def halves: Vector[Double] =
@@ -111,7 +113,8 @@ private[measure] final class Comparison(val before: Scores, val after: Scores):
 
   /** Whether the score rises on one half of the topics and falls on the other. */
   def helpsOneHalf: Boolean =
-    halves.exists(_ > Comparison.HalfStep) && halves.exists(_ < -Comparison.HalfStep)
+    halves.exists(Limit.isOver(_, Comparison.HalfStep)) &&
+      halves.exists(change => Limit.isOver(-change, Comparison.HalfStep))
 
   /** The certain reach's changes: from the root, and from the main subjects when there are any. */
   val reachCertain: Vector[Double] = reach(_.reachCertain)
@@ -152,7 +155,7 @@ private[measure] final class Comparison(val before: Scores, val after: Scores):
     after.overlapCertain.above
       .map(pair => pair -> held.get(Comparison.ends(pair)))
       .filter { (pair, was) =>
-        was.forall(old => !old.above || pair.share - old.share > Comparison.Point)
+        was.forall(old => !old.above || Limit.isOver(pair.share - old.share, Comparison.Point))
       }
       .map((pair, was) => pair -> was.map(_.share))
 

@@ -116,7 +116,7 @@ A half is left only where nobody counted: wikitextprocessor (plain text); Sweble
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Classic** | [yes](#the-probes) | [yes](#the-probes) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8341926) | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/BlockLevelPass.php#L189) | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1285) | [yes](#the-probes) | [partly, 3 of 15](#the-probes) |
 | **Parsoid** | [yes](#the-probes) | [yes](#the-probes) | unknown | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 12 of 15](#the-probes) |
-| mediawiki4s | [yes](#the-probes) | [yes](#the-probes) | [says yes](../wikitext/html/README.md#the-text-of-an-article) | [partly, 12 of 13](#the-probes) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [partly, 9 of 15](#the-probes) |
+| mediawiki4s | [yes](#the-probes) | [yes](#the-probes) | [says yes](../wikitext/html/README.md#the-text-of-an-article) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 9 of 15](#the-probes) |
 | XOWA | [yes](#the-probes) | [yes](#the-probes) | unknown | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 6 of 15](#the-probes) |
 | wikitext&#8203;processor | [yes](#the-probes) | [yes](#the-probes) | [partly, by its source](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L2039-L2046) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [no](#the-probes) | [partly, 13 of 15](#the-probes) |
 | wikiparser-java | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) | [yes](#the-probes) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) | [yes](#the-probes) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) |
@@ -182,7 +182,7 @@ A half is left only where nobody counted: wikitextprocessor (plain text); Sweble
 - **wikitexthtml**, read a value of a template call: `prepare` leaves a call in its tree when the wiki has no such template, so our program tells it of no templates.
 - **Parsoid**, expanded text: it gives no expanded text, so the words of its page were compared.
 - **WikiOxide**, expanded text: by the words of its plain text: it gives no expanded wikitext.
-- **mediawiki4s**, items of lists, rows and cells of tables: those written in HTML (`<table>`, `<ul>`) are not found.
+- **mediawiki4s**, items of lists: those written in HTML (`<ul>`) are not found.
 - **mwparserfromhell**, items of lists: it has the mark of an item (`*`, `#`) as a tag of its own, without what stands behind it; only a list written in HTML has its items.
 - **wikiapi**, rows and cells of tables: a comment before the first cell is taken for a cell.
 - **wikitextprocessor**, HTML: one lack is behind the "no": its `node_to_html` leaves the marks of wikitext (`'''`, `==`, `[[`, `{|`) as they are, as a comment in its code says. Its strength is the expansion of templates and modules.
@@ -1616,7 +1616,7 @@ What a parser finds in a page, and where: we asked for the calls, tags, links an
 - **n %**: of the texts of the row, those in which every element of the kind is as MediaWiki has it, with no more and no fewer. Of links only the pages are compared, since MediaWiki tells no more. Comments and blanks around names do not count.
 - **0 %** has also who finds none of the kind at all.
 - **not told apart**: the parser gives such links as links of one kind; who uses it has to look at the name of the page. They are not counted against it among the links to pages.
-- **Where the page has something else than the preprocessor**, the page decides. We looked at MediaWiki's HTML of every text. Behind a comment on its line the preprocessor finds no heading, and the page has one (`<!-- a -->== A ==`): it is expected here, and mediawiki4s does not find it. One text was taken out: `{{}}`, a call for the preprocessor and plain text on the page. `{{{}}}` stays, as a parameter without a name.
+- **Where the page has something else than the preprocessor**, the page decides. We looked at MediaWiki's HTML of every text. Behind a comment on its line the preprocessor finds no heading, and the page has one (`<!-- a -->== A ==`): it is expected here. One text was taken out: `{{}}`, a call for the preprocessor and plain text on the page. `{{{}}}` stays, as a parameter without a name.
 - **The text comes back unchanged** is certain in advance for mediawiki4s and wikitextparser, which keep the text itself. The others write it anew from their trees.
 - The title of a heading is cut out of its line for mediawiki4s, whose tree has the line.
 - Tables, lists, bold text and HTML have no row: MediaWiki has no tree of them to compare with.
@@ -1631,7 +1631,7 @@ What a parser finds in a page, and where: we asked for the calls, tags, links an
 | tags of extensions, as `<ref>` | 18 | 100 % | 89 % | 94 % | 56 % | 100 % | 94 % | 89 % | 0 % | 100 % | 100 % | 0 % |
 | `<nowiki>` | 13 | 100 % | 100 % | 92 % | 15 % | 100 % | 92 % | 100 % | 0 % | 100 % | 100 % | 0 % |
 | comments | 15 | 100 % | 87 % | 100 % | 0 % | 100 % | 100 % | 100 % | 0 % | 100 % | 100 % | 0 % |
-| headings | 20 | 95 % | 80 % | 90 % | 0 % | 95 % | 85 % | 90 % | 85 % | 100 % | 100 % | 50 % |
+| headings | 20 | 100 % | 80 % | 90 % | 0 % | 95 % | 85 % | 90 % | 85 % | 100 % | 100 % | 50 % |
 | `<includeonly>` | 10 | 100 % | 90 % | 90 % | 0 % | 100 % | 100 % | 90 % | 0 % | 100 % | 90 % | 0 % |
 | `<noinclude>` | 10 | 100 % | 80 % | 80 % | 0 % | 0 % | 100 % | 80 % | 0 % | 100 % | 80 % | 0 % |
 | `<onlyinclude>` | 8 | 100 % | 100 % | 100 % | 0 % | 0 % | 100 % | 75 % | 0 % | 100 % | 100 % | 0 % |
@@ -1646,7 +1646,7 @@ The same by the sort of the text, all rows together:
 | Parser | usual | one in another | broken or odd |
 | --- | --- | --- | --- |
 | *Texts* | 96 | 61 | 66 |
-| mediawiki4s | 100 % | 98 % | 100 % |
+| mediawiki4s | 100 % | 100 % | 100 % |
 | mwparserfromhell 0.7.3 | 99 % | 92 % | 78 % |
 | MwParserFromScratch 0.3.0-int.9-43d4b97 | 100 % | 85 % | 83 % |
 | ParseWiki 2.0-1c67b21 | 45 % | 33 % | 39 % |
@@ -1711,7 +1711,7 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | --- | --- | --- | --- | --- | --- | --- |
 | **Classic** | 3 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | – | – |
 | **Parsoid** | 12 of 15 | 15 of 15 | 15 of 15 | 11 of 13 | 13 of 13 | 13 of 13 |
-| mediawiki4s | 9 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | 12 of 13 | 12 of 13 |
+| mediawiki4s | 9 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | 13 of 13 | 12 of 13 |
 | XOWA | 6 of 15 | 15 of 15 | 15 of 15 | 4 of 13 | 13 of 13 | 13 of 13 |
 | wikitext&#8203;processor | 13 of 15 | 15 of 15 | 15 of 15 | 2 of 13 | 12 of 13 | 13 of 13 |
 | Bliki | 3 of 15 | 14 of 15 | – | – | 11 of 13 | 13 of 13 |
@@ -1807,7 +1807,7 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | `run-tables-9` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | yes | yes | yes | no | – | yes |
 | `run-tables-10` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | yes | yes | no | – | yes |
 | `run-tables-11` | – | yes | yes | yes | no | no | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | no | no | – | yes |
-| `run-tables-12` | – | yes | no | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | yes | no | – | yes |
+| `run-tables-12` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | yes | no | – | yes |
 | `run-tables-13` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | yes | no | – | yes |
 | `run-lists-1` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | yes | yes | no | yes | – | yes |
 | `run-lists-2` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | no | yes | – | yes |

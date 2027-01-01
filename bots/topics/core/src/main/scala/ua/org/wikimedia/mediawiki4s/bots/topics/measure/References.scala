@@ -15,17 +15,18 @@ final case class ReferenceRun(wiki: String, run: LocalDate)
 /** The reference wikis' graphs, of those that are kept, and their vote. */
 object References:
 
-  /** For each of `wikis` the kept graph of the run of `day`, else of the run nearest to it, with a
-    * note that says so, a warning when that is more than [[Prepared.Near]] days away; a graph whose
-    * run's files nothing is known of has a note too, one of a mounted copy of the site not, and a
-    * wiki without a kept graph has one that says how to make one.
+  /** For each of `wikis`, one that is named twice counted once, the kept graph of the run of `day`,
+    * else of the run nearest to it, with a note that says so, a warning when that is more than
+    * [[Prepared.Near]] days away; a graph whose run's files nothing is known of has a note too, one
+    * of a mounted copy of the site not, and a wiki without a kept graph has one that says how to
+    * make one.
     */
   def find(
       wikis: Vector[String],
       day: LocalDate,
       kept: Kept
   ): (Vector[ReferenceRun], Vector[Note]) =
-    val found = wikis.map { wiki =>
+    val found = wikis.distinct.map { wiki =>
       def note(message: String): Note = Note(s"reference $wiki", None, message)
       kept.graphs(wiki).minByOption(apart(_, day)) match
         case None =>
