@@ -4,7 +4,7 @@ Written by `parser-features/make.py`: change `parser-features/archive.tsv`, not 
 
 [The comparison](parser-features.md#at-a-glance) shows the parsers that were run. Here is everybody else of the wiki's list [Alternative parsers](https://www.mediawiki.org/wiki/Alternative_parsers) (revision 8788303 of 2026-12-15), and some that it does not have.
 
-- We looked at each shortly, by its source or its documentation, and ran none. This is no judgement of how well a parser does what it does.
+- We looked at each shortly, by its source or its documentation, and ran none but JAMWiki, whose line has what came out. This is no judgement of how well a parser does what it does.
 - A licence, few users, or what the authors say of their aims is no reason. [The bar](parser-features.md#parsers-that-make-a-page) is that of the comparison.
 - A parser comes back when its reason no longer holds: each line has the day of our look.
 
@@ -14,7 +14,6 @@ No reason below holds for them. Their tier follows from a run. Where a run needs
 
 | Parser | What it gives | Written in | Last change | What its source or documentation shows | Looked at |
 | --- | --- | --- | --- | --- | --- |
-| [JAMWiki](https://sourceforge.net/projects/jamwiki/) | HTML, as a wiki of its own | Java | 2016-10 | Old, but it puts templates in, with `#if`, `#ifeq`, `#switch`, `#expr` and others (`ParserFunctionUtil.java`). A run needs its module jamwiki-core of 2016 built with the Java and the libraries of its time, and the templates written into its database, which the module sets up in a folder by itself (`JAMWikiUnitTest.java`) | 2026-12-31 |
 | [libmwparser](https://archive.softwareheritage.org/browse/origin/directory/?origin_url=https://gitorious.org/wikiparser/wikiparser.git) | expanded text and HTML | C | 2011-12 | Old, and gone from its own address, but Software Heritage has the source; its README names templates, parser functions, magic words and `<gallery>`. A run needs its C code of 2011 built with Eina, ICU, PCRE and libxml2 of that time; its README calls it unfinished and says that the check for infinite loops is still to be finished | 2026-12-31 |
 | [mediawiki2latex](https://packages.debian.org/sid/mediawiki2latex) | LaTeX, PDF, EPUB, ODT and HTML | Haskell | 2026-12 | By default it reads the HTML that MediaWiki made; only with `--mediawiki` or `--internal` it reads wikitext, and with the first the wiki puts the templates in (its manual, `mediawiki2latex.1.in`). With the second it turns those of a list into commands of LaTeX (`latex/templates.user`). On the wiki's list it is called wb2pdf. A run needs a wiki beside it, from which it loads the page, and a whole LaTeX; one by default would measure MediaWiki | 2026-12-31 |
 | [Mylyn WikiText](https://github.com/eclipse-mylyn/org.eclipse.mylyn) | HTML and other formats | Java | 2026-12 | Puts templates in that the caller hands over, with parameters and dates, but without parser functions (`TemplateProcessor.java` of `mylyn.docs`). A run needs a Java program of ours that hands its library the templates; its newest packages at Maven Central are of 2023, its source is of 2026 | 2026-12-31 |
@@ -73,7 +72,7 @@ Their source shows it, whatever their age: they put no templates of a MediaWiki 
 
 ## No change for three years, and short of the bar
 
-Neither the source was changed nor a release made for three years, and by the documentation or the source something is missing that a table of the comparison asks for. Age alone archives nobody.
+Neither the source was changed nor a release made for three years, and by the documentation, the source or a run something is missing that a table of the comparison asks for. Age alone archives nobody.
 
 | Parser | What it gives | Written in | Last change | Facts | Looked at |
 | --- | --- | --- | --- | --- | --- |
@@ -81,6 +80,7 @@ Neither the source was changed nor a release made for three years, and by the do
 | [FlexBisonParse](https://github.com/crosslink/FlexBisonParse) | a tree as XML, or HTML | C | 2013-06 | A call is a node, and nothing puts a template in (`wikiparse.y`, `wiki2html.y`); a search found nothing that writes wikitext back | 2026-12-31 |
 | [InstaView](https://en.wikipedia.org/?curid=4040745) | HTML, as a preview while one edits | JavaScript | 2021-02 | Templates stand in its list of what is still to do, at the head of the script, and nothing in it reads `{{`. The date is that of the last change of the script on the English Wikipedia | 2026-12-31 |
 | [InstaView for Node.js](https://github.com/cscott/instaview) | HTML | JavaScript | 2013-06 | Templates stand in its list of what is still to do (`main.js`) | 2026-12-31 |
+| [JAMWiki](https://sourceforge.net/projects/jamwiki/) | HTML, as a wiki of its own | Java | 2016-10 | Run once, by a trial that is not in this repository: of a mirror of its source (`1c4d35d`), whose own 20 tests of the parser pass. It is short of the bar for a page: Templates 18 %, with a bar of 33.3 %, and Basic markup in HTML 58 %, with a bar of 66.7 %. Of the official tests it passes 9 of 43 of ParserFunctions and none of Lua, which it does not run. Lists, tables, bold and italic text and simple uses of `#if`, `#ifeq`, `#switch`, `uc` and `lc` are right. It lacks `#time`, `formatnum` and `plural`, knows functions by their English names only, and gives a value with a name a number too, so that `{{Card\|years=5\|Example}}` has `5` as its first value. Its author [ended the project](https://sourceforge.net/p/jamwiki/mailman/message/32926533/) in October 2014 | 2027-01-02 |
 | [Kiwi](https://github.com/aboutus/kiwi) | HTML | C | 2012-10 | Leaves a mark in the page for each call, for the calling program to replace; prints `{{{1}}}` as it stands (`src/syntax.leg`); no parser functions | 2026-12-31 |
 | [Marker](https://github.com/rdblue/marker) | HTML and plain text | Ruby | 2012-07 | A call runs a method of the calling program, not a template of a wiki (`lib/marker/templates.rb`); no parser functions | 2026-12-31 |
 | [mediawiki-parser (Haskell)](https://github.com/bgamari/mediawiki-parser) | a tree | Haskell | 2023-12 | A call is a node, nothing puts a template in, and nothing writes the tree back (`src/Data/MediaWiki/Markup.hs`) | 2026-12-31 |
