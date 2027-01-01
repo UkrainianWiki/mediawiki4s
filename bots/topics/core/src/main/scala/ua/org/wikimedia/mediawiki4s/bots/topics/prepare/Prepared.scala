@@ -12,18 +12,7 @@ import sttp.client4.SttpClientException
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
-import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
-  AtOnce,
-  Facts,
-  Progress,
-  Property,
-  StatementAnswers,
-  StatementOrigin,
-  StatementSource,
-  Statements,
-  StatementsCopy,
-  Wanted
-}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.project.{
   ProjectName,
   ProjectSource,

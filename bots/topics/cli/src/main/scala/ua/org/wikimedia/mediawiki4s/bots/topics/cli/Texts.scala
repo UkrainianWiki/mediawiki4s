@@ -12,15 +12,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
   Statements,
   Wanted
 }
-import ua.org.wikimedia.mediawiki4s.bots.topics.list.{
-  Beside,
-  Explained,
-  LikelyProject,
-  Part,
-  TopicList,
-  TopicProject,
-  Ways
-}
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Behind as BehindArticles, BehindLink}
 import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{
   Checking,

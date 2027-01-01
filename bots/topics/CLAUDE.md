@@ -34,7 +34,7 @@ A new file goes in the package of its job, never in `topics` itself, where only 
 
 ## Judging a rulebook
 
-- **No person's answer is used for a number.** `Judges` say of an article whether it belongs to a subject, by Wikidata's statements (`Typed`, `Concepts`, where `concepts.tsv` says which of them mislead) and by the wikis of `references` whose graph is kept (`References`). What neither judges is counted as not judged, never as wrong.
+- **The judges are other data, not people.** `Judges` say of an article whether it belongs to a subject, by Wikidata's statements (`Typed`, `Concepts`, where `concepts.tsv` says which of them mislead) and by the wikis of `references` whose graph is kept (`References`). What neither judges is counted as not judged, never as wrong.
 - **The finders** (`wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `discuss`) write nothing and propose lines of `marks.tsv`; `rules` (`RulePairs`) tells which rules nothing needs.
 - **What is behind a link to discuss** is judged on neither side, in every command.
 - **`test`** compares today's rulebook without an entry and with it. Several entries are each tried alone (`Trials`): what they share is made once and never changed, as many run at once as the memory has room for, and the answers are the same with any number.
