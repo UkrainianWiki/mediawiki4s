@@ -177,6 +177,10 @@ class LinksSpec extends AnyFlatSpec with Matchers:
         contain("query" -> "titles")
   }
 
+  it should "link querypage's titles to the page set's titles" in {
+    targets(links.feeds("query+querypage", "results[].title")) should contain(("query", "titles"))
+  }
+
   it should "say which fields name a thing of another wiki" in {
     links.otherWiki("query+globaluserinfo", "merged[].id") shouldBe true
     links.otherWiki("query+recentchanges", "revid") shouldBe false
