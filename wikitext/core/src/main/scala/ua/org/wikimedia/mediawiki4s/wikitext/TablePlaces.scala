@@ -1,0 +1,58 @@
+package ua.org.wikimedia.mediawiki4s.wikitext
+
+/** What an edit of a cell asks about the tables of `page`. It is found once for a page. */
+private[wikitext] final class TablePlaces(page: Document):
+
+  /** The tables with marks that stand in no other one. */
+  private val marked = TableReader.apart(page.tables.filterNot(_.isHtml).map(_.span))
+  private val markedStarts = marked.map(_.start).toArray
+
+  /** Whether the lines in `span` are looked at for the marks of a table. */
+  def isInMarks(span: Span): Boolean =
+    marked.lift(NodeRow.lastUpTo(markedStarts, span.start)).exists(span.end <= _.end)
+
+  /** Where calls begin that may stand for rows or cells. */
+  private lazy val callLines: Array[Int] =
+    val loose = page.tables.flatMap(_.loose).map(_.start).toSet
+    if loose.isEmpty then Array.empty
+    else
+      page.allWithoutLinks
+        .collect { case call: (Node.Template | Node.Parameter) => call.span.start }
+        .filter(loose)
+        .toArray
+        .distinct
+        .sorted
+
+  /** Whether a line begins in `span` with a call, in a table in it too. */
+  def hasCallLine(span: Span): Boolean =
+    callLines.lift(NodeRow.lastUpTo(callLines, span.start - 1) + 1).exists(_ < span.end)
+
+  /** Another cell in the row of `cell`, the one before it if there is one. */
+  def besides(cell: TableCell): Option[TableCell] =
+    places.get(cell).flatMap(_.besides)
+
+  /** Where `cell` stands, for people. */
+  def nameOf(cell: TableCell): String = places.get(cell).fold("a cell")(_.name)
+
+  private final case class Place(name: String, besides: Option[TableCell])
+
+  private lazy val places: Map[TableCell, Place] =
+    page.tables.iterator.zipWithIndex
+      .flatMap: (table, n) =>
+        val name = TablePlaces.table(n)
+        table.caption.map(_ -> Place(TablePlaces.caption(name), None)) ++
+          table.rows.iterator.zipWithIndex.flatMap((row, r) => inRow(row, TablePlaces.row(r), name))
+      .toMap
+
+  private def inRow(row: TableRow, place: String, table: String): Iterator[(TableCell, Place)] =
+    row.cells.iterator.zipWithIndex.map: (cell, c) =>
+      val other = if c == 0 then 1 else c - 1
+      cell -> Place(TablePlaces.cell(place, c, table), row.cells.lift(other))
+
+private[wikitext] object TablePlaces:
+
+  /** The names of parts by their numbers, which count from 0 here and from 1 in the names. */
+  def table(n: Int): String = s"table ${n + 1}"
+  def caption(table: String): String = s"the caption of $table"
+  def row(n: Int): String = s"row ${n + 1}"
+  def cell(row: String, n: Int, table: String): String = s"$row, column ${n + 1} of $table"

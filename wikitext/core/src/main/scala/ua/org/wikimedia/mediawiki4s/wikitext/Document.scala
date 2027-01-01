@@ -216,7 +216,7 @@ final class Document private[wikitext] (
   def text(span: Span): String = span.in(source)
 
   /** The source with `edits` made and nothing else changed. They have to be of this document's own
-    * calls, and may come in any order. An edit of another document is refused with an
+    * calls and cells, and may come in any order. An edit of another document is refused with an
     * `IllegalArgumentException`. The page read again is another one, with the same text too: find
     * the calls in it and make the edits anew.
     *
@@ -227,13 +227,27 @@ final class Document private[wikitext] (
     * there is nothing to remove and the parameter is added. Several parameters may be added to one
     * call: they come in the order of the edits, and one name twice is refused.
     *
+    * So are two of one cell, and one of a call or of a cell in the text of a cell that another
+    * sets. When a cell is set the page is read again, and refused when another cell, row, table,
+    * call, link, tag of an extension or heading would not be as before.
+    *
     * An edit of a call inside a parameter's name may give it the name of another parameter; of two
     * equal names the last counts.
     */
   def edited(edits: Iterable[Edit]): String = Edit.applied(this, edits)
 
+  /** Refuses a change of a page that is read as others get it. */
+  private[wikitext] def requireViewed(): Unit =
+    if reading != Reading.Viewed then
+      throw IllegalArgumentException(
+        "a page that is read as it is transcluded cannot be changed: parse its text as it is viewed"
+      )
+
   /** What changes of this page have to heed. */
   private[wikitext] lazy val surroundings: Surroundings = Surroundings(this)
+
+  /** What edits of its tables have to know of them. */
+  private[wikitext] lazy val tablePlaces: TablePlaces = TablePlaces(this)
 
   /** `call`, of [[nodesWithoutLinks]], as it is among [[nodes]]. */
   private[wikitext] def withLinks(call: Node.Template): Node.Template =

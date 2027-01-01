@@ -133,6 +133,7 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told("<table><td>one</td><td>a</td></table>", "one" -> "[https://example.org b") shouldBe None
     told("<table><td>[//example.org b</td><td>one</td></table>", "one" -> "a]") shouldBe
       Some("a link to the web")
+    told("<table><td>one</td><td>two</td></table>", "one" -> "''x") shouldBe None
     told("{|\n| one || ''two'' three\n|}", "one" -> "''x") shouldBe None
   }
 
@@ -142,4 +143,30 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told("{|\n| one\n|}\n\n pre", "one" -> "<blockquote>x</blockquote>") shouldBe None
     told("{|\n| <blockquote>one\n|}\n\n pre", "<blockquote>one" -> "x") shouldBe Some("a quotation")
     told("{|\n| <blockquote>one\n|}\n\n pre", "one" -> "x") shouldBe None
+  }
+
+  /** MediaWiki ends a table by the indent of the last `{|` before its `|}`. */
+  it should "tell of a table in a cell that takes the indent of the one around it" in {
+    told(":{|\n| one\n|}\nend", "one" -> "\n{|\n| x\n|}") shouldBe Some("the indent of a table")
+    told(":{|\n| \n{|\n| x\n|}\n|}\nend", "\n{|\n| x\n|}" -> "one") shouldBe
+      Some("the indent of a table")
+    told("{|\n| one\n|}\nend", "one" -> "\n{|\n| x\n|}") shouldBe None
+    told("{|\n| one\n|}\n:{|\n| two\n|}\n", "one" -> "\n{|\n| x\n|}") shouldBe None
+  }
+
+  /** It opens the bold text again behind the italic one that ends in the third cell. */
+  it should "tell of a mark without an end when more marks follow in the line" in {
+    val page = "<table><td>''a</td><td>one</td><td>b'' c</td></table>"
+    told(page, "one" -> "'''x") shouldBe Some("a bold or italic text")
+    told(page.replace("one", "'''one"), "'''one" -> "x") shouldBe Some("a bold or italic text")
+    told("<table><td>one</td><td>b</td></table>\n''c''", "one" -> "'''x") shouldBe None
+  }
+
+  /** The lines of a list go on to the end of the line, and its end ends one in HTML around it. */
+  it should "tell of a list that ends another one around the table" in {
+    val page = "<ul><li>a<ul><li><table><td>one</td></table>\nx</li><li>b</li></ul></li></ul>"
+    told(page, "one" -> "\n* x") shouldBe Some("a list")
+    told(page, "one" -> "\n* x\n") shouldBe None
+    told("<table><td>one</td></table>\n* a\n* b", "one" -> "\n* x") shouldBe Some("a list")
+    told("<table><td>one</td></table>\n\n* a\n* b", "one" -> "\n* x") shouldBe None
   }

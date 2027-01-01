@@ -1,0 +1,341 @@
+package ua.org.wikimedia.mediawiki4s.wikitext
+
+import java.util.concurrent.{Callable, CountDownLatch, Executors}
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+
+class TableEditSpec extends AnyFlatSpec with Matchers:
+
+  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+
+  private def parse(source: String): Document = Wikitext.parse(source, syntax)
+
+  private def cells(page: Document): Vector[TableCell] =
+    page.tables.flatMap(table => table.caption ++ table.rows.flatMap(_.cells))
+
+  /** The first cell of `page` with the text `old`. */
+  private def cell(page: Document, old: String): TableCell =
+    cells(page).find(_.text == old).getOrElse(fail(s"no cell $old"))
+
+  /** `source` with `text` in its cell `old`. */
+  private def after(source: String, old: String, text: String): String =
+    val page = parse(source)
+    page.edited(Vector(cell(page, old).set(text)))
+
+  private final case class Case(source: String, old: String, text: String, after: String)
+
+  private def check(cases: Case*): Unit = cases.foreach: one =>
+    withClue(s"${one.source} ${one.old} -> ${one.text}: "):
+      after(one.source, one.old, one.text) shouldBe one.after
+
+  private def refusal(source: String, old: String, text: String): EditRefusal =
+    withClue(s"$source $old -> $text: "):
+      val refused = the[EditRefusedException] thrownBy after(source, old, text)
+      if text.length > 3 then refused.getMessage should not include text
+      refused.reason
+
+  private def refused(reason: EditRefusal, source: String, old: String)(texts: String*): Unit =
+    texts.foreach(text => withClue(s"$text: ")(refusal(source, old, text) shouldBe reason))
+
+  behavior of "TableCell.set"
+
+  it should "change the text and nothing else" in check(
+    Case("{|\n| a || b\n|}", "b", "c", "{|\n| a || c\n|}"),
+    Case("{|\n| a || b\n|}", "a", "longer", "{|\n| longer || b\n|}"),
+    Case("{|\n|a||b\n|}", "a", "c", "{|\n|c||b\n|}"),
+    Case("{|\n! a !! b\n|-\n| c\n|}", "b", "d", "{|\n! a !! d\n|-\n| c\n|}"),
+    Case("{|\n|+ a\n| b\n|}", "a", "c", "{|\n|+ c\n| b\n|}"),
+    Case("{|\n| class=\"x\" | a\n|}", "a", "b", "{|\n| class=\"x\" | b\n|}"),
+    Case(
+      "<table><td class=\"x\">a</td></table>",
+      "a",
+      "b",
+      "<table><td class=\"x\">b</td></table>"
+    ),
+    Case("<table><tr><td>a<td>b</table>", "a", "c", "<table><tr><td>c<td>b</table>"),
+    Case("{|\n<td>a</td>\n| b\n|}", "a", "c", "{|\n<td>c</td>\n| b\n|}"),
+    Case("x\n{|\n| a", "a", "b", "x\n{|\n| b"),
+    Case("{|\n| a\n|}", "a", "a", "{|\n| a\n|}")
+  )
+
+  it should "keep the blanks, the ends of lines and the comments around the text" in check(
+    Case("{|\n|  a  ||  b\n|}", "a", "c", "{|\n|  c  ||  b\n|}"),
+    Case("{|\n|\na\n\n| b\n|}", "a", "c", "{|\n|\nc\n\n| b\n|}"),
+    Case("{|\n| <!--x--> a <!--y--> || b\n|}", "a", "c", "{|\n| <!--x--> c <!--y--> || b\n|}"),
+    Case("{|\n| a<!--x-->b\n|}", "ab", "c", "{|\n| c\n|}"),
+    Case("{|\r\n| a\r\n| b\r\n|}\r\n", "a", "c", "{|\r\n| c\r\n| b\r\n|}\r\n")
+  )
+
+  it should "replace a text of several lines, a list and a table whole" in check(
+    Case("{|\n| a\nb\n\nc\n| d\n|}", "a\nb\n\nc", "x", "{|\n| x\n| d\n|}"),
+    Case("{|\n|\n* a\n* b\n| d\n|}", "* a\n* b", "x", "{|\n|\nx\n| d\n|}"),
+    Case("{|\n|\n{|\n| a\n|}\n| d\n|}", "{|\n| a\n|}", "x", "{|\n|\nx\n| d\n|}"),
+    Case("{|\n| a\n| b\n|}", "a", "c\n* d", "{|\n| c\n* d\n| b\n|}"),
+    Case("{|\n| a\n| b\n|}", "a", "\n* d", "{|\n| \n* d\n| b\n|}"),
+    Case(
+      "{|\n| a\n| b\n|}",
+      "a",
+      "\n{| class=x\n| c || d\n|}",
+      "{|\n| \n{| class=x\n| c || d\n|}\n| b\n|}"
+    )
+  )
+
+  it should "leave the blanks of a cell whose text goes" in check(
+    Case("{|\n| a || b\n|}", "a", "", "{|\n|  || b\n|}"),
+    Case("{|\n|a||b\n|}", "a", "", "{|\n|||b\n|}"),
+    Case("<table><td>a</td></table>", "a", "", "<table><td></td></table>")
+  )
+
+  it should "put a text into an empty cell as its neighbour has it" in check(
+    Case("{|\n| a || || c\n|}", "", "b", "{|\n| a || b || c\n|}"),
+    Case("{|\n| a ||  || c\n|}", "", "b", "{|\n| a || b || c\n|}"),
+    Case("{|\n| a |||| c\n|}", "", "b", "{|\n| a || b || c\n|}"),
+    Case("{|\n|a||||c\n|}", "", "b", "{|\n|a||b||c\n|}"),
+    Case("{|\n| a ||\n|}", "", "b", "{|\n| a || b\n|}"),
+    Case("{|\n|\n| a\n|}", "", "b", "{|\n| b\n| a\n|}"),
+    Case("{|\n|a\n|\n|}", "", "b", "{|\n|a\n|b\n|}"),
+    Case("{|\n|\n|}", "", "b", "{|\n|b\n|}"),
+    Case("{|\n| \n| a\n|}", "", "b", "{|\n| b\n| a\n|}"),
+    Case("{|\n| a || <!--x--> || c\n|}", "", "b", "{|\n| a || b<!--x--> || c\n|}"),
+    Case("{|\n! a !! !! c\n|}", "", "b", "{|\n! a !! b !! c\n|}"),
+    Case("<table><td></td></table>", "", "b", "<table><td>b</td></table>"),
+    Case("<table><td><td>c</table>", "", "b", "<table><td>b<td>c</table>"),
+    Case("{|\n| a |||| c\n|}", "", "", "{|\n| a |||| c\n|}")
+  )
+
+  it should "put a blank before a text that would be another mark behind a |" in check(
+    Case("{|\n|a\n|}", "a", "-1", "{|\n| -1\n|}"),
+    Case("{|\n|a\n|}", "a", "+1", "{|\n| +1\n|}"),
+    Case("{|\n|a\n|}", "a", "}", "{|\n| }\n|}"),
+    Case("{|\n|a\n|}", "a", "<!--x-->-1", "{|\n| <!--x-->-1\n|}"),
+    Case("{|\n|<!--x-->a\n|}", "a", "-1", "{|\n|<!--x--> -1\n|}"),
+    Case("{|\n{{!}}a\n|}", "a", "-1", "{|\n{{!}} -1\n|}"),
+    Case("{|\n|\n|}", "", "-1", "{|\n| -1\n|}"),
+    Case("{|\n| a\n|}", "a", "-1", "{|\n| -1\n|}"),
+    Case("{|\n|a||b\n|}", "b", "-1", "{|\n|a||-1\n|}"),
+    Case("{|\n!a\n|}", "a", "-1", "{|\n!-1\n|}"),
+    Case("{|\n|class=x|a\n|}", "a", "-1", "{|\n|class=x|-1\n|}"),
+    Case("<table><td>a</td></table>", "a", "-1", "<table><td>-1</td></table>")
+  )
+
+  private val table = "{|\n| a || b\n|-\n| c\n|}\n]] }} </ref>"
+
+  it should "take a | where it is a part of the text" in {
+    Vector(
+      "[[a|b]]",
+      "{{a|b}}",
+      "<nowiki>|</nowiki>",
+      "a!!b",
+      "c\n* d",
+      "{{a|{{!}}}}",
+      "a <b>c",
+      "x]"
+    )
+      .foreach(text => cell(parse(after(table, "c", text)), text).text shouldBe text)
+    // What stands before it is a link, or the cell has attributes already, or no mark looks for it.
+    cell(parse(after(table, "c", "[[a]] | b")), "[[a]] | b"): Unit
+    cell(parse(after("{|\n| class=x | c\n|}", "c", "a | b")), "a | b"): Unit
+    cell(parse(after("<table><td>c</td></table>", "c", "a | b")), "a | b"): Unit
+    cell(parse(after("<table><td>c</td></table>", "c", "a\n| b")), "a\n| b"): Unit
+  }
+
+  it should "refuse a text that would be more than one cell" in {
+    refused(EditRefusal.Value, table, "c")(
+      "a | b",
+      "a || b",
+      "a\n| b",
+      "a\n! b",
+      "a\n|-",
+      "a\n|}",
+      "a\n|+ b",
+      "|",
+      "a{{!}}b",
+      "</td>",
+      "</tr>",
+      "<tr>",
+      "<td>",
+      "</table>",
+      "\n{|\n| b",
+      "{|\n| b\n|}",
+      "[[a\n|b]]",
+      "[[File:a.png|b || c]]"
+    )
+    refused(EditRefusal.Value, "{|\n! a !! b\n|}", "a")("a !! b", "a || b", "a\n! b", "a!!")
+    refused(EditRefusal.Value, "{|\n!a!!b\n|}", "a")("c!")
+    refused(EditRefusal.Value, "{|\n|+ a\n| b\n|}", "a")("a | b", "a\n| b", "</caption>", "a\n|-")
+    refused(EditRefusal.Value, "<table><td>a</td></table>", "a")(
+      "</td>",
+      "<td>b",
+      "<tr>",
+      "\n{|\n|b"
+    )
+    refused(EditRefusal.Value, "{|\n<td>a</td>\n|}", "a")("b\n| c")
+  }
+
+  it should "refuse a second line in a cell with another one behind it in its line" in {
+    refused(EditRefusal.Value, table, "a")("a\nb", "a\n* b", "\na", "\n{|\n| b\n|}")
+    refused(EditRefusal.Value, "{|\n! a !! b\n|}", "a")("a\nb")
+    after(table, "b", "a\nb") shouldBe table.replace("|| b", "|| a\nb")
+  }
+
+  it should "refuse a text with a bracket, a tag or a comment that is not closed" in {
+    refused(EditRefusal.Value, table, "c")(
+      "[[a",
+      "[[a|b",
+      "{{a",
+      "{{{a",
+      "<ref>a",
+      "<nowiki>a",
+      "<pre>a",
+      "<ref",
+      "<!-- a"
+    )
+    refused(EditRefusal.Value, "{|\n| a\n|}\n\n b", "a")("<blockquote>c", "x<ref>a</ref><ref>")
+    refused(EditRefusal.Value, "<ref>\n{|\n| a\n|}\n</ref>", "a")("b</ref>")
+  }
+
+  it should "refuse a comment that one of the page would close" in {
+    refusal("{|\n| a<!--x-->\n|}", "a", "<!-- b") shouldBe EditRefusal.Value
+    refusal("{|\n| a<!--x-->\n|}", "a", "<!-->") shouldBe EditRefusal.Value
+    after("{|\n| a<!--x-->\n|}", "a", "b <!--c-->") shouldBe "{|\n| b <!--c--><!--x-->\n|}"
+  }
+
+  it should "refuse marks that count where the page is transcluded" in {
+    refused(EditRefusal.Value, table, "c")(
+      "<noinclude>a</noinclude>",
+      "<includeonly>",
+      "</onlyinclude>"
+    )
+    refusal("{|\n| a<noinclude>b</noinclude>c\n|}", "abc", "d") shouldBe EditRefusal.Page
+    after(
+      "{|\n| <noinclude>a</noinclude>\n|}",
+      "a",
+      "b"
+    ) shouldBe "{|\n| <noinclude>b</noinclude>\n|}"
+  }
+
+  it should "refuse a text that changes what the page has elsewhere" in {
+    refusal("{|\n| [[a || b]]\n|}", "[[a", "c") shouldBe EditRefusal.Page
+    refusal("{|\n| [[a || b]]\n|}", "b]]", "c") shouldBe EditRefusal.Page
+    refusal("{|\n| [[a || b\n|}", "b", "c]]") shouldBe EditRefusal.Page
+    val line = "<table><td>a</td><td>''b'' c</td></table>"
+    refusal(line, "a", "''d") shouldBe EditRefusal.Page
+    after(line, "a", "''d''") shouldBe line.replace(">a<", ">''d''<")
+  }
+
+  it should "set a cell of a table in a cell, and both at once where they are apart" in {
+    val source = "{|\n| a\n{|\n| b || c\n|}\n| d\n|}"
+    after(source, "b", "x") shouldBe source.replace("b", "x")
+    val page = parse(source)
+    page.edited(Vector(cell(page, "d").set("y"), cell(page, "c").set("x"))) shouldBe
+      source.replace("c", "x").replace("d", "y")
+    val outer = cell(page, "a\n{|\n| b || c\n|}")
+    refusalOf(page, outer.set("y"), cell(page, "c").set("x")) shouldBe EditRefusal.Overlap
+    page.edited(Vector(outer.set("y"))) shouldBe "{|\n| y\n| d\n|}"
+  }
+
+  it should "set a cell of a table with an indent and of one that a tag ends" in check(
+    Case(":{|\n| a\n|}", "a", "b", ":{|\n| b\n|}"),
+    Case("::  {| class=x\n| a\n|}", "a", "-1", "::  {| class=x\n| -1\n|}"),
+    Case("{|\n| a\n</table>\nb", "a", "c", "{|\n| c\n</table>\nb"),
+    Case("<ref>\n{|\n| a\n|}</ref>", "a", "b", "<ref>\n{|\n| b\n|}</ref>")
+  )
+
+  private val withCalls = "{|\n| a\n{{Row}}\n| b {{c}}\n{{{d}}}\n| {{e}}\n|-\n{{Row}}\n| f\n|}"
+
+  it should "refuse to take a line away that begins with a call, unless it is told to" in {
+    Vector("a\n{{Row}}", "b {{c}}\n{{{d}}}").foreach: old =>
+      refusal(withCalls, old, "x") shouldBe EditRefusal.OtherCalls
+      val page = parse(withCalls)
+      page.edited(Vector(cell(page, old).set("x", Swallowed.Drop))) shouldBe
+        withCalls.replace(old, "x")
+    Vector("{{e}}", "f").foreach: old =>
+      after(withCalls, old, "x") shouldBe withCalls.replace(old, "x")
+    val nested = "{|\n| a\n{|\n|-\n{{Row}}\n| b\n|}\n|}"
+    refusal(nested, "a\n{|\n|-\n{{Row}}\n| b\n|}", "x") shouldBe EditRefusal.OtherCalls
+    // No mark of a table counts here, so a call gives no cell.
+    after("<table><td>\n{{a}}</td></table>", "{{a}}", "x") shouldBe "<table><td>\nx</td></table>"
+  }
+
+  it should "give a cell a line that begins with a call" in {
+    after("{|\n| a\n| b\n|}", "a", "c\n{{d}}") shouldBe "{|\n| c\n{{d}}\n| b\n|}"
+  }
+
+  it should "name the table, the row and the column in a refusal" in {
+    val page = parse(s"$withCalls\n{|\n|+ x\n| [[y || z]]\n|}")
+    def message(edit: => Edit): String =
+      (the[EditRefusedException] thrownBy page.edited(Vector(edit))).getMessage
+    message(cell(page, "f").set("g || h")) should startWith(
+      "row 2, column 1 of table 1 cannot be set"
+    )
+    message(cell(page, "a\n{{Row}}").set("g")) should startWith("row 1, column 1 of table 1")
+    message(cell(page, "x").set("g\n| h")) should startWith("the caption of table 2")
+    message(cell(page, "z]]").set("g")) should endWith("a link")
+  }
+
+  private def refusalOf(page: Document, edits: Edit*): EditRefusal =
+    (the[EditRefusedException] thrownBy page.edited(edits)).reason
+
+  it should "refuse to set one cell twice, or a cell and a call in it" in {
+    val page = parse("{|\n| {{t|a=1}} || || {{t|a=2}} x\n|}")
+    val first = cell(page, "{{t|a=1}}")
+    val calls = page.templates("t")
+    refusalOf(page, first.set("x"), first.set("y")) shouldBe EditRefusal.Overlap
+    refusalOf(page, cell(page, "").set("x"), cell(page, "").set("y")) shouldBe EditRefusal.Overlap
+    refusalOf(page, cell(page, "").set(""), cell(page, "").set("")) shouldBe EditRefusal.Overlap
+    refusalOf(page, first.set("x"), calls.head.set("a", "3")) shouldBe EditRefusal.Overlap
+    refusalOf(page, first.set("x"), calls.head.set("b", "3")) shouldBe EditRefusal.Overlap
+  }
+
+  it should "set cells and calls together" in {
+    val page = parse("{{t|a=0}}\n{|\n| {{t|a=1}} || || {{t|a=2}} x\n|-\n| y\n|}")
+    val calls = page.templates("t")
+    val edits = Vector(
+      cell(page, "y").set("z || z".replace(" || ", " ")),
+      calls(2).set("b", "4"),
+      calls(0).set("a", "long"),
+      cell(page, "").set("v"),
+      cell(page, "{{t|a=1}}").set("")
+    )
+    page.edited(edits) shouldBe "{{t|a=long}}\n{|\n|  || v || {{t|a=2|b=4}} x\n|-\n| z z\n|}"
+  }
+
+  it should "refuse an edit of another document and a page that is read as transcluded" in {
+    val page = parse(table)
+    val edit = cell(page, "c").set("d")
+    val other = the[IllegalArgumentException] thrownBy parse(table).edited(Vector(edit))
+    other should not be an[EditRefusedException]
+    val transcluded = Wikitext.parseTranscluded(table, syntax)
+    val refused = the[IllegalArgumentException] thrownBy cell(transcluded, "c").set("d")
+    refused should not be an[EditRefusedException]
+    refused.getMessage should include("as it is viewed")
+  }
+
+  it should "give two threads of one document the same" in {
+    val threads = Executors.newFixedThreadPool(2)
+    try
+      val page = parse(s"{|\n${"|-\n| a || b\n" * 200}|}")
+      val together = CountDownLatch(2)
+      val task: Callable[String] = () =>
+        together.countDown()
+        together.await()
+        page.edited(cells(page).filter(_.text == "a").map(_.set("c")))
+      val done = Vector.fill(2)(threads.submit(task)).map(_.get())
+      done.distinct shouldBe Vector(page.source.replace("| a", "| c"))
+    finally threads.shutdown()
+  }
+
+  it should "read the page a second time only when a table is edited" in {
+    val page = parse("{{t|a=1}}\n{|\n| b\n|}")
+    val ofCall = page.templates("t").head.set("a", "2")
+    ofCall.isOfTable shouldBe false
+    cell(page, "b").set("c").isOfTable shouldBe true
+    // No guard looks at it: this is what it would refuse.
+    val wrong = Edit(page.mark, Vector(Edit.Change(Span(13, 14), "b || c")))
+    page.edited(Vector(ofCall, wrong)) should include("b || c")
+    val guarded = Edit(page.mark, wrong.changes, isOfTable = true)
+    refusalOf(page, guarded) shouldBe EditRefusal.Page
+  }

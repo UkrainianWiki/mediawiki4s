@@ -84,7 +84,7 @@ private[wikitext] final class Surroundings(page: Document):
     */
   def conflict(argument: String, added: String, at: Int): Option[(EditRefusal, String)] =
     if mayOpenTag(argument, page.syntax) then
-      Some(EditRefusal.Value -> "a tag in it is not closed, so it could take what follows the call")
+      Some(EditRefusal.Value -> "a tag in it is not closed, so it could take what follows it")
     else if endsWhatIsOpen(added, at) then
       Some(EditRefusal.Value -> "it ends a tag that is open before it")
     else if endsWhatIsOpen(argument, at) then

@@ -1,0 +1,172 @@
+package ua.org.wikimedia.mediawiki4s.wikitext
+
+import java.util.Locale
+
+import CellEdit.*
+
+/** Puts `text` in the place of that of `cell`, as [[TableCell.set]] tells.
+  *
+  * Whether the text stays one cell is not decided by rules of its own: it is read in a small table
+  * with the same mark before and behind it, and [[TableGuard]] compares. That says what is wrong
+  * with a text; what it does to the page is looked at when the page is changed.
+  */
+private[wikitext] final class CellEdit(
+    page: Document,
+    cell: TableCell,
+    content: Part,
+    text: String,
+    swallowed: Swallowed
+):
+
+  /** The change, for [[Document.edited]] of `page`. */
+  def edit: Edit =
+    checkMarks()
+    val change = ValuePlace(page).withoutBlanks(content).fold(inEmpty)(replaced)
+    checkClosed()
+    checkAlone(change)
+    val (before, after) = around(change.span)
+    page.surroundings
+      .conflict(s"$before${change.text}$after", change.text, content.span.start)
+      .foreach(refuse)
+    checkLoss(change.span)
+    Edit(page.mark, Vector(change), isOfTable = true)
+
+  private def refuse(reason: EditRefusal, why: String): Nothing =
+    throw EditRefusedException(reason, s"${page.tablePlaces.nameOf(cell)} cannot be set: $why")
+
+  // The change
+
+  private def replaced(old: Span): Edit.Change =
+    Edit.Change(old, s"${blankAfterMark(old.start)}$text")
+
+  /** In a cell without a text it stands behind the blanks of its first line, and a blank stays
+    * before what follows in the same line. A cell without any has them as the one beside it.
+    */
+  private def inEmpty: Edit.Change =
+    val blanks = Blanks.beforeLineEnd(page.text(content.span)).length
+    val inLine = content.span.start + blanks == content.span.end && !endsLine(content.span.end)
+    val at = content.span.start + (if inLine && blanks > 1 then blanks - 1 else blanks)
+    val beside = Option.when(blanks == 0)(page.tablePlaces.besides(cell)).flatten
+    val before = beside.exists(hasBlankBefore) && !text.headOption.exists(Blanks.isBlank)
+    val behind = inLine && (blanks == 1 || beside.exists(hasBlankBehind))
+    Edit.Change(
+      Span(at, at),
+      if text.isEmpty then text
+      else
+        val first = if before then Blank else blankAfterMark(at)
+        s"$first$text${if behind then Blank else ""}"
+    )
+
+  private def hasBlankBefore(other: TableCell): Boolean =
+    page.text(other.content).headOption.contains(' ')
+
+  /** Whether `other` has one before the next mark; the last cell of a line tells nothing of that.
+    */
+  private def hasBlankBehind(other: TableCell): Boolean =
+    val written = page.text(other.content)
+    written.lastOption.contains(' ') || (endsLine(other.content.end) && hasBlankBefore(other))
+
+  private def endsLine(place: Int): Boolean =
+    page.source.length == place || "\r\n".contains(page.source.charAt(place))
+
+  /** A blank where the text would make another mark of the `|` before it: `|-1` is a row. */
+  private def blankAfterMark(at: Int): String =
+    val isRight = content.nodes
+      .takeWhile(_.span.start < at)
+      .forall:
+        case _: (Node.Comment | Node.Ignored) => true
+        case _                                => false
+    val isMark = isRight && isBar(mark) && shown.headOption.exists(MakesMark.contains(_))
+    if isMark then Blank else ""
+
+  private def mark: String = page.text(Span(cell.span.start, content.span.start))
+
+  /** The new text by itself. */
+  private lazy val alone: Document = Wikitext.parse(text, page.syntax)
+
+  /** What the page reads of it: without its comments. */
+  private lazy val shown: String =
+    alone.kept(Part(Span(0, text.length), alone.nodesWithoutLinks))
+
+  /** What stays of the content before and behind `place`. */
+  private def around(place: Span): (String, String) = (
+    page.text(Span(content.span.start, place.start)),
+    page.text(Span(place.end, content.span.end))
+  )
+
+  // Checks
+
+  private def checkMarks(): Unit =
+    if Surroundings.mayBeMark(text) then
+      refuse(EditRefusal.Value, "a mark such as <noinclude> is in the new text")
+
+  private def checkClosed(): Unit =
+    val isOpen = alone.all
+      .collect { case Node.Text(span) => alone.text(span) }
+      .exists(written => written.contains("[[") || written.contains("{{"))
+    if isOpen then refuse(EditRefusal.Value, "a bracket in the new text is not closed")
+    val comments = alone.all.collect { case Node.Comment(span) => Blanks.trimmed(alone.text(span)) }
+    if !comments.forall(isWhole) then
+      refuse(EditRefusal.Value, "a comment in the new text is not closed")
+
+  private def checkAlone(change: Edit.Change): Unit =
+    val (before, after) = around(change.span)
+    val start = s"$beginning$mark$before"
+    val end = s"$after$ending"
+    val plain = Wikitext.parse(s"$start$Plain$end", page.syntax)
+    val made = Edit.Change(Span(start.length, start.length + Plain.length), change.text)
+    val read = Wikitext.parse(s"$start${change.text}$end", page.syntax)
+    if TableGuard.damage(plain, Vector(made), read).isDefined then
+      refuse(EditRefusal.Value, "the new text would not be read as that of one cell")
+
+  private def isInMarks: Boolean = page.tablePlaces.isInMarks(cell.span)
+  private def isHtml: Boolean = mark.startsWith("<")
+
+  /** What stands before the mark in the small table: a cell, where the mark is none of a line. */
+  private def beginning: String =
+    if isHtml then
+      val table = if isInMarks then s"{|\n| $Plain\n<table>" else "<table>"
+      if isCaption then table else s"$table<tr>"
+    else
+      val isSecond = Seconds.exists(mark.startsWith)
+      s"{|\n${if !isSecond then "" else if cell.isHeader then s"! $Plain " else s"| $Plain "}"
+
+  private def isCaption: Boolean = mark.toLowerCase(Locale.ROOT).startsWith("<caption")
+
+  /** What stands behind the content there: the end and the next mark, as the page has them. */
+  private def ending: String =
+    val end = page.text(Span(content.span.end, cell.span.end))
+    if isHtml then s"$end<td>$Plain</table>${if isInMarks then "\n|}" else ""}"
+    else
+      val next = Seconds.find(page.source.startsWith(_, cell.span.end)).getOrElse("\n|")
+      s"$end$next $Plain\n|}"
+
+  private def checkLoss(old: Span): Unit =
+    page.surroundings.loss(old).foreach(refuse(EditRefusal.Page, _))
+    if swallowed == Swallowed.Refuse && page.tablePlaces.hasCallLine(old) then
+      refuse(
+        EditRefusal.OtherCalls,
+        "a line of its text begins with a call, which may stand for rows or cells"
+      )
+
+private object CellEdit:
+
+  private val Blank = " "
+
+  /** A text that is no mark. */
+  private val Plain = "x"
+
+  /** What makes a mark of a `|` before it at the beginning of a line. */
+  private val MakesMark = "-+}"
+
+  /** The marks of a cell that is not the first of its line. */
+  private val Seconds = Vector(TableMarks.Cells, TableMarks.Headers, "{{!}}{{!}}")
+
+  private def isWhole(comment: String): Boolean =
+    comment.endsWith(TagMarks.CommentEnd) &&
+      comment.length >= TagMarks.CommentStart.length + TagMarks.CommentEnd.length
+
+  /** Whether `mark` is one `|` and no more, or a call that gives it. */
+  private def isBar(mark: String): Boolean = mark == "|" || Bar.matches(mark)
+
+  private val Bar = """\{\{\s*!\s*\}\}""".r

@@ -13,12 +13,27 @@ private[wikitext] object TableGuard:
     val places = ChangedPlaces(changes)
     val isInLine = isInHtml(places, before)
     val readings =
-      Vector[Document => Iterator[Seen]](tables, nodes) ++ Option.when(isInLine)(marks)
+      Vector[Document => Iterator[Seen]](tables, nodes) ++ Option.when(isInLine)(inLines)
     readings.iterator
       .flatMap(read => difference(places, read(before), read(after)))
       .nextOption()
-      .orElse(Option.when(quotationGoesOn(before, places, after))("a quotation"))
-      .orElse(Option.when(isInLine && webLinkGoesOn(before, places, after))(WebLinkName))
+      .orElse:
+        val changed = places.replaced.zip(places.written).map(Changed(before, _, after, _))
+        val rest = Vector(
+          Option.when(isInLine && markGoesOn(changed))(EmphasisName),
+          Option.when(isInLine && webLinkGoesOn(before, after, changed))(WebLinkName),
+          Option.when(isIndentOther(before, after, changed))("the indent of a table"),
+          Option.when(quotationGoesOn(before, after, changed))("a quotation")
+        )
+        rest.flatten.headOption
+
+  /** A change with the text that goes, at `old` of `before`, and the new one, at `now` of `after`.
+    */
+  private final case class Changed(before: Document, old: Span, after: Document, now: Span):
+
+    /** Whether one of the two is as `isMeant` asks. */
+    def has(isMeant: String => Boolean): Boolean =
+      isMeant(before.text(old)) || isMeant(after.text(now))
 
   /** A part of a page: its sort, all its places and what else it says. Its `name` is for people. */
   private final case class Seen(sort: Sort, span: Span, inside: Vector[Place], says: Vector[Any])(
@@ -31,7 +46,7 @@ private[wikitext] object TableGuard:
   private final case class Place(at: Int, begins: Boolean)
 
   private enum Sort:
-    case Table, Loose, Row, Cell, Call, Link, Tag, Heading, Emphasis, WebLink
+    case Table, Loose, Row, Cell, Call, Link, Tag, Heading, Emphasis, WebLink, List, Item
 
     /** What is put in right at the end of a part of a table is in it, as in `||||`. */
     def takesAtEnd: Boolean = this match
@@ -53,13 +68,20 @@ private[wikitext] object TableGuard:
         case (None, Some(found))                                                => found.name
 
   /** Whether `seen` goes with a text that is replaced. A line with a call is no part of its own but
-    * a piece of a cell, so it may go in part.
+    * a piece of a cell, so it may go in part. So may a bold or italic text whose mark goes: without
+    * an end it reaches to the end of the line, and [[markGoesOn]] looks at the rest of that.
     */
-  private def isGone(seen: Seen, places: ChangedPlaces): Boolean =
-    if seen.sort == Sort.Loose then places.isTouched(seen.span) else places.isReplaced(seen.span)
+  private def isGone(seen: Seen, places: ChangedPlaces): Boolean = seen.sort match
+    case Sort.Loose    => places.isTouched(seen.span)
+    case Sort.Emphasis => places.isReplaced(firstOf(seen.span))
+    case _             => places.isReplaced(seen.span)
 
-  private def isBrought(seen: Seen, places: ChangedPlaces): Boolean =
-    if seen.sort == Sort.Loose then places.hasNew(seen.span) else places.isNew(seen.span)
+  private def isBrought(seen: Seen, places: ChangedPlaces): Boolean = seen.sort match
+    case Sort.Loose    => places.hasNew(seen.span)
+    case Sort.Emphasis => places.isNew(firstOf(seen.span))
+    case _             => places.isNew(seen.span)
+
+  private def firstOf(span: Span): Span = Span(span.start, span.start + 1)
 
   /** `seen` with its places as they are after the changes, `None` when one of them is cut. */
   private def moved(seen: Seen, places: ChangedPlaces): Option[Seen] =
@@ -76,21 +98,21 @@ private[wikitext] object TableGuard:
 
   private def tables(page: Document): Iterator[Seen] =
     page.tables.iterator.zipWithIndex.flatMap: (table, n) =>
-      val name = s"table ${n + 1}"
+      val name = TablePlaces.table(n)
       val whole =
         Seen(Sort.Table, table.span, attributes(table.attributes), Vector(table.isHtml))(name)
-      val caption = table.caption.map(cell(_, s"the caption of $name"))
+      val caption = table.caption.map(cell(_, TablePlaces.caption(name)))
       val loose = table.loose.iterator.map: span =>
         Seen(Sort.Loose, span, Vector.empty, Vector.empty)(s"a text in no cell of $name")
       Iterator.single(whole) ++ caption ++ rows(table, name) ++ loose
 
   private def rows(table: Table, name: String): Iterator[Seen] =
     table.rows.iterator.zipWithIndex.flatMap: (row, r) =>
-      val place = s"row ${r + 1}"
+      val place = TablePlaces.row(r)
       Iterator.single(
         Seen(Sort.Row, row.span, attributes(row.attributes), Vector.empty)(s"$place of $name")
       ) ++ row.cells.iterator.zipWithIndex.map: (one, c) =>
-        cell(one, s"$place, column ${c + 1} of $name")
+        cell(one, TablePlaces.cell(place, c, name))
 
   private def cell(cell: TableCell, name: String): Seen =
     val content =
@@ -127,45 +149,96 @@ private[wikitext] object TableGuard:
       (table.caption ++ table.rows.flatMap(_.cells)).exists: cell =>
         places.isHolder(cell.content) && page.source.charAt(cell.span.start) == '<'
 
-  private def marks(page: Document): Iterator[Seen] =
+  private def inLines(page: Document): Iterator[Seen] =
     page.emphasis.iterator.map: one =>
-      part(Sort.Emphasis, one.span, "a bold or italic text", one.isBold, one.isItalic)
+      part(Sort.Emphasis, one.span, EmphasisName, one.isBold, one.isItalic)
     ++ page.webLinks.iterator.map(link => part(Sort.WebLink, link.span, WebLinkName))
+      ++ lists(page)
+
+  /** Lists in one another may be as many as a line has marks, so no depth takes stack. */
+  private def lists(page: Document): Iterator[Seen] =
+    Iterator
+      .unfold(page.lists.toList):
+        case list :: left => Some((list, list.items.flatMap(_.lists).toList ::: left))
+        case Nil          => None
+      .flatMap: list =>
+        part(Sort.List, list.span, "a list", list.kind, list.isHtml) +:
+          list.items.map(item => part(Sort.Item, item.span, "an item of a list", item.isTerm))
+
+  /** Whether a mark of bold or italic text without an end in a changed text has others behind it in
+    * its line: then the HTML ends and begins texts there otherwise.
+    */
+  private def markGoesOn(changed: Vector[Changed]): Boolean =
+    def goesOn(page: Document, spans: Vector[Span]): Boolean =
+      val starts = spans.map(_.start).toArray
+      page.emphasis.exists: one =>
+        spans
+          .lift(NodeRow.lastUpTo(starts, one.span.start))
+          .exists: span =>
+            one.span.start < span.end && span.end < one.span.end &&
+              page.marks.in(span.end, one.span.end).nonEmpty
+    changed.headOption.exists: one =>
+      goesOn(one.before, changed.map(_.old)) || goesOn(one.after, changed.map(_.now))
 
   /** Whether a link to the web that one cell of a line begins has another end in the next ones. */
-  private def webLinkGoesOn(before: Document, places: ChangedPlaces, after: Document): Boolean =
-    val changed = changedWith(before, places, after)(_.exists(char => char == '[' || char == ']'))
-    changed.nonEmpty && {
+  private def webLinkGoesOn(
+      before: Document,
+      after: Document,
+      changed: Vector[Changed]
+  ): Boolean =
+    val meant = changed.filter(_.has(_.exists(char => char == '[' || char == ']')))
+    meant.nonEmpty && {
       val (was, is) = (OpenWebLinks(before.source), OpenWebLinks(after.source))
-      changed.exists: (old, now) =>
-        val isOtherEnd = was.isOpen(old.start) &&
-          before.text(old).contains(']') != after.text(now).contains(']')
-        isOtherEnd || (was.isOpen(old.end) != is.isOpen(now.end) && was.hasEndBehind(old.end))
+      meant.exists: one =>
+        val isOtherEnd = was.isOpen(one.old.start) &&
+          before.text(one.old).contains(']') != after.text(one.now).contains(']')
+        val goesOn = was.isOpen(one.old.end) != is.isOpen(one.now.end)
+        isOtherEnd || (goesOn && was.hasEndBehind(one.old.end))
     }
+
+  // What holds for the rest of the page
+
+  /** Whether the last `{|` before the end of a changed text has another indent than before. By it
+    * MediaWiki ends the indent of the table around the text too.
+    */
+  private def isIndentOther(
+      before: Document,
+      after: Document,
+      changed: Vector[Changed]
+  ): Boolean =
+    val (was, is) = (Indents(before), Indents(after))
+    changed.exists(one => was.at(one.old.end) != is.at(one.now.end))
+
+  private final class Indents(page: Document):
+    private val tables = page.tables.filterNot(_.isHtml)
+    private val starts = tables.map(_.span.start).toArray
+
+    def at(place: Int): Int =
+      tables
+        .lift(NodeRow.lastUpTo(starts, place - 1))
+        .fold(0)(table => page.text(Span(table.withIndent.start, table.span.start)).count(_ == ':'))
 
   /** Whether other lines than before stand behind a `<blockquote>` without its end: MediaWiki makes
     * no `<pre>` of those among them that begin with a blank, whatever is around the tag.
     */
-  private def quotationGoesOn(before: Document, places: ChangedPlaces, after: Document): Boolean =
-    val changed = changedWith(before, places, after)(Quotation.findFirstIn(_).isDefined)
-    changed.nonEmpty && {
-      val (was, is) = (quotations(before), quotations(after))
-      changed.exists((old, now) => isQuotation(was, old.end) != isQuotation(is, now.end))
+  private def quotationGoesOn(
+      before: Document,
+      after: Document,
+      changed: Vector[Changed]
+  ): Boolean =
+    val meant = changed.filter(_.has(Quotation.findFirstIn(_).isDefined))
+    meant.nonEmpty && {
+      val (was, is) = (Quotations(before), Quotations(after))
+      meant.exists(one => was.isOpen(one.old.end) != is.isOpen(one.now.end))
     }
 
-  /** The changes, each as the old and the new place, of which one text is as `isMeant` asks. */
-  private def changedWith(before: Document, places: ChangedPlaces, after: Document)(
-      isMeant: String => Boolean
-  ): Vector[(Span, Span)] =
-    places.replaced
-      .zip(places.written)
-      .filter((old, now) => isMeant(before.text(old)) || isMeant(after.text(now)))
+  private final class Quotations(page: Document):
+    private val tags = page.tags.filter(_.name == "blockquote")
+    private val starts = tags.map(_.span.start).toArray
 
-  private def quotations(page: Document): Vector[HtmlTag] =
-    page.tags.filter(_.name == "blockquote")
+    def isOpen(place: Int): Boolean =
+      tags.lift(NodeRow.lastUpTo(starts, place - 1)).exists(!_.isEnd)
 
-  private def isQuotation(tags: Vector[HtmlTag], at: Int): Boolean =
-    tags.takeWhile(_.span.start < at).lastOption.exists(!_.isEnd)
-
+  private val EmphasisName = "a bold or italic text"
   private val WebLinkName = "a link to the web"
   private val Quotation = "(?i)</?blockquote".r
