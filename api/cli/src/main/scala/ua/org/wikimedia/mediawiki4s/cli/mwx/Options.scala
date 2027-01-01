@@ -158,6 +158,12 @@ private[mediawiki4s] object Options:
     None,
     "send parameters and values the recorded docs do not know (a newer wiki, an extension)"
   )
+  val Then: ToolOption = ToolOption(
+    "then",
+    None,
+    None,
+    "a next step: its placeholders take the fields of the rows of the step before it"
+  )
   val Help: ToolOption =
     ToolOption("help", None, None, "show help; after an action, its parameters")
   val Version: ToolOption =
@@ -179,6 +185,7 @@ private[mediawiki4s] object Options:
     Confirm,
     NoLogin,
     Unknown,
+    Then,
     Help,
     Version
   )

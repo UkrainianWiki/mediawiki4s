@@ -30,6 +30,9 @@ private[mediawiki4s] object CommandLine:
   /** Ends the tool options: every later word is a parameter. */
   val EndOfOptions: String = "--"
 
+  /** The word that begins the next step of a chain. */
+  val ThenWord: String = Options.LongMark + Options.Then.long
+
   /** The query string of `request` read from stdin. */
   val Stdin: String = "-"
 
@@ -40,6 +43,9 @@ private[mediawiki4s] object CommandLine:
 
   /** A short option alone: its mark and its letter (`-o`). */
   private val ShortLength = 2
+
+  /** What an option starts with. */
+  private val OptionMark = "-"
 
   /** The words of the completion callback before the line: the shell and the index. */
   private val CompleteHead = 2
@@ -127,15 +133,65 @@ private[mediawiki4s] object CommandLine:
     args.toVector match
       case CompleteName +: rest => complete(rest).map(Invocation(Options.Default, _))
       case all                  =>
+        val parts = steps(all)
         for
-          _ <- unknownOption(all.toList)
+          _ <- unknownOption(parts.head.toList)
           read <- parser
-            .parse(rewrite(all), env)
+            .parse(rewrite(parts.head), env)
             .left
             .map(help => UsageError(help.errors.mkString("; ")))
           options <- optionsOf(read)
           command <- commandOf(read.words.toVector, facts, options.unknown)
-        yield Invocation(options, command)
+          chained <- chainOf(command, parts.tail, facts, options.unknown)
+        yield Invocation(options, chained)
+
+  /** The line split at each `--then`: the first part, then each later step's words. */
+  private def steps(args: Vector[String]): Vector[Vector[String]] =
+    args.foldLeft(Vector(Vector.empty[String])) { (parts, word) =>
+      if word == ThenWord then parts :+ Vector.empty
+      else parts.init :+ (parts.last :+ word)
+    }
+
+  /** `command` with the steps after it: each an action and its words, with no option of its own.
+    */
+  private def chainOf(
+      command: Command,
+      later: Vector[Vector[String]],
+      facts: Facts,
+      unknown: Boolean
+  ): Either[UsageError, Command] =
+    if later.isEmpty then Right(command)
+    else
+      command match
+        case first: Command.Action =>
+          later
+            .foldLeft[Either[UsageError, Vector[Command.Action]]](Right(Vector.empty)) {
+              (sofar, words) => sofar.flatMap(done => stepOf(words, facts, unknown).map(done :+ _))
+            }
+            .map(Command.Chain(first, _))
+        case _ =>
+          Left(UsageError(s"a chain begins with an action: $Program {action} ... $ThenWord"))
+
+  private def stepOf(
+      words: Vector[String],
+      facts: Facts,
+      unknown: Boolean
+  ): Either[UsageError, Command.Action] =
+    words.find(_.startsWith(OptionMark)) match
+      case Some(option) =>
+        val name = option.takeWhile(_ != ValueMark)
+        Left(UsageError(s"a step has no options of its own: put $name before the first $ThenWord"))
+      case None =>
+        words.headOption match
+          case None => Left(UsageError(s"$ThenWord needs a step: {action} name=value..."))
+          case Some(action)
+              if (facts.action(action).isDefined || unknown) && !action.contains(ValueMark) &&
+                !Commands.contains(action) =>
+            Right(Command.Action(action, words.tail.map(Word.of)))
+          case Some(word) =>
+            Left(
+              UsageError(s"a step is an action, not $word", Suggest.nearest(word, facts.actions))
+            )
 
   /** `--trace=bodies` before `--` as the hidden flag, so `--trace` stays a plain flag. */
   private def rewrite(args: Vector[String]): Vector[String] =

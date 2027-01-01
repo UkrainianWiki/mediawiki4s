@@ -198,6 +198,88 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.io.errText should contain(Run.ChainCut)
   }
 
+  private val twoChanges =
+    """{"batchcomplete":true,"query":{"recentchanges":[{"type":"edit","revid":11},""" +
+      """{"type":"edit","revid":12}]}}"""
+
+  it should "feed the first step's rows into the second" in {
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "query", "list" -> "recentchanges", "maxlag" -> "5")(
+        Reply.json(twoChanges)
+      ),
+      Step.api("action" -> "query", "prop" -> "info", "revids" -> "11|12", "maxlag" -> "5")(
+        Reply.json(twoPages)
+      )
+    )
+    val ran = run(
+      anonymous,
+      backend,
+      "query",
+      "list=recentchanges",
+      "--then",
+      "query",
+      "prop=info",
+      "revids={revid}"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText should have size 2
+    ran.io.errText shouldBe Vector(
+      "step 1 (query): 1 request, 2 rows",
+      "step 2 (query): 1 request, 2 rows",
+      "2 rows"
+    )
+  }
+
+  it should "give the first step's help with --help and --then" in {
+    val ran =
+      run(
+        anonymous,
+        ScriptedBackend.sync(),
+        "--help",
+        "query",
+        "list=recentchanges",
+        "--then",
+        "query",
+        "prop=info",
+        "revids={revid}"
+      )
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText.mkString("\n") should include("rcprop")
+  }
+
+  it should "refuse a later step without a placeholder" in {
+    val ran =
+      run(
+        anonymous,
+        ScriptedBackend.sync(),
+        "query",
+        "list=recentchanges",
+        "--then",
+        "query",
+        "prop=info",
+        "revids=1"
+      )
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.mkString should include("step 2 takes nothing from step 1")
+  }
+
+  it should "refuse {} in a later step" in {
+    val ran =
+      run(
+        anonymous,
+        ScriptedBackend.sync(),
+        "query",
+        "list=recentchanges",
+        "--then",
+        "query",
+        "prop=info",
+        "titles={}"
+      )
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.mkString should include("{} takes stdin's lines")
+  }
+
   it should "refuse a placeholder while stdin is a terminal, sending nothing" in {
     val io = new RecordingIo(Vector.empty, false, Io.DefaultWidth, stdinTerminal = true)
     val status =

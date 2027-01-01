@@ -266,6 +266,40 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
     Io.width(Map.empty) shouldBe 100
   }
 
+  "CommandLine.parse with --then" should "read steps after --then, the options before the first" in {
+    parse(
+      "--wiki",
+      "example.org",
+      "query",
+      "list=recentchanges",
+      "--then",
+      "query",
+      "prop=revisions",
+      "revids={revid}"
+    ).map(_.command) shouldBe Right(
+      Command.Chain(
+        Command.Action("query", Vector(Word.of("list=recentchanges"))),
+        Vector(
+          Command.Action("query", Vector(Word.of("prop=revisions"), Word.of("revids={revid}")))
+        )
+      )
+    )
+  }
+
+  it should "refuse an option after --then" in {
+    error("query", "list=recentchanges", "--then", "query", "--all", "revids={revid}").render should
+      include("a step has no options of its own: put --all before the first --then")
+  }
+
+  it should "refuse an empty step and a step that is not an action" in {
+    error("query", "list=recentchanges", "--then").render should include("--then needs a step")
+    error("query", "list=recentchanges", "--then", "--then", "query").render should
+      include("--then needs a step")
+    error("query", "list=recentchanges", "--then", "whoami").render should
+      include("a step is an action")
+    error("whoami", "--then", "query", "prop=info").render should include("a chain begins with")
+  }
+
 object CommandLineSpec:
 
   /** A console of JDK 22 and later, which says whether it is a terminal. */

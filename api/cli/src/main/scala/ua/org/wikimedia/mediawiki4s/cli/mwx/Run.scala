@@ -155,6 +155,8 @@ private[mediawiki4s] object Run:
       case _ if options.version => Right(print(io)(Vector(Version.line(Version.current))))
       case Command.Action(name, words) if options.help =>
         Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
+      case Command.Chain(Command.Action(name, words), _) if options.help =>
+        Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
       case Command.Help(words) =>
         words.headOption.fold(Right(print(io)(Help.root(facts, io.width)))) { first =>
           // A command's own help, unless it shadows an action and words follow (`help help
@@ -185,6 +187,22 @@ private[mediawiki4s] object Run:
                 built.copy(params = built.params.filterNot((param, _) => param == MaxLagName)),
                 maxLag
               )
+        yield status
+      case Command.Chain(first, rest) =>
+        for
+          steps <- (first +: rest).zipWithIndex.foldLeft[Either[UsageError, Vector[StepTemplate]]](
+            Right(Vector.empty)
+          ) { case (sofar, (Command.Action(name, words), index)) =>
+            for
+              done <- sofar
+              step <- StepTemplate.of(name, words, facts, env, options.unknown)
+              _ <- laterRefusal(step, index)
+            yield done :+ step
+          }
+          maxLag <- steps.foldLeft[Either[UsageError, Option[Int]]](Right(None)) { (sofar, step) =>
+            sofar.flatMap(found => maxLagOf(step.built.params).map(found.orElse(_)))
+          }
+          status <- run.chain(steps, maxLag)
         yield status
       case Command.Request(query) =>
         for
@@ -222,6 +240,25 @@ private[mediawiki4s] object Run:
       if nearest.nonEmpty then
         io.err(s"$name: an action the docs lack; nearest: ${nearest.mkString(", ")}")
     }
+
+  /** Why step `index` (from 0) of a chain cannot follow the one before it: a later step takes the
+    * fields of that step's rows, so it needs a placeholder, and not `{}`, which takes stdin's
+    * lines.
+    */
+  private def laterRefusal(step: StepTemplate, index: Int): Either[UsageError, Unit] =
+    val number = index + 1
+    if index == 0 then Right(())
+    else if step.holes.isEmpty then
+      Left(
+        UsageError(
+          s"step $number takes nothing from step $index: put a {field} of its rows in a value"
+        )
+      )
+    else if step.wholeLines then
+      Left(
+        UsageError(s"{} takes stdin's lines; step $number takes a {field} of step $index's rows")
+      )
+    else Right(())
 
   /** A usage error on stderr, exit 2. */
   private def usage(io: Io, error: UsageError): ExitStatus =
