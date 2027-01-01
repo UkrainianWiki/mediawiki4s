@@ -26,6 +26,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   private val ImportParamValue = "// import ua.org.wikimedia.mediawiki4s.api.ParamValue"
   private val ImportCategory = "// import ua.org.wikimedia.mediawiki4s.title.Category"
   private val ImportTitle = "// import ua.org.wikimedia.mediawiki4s.title.PageTitle"
+  private val ImportSelection = "// import ua.org.wikimedia.mediawiki4s.modules.PageSelection"
   private val ImportPageRef = "// import ua.org.wikimedia.mediawiki4s.title.PageRef"
 
   private def request(query: String): ApiRequest = Query.request(query, docs).get
@@ -353,9 +354,10 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       ".movetalk()))"
   }
 
-  it should "write a purge's titles with the variadic setter, and no typed generator" in {
+  it should "write a purge's titles as a page selection, and no typed generator" in {
     call("action=purge&titles=Main%20Page|API") shouldBe
-      "wiki.call(Purge(PurgeParams().titles(PageTitle(\"Main Page\"), PageTitle(\"API\"))))"
+      "wiki.call(Purge(PurgeParams()" +
+      ".pages(PageSelection.Titles(Seq(PageTitle(\"Main Page\"), PageTitle(\"API\"))))))"
     typed("action=purge&generator=allpages&gapnamespace=0&gaplimit=10") shouldBe
       Left(NotTyped.Mixed)
     typed("action=purge&generator=allpages") shouldBe Left(NotTyped.Mixed)
@@ -379,7 +381,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     call("action=parse&page=Example&prop=text|categories") shouldBe
       "wiki.call(Parse(Parse.title ++ Parse.parsedsummary ++ Parse.visibility ++ Parse.text ++ " +
       "Parse.categories, " +
-      "ParseParams().page(PageTitle(\"Example\"))))"
+      "ParseParams().source(ParseParams.Source.Page(PageRef.Title(PageTitle(\"Example\"))))))"
     call("action=expandtemplates&text=%7B%7BExample%7D%7D&prop=wikitext") shouldBe
       "wiki.call(ExpandTemplates(ExpandTemplates.wikitext, " +
       "ExpandTemplatesParams(\"{{Example}}\")))"
@@ -452,12 +454,12 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       .get
       .linesIterator
       .toVector
-    lines should have size 3
-    lines.take(2) shouldBe Vector(ImportPurge, ImportTitle)
-    lines.last should startWith(
-      "wiki.call(Purge(PurgeParams().titles(PageTitle(\"Main Page\")))) // "
-    )
-    lines.last.length should be > "wiki.call(Purge(PurgeParams().titles(PageTitle(\"Main Page\")))) // ".length
+    val code =
+      "wiki.call(Purge(PurgeParams().pages(PageSelection.Titles(Seq(PageTitle(\"Main Page\")))))) // "
+    lines should have size 4
+    lines.take(3) shouldBe Vector(ImportPurge, ImportSelection, ImportTitle)
+    lines.last should startWith(code)
+    lines.last.length should be > code.length
   }
 
   "NotTyped" should "say each reason in one line" in {
@@ -500,9 +502,11 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       ImportCategory + "\n" + ImportPageRef + "\n" +
       "QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).toParams ++ " +
       "CategoryMembersParams(PageRef.Title(Category(\"Physics\"))).toParams)"
-    Snippet.render(request(revisionsQuery), docs, rawOff) shouldBe ImportTitle + "\n" +
+    Snippet.render(request(revisionsQuery), docs, rawOff) shouldBe
+      ImportSelection + "\n" + ImportTitle + "\n" +
       "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions)" +
-      ".titles(PageTitle(\"API\"), PageTitle(\"Main Page\")).toParams ++ RevisionsParams().slotsAll()" +
+      ".pages(PageSelection.Titles(Seq(PageTitle(\"API\"), PageTitle(\"Main Page\")))).toParams ++ " +
+      "RevisionsParams().slotsAll()" +
       ".prop(RevisionsParams.Prop.Timestamp, RevisionsParams.Prop.User, " +
       "RevisionsParams.Prop.Comment, RevisionsParams.Prop.Content).toParams)"
     SnippetOptions(comments = false).typed shouldBe false

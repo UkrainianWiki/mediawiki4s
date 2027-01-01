@@ -26,9 +26,9 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
     * `alreadyblocked`).
     */
   def block(name: UserName, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
-    val params = BlockParams().user(name).expiry("infinite").reason(reason)
-    val named = if hideName then params.hidename() else params
-    refused(wiki.call(Block(if reblock then named.reblock() else named)) match
+    val target = if reblock then BlockParams.Target.Reblock(name) else BlockParams.Target.User(name)
+    val params = BlockParams(target).expiry("infinite").reason(reason)
+    refused(wiki.call(Block(if hideName then params.hidename() else params)) match
       case BlockResult.Blocked(_, _, _, _) => Outcome.Done
       case BlockResult.DryRun(_)           => DryRunOutcome)
 
@@ -39,7 +39,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
     val me = wiki.session.userInfo
     val params = LogEventsParams()
       .`type`(LogEventsParams.Type.Block)
-      .title(AccountPages(name).user.title)
+      .page(LogEventsParams.Page.Title(AccountPages(name).user.title))
       .user(me.user)
       .dir(LogEventsParams.Dir.Older)
       .limit(1)

@@ -72,6 +72,10 @@ object Sums:
   /** The words of `DiffTo` other than an id, with their cases. */
   private val DiffWords = Vector("Prev" -> "prev", "Next" -> "next", "Cur" -> "cur")
 
+  /** The members of a `UserFilter`: the users kept, and those left out. */
+  private val UserMember = "user"
+  private val ExceptMember = "excludeuser"
+
   /** The plain `string` type a member with a kind of its own must have. */
   private val PlainString = ParamKind.Text("string")
 
@@ -160,12 +164,15 @@ object Sums:
           if caseLines.isEmpty then throw error(s"the own sum ${line.setter} has no case line")
           val own = caseLines.map(c => caseOf(c))
           refuseShadows(own, caseLines)
+          own.zip(caseLines).foreach((c, l) => refuseBreaches(c, covers, caseError(l.number, _)))
           own
         case SumType.Shared(shared) =>
           caseLines.headOption.foreach { c =>
             throw caseError(c.number, s"the cases of the shared sum $shared come from its members")
           }
-          sharedCases(shared, members, error)
+          val made = sharedCases(shared, members, error)
+          made.foreach(refuseBreaches(_, covers, error))
+          made
       val sent = cases.flatMap(_.sends).flatMap(_.sent).map(_.name).toSet
       ScalaSum(
         module = model.path,
@@ -179,6 +186,37 @@ object Sums:
         covers = covers,
         deprecated = members.forall(_.deprecated)
       )
+
+    /** Refuses `c` when one of the sets of members it may send breaks a group the sum covers: more
+      * than one member of a `max` or `only` group, none of an `only` group, or a `conflict`'s
+      * trigger with one of its members. MediaWiki would refuse such a request.
+      */
+    private def refuseBreaches(
+        c: ScalaCase,
+        covers: Vector[RecordedGroup],
+        fail: String => GenerationError
+    ): Unit =
+      for
+        sent <- sentSets(c, error)
+        group <- covers
+      do
+        val inGroup = group.members.filter(sent)
+        val shown = group.members.mkString(",")
+        val trigger = group.trigger.filter(sent)
+        group.check match
+          case GroupCheck.Only if inGroup.isEmpty =>
+            throw fail(s"the case ${c.name} may send none of the only group $shown")
+          case GroupCheck.Only | GroupCheck.Max if inGroup.size > 1 =>
+            throw fail(
+              s"the case ${c.name} may send ${inGroup.mkString(",")} together, which the " +
+                s"${group.check.wire} group $shown refuses"
+            )
+          case GroupCheck.Conflict if trigger.nonEmpty && inGroup.nonEmpty =>
+            throw fail(
+              s"the case ${c.name} may send ${trigger.mkString} with ${inGroup.mkString(",")}, " +
+                s"which the conflict group $shown refuses"
+            )
+          case _ => ()
 
     private def member(number: Int, wire: String): ApiParam =
       if !names(wire) then
@@ -234,6 +272,25 @@ object Sums:
       }
 
   /** The cases of a shared sum over `params`, by their kinds. */
+  /** Every set of parameter names `c` may send: each choice of its optional fields, and of the
+    * cases of a shared sum it holds.
+    */
+  private[codegen] def sentSets(
+      c: ScalaCase,
+      error: String => GenerationError
+  ): Vector[Set[String]] =
+    c.sends.foldLeft(Vector(Set.empty[String])) { (sets, send) =>
+      val choices = send match
+        case ScalaSend.Field(p, _, true, _)   => Vector(Set.empty[String], Set(p.name))
+        case ScalaSend.Nested(shared, nested) =>
+          sharedCases(shared, nested, error).flatMap(sentSets(_, error))
+        case other => Vector(other.sent.map(_.name).toSet)
+      for
+        set <- sets
+        choice <- choices
+      yield set ++ choice
+    }
+
   private[codegen] def sharedCases(
       shared: SharedSum,
       params: Vector[ApiParam],
@@ -296,6 +353,46 @@ object Sums:
           id.map(p => ScalaCase("Id", field("id", p), None)) ++
           rev.map(p => ScalaCase("Rev", field("id", p), None)) ++
           relative.map(p => ScalaCase("Relative", field("to", p), None))
+      case SharedSum.UserFilter =>
+        (params.find(_.name == UserMember), params.find(_.name == ExceptMember)) match
+          case (Some(user), Some(except))
+              if params.forall(p => p == user || p == except) && user.userForms.nonEmpty =>
+            if user.userForms.toSet != except.userForms.toSet then
+              throw error(
+                s"the member ${Naming.stringLiteral(except.name)} takes the users " +
+                  s"${except.userForms.mkString(", ")}, and ${Naming.stringLiteral(user.name)} " +
+                  s"${user.userForms.mkString(", ")}: a UserFilter takes one union for both"
+              )
+            Vector(
+              ScalaCase("Only", field(UserMember, user), None),
+              ScalaCase("Except", field(UserMember, except), None)
+            )
+          case _ =>
+            throw error(
+              s"$shared is over the user members $UserMember and $ExceptMember, not " +
+                params.map(_.name).mkString(", ")
+            )
+      case SharedSum.PageSelection =>
+        val id = one(withId(IdKind.Page), "page id")
+        val rev = one(withId(IdKind.Revision), "revision id")
+        fit(title.toVector ++ id ++ rev)
+        (title, id, rev) match
+          case (Some(t), Some(i), Some(r)) =>
+            Vector(t, i, r).find(!_.multi).foreach { p =>
+              throw error(
+                s"the member ${Naming.stringLiteral(p.name)} takes one value, not several"
+              )
+            }
+            Vector(
+              ScalaCase("Titles", field("titles", t), None),
+              ScalaCase("Ids", field("ids", i), None),
+              ScalaCase("Revisions", field("ids", r), None)
+            )
+          case _ =>
+            throw error(
+              s"$shared is over a title, a page id and a revision id member, not " +
+                params.map(_.name).mkString(", ")
+            )
       case SharedSum.DiffTo =>
         params match
           case Vector(p) if p.kind == PlainString && p.idKind.isEmpty && p.titleForm.isEmpty =>

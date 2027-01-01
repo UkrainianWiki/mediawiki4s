@@ -29,7 +29,7 @@ private[wikitext] final class ArgumentEdit(
         if call.isCut then checkPlain()
         changesOf(n)
       case None =>
-        checkMarks(name + value)
+        checkMarks(s"$name=$value")
         if call.isCut then refuse(EditRefusal.Page, "the call has a mark such as <noinclude> in it")
         Vector(added)
 
@@ -121,7 +121,7 @@ private[wikitext] final class ArgumentEdit(
     val at = call.plain.span.end - "}}".length
     val layout = call.lastNamed.fold(ArgumentLayout.Plain)(ArgumentLayout.of(page, _))
     val written = layout.argument(name, value)
-    checkNamed(written, name + value, at)
+    checkNamed(written, s"$name=$value", at)
     if page.surroundings.mayTakePipeAsText then refuse(EditRefusal.Page, Surroundings.TooManyOpen)
     Edit.Change(Span(at, at), s"${lineBefore(layout)}|$written")
 

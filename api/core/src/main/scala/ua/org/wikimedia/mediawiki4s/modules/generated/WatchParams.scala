@@ -5,14 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.modules.{
-  ModuleGroup,
-  ModuleMeta,
-  ParamMeta,
-  ParamsSupport,
-  WireValue
-}
+import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.title.PageForm
 
 /** Add or remove pages from the current user's watchlist.
@@ -71,33 +64,31 @@ final class WatchParams private (private val underlying: Vector[(String, ParamVa
     */
   def continue(value: String): WatchParams = withParam("continue", ParamValue.Single(value))
 
-  /** A list of titles to work on.
+  /** Sets `titles`, `pageids`, `revids`: the case given sends its own, and the others are taken
+    * out.
+    *
+    * A list of titles to work on.
     *
     * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
     * `page`.
-    */
-  def titles[A](values: A*)(using form: PageForm[A]): WatchParams =
-    withParam("titles", ParamValue.Multi(values.map(v => form.title(v).value)))
-
-  /** A list of page IDs to work on.
+    *
+    * A list of page IDs to work on.
     *
     * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
     * `PageId`.
-    */
-  @varargs
-  def pageids(values: PageId*): WatchParams =
-    withParam("pageids", ParamValue.Multi(values.map(_.value.toString)))
-
-  /** A list of revision IDs to work on. Note that almost all query modules will convert revision
+    *
+    * A list of revision IDs to work on. Note that almost all query modules will convert revision
     * IDs to the corresponding page ID and work on the latest revision instead. Only
     * `prop=revisions` uses exact revisions for its response.
     *
     * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
     * `RevisionId`.
     */
-  @varargs
-  def revids(values: RevisionId*): WatchParams =
-    withParam("revids", ParamValue.Multi(values.map(_.value.toString)))
+  def pages(value: PageSelection): WatchParams =
+    new WatchParams(
+      ParamsSupport.dropAll(underlying, Vector("titles", "pageids", "revids")) ++ WatchParams
+        .pagesPairs(value)
+    )
 
   /** `generator`: enum. */
   def generator(value: String | WatchParams.Generator): WatchParams =
@@ -353,3 +344,12 @@ object WatchParams:
       )
     def of(value: String): Generator =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** The parameters each case of `PageSelection` sends. */
+  private def pagesPairs(value: PageSelection): Vector[(String, ParamValue)] = value match
+    case PageSelection.Titles(titles) =>
+      Vector("titles" -> ParamValue.Multi(titles.map(v => v.value)))
+    case PageSelection.Ids(ids) =>
+      Vector("pageids" -> ParamValue.Multi(ids.map(v => v.value.toString)))
+    case PageSelection.Revisions(ids) =>
+      Vector("revids" -> ParamValue.Multi(ids.map(v => v.value.toString)))

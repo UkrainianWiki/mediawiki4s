@@ -7,13 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.{
-  ModuleGroup,
-  ModuleMeta,
-  ParamMeta,
-  ParamsSupport,
-  WireValue
-}
+import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
@@ -76,19 +70,21 @@ final class WatchlistParams private (private val underlying: Vector[(String, Par
   /** `wlnamespace` = `*`: every value. */
   def namespaceAll(): WatchlistParams = withParam("wlnamespace", ParamValue.Single("*"))
 
-  /** Only list changes by this user.
+  /** Sets `wluser`, `wlexcludeuser`: the case given sends its own, and the others are taken out.
+    *
+    * Only list changes by this user.
     *
     * `wluser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
-    */
-  def user(value: UserName | UserTarget.Actor | UserTarget.Id): WatchlistParams =
-    withParam("wluser", ParamValue.Single(UserTarget.wire(value)))
-
-  /** Don't list changes by this user.
+    *
+    * Don't list changes by this user.
     *
     * `wlexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): WatchlistParams =
-    withParam("wlexcludeuser", ParamValue.Single(UserTarget.wire(value)))
+  def users(value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]): WatchlistParams =
+    new WatchlistParams(
+      ParamsSupport.dropAll(underlying, Vector("wluser", "wlexcludeuser")) ++ WatchlistParams
+        .usersPairs(value)
+    )
 
   /** In which direction to enumerate.
     *
@@ -409,3 +405,12 @@ object WatchlistParams:
   object Type:
     private val wires: Array[String] =
       Array("categorize", "edit", "external", "log", "new")
+
+  /** The parameters each case of `UserFilter[UserName | UserTarget.Actor | UserTarget.Id]` sends.
+    */
+  private def usersPairs(
+      value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]
+  ): Vector[(String, ParamValue)] = value match
+    case UserFilter.Only(user)   => Vector("wluser" -> ParamValue.Single(UserTarget.wire(user)))
+    case UserFilter.Except(user) =>
+      Vector("wlexcludeuser" -> ParamValue.Single(UserTarget.wire(user)))

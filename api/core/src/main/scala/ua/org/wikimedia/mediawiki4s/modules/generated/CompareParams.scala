@@ -30,6 +30,18 @@ final class CompareParams private (private val underlying: Vector[(String, Param
 
   /** Sets `fromtitle`, `fromid`, `fromrev`: the case given sends its own, and the others are taken
     * out.
+    *
+    * First title to compare.
+    *
+    * `fromtitle`: string; title form `page`.
+    *
+    * First page ID to compare.
+    *
+    * `fromid`: integer; a `PageId`.
+    *
+    * First revision to compare.
+    *
+    * `fromrev`: integer; a `RevisionId`.
     */
   def from(value: Compare.Side.Title | Compare.Side.Id | Compare.Side.Rev): CompareParams =
     new CompareParams(
@@ -90,6 +102,23 @@ final class CompareParams private (private val underlying: Vector[(String, Param
 
   /** Sets `totitle`, `toid`, `torev`, `torelative`: the case given sends its own, and the others
     * are taken out.
+    *
+    * Second title to compare.
+    *
+    * `totitle`: string; title form `page`.
+    *
+    * Second page ID to compare.
+    *
+    * `toid`: integer; a `PageId`.
+    *
+    * Second revision to compare.
+    *
+    * `torev`: integer; a `RevisionId`.
+    *
+    * Use a revision relative to the revision determined from `fromtitle`, `fromid` or `fromrev`.
+    * All of the other 'to' options will be ignored.
+    *
+    * `torelative`: enum.
     */
   def to(value: Compare.Side): CompareParams =
     new CompareParams(

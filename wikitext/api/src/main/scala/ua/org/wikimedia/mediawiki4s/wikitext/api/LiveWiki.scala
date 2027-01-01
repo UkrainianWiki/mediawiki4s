@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.Protection
 import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, InfoParams, QueryParams}
-import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Links, Revisions, Templates}
+import ua.org.wikimedia.mediawiki4s.modules.{Templates, *}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBatch, QueryBuilder}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, SiteInfo, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
@@ -226,6 +226,8 @@ final class LiveWiki private (
     pages
       .grouped(wiki.multiValueLimit)
       .foreach(some =>
+        // The query module `modules.Templates`, which the import names: `wikitext.expand` has a
+        // `Templates` too, and both come in by a wildcard.
         texts.keep(savedPages(wiki.query.generator(OfPages(Templates.generator(), some))).toMap)
       )
 
@@ -280,7 +282,7 @@ final class LiveWiki private (
   private def protectionsOfMissing(
       titles: Vector[PageTitle]
   ): Map[PageTitle, Vector[OwnProtection]] =
-    val asked = QueryParams().titles(titles*).prop("info").toParams ++
+    val asked = QueryParams().pages(PageSelection.Titles(titles)).prop("info").toParams ++
       InfoParams().prop(InfoParams.Prop.Protection).toParams
     val pages = wiki.request(QueryParams.meta.request(asked)).body("query")("pages").arr
     pages

@@ -69,41 +69,6 @@ final class UserContribsParams private (private val underlying: Vector[(String, 
   def continue(value: String): UserContribsParams =
     withParam("uccontinue", ParamValue.Single(value))
 
-  /** The users to retrieve contributions for. Cannot be used with `ucuserids`, `ucuserprefix`, or
-    * `uciprange`.
-    *
-    * `ucuser`: user, multi-value; at most 50 values (500 with `apihighlimits`); subtypes `name`,
-    * `ip`, `temp`, `interwiki`.
-    */
-  @varargs
-  def user(values: (UserName | UserTarget.Actor)*): UserContribsParams =
-    withParam("ucuser", ParamValue.Multi(values.map(UserTarget.wire)))
-
-  /** The user IDs to retrieve contributions for. Cannot be used with `ucuser`, `ucuserprefix`, or
-    * `uciprange`.
-    *
-    * `ucuserids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
-    * `UserId`.
-    */
-  @varargs
-  def userids(values: UserId*): UserContribsParams =
-    withParam("ucuserids", ParamValue.Multi(values.map(_.value.toString)))
-
-  /** Retrieve contributions for all users whose names begin with this value. Cannot be used with
-    * `ucuser`, `ucuserids`, or `uciprange`.
-    *
-    * `ucuserprefix`: string.
-    */
-  def userprefix(value: String): UserContribsParams =
-    withParam("ucuserprefix", ParamValue.Single(value))
-
-  /** The CIDR range to retrieve contributions for. Cannot be used with `ucuser`, `ucuserprefix`, or
-    * `ucuserids`.
-    *
-    * `uciprange`: string.
-    */
-  def iprange(value: String): UserContribsParams = withParam("uciprange", ParamValue.Single(value))
-
   /** In which direction to enumerate.
     *
     * `ucdir`: enum; default `older`.
@@ -176,8 +141,37 @@ final class UserContribsParams private (private val underlying: Vector[(String, 
 
 object UserContribsParams:
 
-  /** No parameter set yet. */
-  def apply(): UserContribsParams = new UserContribsParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * The users to retrieve contributions for. Cannot be used with `ucuserids`, `ucuserprefix`, or
+    * `uciprange`.
+    *
+    * `ucuser`: user, multi-value; at most 50 values (500 with `apihighlimits`); subtypes `name`,
+    * `ip`, `temp`, `interwiki`.
+    *
+    * The user IDs to retrieve contributions for. Cannot be used with `ucuser`, `ucuserprefix`, or
+    * `uciprange`.
+    *
+    * `ucuserids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `UserId`.
+    *
+    * Retrieve contributions for all users whose names begin with this value. Cannot be used with
+    * `ucuser`, `ucuserids`, or `uciprange`.
+    *
+    * `ucuserprefix`: string.
+    *
+    * The CIDR range to retrieve contributions for. Cannot be used with `ucuser`, `ucuserprefix`, or
+    * `ucuserids`.
+    *
+    * `uciprange`: string.
+    *
+    * @param by
+    *   sets `ucuser`, `ucuserids`, `ucuserprefix`, `uciprange`: the case given sends its own.
+    */
+  def apply(by: UserContribsParams.By): UserContribsParams =
+    new UserContribsParams(
+      byPairs(by)
+    )
 
   /** What paraminfo says about `query+usercontribs`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -338,3 +332,24 @@ object UserContribsParams:
         "patrolled",
         "top"
       )
+
+  /** What `by` takes: each case sends its parameters. */
+  enum By:
+    /** Sends `ucuserids`. */
+    case Ids(userids: Seq[UserId])
+
+    /** Sends `ucuserprefix`. */
+    case Prefix(userprefix: String)
+
+    /** Sends `uciprange`. */
+    case Range(iprange: String)
+
+    /** Sends `ucuser`. */
+    case Users(user: Seq[UserName | UserTarget.Actor])
+
+  /** The parameters each case of `UserContribsParams.By` sends. */
+  private def byPairs(value: UserContribsParams.By): Vector[(String, ParamValue)] = value match
+    case c: By.Ids => Vector("ucuserids" -> ParamValue.Multi(c.userids.map(v => v.value.toString)))
+    case c: By.Prefix => Vector("ucuserprefix" -> ParamValue.Single(c.userprefix))
+    case c: By.Range  => Vector("uciprange" -> ParamValue.Single(c.iprange))
+    case c: By.Users  => Vector("ucuser" -> ParamValue.Multi(c.user.map(v => UserTarget.wire(v))))

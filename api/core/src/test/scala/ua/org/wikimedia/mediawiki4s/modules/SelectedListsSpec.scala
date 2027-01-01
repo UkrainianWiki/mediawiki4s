@@ -113,7 +113,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       )
     LogEvents(
       LogEvents.ids,
-      LogEventsParams().title(PageTitle("Example page"))
+      LogEventsParams().page(LogEventsParams.Page.Title(PageTitle("Example page")))
     ).params shouldBe Vector(
       "leprop" -> Multi(Seq("ids")),
       "letitle" -> Single("Example page"),
