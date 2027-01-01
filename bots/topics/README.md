@@ -594,7 +594,7 @@ subject, and `accept` needs `--reason`.
 | left out | it gains too little, or costs too much beside its gain: it cuts a subject, brings clearly wrong articles, or loses a tenth or more of what it gains. The answer says which | writes it only with `--reason` |
 | rejected | its own measure or the score falls | writes it only with `--reason` |
 | refused | it adds a loop, or puts two subjects above the share they may have in common, or a line of `marks.tsv` forbids it | never writes it |
-| no verdict | a rule whose statements are not all fetched: nothing is known of it, and the numbers are without them. `prepare` fetches them once the rule is in the rulebook | writes it only with `--reason` |
+| no verdict | a rule whose statements are not all fetched: nothing is known of it, and the numbers are without them. `prepare` fetches them | writes it only with `--reason` |
 | no verdict | a `share`, `nested` or `avoid` line, which decides no link: what it changes is told | writes it; its own reason goes into the log |
 | no verdict | a `link`, `discuss` line: no number judges a question of scope; what is behind the link is told | writes it; its question goes into the log |
 
