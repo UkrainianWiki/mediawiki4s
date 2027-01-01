@@ -132,7 +132,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "CategoryName",
+     "path": "proofread.quality_text"
+    }
+   ],
    "className": "ProofreadParams",
    "description": [
     {
@@ -171,7 +176,20 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "Namespace",
+     "path": "proofreadnamespaces.index.id"
+    },
+    {
+     "kind": "Namespace",
+     "path": "proofreadnamespaces.page.id"
+    },
+    {
+     "kind": "CategoryName",
+     "path": "proofreadqualitylevels[].category"
+    }
+   ],
    "className": "ProofreadInfoParams",
    "description": [
     {

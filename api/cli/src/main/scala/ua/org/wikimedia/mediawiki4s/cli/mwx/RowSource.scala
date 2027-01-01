@@ -35,9 +35,9 @@ private[mediawiki4s] object RowSource:
   /** The keys of the rows of `request` in `mode`:
     *   - the items of a list: the list module's keys and the shared keys, at their paths;
     *   - pages: the generator's keys (else the page's title) and the shared keys at their paths;
-    *     each `prop` module's keys and the shared keys at `{prop}[].{path}` too, a prop's key at
-    *     its own path only where a page has no key of that path (a category's `title` is not the
-    *     page's);
+    *     each `prop` module's keys at `{prop}[].{path}` of its own prop too, the shared keys at
+    *     that of every prop, a prop's key at its own path only where a page has no key of that path
+    *     (a category's `title` is not the page's);
     *   - whole responses: none.
     */
   def of(request: ApiRequest, mode: RowMode, facts: Facts): RowSource =
@@ -60,15 +60,18 @@ private[mediawiki4s] object RowSource:
           if generated.exists(_.key.path == PageTitle.path) then generated
           else generated :+ AnswerField(AnswerSource.Shared, PageTitle)
         val pageOwn = page.map(_.key.path).toSet ++ shared.map(_.path)
-        val inProps = (key: AnswerKey) =>
-          props.flatMap(prop => path(s"$prop[]${FieldPath.Separator}${key.path}"))
+        def inProp(prop: String, key: AnswerKey) =
+          path(s"$prop[]${FieldPath.Separator}${key.path}").toVector
         val top = page.map(field => SourceField(field, plain(field.key)))
         val common = shared.map(key =>
-          SourceField(AnswerField(AnswerSource.Shared, key), plain(key) ++ inProps(key))
+          SourceField(
+            AnswerField(AnswerSource.Shared, key),
+            plain(key) ++ props.flatMap(inProp(_, key))
+          )
         )
-        val fromProps = props.flatMap(keysOf).map { field =>
+        val fromProps = props.flatMap(prop => keysOf(prop).map(prop -> _)).map { (prop, field) =>
           val own = if pageOwn(field.key.path) then Vector.empty else plain(field.key)
-          SourceField(field, own ++ inProps(field.key))
+          SourceField(field, own ++ inProp(prop, field.key))
         }
         RowSource(distinct(top ++ common ++ fromProps))
       case RowMode.Responses => Unknown
