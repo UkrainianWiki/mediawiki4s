@@ -38,8 +38,8 @@ object TimeValue:
   val LongestYear: Long = 9999999999999999L
 
   /** The date that the fields `time` (`+1956-11-25T00:00:00Z`), `precision` and `calendarmodel` of
-    * a value give, `None` when they are no date or its calendar is none of [[Calendar]]. The time of
-    * day, which Wikibase does not use, is not kept.
+    * a value give, `None` when they are no date or its calendar is none of [[Calendar]]. The time
+    * of day, which Wikibase does not use, is not kept.
     */
   def parse(time: String, precision: Int, calendarModel: String): Option[TimeValue] =
     val dash = time.indexOf('-', 1)

@@ -2,7 +2,7 @@
 
 `mediawiki4s-dumps-wikidata` (package `dumps.wikidata`) makes a **store** of the items and properties that chosen wikis use, once, from Wikidata's dump. Pages of
 these wikis are then rendered with what they take from Wikidata and without any request. It also packs the dump so that [any item](#any-item-the-dump-with-an-index) is
-found in it, for any wiki, and takes [the links between all items](#which-item-has-which-item-as-a-value) out of it, for analysis. [Its decisions and known gaps](DECISIONS.md) are a list of their own.
+found in it, for any wiki, and takes [the links between all items](#which-item-has-which-item-as-a-value) and [their dates](#when-who-died-in-a-year) out of it, for analysis. [Its decisions and known gaps](DECISIONS.md) are a list of their own.
 
 ## Wikidata's items
 
@@ -173,3 +173,34 @@ for instanceOf <- EntityId.parse("P31") do
 - **What it takes:** the whole dump of 21 December 2026, packed in blocks, took 31 minutes on 3 threads with `-Xmx4g` (the process had 2.4 GB at most). Its folder has 2.1 GB for 888 million links of
   1,718 properties and the items of 960 wikis; until the end the links wait beside it in runs, which take about twice as much as the folder, by a small part of the dump, so there must be room for some three times the folder. All 126 million values of P31 are then read in 2.5 seconds, the 5 million of P279 in 0.1.
 - `links.properties`, `links.count(property)` and `links.sites` tell what there is, and `links.check()` compares every file with its checksum.
+
+## When: who died in a year
+
+The same pass keeps the dates of **every property** whose values are dates, such as birth (P569), death (P570) or foundation (P571), sorted by their years. With the `links` of above:
+
+```scala
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.ItemNumbers
+import ua.org.wikimedia.mediawiki4s.id.EntityId
+
+val dates = links.dates
+for died <- EntityId.parse("P570") do
+  // everything that died in 1956, people and others, by the item
+  dates.in(died, from = 1956, to = 1956): date =>
+    if date.isBest then println(s"Q${date.item} ${date.value.month} ${date.isUncertain}")
+  // those no more exact than "20th century" or "1950s"
+  dates.vague(died)(date => println(s"Q${date.item} ${date.value.precision}"))
+  // the dates of these items
+  dates.of(died, ItemNumbers.of(Vector(42, 80)))(date => println(date.value.year))
+```
+
+- **Which dates:** of a statement its value and whether it is one of the best, as with links; here both ranks are given, and `isBest` tells them apart. `isUncertain` says that the
+  statement tells its circumstances (P1480): "circa", "disputed". Other qualifiers are not kept.
+- **The year is the written one**, in the date's own calendar, and 1 BCE is -1. Wikidata's query service says another year in two cases: it writes 1 BCE as 0, and moves Julian dates
+  to the Gregorian calendar, where one of late December may be in the next year ([its format](https://www.mediawiki.org/wiki/Wikibase/Indexing/RDF_Dump_Format)).
+- **A date may be coarse.** `value.precision` says how exact it is. `in` gives dates of a known year only, `vague` the coarser ones, and `monthKnown` and `dayKnown` tell whether the month and the
+  day mean anything: a year alone is often written as 1 January.
+- **What is not there is not "no date".** `dates.leftOut(property)` counts the statements that gave none: deprecated ones, "unknown value", "no value", other calendars than the
+  Gregorian and the Julian, and what is no date.
+- **What it takes:** a year is found by reading only the blocks that have it; `vague` and `of` read all dates of the property. 2.3 bytes a date in a folder of 214,715 items; for the whole dump some
+  200 to 300 MB beside the links' 2.1 GB are expected, which was not measured yet.
+- **A folder made before there were dates is refused**: make it again.
