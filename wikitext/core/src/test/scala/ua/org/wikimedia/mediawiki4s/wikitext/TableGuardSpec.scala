@@ -1,0 +1,145 @@
+package ua.org.wikimedia.mediawiki4s.wikitext
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+
+/** Pages changed by hand, as a wrong edit would change them, and as a right one does. */
+class TableGuardSpec extends AnyFlatSpec with Matchers:
+
+  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+
+  private def parse(source: String): Document = Wikitext.parse(source, syntax)
+
+  /** What is told of `page` when each of `texts` takes the place of a word that is there once. */
+  private def told(page: String, texts: (String, String)*): Option[String] =
+    val changes = texts
+      .map: (word, text) =>
+        withClue(s"$word in $page: ")(page.split(java(word), -1).length shouldBe 2)
+        val at = page.indexOf(word)
+        Edit.Change(Span(at, at + word.length), text)
+      .toVector
+      .sortBy(change => (change.span.start, change.span.end))
+    val after = changes.foldRight(page): (change, text) =>
+      text.patch(change.span.start, change.text, change.span.end - change.span.start)
+    TableGuard.damage(parse(page), changes, parse(after))
+
+  private def java(word: String): String = s"\\Q$word\\E"
+
+  private val table = "{|\n|+ cap\n! one !! two\n|-\n| three || four\n|-\n| five || six\n|}\nend"
+
+  behavior of "TableGuard"
+
+  it should "let a right change pass" in {
+    told(table, "four" -> "x") shouldBe None
+    told(table, "four" -> "") shouldBe None
+    told(table, "six" -> "[[a|b]] {{c|d}}\n* e\n{|\n| f\n|}") shouldBe None
+    told(table, "cap" -> "x", "one" -> "", "six" -> "longer than it was") shouldBe None
+    told("<table><tr><td>one</td><td>two</td></tr></table>", "one" -> "x") shouldBe None
+    told(s"$table [[a|b]] {{c}} <ref>d</ref>\n== e ==", "one" -> "x") shouldBe None
+  }
+
+  it should "let what a change takes away or brings with it pass" in {
+    told("{|\n| [[a]] {{b}} <ref>c</ref>\n| d\n|}", "[[a]] {{b}} <ref>c</ref>" -> "x") shouldBe None
+    told("{|\n| a\n{|\n| b\n|}\n| d\n|}", "{|\n| b\n|}" -> "x") shouldBe None
+  }
+
+  it should "let changes in a table of a table pass, and of both at once" in {
+    val nested = "{|\n| one\n{|\n| two || three\n|}\n| four\n|}"
+    told(nested, "two" -> "x") shouldBe None
+    told(nested, "one" -> "x", "three" -> "") shouldBe None
+    told(nested, "two" -> "longer", "four" -> "x") shouldBe None
+  }
+
+  it should "let a text at the end of an empty cell pass" in {
+    val page = "{|\n|a||@||b\n|}".replace("@", "")
+    val at = page.indexOf("||b")
+    val change = Edit.Change(Span(at, at), "x")
+    TableGuard.damage(parse(page), Vector(change), parse("{|\n|a||x||b\n|}")) shouldBe None
+    val html = "<table><td><td>b</table>"
+    val first = Edit.Change(Span(11, 11), "x")
+    TableGuard.damage(parse(html), Vector(first), parse("<table><td>x<td>b</table>")) shouldBe None
+  }
+
+  it should "let a change of a call pass" in {
+    told("{|\n| {{t|a=one}} || two\n|}", "one" -> "x") shouldBe None
+    told("{{t|a=one}}\n{|\n| two\n|}", "one" -> "xyz", "two" -> "x") shouldBe None
+  }
+
+  it should "tell of a cell that is split" in {
+    told(table, "three" -> "a || b") shouldBe Some("row 2, column 1 of table 1")
+    told(table, "four" -> "a\n| b") shouldBe Some("row 2, column 2 of table 1")
+    told(table, "one" -> "a !! b") shouldBe Some("row 1, column 1 of table 1")
+  }
+
+  it should "tell of a text that became attributes" in {
+    told(table, "three" -> "class=a | b") shouldBe Some("row 2, column 1 of table 1")
+  }
+
+  it should "tell of a row that is lost and of one more" in {
+    told("{|\n| one\n|-\n| two\n|}", "one\n|-" -> "one") should not be empty
+    told(table, "four" -> "x\n|-\n| y") should not be empty
+  }
+
+  it should "tell of cells that a tag without its end takes over" in {
+    told(s"$table<ref>a</ref>", "three" -> "<ref>x") should not be empty
+    told(table, "three" -> "<!-- x") should not be empty
+  }
+
+  it should "tell of a header that became a cell" in {
+    told("{|\n! one\n! two\n|}", "\n! t" -> "\n| t") shouldBe Some("row 1, column 2 of table 1")
+  }
+
+  it should "tell of a cell that covers more rows or columns" in {
+    told("{|\n| rowspan=2 | one\n| two\n|}", "rowspan=2" -> "rowspan=3") should not be empty
+  }
+
+  it should "tell of a link that is cut or comes up" in {
+    told("{|\n| [[one || two]]\n|}", "[[one" -> "x") shouldBe Some("a link")
+    told("{|\n| one || two]]\n|}", "one" -> "[[x") shouldBe Some("a link")
+  }
+
+  it should "tell of a call that lost its end or comes up" in {
+    told("{{a|\n{|\n| one\n|}\n}}\n{{b}}", "one" -> "}}") should not be empty
+    told("{|\n| one\n|}\n}}", "one" -> "{{x") should not be empty
+  }
+
+  it should "tell of a table that ends early and of one that goes on" in {
+    told(table, "four" -> "x\n|}") shouldBe Some("table 1")
+    told(table, "four" -> "x\n{|\n| y") should not be empty
+    told("<table><td>one<td>two</table>", "one" -> "</table>") shouldBe Some("table 1")
+  }
+
+  it should "tell of a heading and of a tag" in {
+    told("one\n== two ==\n<ref>three</ref>", "one\n" -> "x") shouldBe Some("a heading")
+    told("<ref>one</ref> <poem>two</poem>", "one" -> "</ref>", "two" -> "x") should not be empty
+  }
+
+  it should "tell of a table's attributes and of a text in no cell" in {
+    told("{| one\n| two\n|}", "{| one\n" -> "{|\none\n") should not be empty
+    told("{|\none\n| two\n|}", "one\n" -> "|") should not be empty
+  }
+
+  /** Marks of bold and italic text and links to the web are read line by line, and so are cells in
+    * HTML that stand on one line.
+    */
+  it should "tell of marks that change in the next cell of a line in HTML" in {
+    val page = "<table><tr><td>one</td><td>''two'' three</td></tr></table>"
+    told(page, "one" -> "''x") shouldBe Some("a bold or italic text")
+    told(page, "one" -> "''x''") shouldBe None
+    told("<table><td>one</td><td>a]</td></table>", "one" -> "[https://example.org b") shouldBe
+      Some("a link to the web")
+    told("<table><td>one</td><td>a</td></table>", "one" -> "[https://example.org b") shouldBe None
+    told("<table><td>[//example.org b</td><td>one</td></table>", "one" -> "a]") shouldBe
+      Some("a link to the web")
+    told("{|\n| one || ''two'' three\n|}", "one" -> "''x") shouldBe None
+  }
+
+  /** MediaWiki makes no `<pre>` of lines with a blank after a `<blockquote>`, until one ends. */
+  it should "tell of a quotation that goes on behind a cell" in {
+    told("{|\n| one\n|}\n\n pre", "one" -> "<blockquote>x") shouldBe Some("a quotation")
+    told("{|\n| one\n|}\n\n pre", "one" -> "<blockquote>x</blockquote>") shouldBe None
+    told("{|\n| <blockquote>one\n|}\n\n pre", "<blockquote>one" -> "x") shouldBe Some("a quotation")
+    told("{|\n| <blockquote>one\n|}\n\n pre", "one" -> "x") shouldBe None
+  }

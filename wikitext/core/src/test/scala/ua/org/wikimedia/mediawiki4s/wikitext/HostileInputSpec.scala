@@ -474,6 +474,35 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
   }
 
+  private val cells = "a [[b]] {{c|d}}"
+
+  private val guarded = Vector(
+    "a row of two cells" -> s"{|\n${s"|-\n| $cells || @\n" * NestedTimes}|}",
+    "cells of one line in HTML" ->
+      s"<table>${s"<tr><td>$cells</td><td>@</td></tr>" * NestedTimes}</table>",
+    "tables in one another" -> ("{|\n| @\n" * NestedTimes + "|}\n" * NestedTimes)
+  )
+
+  behavior of "TableGuard"
+
+  guarded.foreach: (what, text) =>
+    it should s"compare $NestedTimes changes, each in $what, in a time that grows with them" in {
+      val pieces = text.split('@').toVector
+      val places = pieces.init.scanLeft(-1)((at, piece) => at + piece.length + 1).tail
+      val changes = places.map(at => Edit.Change(Span(at, at + 1), "[//example.org e] ''f''"))
+      val after = pieces.mkString("[//example.org e] ''f''")
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        val pages = Vector(text, after).map(Wikitext.parse(_, syntax))
+        TableGuard.damage(pages.head, changes, pages.last) shouldBe None
+        threads.getCurrentThreadCpuTime - before
+      info(s"${nanos / 1_000_000} ms")
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
+  behavior of "Document.tables"
+
   it should "look at a page without a table once" in {
     val text = times("{{a|b={ c }}} {{{d}}} [[e]]\n" * 4)
     val threads = ManagementFactory.getThreadMXBean
