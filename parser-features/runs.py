@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The probes of what a program does with a parser's tree: the tree itself, the cells of tables, the
-items of lists, reading and changing a template call. Their judging, the same for every parser;
+items of lists, links to the web, tags of HTML, bold and italic texts, reading and changing a
+template call. Their judging, the same for every parser;
 run.py asks the parsers, make.py and overview.py have the page.
 
 runs.py judge     asks MediaWiki for its answers to cases/runs.jsonl and writes
@@ -31,15 +32,17 @@ PROGRAMS = HERE / "programs"
 
 # What an answer has, by the row of the probe.
 KEYS = {"tree": "tree", "tables": "tables", "lists": "lists", "read": "value", "change": "text",
-        "stays": "text"}
+        "stays": "text", "weblinks": "weblinks", "tags": "tags", "emphasis": "emphasis"}
 # What a program is told of a probe.
-TOLD = ("id", "row", "title", "text", "pages", "kinds", "call", "name", "set", "remove")
+TOLD = ("id", "row", "title", "text", "pages", "kinds", "call", "name", "set", "remove",
+        "labels")
 # The kinds of elements of which a probe asks no name.
 NAMELESS = {"comment", "bold", "table"}
 # What a row asks for, in the words of the page.
 WANTED = {"tree": "a tree", "read": "a value", "change": "a change of a call",
           "stays": "all but the change as it was", "tables": "the cells of tables",
-          "lists": "the items of lists"}
+          "lists": "the items of lists", "weblinks": "the links to the web",
+          "tags": "the tags of HTML", "emphasis": "the bold and italic texts"}
 # The program failed and not the parser, of which nothing is known then.
 PROGRAM = "program"
 
@@ -108,6 +111,31 @@ def is_same_cell(given, wanted, sources):
     return given == words(wanted) or given in map(words, sources.get(wanted, []))
 
 
+def same_links(given, case):
+    """Whether these are the same links to the web, by their addresses, and by their labels where
+    the page asks for them."""
+    sources = case.get("sources", {})
+    return len(given) == len(case["expect"]) and all(
+        is_same_cell(address, wanted, sources)
+        and (not case.get("labels") or is_same_cell(label or "", of or "", sources))
+        for (address, label), (wanted, of) in zip(given, case["expect"]))
+
+
+def tag_of(name, attributes):
+    return name.lower(), {key.lower(): words(value) for key, value in attributes.items()}
+
+
+def same_texts(given, expect, sources):
+    """Whether these are the same bold and italic texts. Of one that is both, either may come
+    first: a tree has one in the other, and which is outside means nothing."""
+    given = [list(one) for one in given]
+    for at, (one, other) in enumerate(zip(expect, expect[1:])):
+        if one[1] == other[1] and [pair[0] for pair in given[at:at + 2]] == [other[0], one[0]]:
+            given[at:at + 2] = given[at + 1], given[at]
+    return [kind for kind, _ in given] == [kind for kind, _ in expect] and all(
+        is_same_cell(text, wanted, sources) for (_, text), (_, wanted) in zip(given, expect))
+
+
 BRACES = re.compile(r"\{\{|\}\}")
 # In what a `|` and a `=` are no marks of the call that it stands in.
 WHOLE = re.compile(r"<!--.*?-->|<nowiki>.*?</nowiki>|\[\[[^\[\]]*\]\]", re.DOTALL)
@@ -173,11 +201,26 @@ def is_right(case, given):
         given = [one for one in given if words(one[2])]
         return [one[:2] for one in given] == [one[:2] for one in expect] and all(
             is_same_cell(one[2], wanted[2], sources) for one, wanted in zip(given, expect))
+    if row == "weblinks":
+        return same_links(given, case)
+    if row == "tags":
+        return [tag_of(*one) for one in given] == [tag_of(*one) for one in expect]
+    if row == "emphasis":
+        return same_texts(given, expect, sources)
     if row == "read":
         return (None if given is None else given.strip()) in expect
     if row == "change":
         return squeezed(given) in map(squeezed, expect)
     return given in expect
+
+
+# The forms of the answers that are lists of two things each.
+PAIRS = {
+    "weblinks": lambda address, label: isinstance(address, str)
+    and (label is None or isinstance(label, str)),
+    "tags": lambda name, attributes: isinstance(name, str) and isinstance(attributes, dict)
+    and all(isinstance(value, str) for value in attributes.values()),
+    "emphasis": lambda kind, text: kind in ("bold", "italic") and isinstance(text, str)}
 
 
 def is_answer(case, answer):
@@ -187,6 +230,9 @@ def is_answer(case, answer):
         return given is None or isinstance(given, str)
     if case["row"] in ("change", "stays"):
         return isinstance(given, str)
+    if case["row"] in PAIRS:
+        return isinstance(given, list) and all(
+            isinstance(one, list) and len(one) == 2 and PAIRS[case["row"]](*one) for one in given)
     try:
         json.dumps(is_right(case, given))
         return isinstance(given, list)
@@ -259,7 +305,8 @@ def own_states(some, answers):
 # MediaWiki's answers.
 
 class Page(html.parser.HTMLParser):
-    """The cells of the tables and the items of the lists of a page, each with its own words."""
+    """The cells of the tables and the items of the lists of a page, each with its own words, its
+    links to the web, its bold and italic texts and its tags."""
 
     ITEMS = {"li": None, "dt": "dt", "dd": "dd"}
 
@@ -267,12 +314,17 @@ class Page(html.parser.HTMLParser):
         super().__init__()
         self.tables, self.items, self.targets = [], [], []
         self.bold = 0
+        self.weblinks, self.emphasis, self.all_tags = [], [], []
+        # The links, bold and italic texts that are open: all of them take the words.
+        self.around = []
         # What is open: a table, a list or a cell, item or caption, with what takes its words.
         self.open = []
         self.feed(text)
         self.close()
 
     def handle_starttag(self, tag, attrs):
+        self.all_tags.append([tag, {name: value or "" for name, value in attrs}])
+        self.begin(tag, dict(attrs))
         if tag == "table":
             self.tables.append([])
             self.open.append((tag, self.tables[-1]))
@@ -294,12 +346,31 @@ class Page(html.parser.HTMLParser):
             self.targets.append(dict(attrs).get("title", ""))
         self.bold += tag == "b"
 
+    def begin(self, tag, attrs):
+        """What begins with a tag and has words that stand within others."""
+        classes = (attrs.get("class") or "").split()
+        if tag == "a" and "external" in classes:
+            self.weblinks.append([attrs["href"], "" if "text" in classes else None])
+            self.around.append((tag, self.weblinks[-1]))
+        elif tag in ("b", "i"):
+            self.emphasis.append(["bold" if tag == "b" else "italic", ""])
+            self.around.append((tag, self.emphasis[-1]))
+
+    def tags(self, names):
+        return [one for one in self.all_tags if one[0] in names]
+
     def handle_endtag(self, tag):
+        if any(name == tag for name, _ in self.around):
+            while self.around.pop()[0] != tag:
+                pass
         if any(name == tag for name, _ in self.open):
             while self.open.pop()[0] != tag:
                 pass
 
     def handle_data(self, data):
+        for _, one in self.around:
+            if one[1] is not None:
+                one[1] += data
         for name, one in reversed(self.open):
             if one is not None and name != "table":
                 one[-1] += data
@@ -373,6 +444,11 @@ def check(some, answers):
         elif row in ("tables", "lists"):
             page = Page(answer["html"])
             is_so = (page.cells() if row == "tables" else page.all_items()) == expect
+        elif row in PAIRS:
+            page = Page(answer["html"])
+            found = {"weblinks": page.weblinks, "emphasis": page.emphasis,
+                     "tags": page.tags({name for name, _ in expect})}[row]
+            is_so = is_right({**case, "labels": True, "sources": {}}, found)
         else:
             _, _, value = after(case)
             is_so = answer["shown"] == [value] * len(answer["shown"])
@@ -398,7 +474,7 @@ def judge():
     of_tree = asked("elements", [{"id": case["id"], "text": case["text"]} for case in some
                                  if case["row"] == "tree"])
     pages = asked("html", [{key: case[key] for key in keys} for case in some
-                           if case["row"] in ("tree", "tables", "lists")])
+                           if case["row"] in ("tree", "tables", "lists", *PAIRS)])
     calls = asked("expand", [
         {"id": f"{case['id']}/{place}", "title": case["title"], "text": text, "pages": {
             **case["pages"],
