@@ -191,6 +191,9 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "names with the end of a link behind open brackets" -> (times("[ ") + times("{{a]]}}")),
     "calls behind many ends of links and a comment" ->
       (times("[[a ") + times("]]") + "<!--c-->" + times("{{x}}")),
+    "tags that take the ends of calls of many templates" ->
+      ((1 to DeepTimes).map(n => s"{{a$n|b=").mkString +
+        times("<ref>}}{{a1}}{{b}}<ref>c</ref>") + "}}" * DeepTimes),
     "a bracket in each name" -> times("{{a[b|c=1|c=2}}"),
     "a name of many open links" -> ("{{a" + times("[[b ") + "|c=1|c=2}}"),
     "a name of many links" -> ("{{a#" + times("[[b]]") + "|c=1|c=2}}")

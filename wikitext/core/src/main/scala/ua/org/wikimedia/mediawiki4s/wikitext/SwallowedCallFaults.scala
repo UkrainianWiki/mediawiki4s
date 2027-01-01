@@ -38,7 +38,7 @@ private[wikitext] final class SwallowedCallFaults(
   def byTag: Map[Int, Vector[Span]] =
     if takers.isEmpty then Map.empty
     else
-      found(List(Around(page.nodesWithoutLinks, Map.empty)), Vector.empty)
+      found(List(Around(page.nodesWithoutLinks, Called(Map.empty, 0))), Vector.empty)
         .flatMap(taken => Option.when(taken.calls.nonEmpty)(taken.tag -> taken.calls))
         .toMap
 
@@ -47,72 +47,76 @@ private[wikitext] final class SwallowedCallFaults(
     case Nil            => done
     case around :: rest =>
       found(
-        around.nodes.flatMap(inside(_, around.titles)) ++: rest,
-        done ++ around.nodes.flatMap(takenAt(_, around.titles))
+        around.nodes.flatMap(inside(_, around.calls)) ++: rest,
+        done ++ around.nodes.flatMap(takenAt(_, around.calls))
       )
 
-  private def takenAt(node: Node, titles: Map[PageTitle, Int]): Vector[Taken] = node match
-    case _ if titles.isEmpty => Vector.empty
-    case Node.Text(span)     =>
+  private def takenAt(node: Node, around: Called): Vector[Taken] = node match
+    case _ if around.ends.isEmpty => Vector.empty
+    case Node.Text(span)          =>
       takers
         .slice(
           NodeRow.lastUpTo(starts, span.start - 1) + 1,
           NodeRow.lastUpTo(starts, span.end - 1) + 1
         )
-        .map(taken(_, titles))
+        .map(taken(_, around))
     case tag: Node.Extension =>
       takers
         .lift(NodeRow.lastUpTo(starts, tag.span.start))
         .filter(_ == tag.span)
         .toVector
-        .map(taken(_, titles))
+        .map(taken(_, around))
     case _ => Vector.empty
 
-  private def taken(tag: Span, titles: Map[PageTitle, Int]): Taken =
+  private def taken(tag: Span, around: Called): Taken =
     val calls = page.surroundings
-      .callsIn(reachOf(tag, titles))
-      .filter(call => titles.get(call.title).exists(call.at < _))
+      .callsIn(reachOf(tag, around))
+      .filter(call => around.ends.get(call.title).exists(call.at < _))
       .map(_.at)
     Taken(tag.start, calls.distinct.map(at => Span(at, at + "{{".length)))
 
   /** `tag`, and behind one that took the end of a call what stands before the next such tag. */
-  private def reachOf(tag: Span, titles: Map[PageTitle, Int]): Span =
+  private def reachOf(tag: Span, around: Called): Span =
     val n = NodeRow.lastUpTo(endTakers, tag.start)
     if !endTakers.lift(n).contains(tag.start) then tag
     else
       val next = endTakers.lift(n + 1).getOrElse(page.source.length)
-      tag.copy(end = math.max(tag.end, math.min(next, titles.values.max)))
+      tag.copy(end = math.max(tag.end, math.min(next, around.end)))
 
   /** What `node` holds, with the templates that are called around it. */
-  private def inside(node: Node, titles: Map[PageTitle, Int]): Vector[Around] = node match
+  private def inside(node: Node, around: Called): Vector[Around] = node match
     case call: Node.Template =>
       // A change of a parameter leaves the name of the call.
-      Around(call.name.nodes, titles) +:
-        ofArguments(call.arguments, withTitle(titles, call))
+      Around(call.name.nodes, around) +:
+        ofArguments(call.arguments, withCall(around, call))
     case Node.Parameter(_, name, defaults) =>
-      Around(name.nodes, titles) +: ofArguments(defaults, titles)
-    case Node.Heading(_, _, _, children) => Vector(Around(children, titles))
-    case tag: Node.Extension             => Vector(Around(tag.children, titles))
+      Around(name.nodes, around) +: ofArguments(defaults, around)
+    case Node.Heading(_, _, _, children) => Vector(Around(children, around))
+    case tag: Node.Extension             => Vector(Around(tag.children, around))
     case _                               => Vector.empty
 
-  private def withTitle(titles: Map[PageTitle, Int], call: Node.Template): Map[PageTitle, Int] =
+  private def withCall(around: Called, call: Node.Template): Called =
     TemplateCall(page, call).title
-      .filterNot(titles.contains)
-      .fold(titles)(titles.updated(_, call.span.end))
+      .filterNot(around.ends.contains)
+      .fold(around): title =>
+        val end = call.span.end
+        Called(around.ends.updated(title, end), math.max(around.end, end))
 
-  private def ofArguments(
-      arguments: Vector[Argument],
-      titles: Map[PageTitle, Int]
-  ): Vector[Around] =
+  private def ofArguments(arguments: Vector[Argument], around: Called): Vector[Around] =
     arguments
       .flatMap(argument => argument.name.toVector :+ argument.value)
       .map: part =>
-        Around(part.nodes, titles)
+        Around(part.nodes, around)
 
 private[wikitext] object SwallowedCallFaults:
 
-  /** Siblings in the arguments of calls of `titles`, each with the end of its outermost call. */
-  private final case class Around(nodes: Vector[Node], titles: Map[PageTitle, Int])
+  /** The templates that are called around a place, each with the end of its outermost call, and the
+    * furthest of these `ends`, which is asked for at many tags.
+    */
+  private final case class Called(ends: Map[PageTitle, Int], end: Int)
+
+  /** Siblings in the arguments of `calls`. */
+  private final case class Around(nodes: Vector[Node], calls: Called)
 
   /** The `calls` that the tag at `tag` took. */
   private final case class Taken(tag: Int, calls: Vector[Span])
