@@ -1,0 +1,126 @@
+# The sums of parameters that exclude each other (codegen/CLAUDE.md, "What is kept by hand").
+# module	setter	line	what	reason
+# group:    what = {sum} {members,…} [only|max]; the sum is `own` or a shared one (PageRef, DiffTo,
+#           CompareSide, UserFilter, PageSelection); a check is given only for a group no probe
+#           finds (`alone`), and then a reason is required
+# case:     what = {Case} {member} …; a member is `wire` or `wire?` (a field), `wire:Kind` or
+#           `wire:Instant/yyyyMMddHHmmss` (a string member's kind), `wire=value` (a fixed value),
+#           `wire!` (a boolean sent as a flag), or `PageRef(wire,wire)` (a nested shared sum); a
+#           member of the group in no case has no setter and is reached through `.param`; the
+#           reason, if given, is a note written after what the case sends in its scaladoc
+# php:      what = {check} {members,…}[<{trigger}] {file}:{line}; reason required; it is then a
+#           recorded group like the others: a sum covers it or a left-out line names it; its
+#           setter is the setter of the sum that covers it, or `-`
+# left-out: what = {check} {members,…}[<{trigger}]; reason required (setter is `-`)
+# A field that is empty is `-`. Lines are sorted whole, so a sum's cases come in the order of
+# their names.
+block	target	case	Another user newblock!	A block beside the user's others, even when the user is already blocked.
+block	target	case	Change id	Changes the block of this id, as list=blocks gives it.
+block	target	case	Reblock user reblock!	Overwrites the user's block; MediaWiki refuses it when the user has more than one, whose blocks `Change` reaches by id.
+block	target	case	User user	-
+block	target	group	own id,user,userid,reblock,newblock	-
+changecontentmodel	page	group	PageRef title,pageid	-
+compare	-	left-out	max fromsection,fromslots	against the deprecated `fromsection`
+compare	-	left-out	max fromslots,fromtext	against the deprecated `fromtext`
+compare	from	group	CompareSide fromtitle,fromid,fromrev max	`ApiComparePages` takes the first side set; sending two is a mistake
+compare	to	group	CompareSide totitle,toid,torev,torelative max	`ApiComparePages` takes the first side set; sending two is a mistake
+delete	page	group	PageRef title,pageid	-
+edit	page	group	PageRef title,pageid	-
+expandtemplates	-	left-out	max generatexml,prop	the deprecated `generatexml` against the value `parsetree` of `prop`
+imagerotate	pages	group	PageSelection titles,pageids,revids	-
+import	into	case	InNamespace namespace	-
+import	into	case	Root rootpage	-
+import	into	group	own namespace,rootpage	-
+mergehistory	from	group	PageRef from,fromid	-
+mergehistory	to	group	PageRef to,toid	-
+move	from	group	PageRef from,fromid	-
+parse	source	case	Page PageRef(page,pageid)	-
+parse	source	case	Revision oldid	-
+parse	source	case	Text text title? revid?	-
+parse	source	group	own page,pageid,oldid,text,title,revid	-
+patrol	target	case	RecentChange rcid	-
+patrol	target	case	Revision revid	-
+patrol	target	group	own rcid,revid	-
+protect	page	group	PageRef title,pageid	-
+purge	pages	group	PageSelection titles,pageids,revids	-
+query	pages	group	PageSelection titles,pageids,revids	-
+query+alldeletedrevisions	-	left-out	conflict contentformat,diffto,difftotext,difftotextpst,expandtemplates,generatexml,parse<slots	against deprecated parameters
+query+alldeletedrevisions	-	left-out	conflict excludeuser,from,prefix,to<user	two modes of four optional parameters, not one choice
+query+alldeletedrevisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+query+allrevisions	-	left-out	conflict contentformat,diffto,difftotext,difftotextpst,expandtemplates,generatexml,parse<slots	against deprecated parameters
+query+allrevisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+query+allrevisions	users	group	UserFilter user,excludeuser	-
+query+allusers	groups	case	In group	-
+query+allusers	groups	case	NotIn excludegroup	-
+query+allusers	groups	group	own group,excludegroup	-
+query+backlinks	page	group	PageRef title,pageid	-
+query+blocks	whose	case	Ip ip	-
+query+blocks	whose	case	Users users	-
+query+blocks	whose	group	own users,ip	-
+query+categorymembers	category	group	PageRef title,pageid	-
+query+contributors	limitTo	case	HasRights rights	-
+query+contributors	limitTo	case	InGroups group	-
+query+contributors	limitTo	case	LacksRights excluderights	-
+query+contributors	limitTo	case	NotInGroups excludegroup	-
+query+contributors	limitTo	group	own group,excludegroup,rights,excluderights	-
+query+deletedrevisions	-	left-out	conflict contentformat,diffto,difftotext,difftotextpst,expandtemplates,generatexml,parse<slots	against deprecated parameters
+query+deletedrevisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+query+deletedrevisions	users	group	UserFilter user,excludeuser	-
+query+embeddedin	page	group	PageRef title,pageid	-
+query+imageusage	file	group	PageRef title,pageid	-
+query+iwlinks	-	left-out	max prop,url	the deprecated `url` against the value `url` of `prop`
+query+langlinks	-	left-out	max prop,url	the deprecated `url` against the value `url` of `prop`
+query+logevents	page	case	InNamespace namespace	-
+query+logevents	page	case	Prefix prefix	-
+query+logevents	page	case	Title title	-
+query+logevents	page	group	own title,prefix,namespace	-
+query+random	-	left-out	max filterredir,redirect	`redirect` is deprecated, and `filterredir` replaces it
+query+recentchanges	users	group	UserFilter user,excludeuser	-
+query+revisions	-	left-out	conflict contentformat,diffto,difftotext,difftotextpst,expandtemplates,generatexml,parse<slots	against deprecated parameters
+query+revisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+query+revisions	end	case	At end	-
+query+revisions	end	case	To endid	-
+query+revisions	end	group	own end,endid	-
+query+revisions	start	case	At start	-
+query+revisions	start	case	From startid	-
+query+revisions	start	group	own start,startid	-
+query+revisions	users	group	UserFilter user,excludeuser	-
+query+usercontribs	by	case	Ids userids	-
+query+usercontribs	by	case	Prefix userprefix	-
+query+usercontribs	by	case	Range iprange	-
+query+usercontribs	by	case	Users user	-
+query+usercontribs	by	group	own user,userids,userprefix,iprange	-
+query+users	which	case	Ids userids	-
+query+users	which	case	Names users	-
+query+users	which	group	own users,userids	-
+query+watchlist	users	group	UserFilter user,excludeuser	-
+revisiondelete	items	case	Archived type=archive target ids:Instant/yyyyMMddHHmmss	Each deleted revision of `target` by the second it was saved, a whole second.
+revisiondelete	items	case	FileArchive type=filearchive target ids:FileArchiveId	-
+revisiondelete	items	case	Logging type=logging ids:LogId	-
+revisiondelete	items	case	OldFiles type=oldimage target ids:Instant/yyyyMMddHHmmss	Each old version of `target` by the second it was replaced, the timestamp of its archive name (`{timestamp}!{name}`), not its own upload: a version's upload time names the version before it.
+revisiondelete	items	case	Revisions type=revision ids:RevisionId target?	-
+revisiondelete	items	group	own type,ids,target only	`type` decides what `ids` name
+rollback	page	group	PageRef title,pageid	-
+setnotificationtimestamp	-	left-out	conflict entirewatchlist<generator	a generator is a setter of its own: with one, the page set is its input (`ApiPageSet.php:259`)
+setnotificationtimestamp	at	case	After newerthanrevid	The revisions after this one are unseen.
+setnotificationtimestamp	at	case	Before torevid	The revisions from this one on are unseen.
+setnotificationtimestamp	at	case	Time timestamp	-
+setnotificationtimestamp	at	group	own timestamp,torevid,newerthanrevid	-
+setnotificationtimestamp	pages	case	All entirewatchlist!	-
+setnotificationtimestamp	pages	case	Selected PageSelection(titles,pageids,revids)	-
+setnotificationtimestamp	pages	group	own entirewatchlist,titles,pageids,revids	-
+setpagelanguage	page	group	PageRef title,pageid	-
+setpagelanguage	page	php	only title,pageid ApiSetPageLanguage.php:66	requireOnlyOneParameter (ApiBase.php:1161); the stock wiki switches the module off ($wgPageLanguageUseDB), so the probe stops before
+stashedit	-	left-out	only stashedtexthash,text	an internal module, with no generated class
+unblock	target	case	Block id	Lifts the block of this id, as list=blocks gives it.
+unblock	target	case	User user	-
+unblock	target	group	own id,user,userid	-
+upload	-	left-out	only file,filekey,url	the hand-written upload flow sends them (`Upload`, `PageOps.upload`)
+userrights	-	left-out	only user,userid	`userid` is deprecated and gets no case, so one case would be left
+watch	-	left-out	conflict pageids,revids,title<titles	against the deprecated `title`
+watch	-	left-out	conflict revids,title<pageids	against the deprecated `title`
+watch	-	left-out	conflict title<converttitles	against the deprecated `title`
+watch	-	left-out	conflict title<generator	against the deprecated `title`
+watch	-	left-out	conflict title<redirects	against the deprecated `title`
+watch	-	left-out	conflict title<revids	against the deprecated `title`
+watch	pages	group	PageSelection titles,pageids,revids max	every recorded group of `watch` holds the deprecated `title`; these three exclude each other as `query`'s do (`ApiPageSet.php:286`)

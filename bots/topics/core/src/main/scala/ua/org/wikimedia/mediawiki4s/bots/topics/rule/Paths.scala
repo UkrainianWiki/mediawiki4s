@@ -4,7 +4,7 @@ import java.util.function.LongPredicate
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{CategoriesByNumber, Facts, Once}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{CategoriesByNumber, Facts, Once}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId, LinkId}
 
 /** A path in one direction. */

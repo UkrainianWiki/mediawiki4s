@@ -3,6 +3,16 @@ package ua.org.wikimedia.mediawiki4s.examples
 /** The snippets of `api/apidocs/README.md`. Compiled, never run. */
 object ApiHelp:
 
+  def links(): Unit =
+    import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, Links}
+
+    val links = Links(ApiDocs())
+    links.feeds("query+logevents", "logid").foreach { link =>
+      val inCase = link.to.inCase.fold("")(c => s" in ${c.setter}'s case ${c.name}")
+      println(s"${link.to.module} ${link.to.wireName}$inCase")
+    }
+    links.fedBy("query", "revids").foreach(link => println(link.from.key.path))
+
   def help(): Unit =
     import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
     import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}

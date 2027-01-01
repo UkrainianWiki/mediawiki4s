@@ -18,6 +18,8 @@ struct Found {
     tree: Vec<Value>,
     tables: Vec<Value>,
     lists: Vec<Value>,
+    weblinks: Vec<Value>,
+    emphasis: Vec<Value>,
 }
 
 impl Found {
@@ -32,9 +34,21 @@ impl Found {
         };
         match node {
             Node::Text(_) | Node::Unsupported(_) => vec![],
-            Node::Bold(inner) => element("bold", Value::Null, self.walk(inner, depth)),
-            Node::Italic(inner) | Node::Paragraph(inner) => self.walk(inner, depth),
-            Node::Link { target, label } if is_address(target) => self.walk(label, depth),
+            Node::Bold(inner) => {
+                self.emphasis.push(json!(["bold", plain(inner)]));
+                element("bold", Value::Null, self.walk(inner, depth))
+            }
+            Node::Italic(inner) => {
+                self.emphasis.push(json!(["italic", plain(inner)]));
+                self.walk(inner, depth)
+            }
+            Node::Paragraph(inner) => self.walk(inner, depth),
+            Node::Link { target, label } if is_address(target) => {
+                // Without a label, the node has the address as one.
+                let words = plain(label);
+                self.weblinks.push(json!([target, (words != target.as_ref()).then_some(words)]));
+                self.walk(label, depth)
+            }
             Node::Link { target, label } => element("link", json!(target), self.walk(label, depth)),
             Node::Heading { level, content } => {
                 element("heading", json!(level.to_string()), self.walk(content, depth))
@@ -84,6 +98,8 @@ fn main() {
             "tree" => json!({"id": id, "tree": found.tree}),
             "tables" => json!({"id": id, "tables": found.tables}),
             "lists" => json!({"id": id, "lists": found.lists}),
+            "weblinks" => json!({"id": id, "weblinks": found.weblinks}),
+            "emphasis" => json!({"id": id, "emphasis": found.emphasis}),
             row => json!({"id": id, "cannot": row}),
         });
     }

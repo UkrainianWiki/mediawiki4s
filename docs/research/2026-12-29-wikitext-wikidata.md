@@ -195,6 +195,86 @@ its own, as in the whole dump. Blocks of 1 MiB, 3 threads that render, each ques
 - `warm` read the 2,847 entities of these 500 articles in 8.3 s on one thread, which is 3% of the time that the articles take.
 - **With nothing kept, items take 28 to 48% of the Ukrainian articles' time**: the renderer asks for the names one after another, and each unpacks a block. So many pages should share one open dump, and a store before it helps: its names are read without unpacking a block.
 
+**From the whole dump with an index, on 2026-12-31.** `IndexedDump.make` packed the copy of the dump of 2026-12-21 (97.8 GB with zstd, 1,858 GB of text) in blocks of 1 MiB, on 3 threads with `-Xmx4g`. The computer
+had other work, up to several times as much as it has threads.
+
+| Packing the whole dump | |
+| --- | ---: |
+| entities | 122,907,078, as in the store |
+| blocks, wikis | 1,741,347, 960 |
+| the packed dump | 105.4 GB, not the 109 of the estimate |
+| the index | 1.87 GB: 0.57 GB places of entities, 1.22 GB titles |
+| time | 1 h 54 min; 5.5 hours of one core |
+| largest memory of the process, of the heap after a collection | 3.3 GB, 1.0 GB |
+| an item alone: processor's time | 1.2 ms |
+| the same by the clock, median, one thread: from the disk, from the system's cache | 1.4, 0.7 ms |
+| 125 random items together: processor's time | 126 ms |
+| the same by the clock, median: one thread, 6 threads, from the disk | 166 ms, 68 ms |
+| `warm` of 8,000 random items by the clock, 1 thread, 6 threads | 11.6 s, 4.7 s |
+
+- **The index alone was made again** in 10 minutes on 3 threads with `-Xmx2g` (2.2 GB for the process), half an hour of one core. All its files were the same to the byte but the head, which told blocks of 982 bytes: that is one short item
+  between two that are longer than a block, which the finding of the size took for a full block. Nothing is read by that number; it is mended, with a test.
+- **The text is the dump's to the byte**: `zstd -dc` of both files gave the same.
+- **1,000 random entities** from 100 places, picked from the older copy by a script without our code, are the same, and so are the items of 207 pages of them on any wiki.
+- **Every entity of the store** (2,706,320) has the same JSON in the dump, and each of the 1,965,499 pages on the store's two wikis leads to the same item in both.
+- **The Turkish Wikipedia, for which no store was made**: 200 random articles were rendered from the wiki's dump of 2026-12-01 and the packed dump alone. None lacks anything of Wikidata; the dump gave all 243 entities that were asked for. 136 have no
+  problem; of the rest 48 wait for names of languages, 14 for messages of the wiki. The first time items took 1% of the articles' time, parsing them 1.4%.
+- **The items of 20,196 random Turkish articles** are those that the wiki's own table `page_props` names, but for 17: 5 have an item only in the dump, 7 only in the table, 5 another. The table is 20 days older; these were not looked at one by one.
+
+**The links between items, on 2026-12-31** ([the design](../superpowers/specs/2026-12-31-wikidata-facts-design.md)). `ItemLinks.make` read the packed dump on 3 threads with `-Xmx4g`, and wrote to another disk.
+
+| The links of the whole dump | |
+| --- | ---: |
+| links of the best rank, others | 886,831,301, 974,450 |
+| properties, wikis | 1,718, 960 |
+| left out: deprecated, unknown, no value, values that are other entities | 3,564,319, 567,564, 128,804, 59,323 |
+| size | 2.10 GB |
+| time | 31 min; 1.4 hours of one core |
+| largest memory of the process, of the heap after a collection | 2.4 GB, 0.9 GB |
+| reading all of P31, of P279, on one thread | 2.2–2.6 s, 0.1 s |
+| reading the items of the Ukrainian and of the English Wikipedia | 0.1 s, 0.3 s |
+
+| Property | best links | others | MB |
+| --- | ---: | ---: | ---: |
+| P2860 (cites work) | 314,932,175 | 41 | 1,143 |
+| P31 (instance of) | 126,322,007 | 58,277 | 78 |
+| P1433 (published in) | 47,239,822 | 3,015 | 85 |
+| P407 (language of work or name) | 38,502,098 | 13,741 | 16 |
+| P50 (author) | 36,353,395 | 464 | 109 |
+| P921 (main subject) | 35,731,806 | 8,213 | 100 |
+| P17 (country) | 20,906,591 | 308,169 | 14 |
+| P106 (occupation) | 15,345,324 | 15,995 | 28 |
+| P131 (located in) | 15,273,355 | 211,900 | 29 |
+| P21 (sex or gender) | 11,549,850 | 330 | 7 |
+
+- **Against a script without our code**, which parses each line as JSON: the 90,610 items at ten places of the dump have the same 796,405 links and pages in the folder. A folder of these items alone has the same
+  counts of what is left out too.
+- The design expected 1.1 thousand million links and 3.5 GB, by 7,938 items.
+
+**The dates beside the links, on 2027-01-01** ([the design](../superpowers/specs/2026-12-31-wikidata-dates-design.md)). First 20 places spread evenly over the packed dump of 2026-12-21, 214,715 items:
+
+- **Against a script without our code**: the same 147,462 dates, each with its precision, calendar, rank and whether its circumstances are told, and the same counts of what is left out: 42 deprecated, 137 "unknown value", 47 "no value".
+- **The links stay as they are**: 1,201 files of links and pages are the same to the byte as those that the code before the dates makes.
+- **Size**: 340 KB for these dates, 2.3 bytes each, in many small files. Made-up dates in the numbers of the whole dump took 2.6.
+- **Speed of the walk over a line**, one thread, in turns on a computer with other work: 543 to 684 MB/s with the dates, 607 to 670 without, so no difference could be told.
+
+Then the whole dump, on 3 threads with `-Xmx4g`, from and to the same disk, on a computer with other work:
+
+| The whole dump with dates | |
+| --- | ---: |
+| dates of the best rank, others | 76,056,629, 623,669 |
+| properties with dates | 69 |
+| left out: deprecated, unknown, no value, other calendars, unreadable | 47,632, 111,527, 5,555, 24, 0 |
+| size of the dates, of the folder | 122 MB, 2.22 GB |
+| time | 32 min; 1.5 hours of one core |
+| largest memory of the process | 2.7 GB |
+| reading the deaths (P570) of 1956, the vague ones | 5–84 ms, 0.3–0.4 s |
+
+- **The links stay as they are**: all 2,678 files of links and pages are the same to the byte as those of the folder made before the dates.
+- **Dates take 1.6 bytes each**, where the design reckoned 2.6 with made-up ones: 54 million are days of publication (P577), 1.2 bytes each, as many items have the same ones.
+- **Against the query service**, asked on 2027-01-01 for the humans that died in 1956 (the best dates, no coarser than a year): it has 16,077, the folder 16,002, and 15,979 are in both. 98 are only there, 23 only here, and 7 have another precision or calendar.
+  Each of these 128 was looked up in the history of its item: the folder has what the item said on 2026-12-21, and its dates or its kind were changed since; 91 were made after that day.
+
 ## What follows
 
 - **Step 2 needs statements first of all.** Without the statements nearly the same articles change as without any item. Labels and links of items matter mostly through statements whose value is an item.

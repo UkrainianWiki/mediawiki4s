@@ -8,16 +8,19 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.*
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{FileArchiveId, LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
-import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
+import ua.org.wikimedia.mediawiki4s.modules.RevisionDelete.ItemId
+import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Items, Suppress}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, FileTitle}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import scala.compiletime.testing.typeCheckErrors
 
 class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
 
-  private val params = RevisionDeleteParams(Type.Revision, Seq("7001", "7002"))
-    .target(PageTitle("Example page"))
+  private val params = RevisionDeleteParams(
+    Items.Revisions(Seq(RevisionId(7001), RevisionId(7002)), Some(PageTitle("Example page")))
+  )
     .hide(Hide.Content, Hide.Comment)
     .suppress(Suppress.Yes)
     .reason("Personal data")
@@ -86,50 +89,93 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
     run(Reply.fixture("/oversight", "revisiondelete-partial")) shouldBe
       RevisionDeleteResult.Done(
         Vector(
-          RevDelItem(7001L, true, Vector(), true, true, false),
-          RevDelItem(7003L, false, Vector("revdelete-hide-current"), false, false, false)
+          RevDelItem(ItemId.Revision(RevisionId(7001)), true, Vector(), true, true, false),
+          RevDelItem(
+            ItemId.Revision(RevisionId(7003)),
+            false,
+            Vector("revdelete-hide-current"),
+            false,
+            false,
+            false
+          )
         )
       )
     run(Reply.fixture("/oversight", "revisiondelete-ok")) shouldBe
       RevisionDeleteResult.Done(
         Vector(
-          RevDelItem(7002L, true, Vector(), true, true, false),
-          RevDelItem(7001L, true, Vector(), true, true, false)
+          RevDelItem(ItemId.Revision(RevisionId(7002)), true, Vector(), true, true, false),
+          RevDelItem(ItemId.Revision(RevisionId(7001)), true, Vector(), true, true, false)
         )
       )
   }
 
-  private def runAs(kind: Type, target: String, id: String, fixture: String) =
-    val params = RevisionDeleteParams(kind, Seq(id)).target(PageTitle(target)).hide(Hide.Content)
-    val step = Step.write(
-      "action" -> "revisiondelete",
-      "type" -> kind.wire,
-      "ids" -> id,
-      "target" -> target,
-      "hide" -> "content"
-    )(Reply.fixture("/oversight", fixture))
+  private def runAs(items: Items, sent: Vector[(String, String)], reply: Reply) =
+    val params = RevisionDeleteParams(items).hide(Hide.Content)
+    val step =
+      Step.write((("action" -> "revisiondelete") +: sent :+ ("hide" -> "content"))*)(reply)
     val fx = TestSession.loggedIn(TestSession.csrf(), step)
     try fx.wiki.call(RevisionDelete(params))
     finally fx.backend.assertExhausted()
 
+  private val file = FileName("Example.png").title
+  private val replaced = Instant.parse("2026-12-01T00:00:00Z")
+  private val oldFile = Items.OldFiles(file, Seq(replaced))
+  private val oldFileSent =
+    Vector("type" -> "oldimage", "target" -> "File:Example.png", "ids" -> "20261201000000")
+
   it should "read a file version's hidden file as textHidden" in {
-    runAs(Type.Oldimage, "File:Example.png", "20261201000000", "revisiondelete-oldimage") shouldBe
+    runAs(oldFile, oldFileSent, Reply.fixture("/oversight", "revisiondelete-oldimage")) shouldBe
       RevisionDeleteResult.Done(
-        Vector(RevDelItem(20261201000000L, true, Vector.empty, true, true, true))
+        Vector(RevDelItem(ItemId.OldFile(replaced), true, Vector.empty, true, true, true))
       )
   }
 
   it should "read a log entry's hidden action as textHidden" in {
-    runAs(Type.Logging, "Example page", "9001", "revisiondelete-logging") shouldBe
-      RevisionDeleteResult.Done(Vector(RevDelItem(9001L, true, Vector.empty, true, false, false)))
+    runAs(
+      Items.Logging(Seq(LogId(9001))),
+      Vector("type" -> "logging", "ids" -> "9001"),
+      Reply.fixture("/oversight", "revisiondelete-logging")
+    ) shouldBe
+      RevisionDeleteResult.Done(
+        Vector(RevDelItem(ItemId.Log(LogId(9001)), true, Vector.empty, true, false, false))
+      )
+  }
+
+  it should "read each kind's ids as its type" in {
+    def answer(id: String) = Reply.json(
+      s"""{"revisiondelete":{"status":"Success","items":[{"id":$id,"texthidden":true}]}}"""
+    )
+    def one(items: Items, sent: Vector[(String, String)], id: String) =
+      runAs(items, sent, answer(id)) match
+        case RevisionDeleteResult.Done(Vector(item)) => item.id
+        case other                                   => fail(s"not one item: $other")
+    val at = Instant.parse("2026-12-01T12:00:00Z")
+    one(
+      Items.Revisions(Seq(RevisionId(7)), None),
+      Vector("type" -> "revision", "ids" -> "7"),
+      "7"
+    ) shouldBe ItemId.Revision(RevisionId(7))
+    one(
+      Items.Archived(PageTitle("Example"), Seq(at)),
+      Vector("type" -> "archive", "target" -> "Example", "ids" -> "20261201120000"),
+      "\"20261201120000\""
+    ) shouldBe ItemId.Archived(at)
+    one(oldFile, oldFileSent, "20261201000000") shouldBe ItemId.OldFile(replaced)
+    one(
+      Items.FileArchive(file, Seq(FileArchiveId(5))),
+      Vector("type" -> "filearchive", "target" -> "File:Example.png", "ids" -> "5"),
+      "5"
+    ) shouldBe ItemId.FileArchive(FileArchiveId(5))
+    one(Items.Logging(Seq(LogId(9))), Vector("type" -> "logging", "ids" -> "9"), "9") shouldBe
+      ItemId.Log(LogId(9))
   }
 
   it should "read no hidden flag of a refused item as false" in {
-    runAs(Type.Oldimage, "File:Example.png", "20261201000000", "revisiondelete-refused") shouldBe
+    runAs(oldFile, oldFileSent, Reply.fixture("/oversight", "revisiondelete-refused")) shouldBe
       RevisionDeleteResult.Done(
         Vector(
           RevDelItem(
-            20261201000000L,
+            ItemId.OldFile(replaced),
             false,
             Vector("revdelete-hide-current"),
             false,
@@ -268,6 +314,61 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config.copy(dryRun = true), backend)
     intercept[IllegalArgumentException](wiki.call(lazyFraction))
     backend.assertExhausted()
+  }
+
+  private def response(json: String) = ApiResponse(ujson.read(json), Nil, None, true)
+
+  "RevisionDelete.oldFiles" should "send type=oldimage and read the items back as instants" in {
+    val call = RevisionDelete.oldFiles(
+      FileName("Example.png"),
+      Seq(replaced),
+      Seq(Hide.Content),
+      Seq.empty,
+      Suppress.Nochange,
+      "r"
+    )
+    call.request.params shouldBe Vector(
+      "type" -> ParamValue.Single("oldimage"),
+      "target" -> ParamValue.Single("File:Example.png"),
+      "ids" -> ParamValue.Multi(Seq("20261201000000")),
+      "hide" -> ParamValue.Multi(Seq("content")),
+      "suppress" -> ParamValue.Single("nochange"),
+      "reason" -> ParamValue.Single("r")
+    )
+    call.decode(
+      response("""{"revisiondelete":{"items":[{"id":"20261201000000","contenthidden":true}]}}""")
+    ) shouldBe RevisionDeleteResult.Done(
+      Vector(RevDelItem(replaced, true, Vector(), true, false, false))
+    )
+  }
+
+  it should "refuse an old file's instant with a fraction of a second inside F, sending nothing" in {
+    val fx = TestSession.loggedIn()
+    val error = intercept[IllegalArgumentException](
+      fx.wiki.call(RevisionDelete.oldFiles(file, LazyList(fraction), Nil, Nil, Suppress.Yes, "r"))
+    )
+    error.getMessage should include("whole second")
+    fx.backend.assertExhausted()
+  }
+
+  "RevisionDelete.fileArchives" should "send type=filearchive and give file archive ids" in {
+    val call = RevisionDelete.fileArchives(
+      file,
+      Seq(FileArchiveId(5), FileArchiveId(6)),
+      Seq(Hide.Content),
+      Seq.empty,
+      Suppress.Yes,
+      "r"
+    )
+    call.request.params.take(3) shouldBe Vector(
+      "type" -> ParamValue.Single("filearchive"),
+      "target" -> ParamValue.Single("File:Example.png"),
+      "ids" -> ParamValue.Multi(Seq("5", "6"))
+    )
+    call.decode(response("""{"revisiondelete":{"items":[{"id":6}]}}""")) shouldBe
+      RevisionDeleteResult.Done(
+        Vector(RevDelItem(FileArchiveId(6), true, Vector(), false, false, false))
+      )
   }
 
   it should "not throw when a call with a fraction of a second is only built" in {

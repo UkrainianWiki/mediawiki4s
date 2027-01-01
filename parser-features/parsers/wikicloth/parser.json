@@ -1,0 +1,182 @@
+{
+  "name": "WikiCloth",
+  "version": "0.9.0.rc1",
+  "about": "the newest version on RubyGems, of December 2026, a candidate for a release",
+  "url": "https://github.com/nricciar/wikicloth",
+  "purpose": "a Ruby library that writes a page as HTML, for programs that keep the pages themselves",
+  "language": "Ruby",
+  "changed": "2026-12-31",
+  "makes": [
+    "html"
+  ],
+  "told": [
+    "templates, by the block that it asks for them (`template`)",
+    "addresses of pages and of the one picture of the probes, by `url_for` and `image_url_for`",
+    "the wiki's language with its names of namespaces and of four switches, as a file of the library I18n, from which it reads such names",
+    "the name of the page, as `PAGENAME` by its option `params`, as its README shows it"
+  ],
+  "notes": [
+    "A function or a variable that it does not have leaves nothing in the page. A program can work out others itself, by its block `function` and by `params`; of these only `PAGENAME` was given.",
+    "It knows functions by their English names, and takes `{{Template:…}}`, with the namespace in the call, for a function.",
+    "Of a page's parts it tells a program the calls of templates (`include_resource`), with the values as HTML and with the templates in them put in, and the links and categories."
+  ],
+  "says": [
+    {
+      "row": "tree",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth.rb#L60-L100",
+      "note": "it writes HTML while it reads, and keeps no tree"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth.rb#L60-L100",
+      "note": "it writes HTML while it reads, and keeps no tree"
+    },
+    {
+      "row": "items of lists",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth.rb#L60-L100",
+      "note": "it writes HTML while it reads, and keeps no tree"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/parser.rb#L103-L117",
+      "note": "it can put another text in the place of a section, not of a value"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/parser.rb#L103-L117",
+      "note": "it can put another text in the place of a section, not of a value"
+    },
+    {
+      "row": "plain text",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth.rb#L60-L100",
+      "note": "it writes HTML only"
+    },
+    {
+      "row": "conditions and calculation",
+      "answer": "partly",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L74-L114",
+      "note": "no `#ifexist`"
+    },
+    {
+      "row": "text functions",
+      "answer": "partly",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L114-L136",
+      "note": "`lc`, `uc`, `ucfirst`, `lcfirst`, `#len`, `#sub`, `anchorencode` and `urlencode`"
+    },
+    {
+      "row": "dates",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L72-L161",
+      "note": "not among the functions that it knows"
+    },
+    {
+      "row": "variables of page and wiki",
+      "answer": "partly",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/README#L67",
+      "note": "`PAGENAME`, whose value the program gives, and [`ns`](https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L145-L156) for the usual namespaces. `DEFAULTSORT` has cases right only because a call that it does not know leaves nothing, as `DEFAULTSORT` does in MediaWiki"
+    },
+    {
+      "row": "values in the text",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L72-L161",
+      "note": "not among the functions that it knows"
+    },
+    {
+      "row": "others",
+      "answer": "partly",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/extensions/poem.rb#L4-L15",
+      "note": "`<poem>`; other tags stay as they are written"
+    },
+    {
+      "row": "footnotes",
+      "answer": "yes",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/extensions/references.rb#L9-L46"
+    },
+    {
+      "row": "formulas",
+      "answer": "partly",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/extensions/math.rb#L9-L41",
+      "note": "MathML or pictures with the program `blahtex`, else the TeX for a script in the browser; no `<chem>`"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "partly",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/extensions/source.rb#L23",
+      "note": "`<source>` with the package `pygments.rb` or the program `highlight`; `<syntaxhighlight>` stays as it is written"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/html_element.rb#L5-L7",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/html_element.rb#L5-L7",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/html_element.rb#L5-L7",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/html_element.rb#L5-L7",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/html_element.rb#L5-L7",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/README#L54",
+      "note": "a program gives it the pages, from where it likes"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/README#L54",
+      "note": "a program gives it the pages, from where it likes"
+    },
+    {
+      "row": "bold and italic text",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth.rb#L60-L100",
+      "note": "it writes HTML while it reads, and keeps no tree"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "numbers, dates, plurals and cases of a language"
+      ],
+      "note": "`plural` with two forms, as in English"
+    },
+    {
+      "rows": [
+        "tags of HTML"
+      ],
+      "note": "an extension that a program adds with the names of the tags, as its own of `<poem>`. It is called when a tag ends, so one inside another comes first, and not for `<br>`"
+    },
+    {
+      "rows": [
+        "links to the web"
+      ],
+      "note": "its `external_link`, which is called for links in brackets and not for bare addresses, though its HTML links them"
+    }
+  ]
+}

@@ -2,6 +2,15 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.time.LocalDate
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.statement.{
+  ExpenseRow,
+  LineCell,
+  PaymentAccounts,
+  PaymentWords,
+  Told
+}
+
 /** A made-up budget, payments of a bank's statements, and where a person put them. */
 trait PaymentTables:
 

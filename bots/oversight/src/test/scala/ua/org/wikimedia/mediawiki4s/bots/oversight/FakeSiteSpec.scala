@@ -1,5 +1,16 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.bots.oversight.site.{
+  CleanEdit,
+  CleanKind,
+  Diff,
+  Hidden,
+  Kind,
+  Outcome,
+  Part,
+  Suppression
+}
+import ua.org.wikimedia.mediawiki4s.bots.oversight.text.Matcher
 import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

@@ -6,7 +6,7 @@ import importlib.metadata
 from mwlib.network.siteinfo import get_siteinfo
 from mwlib.parser import advtree
 from mwlib.parser.expander import find_template, get_template_args, get_templates
-from mwlib.parser.nodes import ItemList, Link, Table, Text
+from mwlib.parser.nodes import URL, ItemList, Link, NamedURL, Table, TagNode, Text
 from mwlib.parser.refine.uparser import parse_string
 from mwlib.parser.templ.evaluate import Expander
 from mwlib.parser.templ.misc import DictDB
@@ -16,6 +16,8 @@ from mwlib.parser.templ.parser import parse
 from protocol import first, serve
 
 ITEMS = (advtree.Item, advtree.DefinitionTerm, advtree.DefinitionDescription)
+# The tags of HTML that are no TagNode but a style, as marks are.
+STYLES = (advtree.Small, advtree.Big, advtree.Sub, advtree.Sup, advtree.Cite, advtree.Underline)
 LISTS = (ItemList, advtree.DefinitionList, *ITEMS)
 
 
@@ -137,7 +139,25 @@ def lists(case):
     return found
 
 
+def weblinks(case):
+    return [[node.caption, text_of(node) if node.children else None]
+            for node in parsed(case).allchildren() if isinstance(node, (URL, NamedURL))]
+
+
+def tags(case):
+    return [[node._tag, {name: str(value) for name, value in node.get_attributes().items()}]
+            for node in parsed(case).allchildren() if isinstance(node, (TagNode, *STYLES))]
+
+
+def emphasis(case):
+    return [["bold" if isinstance(node, advtree.Strong) else "italic", text_of(node)]
+            for node in parsed(case).allchildren()
+            if isinstance(node, (advtree.Strong, advtree.Emphasized))]
+
+
 if __name__ == "__main__":
     serve(importlib.metadata.version("mwlib"), {
         "read": ("value", read), "tree": ("tree", tree),
-        "tables": ("tables", tables), "lists": ("lists", lists)})
+        "tables": ("tables", tables), "lists": ("lists", lists),
+        "weblinks": ("weblinks", weblinks), "tags": ("tags", tags),
+        "emphasis": ("emphasis", emphasis)})

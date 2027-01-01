@@ -2,7 +2,10 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.time.{Instant, LocalDate, YearMonth}
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{Example, YearSoFar}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
 /** The report of the count that `run-counting` tells of, whose photos alone are counted, made by

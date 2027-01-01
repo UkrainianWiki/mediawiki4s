@@ -8,6 +8,7 @@ import java.util.concurrent.{ExecutorService, Executors}
 
 import scala.util.control.NonFatal
 
+import org.eclipse.jetty.http.{HttpHeader, HttpHeaderValue}
 import org.eclipse.jetty.server.*
 import org.eclipse.jetty.util.Callback
 import org.eclipse.jetty.util.thread.QueuedThreadPool
@@ -89,5 +90,9 @@ object ApiServer:
       val reply = requests.answer(Asked.of(request))
       response.setStatus(reply.status)
       reply.headers.foreach((name, value) => response.getHeaders.put(name, value): Unit)
+      // Jetty closes the connection after an answer to a request whose body has not come whole, but
+      // does not say so: a client would send its next request there, and lose it.
+      if !request.consumeAvailable() then
+        response.getHeaders.put(HttpHeader.CONNECTION, HttpHeaderValue.CLOSE): Unit
       response.write(true, ByteBuffer.wrap(reply.body.getBytes(UTF_8)), done)
       true

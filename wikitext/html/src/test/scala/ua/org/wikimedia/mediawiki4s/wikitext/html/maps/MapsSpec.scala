@@ -43,7 +43,9 @@ class MapsSpec extends AnyFlatSpec with Matchers:
   private def marker(symbol: String, text: String = "") =
     s"""<maplink $text>{"type":"Feature","geometry":null,"properties":{"marker-symbol":"$symbol"}}</maplink>"""
 
-  private def idOf(page: Rendered) = "_[0-9a-f]{40}".r.findFirstIn(page.html)
+  private val Ids = "_[0-9a-f]{40}".r
+
+  private def idOf(page: Rendered) = Ids.findFirstIn(page.html)
 
   "The links of a page and of the titles of its maps" should "be asked for together" in:
     val source = Knowing("А")
@@ -113,6 +115,37 @@ class MapsSpec extends AnyFlatSpec with Matchers:
     def twice(inside: String) = rendered(named(inside) * 2).html
     twice(marker("a", "text=x")) should not include "cite-error"
     twice(marker("-number")) should include("cite-error")
+
+  they should "be the same when their maps have the same fault" in:
+    val page = rendered("{{#tag:ref|<maplink zoom=x/>|name=a}}" * 2 + "<references/>")
+    page.html should (include("mw-kartographer-error") and not include "cite-error")
+
+  "A map in the title of another one" should "be in the data of that one" in:
+    def ids(symbol: String) =
+      val inside = new Knowing():
+        override def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+          titles.map(_ -> PageAnswer.Found(marker(symbol, "text=y"), None)).toMap
+      val page = rendered(titled("{{T}}"), inside)
+      page.html should not include "\u007f"
+      Ids.findAllIn(page.html).toVector.distinct
+    // Only the outer one is shown: its title is no text of the page.
+    ids("a") should have size 1
+    ids("a") shouldBe ids("a")
+    ids("a") should not be ids("b")
+
+  "A formula in the title of a map" should "be in its data" in:
+    def ids(formula: String) =
+      val page = rendered(titled(s"<math>$formula</math>"))
+      page.html should not include "\u007f"
+      Ids.findAllIn(page.html).toVector.distinct
+    ids("x") should have size 1
+    ids("x") shouldBe ids("x")
+    ids("x") should not be ids("y")
+
+  "A formula in the words of a map" should "be shown" in:
+    val page = rendered("{{#tag:maplink||text=<math>x</math>|latitude=1|longitude=2}}")
+    page.html should (include("<math") and not include "\u007f")
+    page.problems shouldBe empty
 
   "What a page writes into a map" should "stay in its attribute" in:
     val bad = "&quot;&gt;&lt;script&gt;x&lt;/script&gt;&quot; onload=&quot;x"

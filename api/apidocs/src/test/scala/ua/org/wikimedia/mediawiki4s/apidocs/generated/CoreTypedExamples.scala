@@ -6,9 +6,16 @@ import java.time.Instant
 
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.*
-import ua.org.wikimedia.mediawiki4s.title.{Category, FileName, Namespace, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{
+  Category,
+  FileName,
+  Namespace,
+  PageRef,
+  PageTitle,
+  TitleText
+}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** MediaWiki's examples of the set core that a typed binding writes, in path order: each as its
@@ -25,7 +32,9 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           Block(
-            BlockParams().user(UserTarget.Ip("192.0.2.5")).expiry("3 days").reason("First strike")
+            BlockParams(BlockParams.Target.User(UserTarget.Ip("192.0.2.5")))
+              .expiry("3 days")
+              .reason("First strike")
           )
         )
     ),
@@ -35,21 +44,28 @@ object CoreTypedExamples:
       "action=compare&fromrev=1&torev=2",
       wiki =>
         wiki.call(
-          Compare(Compare.default, CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2)))
+          Compare(
+            Compare.default,
+            CompareParams()
+              .from(Compare.Side.Rev(RevisionId(1)))
+              .to(Compare.Side.Rev(RevisionId(2)))
+          )
         )
     ),
     (
       "delete",
       0,
       "action=delete&title=Main%20Page&token=123ABC",
-      wiki => wiki.call(Delete(DeleteParams().title(PageTitle("Main Page"))))
+      wiki => wiki.call(Delete(DeleteParams(PageRef.Title(PageTitle("Main Page")))))
     ),
     (
       "delete",
       1,
       "action=delete&title=Main%20Page&token=123ABC&reason=Preparing%20for%20move",
       wiki =>
-        wiki.call(Delete(DeleteParams().title(PageTitle("Main Page")).reason("Preparing for move")))
+        wiki.call(
+          Delete(DeleteParams(PageRef.Title(PageTitle("Main Page"))).reason("Preparing for move"))
+        )
     ),
     (
       "edit",
@@ -58,8 +74,7 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           Edit(
-            EditParams()
-              .title(PageTitle("Test"))
+            EditParams(PageRef.Title(PageTitle("Test")))
               .summary("test summary")
               .text("article content")
               .baserevid(RevisionId(1234567))
@@ -73,8 +88,7 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           Edit(
-            EditParams()
-              .title(PageTitle("Test"))
+            EditParams(PageRef.Title(PageTitle("Test")))
               .summary("NOTOC")
               .minor()
               .prependtext("__NOTOC__\u000a")
@@ -89,8 +103,7 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           Edit(
-            EditParams()
-              .title(PageTitle("Test"))
+            EditParams(PageRef.Title(PageTitle("Test")))
               .undo(RevisionId(13585))
               .undoafter(RevisionId(13579))
               .basetimestamp(Instant.parse("2007-08-24T12:34:54Z"))
@@ -104,8 +117,7 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           Move(
-            MoveParams(PageTitle("Goodtitle"))
-              .from(PageTitle("Badtitle"))
+            MoveParams(PageRef.Title(PageTitle("Badtitle")), PageTitle("Goodtitle"))
               .reason("Misspelled title")
               .movetalk()
               .noredirect()
@@ -134,8 +146,7 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           Protect(
-            ProtectParams(Seq("edit=sysop", "move=sysop"))
-              .title(PageTitle("Main Page"))
+            ProtectParams(PageRef.Title(PageTitle("Main Page")), Seq("edit=sysop", "move=sysop"))
               .cascade()
               .expiry("20070901163000", "never")
           )
@@ -148,8 +159,7 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           Protect(
-            ProtectParams(Seq("edit=all", "move=all"))
-              .title(PageTitle("Main Page"))
+            ProtectParams(PageRef.Title(PageTitle("Main Page")), Seq("edit=all", "move=all"))
               .reason("Lifting restrictions")
           )
         )
@@ -160,14 +170,22 @@ object CoreTypedExamples:
       "action=protect&title=Main%20Page&token=123ABC&protections=&reason=Lifting%20restrictions",
       wiki =>
         wiki.call(
-          Protect(ProtectParams(Seq()).title(PageTitle("Main Page")).reason("Lifting restrictions"))
+          Protect(
+            ProtectParams(PageRef.Title(PageTitle("Main Page")), Seq())
+              .reason("Lifting restrictions")
+          )
         )
     ),
     (
       "purge",
       0,
       "action=purge&titles=Main%20Page|API",
-      wiki => wiki.call(Purge(PurgeParams().titles(PageTitle("Main Page"), PageTitle("API"))))
+      wiki =>
+        wiki.call(
+          Purge(
+            PurgeParams().pages(PageSelection.Titles(Seq(PageTitle("Main Page"), PageTitle("API"))))
+          )
+        )
     ),
     (
       "query+allpages",
@@ -261,7 +279,7 @@ object CoreTypedExamples:
       "query+backlinks",
       0,
       "action=query&list=backlinks&bltitle=Main%20Page",
-      wiki => wiki.pager(Backlinks(BacklinksParams().title(PageTitle("Main Page")))).all
+      wiki => wiki.pager(Backlinks(BacklinksParams(PageRef.Title(PageTitle("Main Page"))))).all
     ),
     (
       "query+backlinks",
@@ -269,7 +287,7 @@ object CoreTypedExamples:
       "action=query&generator=backlinks&gbltitle=Main%20Page&prop=info",
       wiki =>
         wiki.query
-          .generator(Backlinks(BacklinksParams().title(PageTitle("Main Page"))))
+          .generator(Backlinks(BacklinksParams(PageRef.Title(PageTitle("Main Page")))))
           .prop(Info())
           .pages
           .all
@@ -295,7 +313,8 @@ object CoreTypedExamples:
       "query+categorymembers",
       0,
       "action=query&list=categorymembers&cmtitle=Category:Physics",
-      wiki => wiki.pager(CategoryMembers(CategoryMembersParams().title(Category("Physics")))).all
+      wiki =>
+        wiki.pager(CategoryMembers(CategoryMembersParams(PageRef.Title(Category("Physics"))))).all
     ),
     (
       "query+categorymembers",
@@ -303,7 +322,7 @@ object CoreTypedExamples:
       "action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info",
       wiki =>
         wiki.query
-          .generator(CategoryMembers(CategoryMembersParams().title(Category("Physics"))))
+          .generator(CategoryMembers(CategoryMembersParams(PageRef.Title(Category("Physics")))))
           .prop(Info())
           .pages
           .all
@@ -312,7 +331,8 @@ object CoreTypedExamples:
       "query+embeddedin",
       0,
       "action=query&list=embeddedin&eititle=Template:Stub",
-      wiki => wiki.pager(EmbeddedIn(EmbeddedInParams().title(PageTitle("Template:Stub")))).all
+      wiki =>
+        wiki.pager(EmbeddedIn(EmbeddedInParams(PageRef.Title(PageTitle("Template:Stub"))))).all
     ),
     (
       "query+embeddedin",
@@ -320,7 +340,7 @@ object CoreTypedExamples:
       "action=query&generator=embeddedin&geititle=Template:Stub&prop=info",
       wiki =>
         wiki.query
-          .generator(EmbeddedIn(EmbeddedInParams().title(PageTitle("Template:Stub"))))
+          .generator(EmbeddedIn(EmbeddedInParams(PageRef.Title(PageTitle("Template:Stub")))))
           .prop(Info())
           .pages
           .all
@@ -507,7 +527,12 @@ object CoreTypedExamples:
       "action=query&list=usercontribs&ucuser=Example",
       wiki =>
         wiki
-          .pager(UserContribs(UserContribs.default, UserContribsParams().user(UserName("Example"))))
+          .pager(
+            UserContribs(
+              UserContribs.default,
+              UserContribsParams(UserContribsParams.By.Users(Seq(UserName("Example"))))
+            )
+          )
           .all
     ),
     (
@@ -516,7 +541,12 @@ object CoreTypedExamples:
       "action=query&list=usercontribs&ucuserprefix=192.0.2.",
       wiki =>
         wiki
-          .pager(UserContribs(UserContribs.default, UserContribsParams().userprefix("192.0.2.")))
+          .pager(
+            UserContribs(
+              UserContribs.default,
+              UserContribsParams(UserContribsParams.By.Prefix("192.0.2."))
+            )
+          )
           .all
     ),
     (
@@ -534,7 +564,7 @@ object CoreTypedExamples:
           .pager(
             Users(
               Users.identity ++ Users.groups ++ Users.editcount ++ Users.gender,
-              UsersParams().users("Example")
+              UsersParams().which(UsersParams.Which.Names(Seq("Example")))
             )
           )
           .all
@@ -546,9 +576,12 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           RevisionDelete(
-            RevisionDeleteParams(RevisionDeleteParams.Type.Revision, Seq("12345"))
-              .target(PageTitle("Main Page"))
-              .hide(RevisionDeleteParams.Hide.Content)
+            RevisionDeleteParams(
+              RevisionDeleteParams.Items.Revisions(
+                Seq(RevisionId(12345)),
+                Some(PageTitle("Main Page"))
+              )
+            ).hide(RevisionDeleteParams.Hide.Content)
           )
         )
     ),
@@ -559,7 +592,7 @@ object CoreTypedExamples:
       wiki =>
         wiki.call(
           RevisionDelete(
-            RevisionDeleteParams(RevisionDeleteParams.Type.Logging, Seq("67890"))
+            RevisionDeleteParams(RevisionDeleteParams.Items.Logging(Seq(LogId(67890))))
               .hide(
                 RevisionDeleteParams.Hide.Content,
                 RevisionDeleteParams.Hide.Comment,

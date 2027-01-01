@@ -135,8 +135,8 @@ final class SiteInfoAnswer {
     return done;
   }
 
-  private static IllegalArgumentException refused(String why) {
-    return new IllegalArgumentException("this is no site information of a wiki: " + why);
+  private static SiteInfoException refused(String why) {
+    return new SiteInfoException("this is no site information of a wiki: " + why);
   }
 
   /** A {@code value} of {@code section}, and by what it is found there. */
@@ -209,7 +209,7 @@ final class SiteInfoAnswer {
           + shown.substring(0, Math.min(shown.length(), MAX_CODE));
     }
 
-    private IllegalArgumentException broken(String why) {
+    private SiteInfoException broken(String why) {
       return refused(where() + ": " + why);
     }
   }

@@ -20,6 +20,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
 }
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
+import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{EntityTexts, Wikidata, WikidataSettings}
 
 /** A page, and its HTML and its headings as MediaWiki gives them. */
 final case class HtmlCase(
@@ -57,7 +58,11 @@ final case class Recorded(
 )
 
 /** What `scripts/wikitext-truth.sh html` wrote: a wiki and its pages. */
-final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
+final case class HtmlCases(
+    wiki: Answers,
+    pages: Vector[HtmlCase],
+    modules: LuaModules
+):
 
   /** One for each set of templates, messages and the wiki's settings. */
   private val renderers =
@@ -120,7 +125,7 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
           PageRules(rules, references, files, styles, maps, formulas),
           page.source(wiki.site.syntax),
           Limits.Default,
-          LuaModules()
+          modules
         )
       }
     )
@@ -245,6 +250,15 @@ object HtmlCases:
   /** Pages of lists in poems and beside them, in a wiki that has these. */
   lazy val listsOfPoems: HtmlCases = savedIn("html/poem-lists.jsonl")
 
+  /** Pages of links to the web. */
+  lazy val webLinks: HtmlCases = savedIn("html/web-links.jsonl")
+
+  /** Pages of tags of HTML. */
+  lazy val tags: HtmlCases = savedIn("html/tags.jsonl")
+
+  /** Pages with bold and italic texts. */
+  lazy val emphasis: HtmlCases = savedIn("html/emphasis.jsonl")
+
   /** Pages with functions that write nothing. */
   lazy val silent: HtmlCases = savedIn("html/silent.jsonl")
 
@@ -253,6 +267,9 @@ object HtmlCases:
 
   /** Pages with formulas. */
   lazy val formulas: HtmlCases = savedIn("html/math.jsonl")
+
+  /** Pages with formulas whose signs are linked by an item of Wikidata. */
+  lazy val formulaLinks: HtmlCases = savedIn("html/math-links.jsonl")
 
   /** Pages of poems. */
   lazy val poems: HtmlCases = savedIn("html/poems.jsonl")
@@ -269,10 +286,23 @@ object HtmlCases:
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))
 
-  def read(lines: Iterator[String]): HtmlCases =
+  /** Reads a wiki and its pages. Between them may be a line with the items that the pages have. */
+  def read(all: Iterator[String]): HtmlCases =
+    val lines = all.buffered
     val wiki = Answers.read(Iterator(lines.next()))
+    val entities =
+      if lines.headOption.exists(_.startsWith("{\"entities\"")) then
+        ujson.read(lines.next())("entities").arr.map(ujson.write(_)).toVector
+      else Vector.empty
     val map = if wiki.site.general.lang == "en" then "Special:Map" else Maps.specialPage
-    HtmlCases(wiki, lines.map(line => one(ujson.read(line), map)).toVector)
+    HtmlCases(wiki, lines.map(line => one(ujson.read(line), map)).toVector, modules(entities))
+
+  private def modules(entities: Vector[String]): LuaModules =
+    val site = "ukwiki"
+    if entities.isEmpty then LuaModules()
+    else
+      val items = Wikidata(EntityTexts.of(entities, site), WikidataSettings.wikimedia(site))
+      LuaModules().having(items)
 
   private def one(json: ujson.Value, specialMap: String): HtmlCase =
     val headings = json("headings").arr.toVector.map: heading =>

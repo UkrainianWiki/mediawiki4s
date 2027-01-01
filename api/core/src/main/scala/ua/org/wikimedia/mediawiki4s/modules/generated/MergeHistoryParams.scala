@@ -3,9 +3,8 @@
 package ua.org.wikimedia.mediawiki4s.modules.generated
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 /** Merge page histories.
   *
@@ -22,34 +21,6 @@ final class MergeHistoryParams private (private val underlying: Vector[(String, 
 
   private def withParam(name: String, value: ParamValue): MergeHistoryParams =
     new MergeHistoryParams(ParamsSupport.put(underlying, name, value))
-
-  /** Title of the page from which history will be merged. Cannot be used together with `fromid`.
-    *
-    * `from`: string; title form `page`.
-    */
-  def from[A](value: A)(using form: PageForm[A]): MergeHistoryParams =
-    withParam("from", ParamValue.Single(form.title(value).value))
-
-  /** Page ID of the page from which history will be merged. Cannot be used together with `from`.
-    *
-    * `fromid`: integer; a `PageId`.
-    */
-  def fromid(value: PageId): MergeHistoryParams =
-    withParam("fromid", ParamValue.Single(value.value.toString))
-
-  /** Title of the page to which history will be merged. Cannot be used together with `toid`.
-    *
-    * `to`: string; title form `page`.
-    */
-  def to[A](value: A)(using form: PageForm[A]): MergeHistoryParams =
-    withParam("to", ParamValue.Single(form.title(value).value))
-
-  /** Page ID of the page to which history will be merged. Cannot be used together with `to`.
-    *
-    * `toid`: integer; a `PageId`.
-    */
-  def toid(value: PageId): MergeHistoryParams =
-    withParam("toid", ParamValue.Single(value.value.toString))
 
   /** Timestamp up to which revisions will be moved from the source page's history to the
     * destination page's history. If omitted, the entire page history of the source page will be
@@ -101,8 +72,33 @@ final class MergeHistoryParams private (private val underlying: Vector[(String, 
 
 object MergeHistoryParams:
 
-  /** No parameter set yet. */
-  def apply(): MergeHistoryParams = new MergeHistoryParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * Title of the page from which history will be merged. Cannot be used together with `fromid`.
+    *
+    * `from`: string; title form `page`.
+    *
+    * Page ID of the page from which history will be merged. Cannot be used together with `from`.
+    *
+    * `fromid`: integer; a `PageId`.
+    *
+    * Title of the page to which history will be merged. Cannot be used together with `toid`.
+    *
+    * `to`: string; title form `page`.
+    *
+    * Page ID of the page to which history will be merged. Cannot be used together with `to`.
+    *
+    * `toid`: integer; a `PageId`.
+    *
+    * @param from
+    *   sets `from`, `fromid`: the case given sends its own.
+    * @param to
+    *   sets `to`, `toid`: the case given sends its own.
+    */
+  def apply(from: PageRef[PageTitle], to: PageRef[PageTitle]): MergeHistoryParams =
+    new MergeHistoryParams(
+      fromPairs(from) ++ toPairs(to)
+    )
 
   /** What paraminfo says about `mergehistory`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -129,3 +125,13 @@ object MergeHistoryParams:
       ParamMeta("token", "token", "string", required = true, sensitive = true)
     )
   )
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def fromPairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("from" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("fromid" -> ParamValue.Single(id.value.toString))
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def toPairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("to" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("toid" -> ParamValue.Single(id.value.toString))

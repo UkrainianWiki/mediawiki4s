@@ -4,14 +4,15 @@ import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 
-import scala.util.Try
 import scala.util.control.{ControlThrowable, NonFatal}
+import scala.util.{Try, Using}
 
 import sttp.client4.{Backend, SttpClientException}
 import sttp.model.Uri
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiRuntime, ParamValue}
+import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.*
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
@@ -56,6 +57,48 @@ private[mediawiki4s] object Run:
 
   /** The line on stderr after the rows of a read: how many there were. */
   def rowCount(n: Int): String = if n == 1 then "1 row" else s"$n rows"
+
+  /** The nonblank lines of stdin as rows, numbered by their line and without the spaces around
+    * them: as they are with `whole`, else each a JSON object (a line that is not one kept as a
+    * line, which a field refuses).
+    */
+  private[mwx] def stdinRows(lines: Iterator[String], whole: Boolean): Iterator[Row] =
+    lines.zipWithIndex.collect {
+      case (line, index) if line.strip.nonEmpty =>
+        val number = index + 1
+        val text = line.strip
+        if whole then Row.Line(text, number)
+        else
+          Try(ujson.read(text)).toOption
+            .collect { case read: ujson.Obj => Row.Json(read, number) }
+            .getOrElse(Row.Line(text, number))
+    }
+
+  /** Said on stderr when a chain stopped at its bound before its end. */
+  val ChainCut: String =
+    s"the chain stopped at its bound: --${Options.All.long} reads all of it"
+
+  /** The request of `step` with each hole filled by a value of its parameter's kind. */
+  private def sampleOf(step: StepTemplate): ApiRequest =
+    step.request(Vector(Filled(step.samples)))
+
+  /** The line on stderr of what a step of a chain did. */
+  def stepLine(count: StepCount): String =
+    val requests = if count.requests == 1 then "1 request" else s"${count.requests} requests"
+    val leftOut = if count.leftOut > 0 then s", ${count.leftOut} left out" else ""
+    s"step ${count.step} (${count.action}): $requests, ${rowCount(count.rows)}$leftOut"
+
+  /** Why a row of step `step`'s input gave no value. */
+  private def problemLine(step: Int, problem: RowProblem): String = problem match
+    case RowProblem.NotJson(n) =>
+      s"line $n of stdin is not a JSON object, and a placeholder takes a field of it"
+    case RowProblem.NoField(n, path)   => s"step $step: row $n has no field $path"
+    case RowProblem.NotAValue(n, path) =>
+      s"step $step: the field $path of row $n is an object or an array, not a value"
+    case RowProblem.ManyArrays(n, paths) =>
+      s"step $step: row $n gives several values in ${paths.mkString(" and ")}; " +
+        "a step takes several values from one field only"
+    case RowProblem.LeftOut => s"step $step: a row was left out"
 
   /** The line on stderr of a read that stopped before its end: the token `--resume` takes, in
     * single quotes for a shell (a quote inside written `'\''`).
@@ -129,6 +172,8 @@ private[mediawiki4s] object Run:
       case _ if options.version => Right(print(io)(Vector(Version.line(Version.current))))
       case Command.Action(name, words) if options.help =>
         Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
+      case Command.Chain(Command.Action(name, words), _) if options.help =>
+        Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
       case Command.Help(words) =>
         words.headOption.fold(Right(print(io)(Help.root(facts, io.width)))) { first =>
           // A command's own help, unless it shadows an action and words follow (`help help
@@ -148,13 +193,37 @@ private[mediawiki4s] object Run:
         Help.examples(path, facts, options.printCode, io.width).map(print(io))
       case Command.Action(name, words) =>
         for
-          built <- ParamReader.read(name, words, facts, env, Files.readAllBytes, options.unknown)
+          step <- StepTemplate.of(name, words, facts, env, options.unknown)
+          built = step.built
           maxLag <- maxLagOf(built.params)
-          status <- run.request(
-            name,
-            built.copy(params = built.params.filterNot((param, _) => param == MaxLagName)),
-            maxLag
-          )
+          status <-
+            if step.holes.nonEmpty then run.chain(Vector(step), maxLag)
+            else
+              run.request(
+                name,
+                built.copy(params = built.params.filterNot((param, _) => param == MaxLagName)),
+                maxLag
+              )
+        yield status
+      case Command.Chain(first, rest) =>
+        for
+          steps <- (first +: rest).zipWithIndex.foldLeft[Either[UsageError, Vector[StepTemplate]]](
+            Right(Vector.empty)
+          ) { case (sofar, (Command.Action(name, words), index)) =>
+            for
+              done <- sofar
+              source = done.lastOption.map { before =>
+                val sample = sampleOf(before)
+                RowSource.of(sample, Rows.mode(sample, options.raw), facts)
+              }
+              step <- StepTemplate.of(name, words, facts, env, options.unknown, source)
+              _ <- laterRefusal(step, index)
+            yield done :+ step
+          }
+          maxLag <- steps.foldLeft[Either[UsageError, Option[Int]]](Right(None)) { (sofar, step) =>
+            sofar.flatMap(found => maxLagOf(step.built.params).map(found.orElse(_)))
+          }
+          status <- run.chain(steps, maxLag)
         yield status
       case Command.Request(query) =>
         for
@@ -192,6 +261,25 @@ private[mediawiki4s] object Run:
       if nearest.nonEmpty then
         io.err(s"$name: an action the docs lack; nearest: ${nearest.mkString(", ")}")
     }
+
+  /** Why step `index` (from 0) of a chain cannot follow the one before it: a later step takes the
+    * fields of that step's rows, so it needs a placeholder, and not `{}`, which takes stdin's
+    * lines.
+    */
+  private def laterRefusal(step: StepTemplate, index: Int): Either[UsageError, Unit] =
+    val number = index + 1
+    if index == 0 then Right(())
+    else if step.holes.isEmpty then
+      Left(
+        UsageError(
+          s"step $number takes nothing from step $index: put a {field} of its rows in a value"
+        )
+      )
+    else if step.wholeLines then
+      Left(
+        UsageError(s"{} takes stdin's lines; step $number takes a {field} of step $index's rows")
+      )
+    else Right(())
 
   /** A usage error on stderr, exit 2. */
   private def usage(io: Io, error: UsageError): ExitStatus =
@@ -318,6 +406,131 @@ private[mediawiki4s] object Run:
             ResumeToken.Read(request, Rows.mode(request, options.raw), secrets, endpoint, _)
           send(Wiki[Identity](config, traced), request, dryRun, asked, readAs)
 
+    /** A chain of reads ([[Chain]]), its first step fed by stdin when it has holes: refused with
+      * `--resume` and `--print-code`, with a step that writes, and with holes in its first step
+      * while stdin is a terminal; with `--check` each step is checked with its holes filled by a
+      * value of its parameter's kind, and stdin is not read.
+      */
+    def chain(steps: Vector[StepTemplate], maxLag: Option[Int]): Either[UsageError, ExitStatus] =
+      val plain = steps.map(step =>
+        step.copy(built =
+          step.built.copy(params = step.built.params.filterNot((name, _) => name == MaxLagName))
+        )
+      )
+      val samples = plain.map(sampleOf)
+      val first = plain.head
+      val writing = plain.zip(samples).collectFirst { case (step, sample) if sample.write => step }
+      if options.resume.isDefined then
+        Left(UsageError(s"--${Options.Resume.long} continues a single read, not a chain"))
+      else if options.printCode.isDefined then
+        Left(UsageError(s"--${Options.PrintCode.long} writes a single request, not a chain"))
+      else
+        writing match
+          case Some(step) =>
+            val held = step.holes.headOption.flatMap(hole =>
+              step.built.params.collectFirst { case (hole.param, value) =>
+                s"${hole.param}=${Replay.wire(value)}"
+              }
+            )
+            Left(
+              UsageError(
+                s"${step.action} writes; a chain only reads: ${held.getOrElse("a value")} " +
+                  "holds a placeholder; write \\{ for a brace sent as written"
+              )
+            )
+          case None if options.check =>
+            val statuses = samples.map(check)
+            Right(statuses.find(_ != ExitStatus.Ok).getOrElse(ExitStatus.Ok))
+          case None if first.holes.nonEmpty && io.stdinTerminal =>
+            Left(
+              UsageError(
+                s"the placeholders of ${first.action} read stdin, which is a terminal: " +
+                  "pipe the values in"
+              )
+            )
+          case None =>
+            val secrets = plain.flatMap(_.built.secrets).toSet
+            for
+              name <- wikiName
+              endpoint <- endpointOf(name)
+              _ <- loginRefusal(endpoint)
+              _ <- samples.foldLeft[Either[UsageError, Unit]](Right(())) { (sofar, sample) =>
+                sofar.flatMap(_ => secretRefusal(sample, secrets, endpoint, sent = true))
+              }
+            yield
+              val config = configOf(endpoint, dryRun = false, secrets, maxLag)
+              chained(Wiki[Identity](config, traced), plain, samples, endpoint, secrets)
+
+    /** Logs in, then runs the chain in a read's window: the last step's rows on stdout, each step's
+      * count, the rows' count and how it ended on stderr.
+      */
+    private def chained(
+        wiki: Wiki[Identity],
+        steps: Vector[StepTemplate],
+        samples: Vector[ApiRequest],
+        endpoint: Uri,
+        secrets: Set[String]
+    ): ExitStatus =
+      attempt(None, Diagnose.hint)(credentials.map(wiki.session.login)) match
+        case Left(status) => status
+        case Right(user)  =>
+          val limits = Diagnose.limits(options.highLimits, user)
+          if options.explain then
+            samples.foreach(sample => Diagnose.before(sample, facts, limits).foreach(io.err))
+          val readAs: ApiRequest => ResumeToken.Read = request =>
+            ResumeToken.Read(
+              request,
+              Rows.mode(request, options.raw),
+              Redact.secretsOf(request, facts, secrets).toSet,
+              endpoint,
+              user.map(_.user.wire)
+            )
+          val extent =
+            options.rows.fold(if options.all then Extent.All else Extent.FirstAnswer)(
+              Extent.Rows(_)
+            )
+          val sink = Formats.Sink(Formats.chosen(options.output, io), io)
+          // Stdin is read on a thread of its own, so a stop ends a chain that waits on it.
+          val feed = StdinFeed(io.stdin, () => stop.requested)
+          val input =
+            Option.when(steps.head.holes.nonEmpty)(stdinRows(feed, steps.head.wholeLines))
+          // The rows a format holds are written inside the window too.
+          val (result, count) = Using.resource(feed)(_ =>
+            stop.duringWrites {
+              val ran = Chain.run(
+                wiki,
+                steps,
+                input,
+                extent,
+                stop,
+                readAs,
+                sink.emit,
+                () => io.outFailed,
+                options.raw
+              )
+              ran -> sink.finish()
+            }
+          )
+          result.counts.foreach(counted => io.err(stepLine(counted)))
+          io.err(rowCount(count))
+          result.end match
+            case _ if stop.stoppedWith.isDefined => stopped(stop)
+            case ChainEnd.Complete               => ExitStatus.Ok
+            case ChainEnd.OutputLost             => ExitStatus.Ok
+            case ChainEnd.Stopped                => stopped(stop)
+            case ChainEnd.Cut                    =>
+              io.err(ChainCut)
+              ExitStatus.Ok
+            case ChainEnd.Failed(step, error, sent) =>
+              val status = failure(error, None, Diagnose.after(_, sent, facts, limits))
+              io.err(
+                s"in step $step (${steps(step - 1).action}): ${Redact.line(sent, facts, secrets)}"
+              )
+              status
+            case ChainEnd.BadRow(step, problem) =>
+              io.err(problemLine(step, problem))
+              ExitStatus.Failed
+
     /** `whoami`: logs in when credentials are set (else says so on stderr) and prints the account
       * the session is ([[WhoAmI]]) on stdout. It always asks a wiki, so `--check` and
       * `--print-code`, which promise not to, are refused.
@@ -387,13 +600,18 @@ private[mediawiki4s] object Run:
       maxLag.fold(base)(seconds => base.copy(maxLag = Some(seconds)))
 
     /** The backend, wrapped in a [[TraceBackend]] writing to stderr with `--trace`, timed by the
-      * runtime's clock.
+      * runtime's clock, and with `--cache` in an [[AnswerCache]] over that, so that an answer kept
+      * is not traced as sent.
       */
     private def traced: Backend[Identity] =
-      if options.trace == TraceLevel.Off then backend
-      else
-        val runtime = summon[ApiRuntime[Identity]]
-        TraceBackend(backend, options.trace, facts, io.err, () => runtime.monotonic.toMillis)
+      val seen =
+        if options.trace == TraceLevel.Off then backend
+        else
+          val runtime = summon[ApiRuntime[Identity]]
+          TraceBackend(backend, options.trace, facts, io.err, () => runtime.monotonic.toMillis)
+      options.cache
+        .zip(options.cacheAge)
+        .fold(seen)((folder, age) => AnswerCache(folder, age).over(seen))
 
     /** The findings of the request against the recorded docs ([[Diagnose.before]]), on stderr, with
       * the high limits only with `--high-limits` (nothing logs in); exit 1 when the wiki would

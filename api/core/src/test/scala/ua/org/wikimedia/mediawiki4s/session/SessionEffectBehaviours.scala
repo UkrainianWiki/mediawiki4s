@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.session
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -39,7 +39,9 @@ abstract class SessionEffectBehaviours[F[_]] extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[F](using runtime))
     run(wiki.session.login(TestSession.credentials)) shouldBe TestSession.user
-    run(wiki.call(Edit(EditParams().title(PageTitle("Sandbox")).text("new")))) should matchPattern {
+    run(
+      wiki.call(Edit(EditParams(PageRef.page(PageTitle("Sandbox"))).text("new")))
+    ) should matchPattern {
       case EditResult.Saved(
             PageId(7L),
             PageTitle("Sandbox"),
@@ -114,5 +116,5 @@ abstract class SessionEffectBehaviours[F[_]] extends AnyFlatSpec with Matchers:
 
   /** The raw edit a cancellation case sends after the cancellation. */
   protected def rawEdit: ApiCall[EditResult] = Edit(
-    EditParams().title(PageTitle("Sandbox")).text("raw")
+    EditParams(PageRef.page(PageTitle("Sandbox"))).text("raw")
   )

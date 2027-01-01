@@ -21,6 +21,7 @@ import ua.org.wikimedia.mediawiki4s.title.{
   File,
   FileName,
   Namespace,
+  PageRef,
   PageTitle
 }
 
@@ -42,29 +43,45 @@ class GeneratedParamsSpec
   }
 
   "an id or namespace setter" should "refuse a plain number and take the typed value" in {
-    typeCheckErrors("generated.QueryParams().pageids(1L)") should not be empty
-    typeCheckErrors("generated.QueryParams().pageids(1)") should not be empty
-    typeCheckErrors("generated.RevisionsParams().startid(1L)") should not be empty
+    typeCheckErrors("generated.QueryParams().pages(PageSelection.Ids(Seq(1L)))") should not be empty
+    typeCheckErrors("generated.QueryParams().pages(PageSelection.Ids(Seq(1)))") should not be empty
+    typeCheckErrors(
+      "generated.RevisionsParams().start(generated.RevisionsParams.Start.From(1L))"
+    ) should not be empty
     typeCheckErrors("generated.LogEventsParams().ids(1L)") should not be empty
-    typeCheckErrors("generated.CategoryMembersParams().namespace(6)") should not be empty
-    generated.QueryParams().pageids(PageId(1), PageId(2)).toParams shouldBe
+    typeCheckErrors(
+      "generated.CategoryMembersParams(PageRef.Id(PageId(1))).namespace(6)"
+    ) should not be empty
+    generated.QueryParams().pages(PageSelection.Ids(Seq(PageId(1), PageId(2)))).toParams shouldBe
       Vector("pageids" -> ParamValue.Multi(Vector("1", "2")))
-    generated.RevisionsParams().startid(RevisionId(5)).toParams shouldBe
+    generated
+      .RevisionsParams()
+      .start(generated.RevisionsParams.Start.From(RevisionId(5)))
+      .toParams shouldBe
       Vector("rvstartid" -> Single("5"))
     generated.LogEventsParams().ids(LogId(9)).toParams shouldBe
       Vector("leids" -> ParamValue.Multi(Vector("9")))
-    generated.CategoryMembersParams().namespace(Namespace.File).toParams shouldBe
-      Vector("cmnamespace" -> ParamValue.Multi(Vector("6")))
+    generated
+      .CategoryMembersParams(PageRef.Id(PageId(1)))
+      .namespace(Namespace.File)
+      .toParams shouldBe
+      Vector("cmpageid" -> Single("1"), "cmnamespace" -> ParamValue.Multi(Vector("6")))
   }
 
   "a setter of the later id kinds" should "refuse a plain number and take the typed value" in {
-    typeCheckErrors("generated.PatrolParams().rcid(1L)") should not be empty
+    typeCheckErrors(
+      "generated.PatrolParams(generated.PatrolParams.Target.RecentChange(1L))"
+    ) should not be empty
     typeCheckErrors("generated.BlocksParams().ids(1L)") should not be empty
     typeCheckErrors("generated.UndeleteParams(\"Example\").fileids(1L)") should not be empty
-    generated.PatrolParams().rcid(RecentChangeId(5)).toParams shouldBe Vector("rcid" -> Single("5"))
+    generated
+      .PatrolParams(generated.PatrolParams.Target.RecentChange(RecentChangeId(5)))
+      .toParams shouldBe Vector("rcid" -> Single("5"))
     generated.BlocksParams().ids(BlockId(1), BlockId(2)).toParams shouldBe
       Vector("bkids" -> ParamValue.Multi(Vector("1", "2")))
-    generated.UnblockParams().id(BlockId(3)).toParams shouldBe Vector("id" -> Single("3"))
+    generated
+      .UnblockParams(generated.UnblockParams.Target.Block(BlockId(3)))
+      .toParams shouldBe Vector("id" -> Single("3"))
     generated
       .UndeleteParams(PageTitle("Example"))
       .fileids(FileArchiveId(4))
@@ -134,6 +151,38 @@ class GeneratedParamsSpec
     back should contain("iwbltitle" -> Single("Main_Page"))
     val links = generated.IwLinksParams().prefix("wikibooks").title("Main_Page").toParams
     links should contain("iwtitle" -> Single("Main_Page"))
+  }
+
+  "a sum setter" should "remove a member set through param, sending only its case" in {
+    generated
+      .CompareParams()
+      .param("fromtitle", Single("Example"))
+      .param("fromid", Single("3"))
+      .from(Compare.Side.Rev(RevisionId(5)))
+      .toParams shouldBe Vector("fromrev" -> Single("5"))
+    generated
+      .CompareParams()
+      .param("torelative", Single("prev"))
+      .to(Compare.Side.Title(PageTitle("Example")))
+      .toParams shouldBe Vector("totitle" -> Single("Example"))
+  }
+
+  "a sum's members" should "be prefixed as a generator's" in {
+    generated.CategoryMembersParams(PageRef.Id(PageId(7))).toGeneratorParams shouldBe
+      Vector("generator" -> Single("categorymembers"), "gcmpageid" -> Single("7"))
+    generated.BacklinksParams(PageRef.page(PageTitle("Example"))).toGeneratorParams shouldBe
+      Vector("generator" -> Single("backlinks"), "gbltitle" -> Single("Example"))
+  }
+
+  "mergehistory's from and to" should "each be sent as its own pair" in {
+    generated
+      .MergeHistoryParams(PageRef.page(PageTitle("Old")), PageRef.Id(PageId(9)))
+      .toParams shouldBe
+      Vector("from" -> Single("Old"), "toid" -> Single("9"))
+    generated
+      .MergeHistoryParams(PageRef.Id(PageId(8)), PageRef.page(PageTitle("New")))
+      .toParams shouldBe
+      Vector("fromid" -> Single("8"), "to" -> Single("New"))
   }
 
   "ParamMeta.open" should "fail the pin when a closed enumeration is generated open" in {

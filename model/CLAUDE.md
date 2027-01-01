@@ -18,7 +18,7 @@ An id, a namespace, a title and a user's name are opaque types: `PageId(101)`, `
 | `title` | `Namespace`; the titles, below; `TitleCodec`, one wiki's rules, from a `SiteInfo`; what else a wiki decides (`LinkRules`, `FileRules`, `MarkupWords`, `SpecialPages`) |
 | `user` | `UserName`, `UserTarget`, `TemporaryNames` |
 | `record` | a page, a revision, a file and an account from any source: what a source may not carry is an `Option`; a project's `Rating` of an article, with the wiki's own words for the grades |
-| `item` | `EntitySource`, the port for items |
+| `item` | `EntitySource`, the port for items; `TimeValue`, a date as Wikibase writes it |
 
 - A user's or a global account's id from a wiki is never 0. `UserLookup.MissingId` of `core` echoes the number that the caller asked for.
 - `Namespace` has no `IdNumber` (`core`'s, for ids that are never 0), since 0 is the main namespace.

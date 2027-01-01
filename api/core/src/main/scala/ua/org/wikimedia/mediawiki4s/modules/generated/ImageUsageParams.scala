@@ -5,7 +5,6 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -13,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.{FileForm, Namespace}
+import ua.org.wikimedia.mediawiki4s.title.{FileTitle, Namespace, PageRef}
 
 /** Find all pages that use the given image title.
   *
@@ -33,20 +32,6 @@ final class ImageUsageParams private (private val underlying: Vector[(String, Pa
 
   private def without(name: String): ImageUsageParams =
     new ImageUsageParams(ParamsSupport.drop(underlying, name))
-
-  /** Title to search. Cannot be used together with iupageid.
-    *
-    * `iutitle`: string; title form `file-title`.
-    */
-  def title[A](value: A)(using form: FileForm[A]): ImageUsageParams =
-    withParam("iutitle", ParamValue.Single(form.title(value).value))
-
-  /** Page ID to search. Cannot be used together with iutitle.
-    *
-    * `iupageid`: integer; a `PageId`.
-    */
-  def pageid(value: PageId): ImageUsageParams =
-    withParam("iupageid", ParamValue.Single(value.value.toString))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -123,8 +108,23 @@ final class ImageUsageParams private (private val underlying: Vector[(String, Pa
 
 object ImageUsageParams:
 
-  /** No parameter set yet. */
-  def apply(): ImageUsageParams = new ImageUsageParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * Title to search. Cannot be used together with iupageid.
+    *
+    * `iutitle`: string; title form `file-title`.
+    *
+    * Page ID to search. Cannot be used together with iutitle.
+    *
+    * `iupageid`: integer; a `PageId`.
+    *
+    * @param file
+    *   sets `iutitle`, `iupageid`: the case given sends its own.
+    */
+  def apply(file: PageRef[FileTitle]): ImageUsageParams =
+    new ImageUsageParams(
+      filePairs(file)
+    )
 
   /** What paraminfo says about `query+imageusage`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -177,3 +177,8 @@ object ImageUsageParams:
   object Filterredir:
     private val wires: Array[String] =
       Array("all", "nonredirects", "redirects")
+
+  /** The parameters each case of `PageRef[FileTitle]` sends. */
+  private def filePairs(value: PageRef[FileTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("iutitle" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("iupageid" -> ParamValue.Single(id.value.toString))

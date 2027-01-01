@@ -160,10 +160,30 @@ const lists = asked => {
 	})].sort((one, other) => one.start - other.start).map(({item}) => item);
 };
 
+/** An address in brackets is a token with that of the address in it. */
+const weblinks = asked => expanded(asked).querySelectorAll('ext-link, free-ext-link').map(
+	link => link.type === 'ext-link' ? [link.link, link.childNodes[1]?.text() ?? null]
+		: [link.link, null],
+);
+
+const tags = asked => expanded(asked).querySelectorAll('html').filter(tag => !tag.closing)
+	.map(tag => [tag.name, tag.getAttrs()]);
+
+/** As with the bold text of the tree, for both kinds; five marks that open both give two. */
+const emphasis = asked => expanded(asked).querySelectorAll('quote').flatMap(
+	mark => ['bold', 'italic'].filter(kind => mark[kind] && !mark.closing[kind])
+		.map(kind => [kind, mark.getRange(kind)]),
+)
+	.filter(([, range]) => range).map(([kind, range]) => [kind, range.cloneContents().map(node =>
+	node.type === 'text' ? String(node) : node.text()).join('')]);
+
 const ROWS = {
 	tree: ['tree', tree],
 	tables: ['tables', tables],
 	lists: ['lists', lists],
+	weblinks: ['weblinks', weblinks],
+	tags: ['tags', tags],
+	emphasis: ['emphasis', emphasis],
 	read: ['value', asked => callOf(Parser.parse(asked.text), asked).getValue(asked.name) ?? null],
 	change: ['text', change],
 	stays: ['text', change],

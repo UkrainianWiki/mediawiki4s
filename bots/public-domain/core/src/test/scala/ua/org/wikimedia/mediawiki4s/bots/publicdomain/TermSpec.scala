@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikibase.model.TimePrecision
+import ua.org.wikimedia.mediawiki4s.item.TimePrecision
 
 /** The rules of Article 31 on made-up people, for the list of 2027. */
 class TermSpec extends AnyFlatSpec with Matchers:

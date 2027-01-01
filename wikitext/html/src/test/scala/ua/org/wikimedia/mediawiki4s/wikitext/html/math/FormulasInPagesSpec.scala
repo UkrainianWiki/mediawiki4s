@@ -77,6 +77,33 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
       Vector(Indicator("a", formula("x")))
   }
 
+  "A formula in a poem" should "be shown" in {
+    val page = render("<poem>\na <math>x</math>\nb\n</poem>")
+    page.html should (include("<div class=\"poem\">") and include(s"a ${formula("x")}<br />"))
+    page.problems shouldBe empty
+  }
+
+  "Two footnotes of one name" should "be the same only when their formulas are" in {
+    def named(tex: String) = s"{{#tag:ref|<math>$tex</math>|name=a}}"
+    render(named("x") * 2 + "<references/>").html should not include "cite-error"
+    render(named("x") + named("y") + "<references/>").html should include("cite-error")
+  }
+
+  "A formula of a call that is given up" should "not hinder the same one in the page" in {
+    val templates = Map("Шаблон:G" -> "<math>x</math>{{NUMBEROFARTICLES}}")
+    val page = renderer(templates).render(PageTitle("Приклад"), "{{G}} <math>x</math>", wiki.at)
+    page.html shouldBe s"<p>${CoreTags.unsupported("{{G}}")} ${formula("x")}\n</p>"
+  }
+
+  "The steps of formulas in calls that are given up" should "count for the page" in {
+    // They were made, so a page could ask for any number of them.
+    val long = "<math chem>\\pu{a//b//c//d//e//f}</math>"
+    val templates = Map("Шаблон:G" -> (long * 40 + "{{NUMBEROFARTICLES}}"))
+    val page = renderer(templates).render(PageTitle("Приклад"), ("{{G}}" * 2 + long) * 4, wiki.at)
+    page.problems.map(_.kind) should contain(Kind.OverLimit("formula-steps"))
+    render(long * 4).problems shouldBe empty
+  }
+
   "Chemistry" should "be the same by each of its tags" in {
     val water = Formula
       .mathMl("\\ce{H2O}", Formula.Options(isChemistry = true))
@@ -121,7 +148,7 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
     page.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("formula-depth"))
   }
 
-  "A formula with qid" should "tell that it has no links" in {
+  "A formula with qid" should "tell that it has no links where nothing is known of items" in {
     val page = render("<math qid=\"Q1\">x</math>")
     page.html shouldBe s"<p>${formula("x")}\n</p>"
     page.problems.map(_.kind) shouldBe Vector(Kind.NoFormulaLinks)
@@ -202,6 +229,41 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
     page.sections.map(_.line.length).sum should (be > 900_000 and be < 1_100_000)
     page.headings.map(_.anchor.length) shouldBe Vector(1024)
     page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("formulas"))
+  }
+
+  "The scripts of formulas" should "not be those of a call that is given up" in {
+    // The wiki's numbers are not known here.
+    val templates = Map("Шаблон:Т" -> "<math qid>x</math>{{NUMBEROFARTICLES}}")
+    def scripts(text: String) =
+      renderer(templates).render(PageTitle("Приклад"), text, wiki.at).scripts
+    scripts("{{Т}}") shouldBe empty
+    scripts("<math>x</math>{{Т}}") shouldBe Vector("ext.math.polyfills", "ext.math.mathjax")
+  }
+
+  it should "be those of a call that is left out for its size, as in MediaWiki" in {
+    // Its arguments were read before.
+    val limits = Limits.Default.copy(includeBytes = 2_000)
+    val page = renderer(Map("Шаблон:Т" -> s"{{{1}}}${"y" * 3_000}"), limits)
+      .render(PageTitle("Приклад"), "{{Т|<math>x</math>}} b", wiki.at)
+    page.html should not include "<math"
+    page.scripts shouldBe Vector("ext.math.polyfills", "ext.math.mathjax")
+  }
+
+  it should "be those of a tag whose result a module throws away, as in MediaWiki" in {
+    val module = "return { f = function(frame) frame:extensionTag('math', 'x') return 'a' end }"
+    val page = renderer(Map("Модуль:М" -> module))
+      .render(PageTitle("Приклад"), "{{#invoke:М|f}}", wiki.at)
+    page.html shouldBe "<p>a\n</p>"
+    page.scripts shouldBe Vector("ext.math.polyfills", "ext.math.mathjax")
+  }
+
+  it should "not be those of a formula that is too much, whether its TeX or its HTML is" in {
+    val limits = Limits.Default.copy(includeBytes = 10)
+    for tex <- Vector("x" * 300, "x") do
+      val page =
+        renderer(limits = limits).render(PageTitle("Приклад"), s"<math>$tex</math>", wiki.at)
+      page.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("includeBytes"))
+      withClue(s"$tex ")(page.scripts shouldBe empty)
   }
 
   "The text of an article" should "have the signs of a formula in an extract only" in {

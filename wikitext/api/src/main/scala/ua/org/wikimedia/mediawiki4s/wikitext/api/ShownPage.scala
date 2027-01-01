@@ -222,16 +222,22 @@ final private[api] class ShownPage(
   private def displayTitleOf(page: Rendered): String =
     page.displayTitle.getOrElse(frame.displayTitle(title, language))
 
-  /** Told by what stands in the page: nobody can write such classes and types but MediaWiki. */
+  /** Told by what stands in the page, since nobody can write such classes and types but MediaWiki,
+    * and by the renderer for formulas.
+    */
   private def modulesOf(page: Rendered): Vector[(String, Told)] =
     val html = page.html
     val hasNotes = html.contains("class=\"reference\"") || html.contains("class=\"references\"")
     val scripts =
       Option.when(hasNotes)("ext.cite.ux-enhancements") ++
+        page.scripts ++
         Option.when(Thumbnail.findFirstIn(html).isDefined)("mediawiki.page.media")
     val styles =
       Option.when(hasNotes)("ext.cite.styles") ++
-        Option.when(html.contains("class=\"gallery mw-gallery-"))("mediawiki.page.gallery.styles")
+        Option.when(html.contains("class=\"gallery mw-gallery-"))(
+          "mediawiki.page.gallery.styles"
+        ) ++
+        Option.when(page.scripts.exists(_.startsWith("ext.math.")))("ext.math.styles")
     Loaded.modules(scripts.toVector, styles.toVector)
 
   private def propertiesOf(page: Rendered): Told =

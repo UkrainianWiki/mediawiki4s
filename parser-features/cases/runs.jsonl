@@ -82,3 +82,39 @@
 {"id": "run/lists-11", "row": "lists", "title": "Зразок", "text": "<ul>\n<li>а</li>\n<li>б\n<ol><li>в</li></ol></li>\n</ul>", "pages": {}, "expect": [["ul", 1, "а"], ["ul", 1, "б"], ["ol", 2, "в"]]}
 {"id": "run/lists-12", "row": "lists", "title": "Зразок", "text": "* а\n*** б\n*в", "pages": {}, "expect": [["ul", 1, "а"], ["ul", 3, "б"], ["ul", 1, "в"]]}
 {"id": "run/lists-13", "row": "lists", "title": "Зразок", "text": "* а\n: б\n{{Картка|назва=\n* в\n}}", "pages": {"Шаблон:Картка": "\n{{{назва}}}"}, "expect": [["ul", 1, "а"], ["dd", 1, "б"], ["ul", 1, "в"]]}
+{"id": "run/weblinks-1", "row": "weblinks", "title": "Зразок", "text": "Є [https://example.org/a Назва сайту] і [https://example.org/b/c.html друга].", "pages": {}, "labels": true, "expect": [["https://example.org/a", "Назва сайту"], ["https://example.org/b/c.html", "друга"]]}
+{"id": "run/weblinks-2", "row": "weblinks", "title": "Зразок", "text": "Сайт https://example.org/a є тут.\n\nhttps://example.org/b", "pages": {}, "expect": [["https://example.org/a", null], ["https://example.org/b", null]]}
+{"id": "run/weblinks-3", "row": "weblinks", "title": "Зразок", "text": "Є [https://example.org/a] і [https://example.org/b].", "pages": {}, "expect": [["https://example.org/a", null], ["https://example.org/b", null]]}
+{"id": "run/weblinks-4", "row": "weblinks", "title": "Зразок", "text": "{{Сайт\n| адреса = https://example.org/a\n| назва = Київ\n}}", "pages": {"Шаблон:Сайт": "{{{назва}}}: {{{адреса}}}"}, "expect": [["https://example.org/a", null]]}
+{"id": "run/weblinks-5", "row": "weblinks", "title": "Зразок", "text": "[https://example.org/a?b=1&c=2 Назва]", "pages": {}, "expect": [["https://example.org/a?b=1&c=2", "Назва"]]}
+{"id": "run/weblinks-6", "row": "weblinks", "title": "Зразок", "text": "[//example.org/a?b=1&c=2 Назва]", "pages": {}, "expect": [["//example.org/a?b=1&c=2", "Назва"]]}
+{"id": "run/weblinks-7", "row": "weblinks", "title": "Зразок", "text": "[https://example.org/a <span class=\"x\">Назва</span> сайту]", "pages": {}, "labels": true, "expect": [["https://example.org/a", "Назва сайту"]], "sources": {"Назва сайту": ["<span class=\"x\">Назва</span> сайту"]}}
+{"id": "run/weblinks-8", "row": "weblinks", "title": "Зразок", "text": "[https://example.org/a ''Назва'' і '''сайт''']", "pages": {}, "labels": true, "expect": [["https://example.org/a", "Назва і сайт"]], "sources": {"Назва і сайт": ["''Назва'' і '''сайт'''"]}}
+{"id": "run/weblinks-9", "row": "weblinks", "title": "Зразок", "text": "[https://example.org/a Назва&nbsp;сайту &amp; ще]", "pages": {}, "labels": true, "expect": [["https://example.org/a", "Назва сайту & ще"]]}
+{"id": "run/weblinks-10", "row": "weblinks", "title": "Зразок", "text": "Див. https://example.org/a. Або (https://example.org/b), чи https://example.org/c!", "pages": {}, "expect": [["https://example.org/a", null], ["https://example.org/b", null], ["https://example.org/c", null]]}
+{"id": "run/weblinks-11", "row": "weblinks", "title": "Зразок", "text": "<nowiki>https://example.org/a</nowiki> <!-- https://example.org/b --> https://example.org/c", "pages": {}, "expect": [["https://example.org/c", null]]}
+{"id": "run/weblinks-12", "row": "weblinks", "title": "Зразок", "text": "{{Картка|сайт=[https://example.org/a Назва]}}", "pages": {"Шаблон:Картка": "{{{сайт}}}"}, "labels": true, "expect": [["https://example.org/a", "Назва"]]}
+{"id": "run/tags-1", "row": "tags", "title": "Зразок", "text": "Це <span class=\"x\">слово</span> і <span lang=\"uk\">ще</span>.", "pages": {}, "expect": [["span", {"class": "x"}], ["span", {"lang": "uk"}]]}
+{"id": "run/tags-2", "row": "tags", "title": "Зразок", "text": "<div class=\"x\">\nТекст\n</div>", "pages": {}, "expect": [["div", {"class": "x"}]]}
+{"id": "run/tags-3", "row": "tags", "title": "Зразок", "text": "а<br />б<br/>в", "pages": {}, "expect": [["br", {}], ["br", {}]]}
+{"id": "run/tags-4", "row": "tags", "title": "Зразок", "text": "<div class=\"x\" id=\"y\">\nТекст\n</div>", "pages": {}, "expect": [["div", {"class": "x", "id": "y"}]]}
+{"id": "run/tags-5", "row": "tags", "title": "Зразок", "text": "Це <span class=\"x\" title=\"Назва: а\">слово</span>.", "pages": {}, "expect": [["span", {"class": "x", "title": "Назва: а"}]]}
+{"id": "run/tags-6", "row": "tags", "title": "Зразок", "text": "а<br>б", "pages": {}, "expect": [["br", {}]]}
+{"id": "run/tags-7", "row": "tags", "title": "Зразок", "text": "Це <small>мале <small>і менше</small></small>.", "pages": {}, "expect": [["small", {}], ["small", {}]]}
+{"id": "run/tags-8", "row": "tags", "title": "Зразок", "text": "<div>\nТекст\n</div>", "pages": {}, "expect": [["div", {}]]}
+{"id": "run/tags-9", "row": "tags", "title": "Зразок", "text": "<div class=\"x y\" id=\"z\" title=\"а\">\nТекст <span class=\"w\">б</span>\n</div>", "pages": {}, "expect": [["div", {"class": "x y", "id": "z", "title": "а"}], ["span", {"class": "w"}]]}
+{"id": "run/tags-10", "row": "tags", "title": "Зразок", "text": "<nowiki><span class=\"x\">а</span></nowiki> <!-- <span>б</span> --> <span class=\"y\">в</span>", "pages": {}, "expect": [["span", {"class": "y"}]]}
+{"id": "run/tags-11", "row": "tags", "title": "Зразок", "text": "Поле <місто> і <span class=\"x\">а</span>, 5 < 6.", "pages": {}, "expect": [["span", {"class": "x"}]]}
+{"id": "run/tags-12", "row": "tags", "title": "Зразок", "text": "Це <span class=\"x\">а і <small>б</small>", "pages": {}, "expect": [["span", {"class": "x"}], ["small", {}]]}
+{"id": "run/emphasis-1", "row": "emphasis", "title": "Зразок", "text": "{|\n| '''Київ''' || 5\n|-\n| '''Львів''' || 6\n|}", "pages": {}, "expect": [["bold", "Київ"], ["bold", "Львів"]]}
+{"id": "run/emphasis-2", "row": "emphasis", "title": "Зразок", "text": "* ''Назва'', 2020\n* ''Друга назва''", "pages": {}, "expect": [["italic", "Назва"], ["italic", "Друга назва"]]}
+{"id": "run/emphasis-3", "row": "emphasis", "title": "Зразок", "text": "'''Київ''' — місто. Є і '''Львів'''.", "pages": {}, "expect": [["bold", "Київ"], ["bold", "Львів"]]}
+{"id": "run/emphasis-4", "row": "emphasis", "title": "Зразок", "text": "Книга ''Назва'' є тут, ''друга'' там.", "pages": {}, "expect": [["italic", "Назва"], ["italic", "друга"]]}
+{"id": "run/emphasis-5", "row": "emphasis", "title": "Зразок", "text": "* '''Київ''': місто\n# '''Львів'''", "pages": {}, "expect": [["bold", "Київ"], ["bold", "Львів"]]}
+{"id": "run/emphasis-6", "row": "emphasis", "title": "Зразок", "text": "{|\n| ''Назва'' || ''друга''\n|}", "pages": {}, "expect": [["italic", "Назва"], ["italic", "друга"]]}
+{"id": "run/emphasis-7", "row": "emphasis", "title": "Зразок", "text": "* ''П'ять днів''\n* ''Сім'я''", "pages": {}, "expect": [["italic", "П'ять днів"], ["italic", "Сім'я"]]}
+{"id": "run/emphasis-8", "row": "emphasis", "title": "Зразок", "text": "'''Кам'янець''' — місто.", "pages": {}, "expect": [["bold", "Кам'янець"]]}
+{"id": "run/emphasis-9", "row": "emphasis", "title": "Зразок", "text": "* '''[https://example.org/a Назва]''', 2020", "pages": {}, "expect": [["bold", "Назва"]], "sources": {"Назва": ["[https://example.org/a Назва]"]}}
+{"id": "run/emphasis-10", "row": "emphasis", "title": "Зразок", "text": "Це '''слово і ще\nдругий ''рядок'' тут.", "pages": {}, "expect": [["bold", "слово і ще"], ["italic", "рядок"]]}
+{"id": "run/emphasis-11", "row": "emphasis", "title": "Зразок", "text": "Це l'''Київ'' тут.", "pages": {}, "expect": [["italic", "Київ"]]}
+{"id": "run/emphasis-12", "row": "emphasis", "title": "Зразок", "text": "'''Київ ''або'' так''' і '''''обоє'''''.", "pages": {}, "expect": [["bold", "Київ або так"], ["italic", "або"], ["bold", "обоє"], ["italic", "обоє"]], "sources": {"Київ або так": ["Київ ''або'' так"], "обоє": ["''обоє''", "'''обоє'''"]}}

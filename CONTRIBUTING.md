@@ -62,6 +62,12 @@ resolved: each thread, CodeRabbit's or a person's, gets a reply (the commit that
 where a point not fixed is recorded as a follow-up, or why it does not apply) and is then resolved.
 A point left in an open thread would be lost at the squash.
 
+A branch has to be up to date with `main` to land, so each merge makes the checks of every other
+branch run again once it is updated. `scripts/merge-queue.sh {number}…` keeps that to one run for
+each: it lands approved pull requests one after another, in one queue for all worktrees of a
+computer, and updates a branch only when its turn has come. Its log is
+`~/.cache/mediawiki4s/merge-queue/log`.
+
 A pull request lands with **Squash and merge**, the only merge method the ruleset allows, as one
 commit on `main`; its title and description say what changed and why. A change that touches the
 generated code is split in two pull requests:
@@ -184,7 +190,10 @@ A published module is a project in the folder of its group, and these name it to
 - `smoke/`: the artifact in `smoke/build.sbt`, and a use of it in `Smoke.scala`.
 
 One written in Java adds `javaArtifact` after `compatSettings`, as `wikitextJava` does: its name has no Scala
-version, MiMa looks for it so, and `javac` and `javadoc` take no warning.
+version, MiMa looks for it so, and `javac` and `javadoc` take no warning, in the tests either. Its tests of
+what a user sees are in Java, with JUnit: `jupiter-interface` and `junit-jupiter` in `TestOnly`, which keeps
+them out of the POM, in the versions that the sbt plugin gives. `sbt test` runs them beside the ScalaTest
+specs.
 
 A module that reads a new kind of dump file takes its place on the site from `SiteLayout`
 (`dumps/core`), so that a mirror and a mounted copy work too.

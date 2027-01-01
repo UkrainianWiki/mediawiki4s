@@ -10,7 +10,13 @@ import org.scalatest.concurrent.{Eventually, Signaler, ThreadSignaler, TimeLimit
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.{
+  SmallCategory,
+  SmallLink,
+  SmallStatement,
+  SmallWiki
+}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
@@ -309,6 +315,18 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
     run("?child mediawiki:isInCategory ?topic .", physics).map((_, child) => child) shouldBe
       Set("Optics", "Physics by country", "No item")
     run("?topic mediawiki:isInCategory ?parent .", physics) shouldBe Set("Optics" -> "Physics")
+  }
+
+  it should "be judged by what a rule says of it alone" in {
+    val engine = RuleEngine(wiki.facts)
+    def holds(clauses: String, topic: Option[CategoryNode]): Boolean =
+      val whole = rule(clauses)
+      engine.holds(whole.copy(where = Parts(whole).topic), topic)
+    val physics = Some(wiki.node("Physics"))
+    holds("?topic schema:about/wdt:P301 ?t .", physics) shouldBe true
+    holds("?topic schema:about/wdt:P301 ?t . ?t wdt:P31 ?k .", physics) shouldBe false
+    holds("?topic schema:about ?t .", None) shouldBe false
+    holds("FILTER NOT EXISTS { ?topic schema:about ?t }", None) shouldBe true
   }
 
   /** One parent with more links than one thread is given. */

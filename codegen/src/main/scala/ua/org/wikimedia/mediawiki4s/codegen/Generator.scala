@@ -60,12 +60,45 @@ object Generator:
       titles: TitleParams,
       linked: Map[String, String]
   ): Generated =
+    generate(set, names, open, ids, titles, SumParams.Empty, linked)
+
+  /** File name to content for one set, as the overload with `titles`; the groups of `sums` are each
+    * one argument or one setter of their module's class (`Sums.resolve`).
+    */
+  def generate(
+      set: SnapshotSet,
+      names: ModuleNames,
+      open: OpenEnums,
+      ids: IdParams,
+      titles: TitleParams,
+      sums: SumParams,
+      linked: Map[String, String]
+  ): Generated =
+    generate(set, names, open, ids, titles, sums, IdKeys.Empty, linked)
+
+  /** File name to content for one set, as the overload with `sums`; the docs resource carries the
+    * answer keys of `answerKeys`: each module its own lines, and the set the `*` lines.
+    */
+  def generate(
+      set: SnapshotSet,
+      names: ModuleNames,
+      open: OpenEnums,
+      ids: IdParams,
+      titles: TitleParams,
+      sums: SumParams,
+      answerKeys: IdKeys,
+      linked: Map[String, String]
+  ): Generated =
     val config = set.config
     val models =
       set.modules
         .filter(ApiModel.isGenerated)
         .sortBy(_.path)
-        .map(m => ApiModel.module(m, open, ids, titles, set.help.get(m.path)))
+        .map(m =>
+          ApiModel
+            .module(m, open, ids, titles, set.help.get(m.path))
+            .copy(groups = set.groups.flatMap(_.modules.find(_.path == m.path)))
+        )
     if models.isEmpty then Generated(Map.empty, Map.empty, Vector.empty, None)
     else
       val classes = classNames(models, names)
@@ -77,7 +110,8 @@ object Generator:
             config.pkg,
             m,
             names,
-            p => classes.get(p).orElse(linked.get(p))
+            p => classes.get(p).orElse(linked.get(p)),
+            Sums.resolve(m, sums)
           )
         )
       )
@@ -110,7 +144,9 @@ object Generator:
         r.output.warnings.map(w => if w.startsWith(path) then w else s"$path: $w")
       }
       val docs =
-        config.docsOutput.map(_ => DocsResource.render(set, models, rendered.map(_.output)))
+        config.docsOutput.map(_ =>
+          DocsResource.render(set, models, rendered.map(_.output), sums, answerKeys)
+        )
       Generated(main, test, warnings, docs)
 
   /** The qualified class (`{package}.{Class}`) of each generated module of a set, by path: what a
@@ -151,6 +187,15 @@ object Generator:
       )
     ).flatten.mkString("", "\n\n", "\n")
 
+  /** The `SumExample` of a sum of the module at `path` (a literal). */
+  private def sumExample(path: String, sum: RenderedSum): String =
+    val members = sum.members.map(Naming.stringLiteral).mkString("Vector(", ", ", ")")
+    val second = sum.second
+      .map((wire, value) => s"${Naming.stringLiteral(wire)} -> $value")
+      .mkString("Vector(", ", ", ")")
+    s"SumExample($path, ${Naming.stringLiteral(sum.sum.setter)}, ${sum.only}, $members, " +
+      s"() => (${sum.twice}).toParams, $second)"
+
   /** A module with what the renderer wrote for it. */
   private final case class RenderedModule(module: ApiModule, output: Rendered)
 
@@ -163,25 +208,49 @@ object Generator:
         val request =
           if module.group == ApiGroup.Action then s"() => Some((${output.example}).toRequest)"
           else "() => None"
-        s"    ParamsExample(\n      ${Naming.stringLiteral(module.path)},\n" +
-          s"      () => (${output.example}).toParams,\n      $files,\n" +
-          s"      () => ${output.exampleEnums},\n      $request\n    )"
+        val path = Naming.stringLiteral(module.path)
+        def built(example: String) = s"() => ($example).toParams"
+        def list(items: Vector[String]) = items.mkString("Vector(", ", ", ")")
+        val extra = Vector(
+          Option.when(output.extraExamples.nonEmpty)(
+            s"extra = ${list(output.extraExamples.map(built))}"
+          ),
+          Option.when(output.uncased.nonEmpty)(
+            s"uncased = ${list(output.uncased.map(Naming.stringLiteral))}"
+          ),
+          Option.when(output.sums.nonEmpty)(
+            s"sums = ${list(output.sums.map(sumExample(path, _)))}"
+          )
+        ).flatten
+        (Vector(
+          path,
+          s"() => (${output.example}).toParams",
+          files,
+          s"() => ${output.exampleEnums}",
+          request
+        ) ++ extra).mkString("    ParamsExample(\n      ", ",\n      ", "\n    )")
       }
       .mkString(",\n")
+    val expressions = rendered.flatMap(r =>
+      Vector(r.output.example) ++ r.output.extraExamples ++ r.output.sums.map(_.twice)
+    )
+    val withSums = rendered.exists(_.output.sums.nonEmpty)
     // Only what the examples call: the class of a deprecated module, a deprecated setter, or an
     // enum case they pass that is deprecated.
     val deprecated = rendered.exists(_.output.exampleDeprecated)
     Vector(
       Some(header(config)),
-      Option.when(rendered.exists(_.output.example.contains(ScalaParam.SampleInstant)))(
+      Option.when(expressions.exists(_.contains(ScalaParam.SampleInstant)))(
         "import java.time.Instant"
       ),
       Option.when(deprecated)(NoWarnImport),
       Some(
         Renderer
           .importsOf(
-            "ua.org.wikimedia.mediawiki4s.modules.ParamsExample" +:
-              rendered.flatMap(_.output.exampleImports)
+            ("ua.org.wikimedia.mediawiki4s.modules.ParamsExample" +:
+              rendered.flatMap(_.output.exampleImports)) ++
+              Option.when(withSums)("ua.org.wikimedia.mediawiki4s.modules.SumExample") ++
+              Option.when(withSums)("ua.org.wikimedia.mediawiki4s.api.ParamValue")
           )
           .mkString("\n")
       ),

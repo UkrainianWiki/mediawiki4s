@@ -17,7 +17,7 @@ import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.pageviews.PageviewsApi
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikibase.model.TimePrecision
+import ua.org.wikimedia.mediawiki4s.item.TimePrecision
 
 /** Made-up people, for the list of 2027. */
 class FactsSpec extends AnyFlatSpec with Matchers with OptionValues:
@@ -64,7 +64,7 @@ class FactsSpec extends AnyFlatSpec with Matchers with OptionValues:
     snak(
       property,
       "time",
-      s"""{"time":"$text","precision":$precision,"calendarmodel":"http://example.org/g"}"""
+      s"""{"time":"$text","precision":$precision,"calendarmodel":"http://www.wikidata.org/entity/Q1985727"}"""
     )
 
   private def item(property: String, value: String): String =

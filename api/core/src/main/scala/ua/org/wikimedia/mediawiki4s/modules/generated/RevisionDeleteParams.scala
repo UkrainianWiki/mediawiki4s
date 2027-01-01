@@ -2,9 +2,12 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.modules.generated
 
+import java.time.Instant
+
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.{FileArchiveId, LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -12,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Delete and undelete revisions.
   *
@@ -29,13 +32,6 @@ final class RevisionDeleteParams private (private val underlying: Vector[(String
 
   private def withParam(name: String, value: ParamValue): RevisionDeleteParams =
     new RevisionDeleteParams(ParamsSupport.put(underlying, name, value))
-
-  /** Page title for the revision deletion, if required for the type.
-    *
-    * `target`: string; title form `page`.
-    */
-  def target[A](value: A)(using form: PageForm[A]): RevisionDeleteParams =
-    withParam("target", ParamValue.Single(form.title(value).value))
 
   /** What to hide for each revision.
     *
@@ -100,17 +96,24 @@ object RevisionDeleteParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
-    * @param type
-    *   Type of revision deletion being performed.
-    * @param ids
-    *   Identifiers for the revisions to be deleted.
+    * Type of revision deletion being performed.
+    *
+    * `type`: enum.
+    *
+    * Identifiers for the revisions to be deleted.
+    *
+    * `ids`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    *
+    * Page title for the revision deletion, if required for the type.
+    *
+    * `target`: string; title form `page`.
+    *
+    * @param items
+    *   sets `type`, `ids`, `target`: the case given sends its own.
     */
-  def apply(`type`: RevisionDeleteParams.Type, ids: Seq[String]): RevisionDeleteParams =
+  def apply(items: RevisionDeleteParams.Items): RevisionDeleteParams =
     new RevisionDeleteParams(
-      Vector(
-        "type" -> ParamValue.Single(`type`.wire),
-        "ids" -> ParamValue.Multi(ids)
-      )
+      itemsPairs(items)
     )
 
   /** What paraminfo says about `revisiondelete`. */
@@ -215,3 +218,57 @@ object RevisionDeleteParams:
       Vector()
     def of(value: String): Tags =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** What `items` takes: each case sends its parameters. */
+  enum Items:
+    /** Sends `type`, `target`, `ids`. Each deleted revision of `target` by the second it was saved,
+      * a whole second.
+      */
+    case Archived(target: PageTitle, ids: Seq[Instant])
+
+    /** Sends `type`, `target`, `ids`. */
+    case FileArchive(target: PageTitle, ids: Seq[FileArchiveId])
+
+    /** Sends `type`, `ids`. */
+    case Logging(ids: Seq[LogId])
+
+    /** Sends `type`, `target`, `ids`. Each old version of `target` by the second it was replaced,
+      * the timestamp of its archive name (`{timestamp}!{name}`), not its own upload: a version's
+      * upload time names the version before it.
+      */
+    case OldFiles(target: PageTitle, ids: Seq[Instant])
+
+    /** Sends `type`, `ids`, `target` if given. */
+    case Revisions(ids: Seq[RevisionId], target: Option[PageTitle])
+
+  /** The parameters each case of `RevisionDeleteParams.Items` sends. */
+  private def itemsPairs(value: RevisionDeleteParams.Items): Vector[(String, ParamValue)] =
+    value match
+      case c: Items.Archived =>
+        Vector(
+          "type" -> ParamValue.Single("archive"),
+          "target" -> ParamValue.Single(c.target.value),
+          "ids" -> ParamValue.Multi(c.ids.map(v => ParamsSupport.archiveTimestamp(v)))
+        )
+      case c: Items.FileArchive =>
+        Vector(
+          "type" -> ParamValue.Single("filearchive"),
+          "target" -> ParamValue.Single(c.target.value),
+          "ids" -> ParamValue.Multi(c.ids.map(v => v.value.toString))
+        )
+      case c: Items.Logging =>
+        Vector(
+          "type" -> ParamValue.Single("logging"),
+          "ids" -> ParamValue.Multi(c.ids.map(v => v.value.toString))
+        )
+      case c: Items.OldFiles =>
+        Vector(
+          "type" -> ParamValue.Single("oldimage"),
+          "target" -> ParamValue.Single(c.target.value),
+          "ids" -> ParamValue.Multi(c.ids.map(v => ParamsSupport.archiveTimestamp(v)))
+        )
+      case c: Items.Revisions =>
+        Vector(
+          "type" -> ParamValue.Single("revision"),
+          "ids" -> ParamValue.Multi(c.ids.map(v => v.value.toString))
+        ) ++ c.target.map(x => "target" -> ParamValue.Single(x.value)).toVector

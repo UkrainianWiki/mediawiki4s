@@ -15,7 +15,8 @@ New: `org.apache.jena % jena-arq % 6.4.0`, in the unpublished bot only.
 
 **Spec:** `docs/superpowers/specs/2026-12-24-topic-lists-design.md`
 
-**Not in this plan** (a second plan, once this one is in use): `--guess`, models' suggestions, the reader of
+**Not in this plan** (a second plan, once this one is in use): categories defined by their members' statements (P971 with P106, P27,
+P31 …), curated classifications as facts (Dewey, UDC, MeSH, UNESCO, by Wikidata's ids and by name), `--guess`, models' suggestions, the reader of
 Wikidata's truthy dump, the calm-list check over months, anything on the wiki.
 
 ## Global Constraints
@@ -501,6 +502,21 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
 
 # Pull request 3: the metrics and the cycle
 
+### Task 11b: Ready for measuring (added after pull request 2)
+
+**Files:** `rule/RuleEngine.scala`, `rule/Planner.scala`, `rule/Repetitions.scala`, `Decider.scala`, `TopicList.scala`, `Prepared.scala`, `book/MarkLines.scala`, `book/Rulebook.scala`, the cli's `prepare`; `CLAUDE.md`
+
+- [ ] **Topic rules in a moment.** A top-level clause of a rule that is linked to neither `?parent` nor `?child` but only to `?topic`
+  (the stop rules' `FILTER NOT EXISTS { ?topic … }`) is judged once for a topic; the rest runs once for all topics. The
+  decisions of 24 topics, the first time in a process: under 5 s on an idle machine (22 to 30 s before, under load).
+  Tests: the same links as before for every rule and topic, JenaAgreesSpec and RandomRulesSpec included; the rest is run once.
+- [ ] **A list without its settling links** when nobody asks for them (`Settling` lazy): 24 lists under 3 s.
+- [ ] **A graph alone.** `prepare --graph-only --wiki W` and `Prepared.graph`: a reference wiki needs neither statements nor a rulebook.
+- [ ] **One mark from one line**, public: `Mark.read(line, wiki): Either[…, Mark]`, checked as the file's reader does; a rule or
+  mark with an avoided property is refused by the same check; `Rulebook.without` knows a rule by its name.
+- [ ] The regex flag `x` is refused (a blank before a quantifier hides it from `Repetitions`). CLAUDE.md's `botsPopular` entry says `dumpsCore`.
+- [ ] Commit `Topics: rules of a topic judged once, and what measuring needs`
+
 ### Task 12: The tree against itself
 
 **Files:** Create `measure/Reach.scala`, `measure/Overlap.scala`, `measure/Checks.scala`; Test one spec each
@@ -565,50 +581,176 @@ ends free is not possible after Task 6's checks. **Without a topic, `?topic` is 
   it was chosen on is left out; the same input gives the same interval.
 - [ ] **Step 2 to 5:** run, implement, run, commit `Topics: scores and the proposed verdict`
 
-### Task 15: What to look at next
+### Task 14b: Wikidata as the first judge (added; the owner's decision)
 
-**Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`; Test one spec each
+**Files:** Create `measure/Typed.scala`, `measure/Concepts.scala`, `measure/ArticleValues.scala`, `measure/Judges.scala`,
+`book/Concept.scala`, `rules/uk.wikipedia/concepts.tsv`; Modify `StatementSource.scala`, `measure/Scores.scala`,
+`measure/Verdict.scala`, `measure/Comparison.scala`, the reader of the rulebook; Test `TypedSpec.scala`, `JudgesSpec.scala`
 
 **Interfaces:**
-- Produces: `Leaks.of(…): Vector[Leak]` (a category, the ways through it, one example way), `Gaps.of(…): Vector[Gap]`
-  (undecided links, grouped, with the articles they would settle), `Overlaps.of(…): Vector[Finding]` (a pair above its
-  ceiling, the shared articles, the links that bring most of them).
-- A leak's ways are the shortest ones over all but stopped links from each subject to each category declared foreign to it,
-  counted for the categories at least one link below the subject; longest example first among equals.
-- A gap's group is a word that both names of its links share or, without one, a fact they share.
+- Produces:
+  ```scala
+  object StatementSource: def forJudging(wiki: String): Vector[Wanted]
+  object Typed: def of(facts: Facts, book: ResolvedBook): (Option[Typed], Vector[Note])
+  final class Typed:
+    def in(topic: Int): ArticleSet; def out(topic: Int): ArticleSet
+    def said(topic: Int, article: ArticleNode): Said       // In(reason), Out(other, reason) or Silent
+    def widest(topic: Int, count: Int): Vector[Wide]       // the concepts that bring the most articles
+  object Judges: def of(vote: Option[Vote], typed: Option[Typed]): Judges
+  final class Judges:
+    def of(judge: Judge, topic: Int): Option[Judgement]    // Joined, Wikidata or Wikis
+    def contradicted(topic: Int): Int
+    def contradiction(topic: Int, article: ArticleNode): Option[Contradiction]   // both reasons
+  object Scores: def of(decider: Decider, judges: Judges): Scores                // so also Trial.of
+  ```
+- `widest` serves a person through the command line later (Task 16): a new wiki's `concepts.tsv` starts from it.
 
-- [ ] **Step 1: Failing tests:** on a graph where three topics reach a foreign category through one vague category, that one
+- [x] **Step 1: Failing tests:** each kind of chain with its reason; a lock; silent without a statement; out only by another
+  subject; nested and shared subjects not out; a contradiction counted with both reasons; a loop of classes ends.
+- [x] **Step 2 to 5:** run, implement, measure (the design's "Wikidata, the first judge"), commit
+  `Topics: statements to judge articles by`, `Topics: Wikidata as the first judge, with its reasons`
+
+### Task 15a: What brings clearly wrong articles, and the links behind a change (split off Task 15)
+
+**Files:** Create `cycle/Wrongs.scala`, `cycle/Slide.scala`, `cycle/Alone.scala`, `cycle/Relation.scala`, `cycle/Blame.scala`,
+`cycle/Movement.scala`, `cycle/Openings.scala`, `measure/Lined.scala`, `AtOnce.scala`; Modify `measure/Vote.scala`, `measure/VoteFile.scala`,
+`measure/Judges.scala`, `measure/Walks.scala`, `measure/Scores.scala`; Tests `WrongsSpec`, `SlideSpec`, `AloneSpec`, `BlameSpec`
+
+**Interfaces:**
+- `Wrongs.of(decider, judges, topic, count): Wrongs`, its `findings: Vector[Wrong]` the links by which clearly wrong
+  articles come into a topic (the joined judges' word, over its possible links), those first that alone bring the most; each with its way and the three numbers at every step, what
+  stopping it loses, three examples with the judge's reason, Wikidata's relation of the two categories with the
+  properties that were not fetched (P366 today), and the two lines to choose from; its `unmarked` the wrong places on whose way no link is marked,
+  its `silent` (Task 16) the marked links that bring nothing alone; `lower` is what each link below the marked one brings alone.
+- The mark (`Slide`): the design's "Where a way leaves its topic". Its two constants were not tuned to any link; one added
+  article each way and one standard error take part in the mark beside them.
+- `Alone`: what each link alone brings, exact and for all links at once (the dominator tree of the walk).
+- `Blame.of(before: Decider, after: Decider): Blame`: two deciders and not two `Decisions`, since a topic's own file gives it
+  decisions of its own. For certain and for possible lists what opened and what closed, each a
+  `Shift(whole, causes, remainder, leftOut)`, and the net numbers `gained` and `lost`: `whole` is the movement through the links open in both.
+- `Vote.having(topic, article)`: which references have an article, for the reason of a finding. The kept vote's format rose from 5 to 6;
+  an older file is not read and the vote is made again.
+
+- [x] **Step 1 to 5:** failing tests, implement, measure on ukwiki (one topic under 10 s, a blame under 30 s, 4 GB;
+  philosophy, the largest, took 5.9 to 11.0 s without the loading), commit
+  `Topics: what brings clearly wrong articles`, `Topics: the links behind a change`
+
+### Task 15b: What to look at next
+
+**Files:** Create `cycle/Leaks.scala`, `cycle/Gaps.scala`, `cycle/Overlaps.scala`, `cycle/Cuts.scala`, and what they share:
+`cycle/Beyond.scala` (split off `Openings`), `cycle/Commons.scala`, `cycle/Judged.scala`, `cycle/Lines.scala`,
+`measure/SubjectList.scala` (split off `Scores`); Modify `Settling.scala`, `cycle/Alone.scala`, `measure/Overlap.scala`,
+`measure/Scores.scala`, `book/Marks.scala`; Tests `LeaksSpec`, `GapsSpec`, `OverlapsSpec`, `CutsSpec`
+
+**Interfaces:** the numbers a person chooses (how many findings, how many links of each) have no defaults, and each result says how
+many findings it left out.
+- `Leaks.of(decider, count): Leaks`: the categories that the most ways lead through, each a `Leak(category, ways, subjects,
+  example, lock)`. The ways are the shortest ones over all but stopped links from each subject to each category declared foreign to
+  it, counted for the categories between the two; the example is the longest, and `lock` is the line offered or why there is none (`NoLock`). A way of one link leads through nothing and is told apart (`direct`).
+- `Gaps.of(decider, judges, count, links): Gaps`: undecided links in groups, each with the articles that become certain when the
+  group's links are all followed, by topic, and what the joined judges say of them. A group is a word that both names of its links
+  share or, without one, a statement they share; each link is in one group, that of the word most links share. Words of under three letters
+  and those that over 1% of the categories have are left out.
+- `Overlaps.of(decider, count, links): Overlaps`: the pairs above their ceiling as `Overlap` measures them, certain and possible
+  articles apart, each with the links that bring most of what is shared, the subjects that lose it by each, what the links
+  named do not explain (`further`, `together`, `staying`) and the `share` line that would allow it.
+- `Cuts.of(decider, judges, count, links): Cuts` (added): **stopped** links that cut the most articles off a topic, that is, articles in
+  neither part of its list, grouped by the entry that stops them, those first that the joined judges put under the topic. A wrong stop
+  is seen by nobody otherwise: `event-stop` had taken optics out of physics and zoology out of biology. What comes only when several links of the entry are open is a `Joint`, with the
+  outer links on the ways to it.
+- All counts are exact, loops and all. `Settling` is the one implementation of what an undecided link settles, for a topic's list and for
+  the gaps.
+
+- [x] **Step 1: Failing tests:** on a graph where three topics reach a foreign category through one vague category, that one
   comes first with 3; after a lock it is gone; a gap ranks the link under a topic with 40 articles below it above ten links
-  with one; an overlap names the one link that brings the shared branch.
-- [ ] **Step 2 to 5:** run, implement, run, commit `Topics: leaks, gaps and overlaps`
+  with one; an overlap names the one link that brings the shared branch; a cut of 5 belonging articles stands above one of 50 wrong
+  ones; gaps, overlaps and cuts are what plain walks tell, on graphs made at random.
+- [x] **Step 2 to 5:** run, implement, measure on ukwiki (each under 15 s for all topics, 4 GB), commit
+  `Topics: leaks, gaps, overlaps and cuts`
 
 ### Task 16: Test, accept, reject, and the log
 
-**Files:** Create `cycle/VerdictLog.scala`; Modify `cli/CommandLine.scala`, `cli/Main.scala`; Test `VerdictLogSpec.scala`,
+**Files:** Create `cycle/VerdictLog.scala`, `cycle/Tested.scala`, `book/MarksText.scala`; Modify `cli/CommandLine.scala`, `cli/Main.scala`; Test `VerdictLogSpec.scala`,
 `CommandLineSpec.scala`
 
 **Interfaces:**
-- Commands added: `leaks`, `gaps`, `overlaps`, `test ENTRY`, `accept ENTRY`, `reject ENTRY --reason TEXT`. `ENTRY` is a
+- Command added: `diff A B [--blame]`: A and B are a rule file, a rulebook's folder, or `now`; the links only in A and only in B
+  (for two rules this is `A MINUS { B }`), of two rulebooks also the lists that differ and the lines that only one has, then the links to blame. `test` ends with its blame, and the log keeps an entry's first three.
+- Commands added: `leaks`, `gaps`, `overlaps`, `cuts`, `test ENTRY`, `accept ENTRY`, `reject ENTRY --reason TEXT`. `ENTRY` is a
   `.rq` file or a line of `marks.tsv` in quotes.
 - `log.tsv`: `date`, `run`, `rulebook`, `verdict`, `entry`, `sha256`, `right`, `found`, `score`, `reach`, `overlap`,
-  `settled`, `reason`; written only by `accept` and `reject`, a line added, none changed.
+  `settled`, `left_out` (Task 16b), `reason`; written only by `accept` and `reject`, a line added, none changed.
 
-- [ ] **Step 1: Failing tests:** `test` writes nothing; `accept` adds the entry to its file and one log line, or neither
-  when one of them cannot be written; it refuses an entry the verdict refuses, and one the verdict rejects unless `--reason`
-  is given; `reject` takes the entry out of the rulebook when it is there, and
+- [x] **Step 1: Failing tests:** `test` writes nothing; `accept` adds the entry to its file and one log line, or neither
+  when one of them cannot be written; it refuses an entry the verdict refuses, and one the verdict rejects or leaves out, or that
+  replaces another, unless `--reason` is given; `reject` takes the entry out of the rulebook when it is there (a rule's file to `rejected/`), and
   otherwise leaves the rulebook alone; `accept` of an entry that is there already only writes the log line; `test` of an entry whose SHA-256 is in the log as rejected shows the old line
   first; the 20 links shown are the same for the same entry and run.
-- [ ] **Step 2 to 4:** run, implement, run.
-- [ ] **Step 5: Measure** `test` of one rule on the real run: under 15 s after `prepare`. Above that, profile before
-  changing anything: the other rules' link sets and the walks they do not touch must be reused.
-- [ ] **Step 6: Commit** `Topics: test, accept and reject, with a log`
+- [x] **Step 2 to 4:** run, implement, run.
+- [x] **Step 5: Measure** `test` of one rule on the real run: under 15 s after `prepare`. Above that, profile before
+  changing anything: the other rules' link sets and the walks they do not touch must be reused. (Measured: 11 to 14 s for a link and for 8 of 18 rules, 15 to 23 s
+  for the others on a busy computer, 8 of them for loading; with the binary copy of the statements 8 s for a link and 7 to 15 s for
+  every rule.)
+- [x] **Step 6: Commit** `Topics: test, accept and reject, with a log`
+
+### Task 16b: Links to discuss (added; the owner's decision)
+
+A link whose question is what a topic covers stops until the wiki has decided, and is no verdict.
+
+**Files:** Create `measure/Behind.scala`, `cycle/Discussions.scala`, `cli/DiscussText.scala`; Modify `book/Marks.scala` and its readers,
+`Decider.scala`, `Decisions.scala`, `EntryCount.scala`, `measure/SubjectList.scala`, `measure/Scores.scala`, `measure/Verdict.scala`, `cycle/Cuts.scala`,
+`cycle/Tested.scala`, the command line; Tests `BehindSpec`, `DiscussionsSpec` and the specs of what is modified
+
+**Interfaces:**
+- `link	discuss	A	B	question` in `marks.tsv` and in a topic's file: `Mark.Discuss`, one line for a link whatever its word.
+- `Decisions.discussed`, and `Decisions.pastDiscussed`: the same with these links followed.
+- `Behind`: the articles that would be certain, or newly undecided, with exactly these links followed; by link and in all.
+- `Discussions.of(decider, judges)`: every such link with what is behind it by topic, and the joined judges' numbers.
+- Command `discuss [--wikitext]`; `list --past-discussed`; `Verdict.ToDiscuss`, which neither takes an entry nor refuses it.
+
+- [x] **Step 1: Failing tests:** an article behind two such links; one that is certain, or undecided, another way; a topic that starts below the
+  link; a topic's own `link follow` over the wiki's `discuss`; the judges silent on both sides; no cut and no gap names such a link; graphs
+  made at random against plain walks.
+- [x] **Step 2 to 5:** run, implement, measure on ukwiki with six lines as a trial (the first lines come in Task 17), commit
+  `Topics: links to discuss stop until they are decided`
+- [x] **Step 6: After the review:** `wrongs` and `gaps` do not judge what is behind such a link and undecided another way too; the two splits of
+  the numbers told apart; `left_out` in the log; a warning and `--reason` for an entry that moves such articles (`Trial.unjudged`); the
+  address in a question a link in the wiki table (`cli/WikiQuestion.scala`)
+
+### Task 16c: Many entries at once (added)
+
+`test A B C` and `test --all`: load once, share what all trials need, and give a table. A speed-up stays only when a run is measurably faster and
+every output is what it was, byte for byte.
+
+**Files:** Create `cycle/Trials.scala`, `measure/TreeScores.scala`, `ArticleCategories.scala`, `Bits.scala`, `cli/TrialsText.scala`; Modify `StatementsCopy.scala`,
+`measure/SubjectList.scala`, `measure/Walks.scala`, `cycle/Alone.scala`, `cycle/Movement.scala`, `cycle/Blame.scala`, the command line; Tests `TrialsSpec`,
+`TrialsTextSpec`, `TestTextSpec` and the specs of what is modified
+
+- [x] **Step 1: Follow-ups:** the copy of the statements has a CRC-32C and the stamp of its own text, whoever replaces that meanwhile.
+- [x] **Step 2: Measure** where one `test` and 18 in a row spend their time: loading about 4 s of each, the links behind a change half of the rest.
+- [x] **Step 3: Failing tests, then `Trials`:** on wikis made at random, with loops, a topic's own file, locks, excepts, lines and links to discuss,
+  a trial that shares gives what two rulebooks that share nothing give; the answers are the same however many are tried at once; a table of three says what three
+  single tests say; `test --all` writes nothing to the rulebook.
+- [x] **Step 4: What rules select is kept** (`KeptSelections.scala`): equal to a fresh run on wikis made at random; another text, topic, graph or
+  statements never finds it; a cut or changed file is made again; `status` tells the size, `prepare` removes those of files that are gone.
+- [x] **Step 5: `rules`** (`cycle/RulePairs.scala`, `cli/RulesText.scala`): each two rules' links in common, whether they agree, and the rules
+  without which every link is as it is.
+- Measured on ukwiki at `-Xmx4g`: `test` of a rule 4.7 to 5.4 s (7.1 to 9.0 before), `test --all` of 24 entries 13 s, where 18 single commands took 178 s.
+- Measured and not made: one pass for 64 topics at once (all 48 walks of a rulebook's lists take 0.1 s of a `test` of 5 s), and today's
+  dominator trees kept for all trials (0.1 to 0.3 s once, 121 MB; an entry of the rulebook does not start from them).
 
 ### Task 17: The first turn on ukwiki, and the documents
 
 **Files:** Modify `bots/topics/rules/uk.wikipedia/` (rules and marks as the verdicts say, `subjects.tsv`: the 12 general
-topics of the spec, `foreign.tsv`: its 16 foreign categories, `share` and `nested` lines, `log.tsv`),
+topics of the spec, `foreign.tsv`: its 16 foreign categories (until then `leaks` finds nothing on ukwiki), `share` and `nested` lines, `log.tsv`),
 `bots/topics/README.md`, `bots/README.md`, `CLAUDE.md`, the spec (its numbers, where they changed)
 
+- [ ] **Step 0:** `contents-follow` joins any two categories of people (P4224 human), so a science's people take in other people. Measure
+  narrower forms before its verdict: without Q5; with Q5 only when the child also combines a topic of the parent (P971); and as it
+  is. `work-stop`'s doubtful stops too (Твори для хору, Жінки в музиці, Астрономія в Естонії). The design's stop-rule numbers are
+  replaced by the new ones.
+- [ ] **Step 0b:** The `share` and `nested` lines come before any verdict: Wikidata takes an article of one subject out of every
+  other that is not declared beside it (Task 14b).
 - [ ] **Step 1:** Run `test` for each of the 23 entries (eleven follow rules, seven stop rules, five locks) against the
   rulebook of all the others. Put the table of verdicts in the pull request's text.
 - [ ] **Step 2: Stop for the owner.** They confirm the verdicts, all at once if they like, or overrule some with a reason.

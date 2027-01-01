@@ -1,0 +1,247 @@
+package ua.org.wikimedia.mediawiki4s.cli.mwx
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.apidocs.{
+  AnswerField,
+  AnswerKey,
+  AnswerKind,
+  AnswerSource,
+  IdType
+}
+
+class StepTemplateSpec extends AnyFlatSpec with Matchers:
+
+  private def words(texts: String*): Vector[Word] = texts.toVector.map(Word.of)
+
+  private def step(action: String, texts: String*): StepTemplate =
+    StepTemplate
+      .of(action, words(texts*), Facts.default, Map.empty, unknown = false)
+      .fold(error => fail(error.toString), identity)
+
+  private def path(text: String): FieldPath =
+    FieldPath.parse(text).getOrElse(fail(s"not a path: $text"))
+
+  private def json(text: String, number: Int): Row = Row.Json(ujson.read(text), number)
+
+  "StepTemplate.of" should "find a multi-value hole and a single-value hole" in {
+    val revisions = step("query", "prop=revisions", "revids={revid}")
+    revisions.holes.map(hole => (hole.param, hole.multi)) shouldBe Vector(("revids", true))
+    revisions.perRow shouldBe false
+    step("compare", "fromrev={old_revid}", "torev={revid}").perRow shouldBe true
+  }
+
+  it should "find no hole in a plain read" in {
+    step("query", "list=allpages").holes shouldBe empty
+  }
+
+  it should "send a text parameter's braces as written beside a hole" in {
+    val parse = step("parse", "text={{Cite web|title={x}}}", "title={}")
+    parse.holes.map(_.param) shouldBe Vector("title")
+    parse.request(Vector(Filled(Vector("Example")))).params should contain(
+      ("text", ParamValue.Single("{{Cite web|title={x}}}"))
+    )
+  }
+
+  it should "refuse {} and a field in one step" in {
+    StepTemplate
+      .of(
+        "query",
+        words("prop=info", "titles={}", "pageids={pageid}"),
+        Facts.default,
+        Map.empty,
+        false
+      )
+      .isLeft shouldBe true
+  }
+
+  "StepTemplate.request" should "send a value holding | as one value" in {
+    val info = step("query", "prop=info", "titles={}")
+    val filled = info.fill(Row.Line("A|B", 1)).fold(problem => fail(problem.toString), _.units)
+    info.request(filled).params should contain(("titles", ParamValue.Multi(Vector("A|B"))))
+  }
+
+  it should "send a batch's values once each, beside the literal values of the parameter" in {
+    val info = step("query", "prop=info", "titles=Kyiv|File:{name}")
+    val units = Vector(
+      Filled(Vector("File:A.jpg")),
+      Filled(Vector("File:B.jpg")),
+      Filled(Vector("File:A.jpg"))
+    )
+    info.request(units).params should contain(
+      ("titles", ParamValue.Multi(Vector("Kyiv", "File:A.jpg", "File:B.jpg")))
+    )
+  }
+
+  "StepTemplate.capacity" should "hold a parameter to its own limit on values" in {
+    val block = step("block", "user=ExampleUser", "pagerestrictions={}")
+    block.capacity(UserInfo.MultiValueLimit) shouldBe 10
+    block.capacity(UserInfo.HighMultiValueLimit) shouldBe 10
+  }
+
+  it should "keep the session's limit for a parameter without a lower one" in {
+    step("query", "prop=info", "titles={}").capacity(UserInfo.HighMultiValueLimit) shouldBe
+      UserInfo.HighMultiValueLimit
+  }
+
+  "StepTemplate.fill" should "render a field into its value, and the whole line into {}" in {
+    step("query", "prop=info", "titles=File:{name}").fill(json("""{"name":"A.jpg"}""", 1)) shouldBe
+      Right(Fills(Vector(Filled(Vector("File:A.jpg"))), 0))
+    step("query", "prop=info", "titles=User:{}").fill(Row.Line("ExampleUser", 1)) shouldBe
+      Right(Fills(Vector(Filled(Vector("User:ExampleUser"))), 0))
+  }
+
+  it should "give one filled unit per value of an array path and name a missing field" in {
+    val info = step("query", "prop=info", "pageids={revisions[].revid}")
+    info
+      .fill(json("""{"revisions":[{"revid":1},{"revid":2}]}""", 1))
+      .map(_.units.size) shouldBe Right(2)
+    info.fill(json("""{"title":"A"}""", 7)) shouldBe
+      Left(RowProblem.NoField(7, path("revisions[].revid")))
+    info.fill(json("""{"revisions":[]}""", 8)) shouldBe Left(RowProblem.LeftOut)
+  }
+
+  it should "leave out a row whose field is an empty array" in {
+    step("query", "prop=info", "titles={categories[].title}")
+      .fill(json("""{"categories":[]}""", 1)) shouldBe Left(RowProblem.LeftOut)
+  }
+
+  it should "count the values a condition drops inside an array" in {
+    // No recorded chain links an array of titles under a condition yet (a bare parameter takes the
+    // page's own title), so the linked hole is made by hand over a file title's link.
+    val afterLinks = RowSource.of(
+      ApiRequest(
+        "query",
+        Vector("prop" -> ParamValue.Single("links"), "titles" -> ParamValue.Single("X"))
+      ),
+      RowMode.Pages,
+      Facts.default
+    )
+    val made = later(afterLinks, "list=imageusage", "iutitle").fold(e => fail(e.render), identity)
+    val inArray = made.copy(holes = made.holes.map { hole =>
+      hole.fill match
+        case Fill.Linked(field, condition) =>
+          hole.copy(fill =
+            Fill.Linked(field.copy(paths = Vector(path("links[].title"))), condition)
+          )
+        case other => fail(s"not a linked hole: $other")
+    })
+    val row = """{"title":"X","links":[{"ns":6,"title":"File:A.jpg"},{"ns":0,"title":"B"}]}"""
+    inArray.fill(json(row, 1)) shouldBe Right(Fills(Vector(Filled(Vector("File:A.jpg"))), 1))
+  }
+
+  it should "repeat a single value beside each value of an array path" in {
+    val compare = step("compare", "fromrev={parent}", "torev={revisions[].revid}")
+    compare.fill(json("""{"parent":5,"revisions":[{"revid":6},{"revid":7}]}""", 1)) shouldBe
+      Right(Fills(Vector(Filled(Vector("5", "6")), Filled(Vector("5", "7"))), 0))
+  }
+
+  it should "refuse two array paths in one row, and a field that holds no value" in {
+    val compare = step("compare", "fromrev={a[].x}", "torev={b[].y}")
+    compare.fill(json("""{"a":[{"x":1},{"x":2}],"b":[{"y":3},{"y":4}]}""", 3)) shouldBe
+      Left(RowProblem.ManyArrays(3, Vector(path("a[].x"), path("b[].y"))))
+    step("query", "prop=info", "pageids={revisions}").fill(json("""{"revisions":[]}""", 4)) shouldBe
+      Left(RowProblem.NotAValue(4, path("revisions")))
+  }
+
+  it should "say that a line of stdin is no JSON for a field" in {
+    step("query", "prop=info", "pageids={pageid}").fill(Row.Line("not json", 2)) shouldBe
+      Left(RowProblem.NotJson(2))
+  }
+
+  private val afterRecentChanges = RowSource.of(
+    ApiRequest("query", Vector("list" -> ParamValue.Single("recentchanges"))),
+    RowMode.ListItems("recentchanges"),
+    Facts.default
+  )
+
+  private def later(source: RowSource, texts: String*) =
+    StepTemplate.of("query", words(texts*), Facts.default, Map.empty, false, Some(source))
+
+  "StepTemplate.of after a step" should "fill a bare revids with recentchanges' revid, its name winning" in {
+    val made = later(afterRecentChanges, "prop=info", "revids").fold(e => fail(e.render), identity)
+    made.holes.map(_.fill) match
+      case Vector(Fill.Linked(field, None)) =>
+        field.paths shouldBe Vector(path("revid"), path("revisions[].revid"))
+      case other => fail(s"not one linked hole: $other")
+    made.fill(json("""{"revid":7,"old_revid":6}""", 1)) shouldBe
+      Right(Fills(Vector(Filled(Vector("7"))), 0))
+    made.fill(json("""{"type":"log"}""", 2)) shouldBe Left(RowProblem.LeftOut)
+    made.fill(json("""{"pageid":1,"revisions":[{"revid":11},{"revid":12}]}""", 3)) shouldBe
+      Right(Fills(Vector(Filled(Vector("11")), Filled(Vector("12"))), 0))
+  }
+
+  it should "refuse a bare parameter with two candidates, naming them" in {
+    val source = RowSource(
+      Vector(
+        SourceField(
+          AnswerField(
+            AnswerSource.Module("query+a"),
+            AnswerKey("first", AnswerKind.Id(IdType.PageId))
+          ),
+          Vector(path("first"))
+        ),
+        SourceField(
+          AnswerField(
+            AnswerSource.Module("query+a"),
+            AnswerKey("second", AnswerKind.Id(IdType.PageId))
+          ),
+          Vector(path("second"))
+        )
+      )
+    )
+    val message = later(source, "prop=info", "pageids").left.map(_.render).left.getOrElse("")
+    message should include("{first}")
+    message should include("{second}")
+  }
+
+  it should "refuse a {title} into revids, naming its kind" in {
+    later(afterRecentChanges, "prop=info", "revids={title}").left.map(_.render) shouldBe
+      Left("{title} cannot fill revids: it holds a PageTitle")
+  }
+
+  it should "take a path no key names on trust" in {
+    later(afterRecentChanges, "prop=info", "revids={comment}").isRight shouldBe true
+  }
+
+  it should "refuse a field of another wiki" in {
+    val source = RowSource(
+      Vector(
+        SourceField(
+          AnswerField(
+            AnswerSource.Module("query+globaluserinfo"),
+            AnswerKey("merged[].id", AnswerKind.Id(IdType.UserId))
+          ),
+          Vector(path("merged[].id"))
+        )
+      )
+    )
+    later(source, "list=users", "ususerids={merged[].id}").left
+      .map(_.render)
+      .left
+      .getOrElse("") should
+      include("another wiki")
+  }
+
+  it should "leave a flag bare" in {
+    later(afterRecentChanges, "prop=info", "revids={revid}", "redirects").map(_.holes.size) shouldBe
+      Right(1)
+  }
+
+  it should "send an escaped brace as a brace, in a value without a placeholder too" in {
+    val made = step("query", "list=search", "srsearch=\\{x}", "prop=info", "titles=\\{y}|{}")
+    made.request(Vector(Filled(Vector("A")))).params.toMap.get("srsearch") shouldBe
+      Some(ParamValue.Single("{x}"))
+    made.request(Vector(Filled(Vector("A")))).params.toMap.get("titles") shouldBe
+      Some(ParamValue.Multi(Vector("{y}", "A")))
+  }
+
+  it should "hold as many rows as the limit leaves beside the literal values" in {
+    step("query", "prop=info", "titles=Kyiv|{}").capacity(50) shouldBe 49
+    step("query", "prop=info", "titles={a}|{b}").capacity(50) shouldBe 25
+    step("query", "prop=info", "titles={}").capacity(500) shouldBe 500
+    step("query", "prop=info", "pageids=1|2|3", "titles={}").capacity(50) shouldBe 50
+    step("query", "list=allpages", "apfrom={}").capacity(50) shouldBe 1
+  }

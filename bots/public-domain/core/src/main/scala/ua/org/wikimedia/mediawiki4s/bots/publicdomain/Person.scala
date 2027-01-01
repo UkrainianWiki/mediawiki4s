@@ -9,8 +9,8 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 final case class Named(item: EntityId, label: Option[String], article: Option[PageTitle])
 
 /** A year of death as Wikidata states it, with its precision
-  * ([[ua.org.wikimedia.mediawiki4s.wikibase.model.TimePrecision]]); of a precision coarser than a
-  * year, `year` is not the year of death.
+  * ([[ua.org.wikimedia.mediawiki4s.item.TimePrecision]]); of a precision coarser than a year,
+  * `year` is not the year of death.
   */
 final case class DeathDate(year: Int, precision: Int)
 

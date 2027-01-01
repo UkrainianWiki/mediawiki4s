@@ -5,7 +5,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.title.{Category, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Category, Namespace, PageRef, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 
 /** An item that a wiki names as a candidate, with what names it and its pages there. */
@@ -112,7 +112,7 @@ object WikiCandidates:
 
   private def articles(wiki: Wiki[Identity], category: String): Vector[PageTitle] =
     val params =
-      CategoryMembersParams().title(Category(category)).namespace(Namespace.Main)
+      CategoryMembersParams(PageRef.category(Category(category))).namespace(Namespace.Main)
     wiki.pager(CategoryMembers(params)).all.map(_.title)
 
   private def search(wiki: Wiki[Identity], query: String): Vector[PageTitle] =

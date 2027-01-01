@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.publicdomain
 
-import ua.org.wikimedia.mediawiki4s.wikibase.model.TimePrecision
+import ua.org.wikimedia.mediawiki4s.item.TimePrecision
 
 /** The part of Article 31 that frees an author's works, with the year its term is counted from:
   * part 2 (the death) or part 6 (a posthumous rehabilitation).

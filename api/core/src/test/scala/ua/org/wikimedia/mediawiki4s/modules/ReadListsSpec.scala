@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.model.{Backlink, BacklinkWithVia, PageEntry}
 import ua.org.wikimedia.mediawiki4s.session
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageRef, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The read lists of fixed rows (`allpages`, `backlinks`) and `meta=userinfo`. */
@@ -83,7 +83,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
 
   "Backlinks" should "decode a redirect and a plain page" in {
     val rows = one(
-      Backlinks(BacklinksParams().title(PageTitle("Example page")).limit(2)),
+      Backlinks(BacklinksParams(PageRef.page(PageTitle("Example page"))).limit(2)),
       (backlinks :+ ("bllimit" -> "2"))*
     )(fixture("backlinks"))
     rows shouldBe Vector(
@@ -100,7 +100,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
   it should "refuse blredirect inside the pager and the query, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val wiki = Wiki(TestWiki.config, backend)
-    val params = BacklinksParams().title(PageTitle("Example page")).redirect()
+    val params = BacklinksParams(PageRef.page(PageTitle("Example page"))).redirect()
     val fromPager = the[IllegalArgumentException] thrownBy wiki.pager(Backlinks(params)).all
     val fromQuery =
       the[IllegalArgumentException] thrownBy wiki.query.generator(Backlinks(params)).pages.all
@@ -155,15 +155,17 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
 
   it should "send blredirect in place when the params set it, and the limit max" in {
     Backlinks
-      .throughRedirects(BacklinksParams().redirect().title(PageTitle("Example page")))
+      .throughRedirects(BacklinksParams(PageRef.page(PageTitle("Example page"))).redirect())
       .params shouldBe
       Vector(
-        "blredirect" -> Flag,
         "bltitle" -> Single("Example page"),
+        "blredirect" -> Flag,
         "bllimit" -> Single("max")
       )
     Backlinks
-      .throughRedirects(BacklinksParams().title(PageTitle("Example page")).redirect(false).limit(7))
+      .throughRedirects(
+        BacklinksParams(PageRef.page(PageTitle("Example page"))).redirect(false).limit(7)
+      )
       .params shouldBe
       Vector("bltitle" -> Single("Example page"), "bllimit" -> Single("7"), "blredirect" -> Flag)
   }

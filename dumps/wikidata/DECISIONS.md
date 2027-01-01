@@ -69,7 +69,7 @@ Why it is made so is in [its design](../../docs/superpowers/specs/2026-12-31-wik
   programs could not read the file without it.
 - **zstd-jni** has the native code of zstd for the usual systems in its jar (6.6 MB). The one library without native code that was compared cannot pack at level 9, and takes
   twice as long to unpack. A system that it has no code for cannot read a dump packed with zstd; bzip2 and stores go on without it.
-- **The index stays on the disk** and is read through the system's cache of files, where one of the whole dump would take 2 to 3 GB of memory. Only its head is in memory:
+- **The index stays on the disk** and is read through the system's cache of files, where one of the whole dump would take 1.9 GB of memory. Only its head is in memory:
   names of wikis and their places, and what is unsettled.
 - **All wikis' titles are in one file**, one wiki after another, sorted by their hashes, as the labels of properties are. A hash that is found is compared with the item itself.
 - **Opening takes the head and the other files of one index**, also when a new one takes the place of the old meanwhile: the head is compared again when all are open.
@@ -96,6 +96,48 @@ Why it is made so is in [its design](../../docs/superpowers/specs/2026-12-31-wik
   fail in the first minutes, without a check of their own.
 - An entity that the dump has twice is found at its first line, also when one block has both; the titles and labels of the second are passed over.
 - Packing reads the published file and writes the new one at the same time, so both need room.
+
+## The links between items
+
+Why there is such a folder is in [its design](../../docs/superpowers/specs/2026-12-31-wikidata-facts-design.md).
+
+- **The best links are those of `wdt:`**, so that an answer is that of the query service. A preferred value that is unknown, none or no item still makes the normal ones others, and
+  leaves no best link at all.
+- **A line is walked, not parsed**, since a pass goes over the whole text: what is not looked at is only skipped by its brackets and texts. Where it is looked at and is not as
+  Wikidata writes it, a link that nobody misses would be lost, so the dump is `Damaged` and nothing is made. So it is
+  where an item lacks its field for statements or pages, which each has, also with nothing in it, and where a value lacks its data or its type. The number of the line is told, and nothing of the item.
+- **A value of a kind that is not known is no link**, whatever is in it: only that of an entity is read.
+- **Only the links that items have.** Those on the page of a property would mix the numbers of properties with those of items.
+- **What is left out is counted** where the property takes items as values. Values that are properties, lexemes and the like are counted by themselves (`otherEntities`).
+- **Links are sorted in runs on the disk** and then joined, so memory does not grow with the dump: some 32 million wait in it at a time. Until the end the runs are on the
+  disk beside the folder, packed less tightly: about twice its size, by a small part of the dump (3.70 MB for 1.77).
+- **A file for each property**, the best links first and after them the others, in blocks of 65,536 that are packed with zstd and have its checksum; a file with the items of each
+  wiki; and `links.bin` with the counts and the checksum of each. A property has a kind of its values there: items, or [dates](#the-dates). Opening looks at the length of
+  each file; `check()` reads all.
+- **A wiki's name goes into the name of a file**, so one with anything but small letters, digits, `_` and `-` is refused.
+- An item that the dump has twice counts by its first line; its statements that are left out may be counted twice.
+- The folder is whole or not there, as a store is.
+
+## The dates
+
+Why they are in the links' folder is in [their design](../../docs/superpowers/specs/2026-12-31-wikidata-dates-design.md).
+
+- **The year as it is written, never converted**: in the date's own calendar, 1 BCE as -1. What the query service says otherwise the README tells. A year is a `Long`, as Wikibase writes
+  the age of the universe too.
+- **Only the two calendars that Wikibase supports.** A date of another is left out and counted, as is a value that is no date. Neither is `Damaged`, unlike a link without its data: the
+  dump's JSON is whole then, and the count tells of it. JSON that cannot be walked over still ends the pass.
+- **The dump escapes the slashes** of a calendar's address (`http:\/\/`), so both spellings are compared.
+- **One date for an item and a property**, when two differ only in what their precision does not reach: the first is kept, as one of the best if any of its statements is, and as uncertain
+  if any says so.
+- **One bit for the qualifier P1480**, whatever it says, and no other qualifier. The bounds of an unknown date (P1319, P1326) wait until something asks for them.
+- **Sorted by year, and by item within it, both ranks together**, in `T{property}.bin`. There is no second file by item: the whole file of a property is read fast enough for that question, and
+  it would take as much room again.
+- **The table of the blocks' first years has a checksum of its own**, and each block read by it must begin with the table's year: a changed byte could otherwise hide a block from `in`, and nobody
+  would know.
+- **A year may begin several blocks**, and stand at the end of the one before them, so a range is read from the last block that begins with an earlier year.
+- **A property whose statements were all left out** has a file with an empty table, so that `leftOut` can tell of it; `properties` leaves it out.
+- **Links and dates wait in memory together**, as many as links alone did before.
+- **`links.bin` is of version 2**; a folder of version 1 is refused, not read without its dates, which would look like a dump that has none.
 
 ## Known gaps
 

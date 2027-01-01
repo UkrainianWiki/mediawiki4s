@@ -6,6 +6,9 @@ Output	plain text	both
 Output	read a value of a template call	both		run-read		
 Output	rows and cells of tables	both		run-tables		
 Output	items of lists	both		run-lists		
+Output	links to the web	text		run-weblinks		Asked since 2027-01-01, when mediawiki4s had got it, of all the parsers at once. Of a link with markup or entities in its label, and of some others, the label has to be right too
+Output	tags of HTML	text		run-tags		Asked since 2027-01-01, when mediawiki4s had got it, of all the parsers at once. They are the tags that open or stand alone, with their attributes
+Output	bold and italic text	text		run-emphasis		Asked since 2027-01-01, when mediawiki4s had got it, of all the parsers at once. The trees have bold text too
 Editing	change, add, remove a value of a template call	text		run-change		
 Editing	the rest stays as it was when a call is changed	text		run-stays		Putting a new text in the place of a whole section, as Classic can (`replaceSection`), is not among the features of Editing
 Basic markup in HTML	text and headings	page	tag:nowiki, tag:pre, switch:toc, switch:notoc, switch:forcetoc, switch:noeditsection	headings		

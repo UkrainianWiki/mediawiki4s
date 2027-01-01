@@ -146,6 +146,12 @@
         "dates"
       ],
       "note": "`#time` knows the letters Y, y, L, n, m, F, j, d, H, i, s, c and U"
+    },
+    {
+      "rows": [
+        "tags of HTML"
+      ],
+      "note": "without the attribute `/` that it has for `<br />`"
     }
   ]
 }

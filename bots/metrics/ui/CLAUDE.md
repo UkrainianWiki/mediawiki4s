@@ -1,6 +1,14 @@
 # bots/metrics/ui
 
-`botsMetricsUi` (package `bots.metrics.ui`, on the engine and `botsUi`): the Scala side of the metrics bot's local page ([design](../../../docs/superpowers/specs/2026-12-25-metrics-ui-design.md)), which `metrics ui` serves. `Ui.start` starts a `botsUi` `Server` over `Handlers`, the JSON API under `api/`; `Assets` has the built page. The page itself is `bots/metrics/web`: read [its README](../web/README.md) before a change there.
+`botsMetricsUi` (on the engine and `botsUi`): the Scala side of the metrics bot's local page ([design](../../../docs/superpowers/specs/2026-12-25-metrics-ui-design.md)), which `metrics ui` serves. `Ui.start` starts a `botsUi` `Server` over `Handlers`, the JSON API under `api/`; `Assets` has the built page. The page itself is `bots/metrics/web`: read [its README](../web/README.md) before a change there.
+
+Its packages, under `bots.metrics`:
+
+- `ui`: the server, its answers, the project's folder and the published report's files.
+- `ui.budget`: the budget's requests, files and answers.
+- `ui.run`: the one count in progress, and the time that is left.
+
+The rules of the API:
 
 - A changing request must be `application/json`.
 - Only `GET api/names/{file}`, `GET api/reports/{year}/people/{activity}`, `GET api/runs/current/people/{activity}` and the three requests of `api/reports/{year}/decisions` (`GET`, `PUT` and `POST …/restore`) name accounts, a refusal none.

@@ -5,7 +5,7 @@ object ReadingWikitext:
 
   def read(): Unit =
     import ua.org.wikimedia.mediawiki4s.Wiki
-    import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
+    import ua.org.wikimedia.mediawiki4s.wikitext.{Span, WikiSyntax, Wikitext}
 
     val syntax = WikiSyntax.wikimedia(Wiki("commons.wikimedia.org").site.titleCodec)
     val text = "{{Information|description=An example|author=[[User:ExampleUser|Example]]}}"
@@ -60,6 +60,31 @@ object ReadingWikitext:
     println(cities.items.head.lists.flatMap(_.items).map(_.text)) // Vector([[Podil]])
     println(city.lists(1).items.map(item => item.isTerm -> item.words))
     // Vector((true,Area), (false,839 km²), (true,Founded), (false,482))
+
+    val cited = Wikitext.parse(
+      "Old.<ref>[https://example.org/a The ''report'']</ref> New.<ref>{{cite web|url=https://example.org/b}}</ref>",
+      syntax
+    )
+    println(cited.webLinks.map(link => link.target -> link.words))
+    // Vector((https://example.org/a,Some(The report)), (https://example.org/b,None))
+
+    val built = Wikitext.parse(
+      "Built <span class=\"year\">1650</span>,<br>burnt <span class=\"year\">1711</span>.",
+      syntax
+    )
+    val texts =
+      for
+        tag <- built.tags if tag.attributes.get("class").contains("year")
+        end <- tag.end
+      yield built.text(Span(tag.span.end, end.span.start))
+    println(texts) // Vector(1650, 1711)
+
+    val mill = Wikitext.parse(
+      "{{Card|name=Mill}}\nThe '''Old mill''' (''Vodianyi mlyn'') is a '''mill'''.",
+      syntax
+    )
+    val names = mill.emphasis.filter(_.isBold).map(name => mill.text(name.content))
+    println(names.headOption) // Some(Old mill)
 
   def fields(): Unit =
     import ua.org.wikimedia.mediawiki4s.title.TitleCodec

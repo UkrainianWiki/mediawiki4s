@@ -1,0 +1,16 @@
+{
+  "mediawiki": "1.43.0",
+  "modules": {
+    "query+samples": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "pageid",
+            "title"
+          ]
+        }
+      ]
+    }
+  }
+}

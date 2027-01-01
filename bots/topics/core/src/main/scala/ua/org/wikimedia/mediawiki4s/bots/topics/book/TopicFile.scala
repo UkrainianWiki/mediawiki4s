@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{ProjectName, Property}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.ProjectName
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
@@ -29,7 +30,7 @@ enum OwnProject:
   * @param topic
   *   the topic's category
   * @param marks
-  *   its own `link` lines, each a [[Mark.Link]]
+  *   its own `link` lines, each a [[Mark.OfLink]]
   * @param project
   *   its `project` line
   * @param beside

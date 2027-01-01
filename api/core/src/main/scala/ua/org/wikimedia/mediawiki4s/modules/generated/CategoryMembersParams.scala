@@ -7,7 +7,6 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -15,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, Namespace}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryTitle, Namespace, PageRef}
 
 /** List all pages in a given category.
   *
@@ -32,21 +31,6 @@ final class CategoryMembersParams private (private val underlying: Vector[(Strin
 
   private def withParam(name: String, value: ParamValue): CategoryMembersParams =
     new CategoryMembersParams(ParamsSupport.put(underlying, name, value))
-
-  /** Which category to enumerate (required). Must include the `Category:` prefix. Cannot be used
-    * together with `cmpageid`.
-    *
-    * `cmtitle`: string; title form `category-title`.
-    */
-  def title[A](value: A)(using form: CategoryForm[A]): CategoryMembersParams =
-    withParam("cmtitle", ParamValue.Single(form.title(value).value))
-
-  /** Page ID of the category to enumerate. Cannot be used together with `cmtitle`.
-    *
-    * `cmpageid`: integer; a `PageId`.
-    */
-  def pageid(value: PageId): CategoryMembersParams =
-    withParam("cmpageid", ParamValue.Single(value.value.toString))
 
   /** Which pieces of information to include.
     *
@@ -193,8 +177,24 @@ final class CategoryMembersParams private (private val underlying: Vector[(Strin
 
 object CategoryMembersParams:
 
-  /** No parameter set yet. */
-  def apply(): CategoryMembersParams = new CategoryMembersParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * Which category to enumerate (required). Must include the `Category:` prefix. Cannot be used
+    * together with `cmpageid`.
+    *
+    * `cmtitle`: string; title form `category-title`.
+    *
+    * Page ID of the category to enumerate. Cannot be used together with `cmtitle`.
+    *
+    * `cmpageid`: integer; a `PageId`.
+    *
+    * @param category
+    *   sets `cmtitle`, `cmpageid`: the case given sends its own.
+    */
+  def apply(category: PageRef[CategoryTitle]): CategoryMembersParams =
+    new CategoryMembersParams(
+      categoryPairs(category)
+    )
 
   /** What paraminfo says about `query+categorymembers`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -303,3 +303,9 @@ object CategoryMembersParams:
   object Dir:
     private val wires: Array[String] =
       Array("asc", "ascending", "desc", "descending", "newer", "older")
+
+  /** The parameters each case of `PageRef[CategoryTitle]` sends. */
+  private def categoryPairs(value: PageRef[CategoryTitle]): Vector[(String, ParamValue)] =
+    value match
+      case PageRef.Title(title) => Vector("cmtitle" -> ParamValue.Single(title.value))
+      case PageRef.Id(id)       => Vector("cmpageid" -> ParamValue.Single(id.value.toString))

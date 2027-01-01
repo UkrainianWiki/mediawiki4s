@@ -454,9 +454,14 @@ object Main:
     if idProblems.nonEmpty then
       throw GenerationError(idProblems.mkString("id-params.tsv: ", "; ", ""))
     val titles = TitleParams.load()
+    val sums = SumParams.load()
     val titleProblems = titles.typeProblems(read)
     if titleProblems.nonEmpty then
       throw GenerationError(titleProblems.mkString("title-params.tsv: ", "; ", ""))
+    // A line whose module no set generates is written nowhere; NameFilesSpec holds the table to
+    // the repository's sets, as SumParamsSpec holds sum-params.tsv, since a root of the tests has
+    // sets of its own.
+    val keys = IdKeys.load()
     // A pack's help may link to a module of the core set, on which every pack depends.
     val coreLinks =
       read.find(_.config.name == CoreSet).map(Generator.links(_, names, open)).getOrElse(Map.empty)
@@ -466,11 +471,14 @@ object Main:
       val testOutput = inside(root, name, "testOutput", set.config.testOutput)
       val docsOutput = set.config.docsOutput.map(inside(root, name, "docsOutput", _))
       val linked = if name == CoreSet then Map.empty[String, String] else coreLinks
+      // The table names core's modules by their paths alone; a pack's module of the same path is
+      // another module, which gets no sum from it.
+      val setSums = if name == CoreSet then sums else SumParams(Vector.empty)
       SetOutput(
         output,
         testOutput,
         docsOutput,
-        Generator.generate(set, names, open, ids, titles, linked)
+        Generator.generate(set, names, open, ids, titles, setSums, keys, linked)
       )
     }
     val tables = Option.when(Files.isDirectory(snapshots.resolve(TablesFolder))) {

@@ -11,6 +11,13 @@ final class GenerationError(message: String) extends RuntimeException(message)
   * @param params
   *   the Scala form of each parameter, in the module's order (`ApiModule.allParameters`): the names
   *   the class gives them, which the docs resource takes as they are
+  * @param extraExamples
+  *   for each sum, an example for each of its cases beyond the first: the main example with only
+  *   that sum's case changed
+  * @param uncased
+  *   the wire names of the members of the sums that no case sends
+  * @param sums
+  *   the module's sums with their examples
   */
 final case class Rendered(
     className: String,
@@ -20,7 +27,29 @@ final case class Rendered(
     exampleEnums: String,
     exampleDeprecated: Boolean,
     params: Vector[ScalaParam],
-    exampleImports: Vector[String]
+    exampleImports: Vector[String],
+    extraExamples: Vector[String] = Vector.empty,
+    uncased: Vector[String] = Vector.empty,
+    sums: Vector[RenderedSum] = Vector.empty
+)
+
+/** A sum of a module, with what its examples check.
+  *
+  * @param only
+  *   whether it is an argument of `apply`
+  * @param members
+  *   the wire names of its members
+  * @param twice
+  *   the class built with its first case and then with its last (for an argument, with its last)
+  * @param second
+  *   the members its last case sends, each with the expression of the `ParamValue` it holds
+  */
+final case class RenderedSum(
+    sum: ScalaSum,
+    only: Boolean,
+    members: Vector[String],
+    twice: String,
+    second: Vector[(String, String)]
 )
 
 /** The Scala emitter: one `{Module}Params` file from the language-neutral model of one module. */
@@ -101,7 +130,20 @@ object Renderer:
       names: ModuleNames,
       classOf: String => Option[String]
   ): Rendered =
-    guarded(model.path, "the module")(renderModule(set, pkg, model, names, classOf))
+    render(set, pkg, model, names, classOf, Vector.empty)
+
+  /** The file of a module whose groups are `sums` (`Sums.resolve`): each is one argument of `apply`
+    * or one setter in place of its members'.
+    */
+  def render(
+      set: String,
+      pkg: String,
+      model: ApiModule,
+      names: ModuleNames,
+      classOf: String => Option[String],
+      sums: Vector[ScalaSum]
+  ): Rendered =
+    guarded(model.path, "the module")(renderModule(set, pkg, model, names, classOf, sums))
 
   /** The name of a module's class, `{Name}Params`. */
   def className(model: ApiModule, names: ModuleNames): String =
@@ -114,31 +156,65 @@ object Renderer:
       pkg: String,
       model: ApiModule,
       names: ModuleNames,
-      classOf: String => Option[String]
+      classOf: String => Option[String],
+      sums: Vector[ScalaSum]
   ) =
     val packageClause = ScalaText.packageClause(pkg)
     val cls = className(model, names)
-    val params = model.allParameters.map(ScalaParam(model, cls, _, classOf))
-    checkClassNames(model, cls, params)
-    checkCompanionNames(model, cls, params)
+    val inSum = sums.flatMap(_.members).map(_.name).toSet
+    val params = model.allParameters.map(p => ScalaParam(model, cls, p, classOf, inSum(p.name)))
+    val codes = sums.map(SumCode(_, cls, params))
+    val placed = Placed(params, codes)
+    checkClassNames(model, cls, params, codes)
+    checkCompanionNames(model, cls, params, codes)
     val enums = params.flatMap(_.enumeration)
     val source = Vector(
       header(set, model.path) + packageClause,
-      imports(model, params),
-      classDefinition(model, cls, params, classOf),
-      companion(model, cls, params, enums)
+      imports(model, params, codes),
+      classDefinition(model, cls, params, classOf, placed),
+      companion(model, cls, params, enums, placed, codes)
     ).mkString("", "\n\n", "\n")
     val enumValues = params.flatMap(_.exampleEnum)
+    val main = example(cls, placed, Map.empty)
+    val extra = codes.indices.flatMap(i =>
+      (1 until codes(i).caseCount).map(c => example(cls, placed, Map(i -> c)))
+    )
+    val rendered = codes.indices.map { i =>
+      val code = codes(i)
+      val last = code.caseCount - 1
+      RenderedSum(
+        code.sum,
+        code.isArgument,
+        code.sum.members.map(_.wireName),
+        if code.isArgument then example(cls, placed, Map(i -> last))
+        else main + code.sampleCall(last),
+        code.sample(last).sends
+      )
+    }
     Rendered(
       cls,
       source,
-      example(cls, params),
+      main,
       model.warnings ++ enums.flatMap(_.warnings),
       if enumValues.isEmpty then "Vector.empty" else enumValues.mkString("Vector(", ", ", ")"),
-      model.deprecated || params.exists(_.sampleDeprecated),
+      model.deprecated || params.exists(_.sampleDeprecated) || codes.exists(_.sampleDeprecated),
       params,
-      params.flatMap(_.sampleImports).distinct.sorted
+      (params.flatMap(_.sampleImports) ++ codes.flatMap(_.sampleImports)).distinct.sorted,
+      extra.toVector,
+      sums.flatMap(_.uncased).map(_.wireName),
+      rendered.toVector
     )
+
+  /** The sums placed among the parameters: each where its first member is, in the module's order.
+    */
+  private final case class Placed(params: Vector[ScalaParam], codes: Vector[SumCode]):
+    private val first = codes.map { c =>
+      val names = c.sum.members.map(_.name).toSet
+      params.indexWhere(p => names(p.api.name))
+    }
+
+    /** The indices of the sums whose first member is the `at`th parameter. */
+    def at(at: Int): Vector[Int] = codes.indices.filter(first(_) == at).toVector
 
   /** Runs `body`; a naming failure (`IllegalArgumentException`) becomes a `GenerationError` that
     * names the module and what was being named.
@@ -187,23 +263,36 @@ object Renderer:
   /** Any two members of the class, or arguments of `apply`, with one name; the overloads one
     * parameter gets (`x()` and `x(on)`) count once.
     */
-  private def checkClassNames(model: ApiModule, cls: String, params: Vector[ScalaParam]): Unit =
+  private def checkClassNames(
+      model: ApiModule,
+      cls: String,
+      params: Vector[ScalaParam],
+      codes: Vector[SumCode]
+  ): Unit =
     stopOnClash(
       model,
       "member",
       params.flatMap(p => p.memberNames.map(NameSource(_, source(p)))) ++
+        codes.map(c => NameSource(c.name, s"the sum ${c.name}")) ++
         FixedMembers.map(n => NameSource(n, s"the member `$n` of every class")) ++
         usedNames(cls).map(n => NameSource(n, s"the name `$n` the class uses"))
     )
 
   /** Any two types or terms of the companion with one name. */
-  private def checkCompanionNames(model: ApiModule, cls: String, params: Vector[ScalaParam]): Unit =
+  private def checkCompanionNames(
+      model: ApiModule,
+      cls: String,
+      params: Vector[ScalaParam],
+      codes: Vector[SumCode]
+  ): Unit =
     stopOnClash(
       model,
       "companion member",
       params.flatMap(p =>
         p.enumeration.map(e => NameSource(e.typeName, s"the enum of ${source(p)}"))
       ) ++
+        codes.flatMap(c => c.companionNames.map(NameSource(_, s"the sum ${c.name}"))) ++
+        codes.flatMap(c => c.importedNames.map(n => NameSource(n, s"the type `$n` it imports"))) ++
         Vector(
           NameSource(cls, s"the class `$cls`"),
           NameSource("apply", "`apply`"),
@@ -219,23 +308,28 @@ object Renderer:
     * `coalesceToWildcardImportThreshold`, `blankLines = Auto`): one line a package, java, scala and
     * the rest each a block of its own.
     */
-  private def imports(model: ApiModule, params: Vector[ScalaParam]): String =
+  private def imports(
+      model: ApiModule,
+      params: Vector[ScalaParam],
+      codes: Vector[SumCode]
+  ): String =
     val api = Vector(
       Option.when(model.group == ApiGroup.Action)("ApiRequest"),
       Option.when(params.exists(_.isUpload))("FilePart"),
       Some("ParamValue")
     ).flatten
+    val instant = params.exists(_.usesInstant) || codes.exists(_.usesInstant)
     val modules = Vector("ModuleGroup", "ModuleMeta") ++
       Option.when(params.nonEmpty)("ParamMeta") ++ Vector("ParamsSupport") ++
       Option.when(params.exists(_.enumeration.isDefined))("WireValue")
     Vector(
-      Option.when(params.exists(_.usesInstant))("import java.time.Instant"),
+      Option.when(instant)("import java.time.Instant"),
       Option.when(params.exists(_.usesVarargs))("import scala.annotation.varargs"),
       Some(
         importsOf(
           api.map(n => s"ua.org.wikimedia.mediawiki4s.api.$n") ++
             modules.map(n => s"ua.org.wikimedia.mediawiki4s.modules.$n") ++
-            params.flatMap(_.typeImports)
+            params.flatMap(_.typeImports) ++ codes.flatMap(_.imports)
         ).mkString("\n")
       )
     ).flatten.mkString("\n\n")
@@ -244,7 +338,8 @@ object Renderer:
       model: ApiModule,
       cls: String,
       params: Vector[ScalaParam],
-      classOf: String => Option[String]
+      classOf: String => Option[String],
+      placed: Placed
   ): String =
     val files = params.exists(_.isUpload)
     val fields = Vector("private val underlying: Vector[(String, ParamValue)]") ++
@@ -314,7 +409,11 @@ object Renderer:
           (if files then ", fileParts)" else ")")
       )
     ).flatten
-    val body = helpers.mkString("\n\n") +: (params.flatMap(_.setters) ++ members)
+    val setters = params.indices.flatMap { i =>
+      params(i).setters ++
+        placed.at(i).map(placed.codes).filterNot(_.isArgument).map(_.setter(rebuild))
+    }
+    val body = helpers.mkString("\n\n") +: (setters.toVector ++ members)
     head.mkString("\n") + "\n\n" + body.mkString("\n\n")
 
   /** The class scaladoc: the help's description, the parameters line, the examples' queries and a
@@ -344,16 +443,18 @@ object Renderer:
       model: ApiModule,
       cls: String,
       params: Vector[ScalaParam],
-      enums: Vector[ScalaEnum]
+      enums: Vector[ScalaEnum],
+      placed: Placed,
+      codes: Vector[SumCode]
   ): String =
     val head = Option.when(model.deprecated)(ScalaText.Deprecated).toVector :+ s"object $cls:"
-    val arguments = applyArguments(params)
+    val arguments = applyArguments(params, placed)
     val empty = if params.exists(_.isUpload) then ", Vector.empty" else ""
     val apply =
       if arguments.isEmpty then
         s"  /** No parameter set yet. */\n  def apply(): $cls = new $cls(Vector.empty$empty)"
       else
-        val entries = arguments.map(a => s"        ${a.entry}").mkString(",\n")
+        val entries = applyEntries(arguments)
         val typeParameters = arguments.flatMap(_.evidence).indices.map(typeParameter)
         val generic =
           if typeParameters.isEmpty then "" else typeParameters.mkString("[", ", ", "]")
@@ -361,7 +462,7 @@ object Renderer:
         val using = if evidence.isEmpty then "" else evidence.mkString("(using ", ", ", ")")
         applyDoc(arguments) + "\n" +
           s"  def apply$generic(${arguments.map(_.declaration).mkString(", ")})$using: $cls =\n" +
-          s"    new $cls(\n      Vector(\n$entries\n      )" +
+          s"    new $cls(\n      $entries" +
           (if empty.nonEmpty then ",\n      Vector.empty\n    )" else "\n    )")
     val meta = Vector(
       s"  /** What paraminfo says about ${code(model.path)}. */",
@@ -384,32 +485,80 @@ object Renderer:
       ,
       "  )"
     ).mkString("\n")
-    (head.mkString("\n") +: (Vector(apply, meta) ++ enums.map(_.render))).mkString("\n\n")
+    (head.mkString("\n") +: (Vector(apply, meta) ++ enums.map(_.render) ++
+      codes.flatMap(_.companion))).mkString("\n\n")
 
   /** The arguments of `apply`, each that takes a title in any of several forms given the next type
-    * parameter (`A`, `B`, …) in the order of the arguments.
+    * parameter (`A`, `B`, …) in the order of the arguments; an `only` sum's where its first member
+    * is.
     */
-  private def applyArguments(params: Vector[ScalaParam]): Vector[ApplyArgument] =
-    val required = params.filter(_.isArgument)
-    val generic = required.filter(_.takesTitleForm)
-    required.flatMap(p => p.argument(typeParameter(generic.indexOf(p).max(0))))
+  private def applyArguments(params: Vector[ScalaParam], placed: Placed): Vector[ApplyArgument] =
+    val generic = params.filter(p => p.isArgument && p.takesTitleForm)
+    params.indices.toVector.flatMap { i =>
+      val p = params(i)
+      p.argument(typeParameter(generic.indexOf(p).max(0))).toVector ++
+        placed.at(i).map(placed.codes).filter(_.isArgument).map(_.argument)
+    }
+
+  /** The initial parameters of `apply`: the entries in one `Vector`, or, with a sum's argument, the
+    * runs of entries joined with `++` to the pairs of each sum.
+    */
+  private def applyEntries(arguments: Vector[ApplyArgument]): String =
+    def run(entries: Vector[ApplyArgument]) =
+      entries.map(a => s"        ${a.entry}").mkString("Vector(\n", ",\n", "\n      )")
+    if !arguments.exists(_.spread) then run(arguments)
+    else
+      val parts = Vector.newBuilder[String]
+      val pending = Vector.newBuilder[ApplyArgument]
+      def endRun(): Unit =
+        val entries = pending.result()
+        if entries.nonEmpty then parts += run(entries)
+        pending.clear()
+      arguments.foreach { a =>
+        if a.spread then
+          endRun()
+          parts += a.entry
+        else pending += a
+      }
+      endRun()
+      parts.result().mkString(" ++ ")
 
   /** The `i`th type parameter of `apply`: `A`, `B`, … */
   private def typeParameter(i: Int): String = ('A' + i).toChar.toString
 
-  /** The scaladoc of `apply(required…)`, with a `@param` line for each argument the help describes.
+  /** The scaladoc of `apply(required…)`: the help of a sum's members, then a `@param` line for each
+    * argument the help describes.
     */
   private def applyDoc(arguments: Vector[ApplyArgument]): String =
     val head = "The required parameters; the others are set by the methods of the class."
+    val body = (head +: arguments.flatMap(_.help)).mkString("\n\n")
     val params = arguments.flatMap(_.doc)
-    if params.isEmpty then s"  /** $head */"
-    else ScalaText.doc("  ", head + "\n\n" + params.mkString("\n"))
+    if params.isEmpty && body == head then s"  /** $head */"
+    else
+      ScalaText.doc(
+        "  ",
+        (body +: Option.when(params.nonEmpty)(params.mkString("\n")).toVector).mkString("\n\n")
+      )
 
   private def group(group: ApiGroup): String = group match
     case ApiGroup.Other(name) => s"ModuleGroup.Other(${Naming.stringLiteral(name)})"
     case known                => s"ModuleGroup.${known.toString}"
 
-  private def example(cls: String, params: Vector[ScalaParam]): String =
-    s"$cls(${params.flatMap(_.sampleArgument).mkString(", ")})" + params
-      .flatMap(_.sampleCall)
-      .mkString
+  /** An example: the class built by `apply` and every setter called once; the `i`th sum with its
+    * case `choice(i)`, else its first.
+    */
+  private def example(cls: String, placed: Placed, choice: Map[Int, Int]): String =
+    val params = placed.params
+    def sample(i: Int) = placed.codes(i).sample(choice.getOrElse(i, 0)).code
+    val arguments = params.indices.flatMap { i =>
+      params(i).sampleArgument.toVector ++
+        placed.at(i).filter(placed.codes(_).isArgument).map(sample)
+    }
+    val calls = params.indices.flatMap { i =>
+      params(i).sampleCall.toVector ++
+        placed
+          .at(i)
+          .filterNot(placed.codes(_).isArgument)
+          .map(j => placed.codes(j).sampleCall(choice.getOrElse(j, 0)))
+    }
+    s"$cls(${arguments.mkString(", ")})" + calls.mkString

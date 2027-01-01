@@ -2,6 +2,7 @@
  "mediawiki": "1.48.0-wmf.9",
  "modules": [
   {
+   "answerKeys": [],
    "className": "PageAssessmentsParams",
    "description": [
     {
@@ -77,6 +78,7 @@
    ],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [
     "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
    ],
@@ -107,6 +109,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -147,6 +150,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -187,6 +191,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -213,9 +218,16 @@
     }
    ],
    "path": "query+pageassessments",
-   "prefix": "pa"
+   "prefix": "pa",
+   "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "ProjectPagesParams",
    "description": [
     {
@@ -291,6 +303,7 @@
    ],
    "generator": true,
    "group": "list",
+   "groups": [],
    "helpUrls": [
     "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
    ],
@@ -314,6 +327,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -354,6 +368,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -394,6 +409,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -441,6 +457,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -467,9 +484,11 @@
     }
    ],
    "path": "query+projectpages",
-   "prefix": "wpp"
+   "prefix": "wpp",
+   "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ProjectsParams",
    "description": [
     {
@@ -509,6 +528,7 @@
    ],
    "generator": false,
    "group": "list",
+   "groups": [],
    "helpUrls": [
     "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
    ],
@@ -532,6 +552,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -558,9 +579,40 @@
     }
    ],
    "path": "query+projects",
-   "prefix": "pj"
+   "prefix": "pj",
+   "sums": []
   }
  ],
  "package": "ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated",
- "set": "assessments"
+ "set": "assessments",
+ "sharedAnswerKeys": [
+  {
+   "kind": "RevisionId",
+   "path": "lastrevid"
+  },
+  {
+   "kind": "LogId",
+   "path": "logid"
+  },
+  {
+   "kind": "Namespace",
+   "path": "ns"
+  },
+  {
+   "kind": "PageId",
+   "path": "pageid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "parentid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "revid"
+  },
+  {
+   "kind": "UserId",
+   "path": "userid"
+  }
+ ]
 }

@@ -5,8 +5,8 @@ import scala.util.control.NonFatal
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{Options, Outcome, RunControl, RunEvent}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.{ProjectFolder, Ui}
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Options, Outcome, RunControl, RunEvent}
 import ua.org.wikimedia.mediawiki4s.bots.ui.Serving
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.{CacheFolder, DumpSource}

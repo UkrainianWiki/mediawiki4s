@@ -47,7 +47,6 @@ object Tiers:
     import ua.org.wikimedia.mediawiki4s.id.EntityId
     import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
     import ua.org.wikimedia.mediawiki4s.wikibase.model.{EntityLookup, StatementValue, Statements}
-    import ua.org.wikimedia.mediawiki4s.wikibase.model.Statements.year
 
     val wikidata = Wiki("www.wikidata.org")
     val years =
@@ -58,7 +57,7 @@ object Tiers:
         died <- EntityId.parse("P570").toVector
         statement <- Statements.best(statements.getOrElse(died, Vector.empty))
         year <- statement.value match
-          case time: StatementValue.Time => time.year
-          case _                         => None
+          case StatementValue.Time(date) if date.yearKnown => Some(date.year)
+          case _                                           => None
       yield year
     println(years)

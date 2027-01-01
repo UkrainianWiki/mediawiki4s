@@ -20,6 +20,9 @@ trait Scripting:
   /** The variables that this has, by MediaWiki's ids. */
   private[mediawiki4s] def variables: Set[String]
 
+  /** Whether this knows the items of Wikidata, for [[Scripts.signs]]. */
+  private[mediawiki4s] def hasItems: Boolean
+
   /** What runs the modules of `page`; asked at its first call of one, or of one of [[functions]] or
     * [[variables]].
     */
@@ -38,6 +41,7 @@ object Scripting:
   val None: Scripting = new Scripting:
     private[mediawiki4s] def functions: Set[String] = Set.empty
     private[mediawiki4s] def variables: Set[String] = Set.empty
+    private[mediawiki4s] def hasItems: Boolean = false
     private[mediawiki4s] def begin(page: ScriptPage): Scripts =
       throw Unsupported(Kind.NoFunction(Functions.Invoke))
     private[mediawiki4s] def languageName(code: String, language: Option[String]): String =
@@ -63,11 +67,21 @@ private[mediawiki4s] trait Scripts:
   /** The text of the variable `id`, one of [[Scripting.variables]]. */
   def variable(id: String): String
 
+  /** Where those of `asked`, signs of a formula, lead by the item `item`, which tells what the
+    * signs of its formula stand for. Asked only of one that [[Scripting.hasItems]].
+    */
+  def signs(item: EntityId, asked: Set[String]): Map[String, SignLink]
+
   /** Tells that an outermost call was given up, whose tags are forgotten. */
   def giveUp(): Unit
 
   /** The notice for `{{#invoke:module}}`. */
   def withoutFunction: String
+
+/** The page of what a sign in a formula stands for: its full address, and what the thing is called
+  * in the wiki's language, or nothing.
+  */
+private[mediawiki4s] final case class SignLink(address: String, title: String)
 
 /** A call of a parser function that an extension has: `first` is what stands after the `:`. */
 private[mediawiki4s] final class ExtensionCall private[expand] (

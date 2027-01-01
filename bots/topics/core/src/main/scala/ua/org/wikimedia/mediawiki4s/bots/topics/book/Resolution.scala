@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.ProjectName
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.ProjectName
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
@@ -25,7 +25,7 @@ final case class ResolvedTopic(
     topic: CategoryNode,
     exceptRules: Set[String],
     exceptLocks: Set[CategoryNode],
-    links: Map[LinkId, Mark.Link],
+    links: Map[LinkId, Mark.OfLink],
     inside: Vector[Statement],
     outside: Vector[Statement],
     project: Option[OwnProject],
@@ -40,18 +40,22 @@ final case class ResolvedTopic(
   *   the topics' files, by their topic
   * @param local
   *   the `subjects` that are `local`
+  * @param main
+  *   the main subjects
   */
 final case class ResolvedBook(
     root: Option[CategoryNode],
     rules: Vector[Rule],
     locks: Map[CategoryNode, Mark.Lock],
-    links: Map[LinkId, Mark.Link],
+    links: Map[LinkId, Mark.OfLink],
     shares: Vector[ResolvedShare],
     nested: Vector[ResolvedNested],
     topics: Map[CategoryNode, ResolvedTopic],
     subjects: Vector[CategoryNode],
     local: Set[CategoryNode],
-    foreign: Vector[ResolvedPair]
+    main: Vector[CategoryNode],
+    foreign: Vector[ResolvedPair],
+    concepts: ResolvedConcepts
 )
 
 /** One resolving of `book` in `graph`. */
@@ -65,7 +69,7 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
     val locks = found(book.marks.collect { case lock: Mark.Lock => lock }) { lock =>
       node(lock.category, Entered.OfMark(lock)).map(_ -> lock)
     }
-    val links = found(book.marks.collect { case link: Mark.Link => link }) { link =>
+    val links = found(linksOf(book.marks)) { link =>
       linked(link, Entered.OfMark(link))
     }
     val shares = found(book.marks.collect { case share: Mark.Share => share }) { share =>
@@ -86,12 +90,20 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
     val subjects = found(book.subjects) { subject =>
       node(subject, Entered.OfSubject(subject)).map(subject -> _)
     }
+    val main = found(book.main)(subject => node(subject, Entered.OfMain(subject)))
     val foreign = found(book.foreign) { pair =>
       val key = Entered.OfForeign(pair)
       for
         subject <- node(pair.subject, key)
         category <- node(pair.category, key)
       yield ResolvedPair(subject, category)
+    }
+    val concepts = found(book.concepts) {
+      case Concept.Lock(_, _)            => Right(None)
+      case own @ Concept.In(topic, _, _) =>
+        node(topic, Entered.OfConcept(own)).map(at => Some(at -> own))
+      case own @ Concept.Out(topic, _, _) =>
+        node(topic, Entered.OfConcept(own)).map(at => Some(at -> own))
     }
     val resolved = ResolvedBook(
       root.values.headOption,
@@ -103,10 +115,22 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
       topics.flatMap(_.values).map(t => t.topic -> t).toMap,
       subjects.values.map((_, node) => node),
       subjects.values.collect { case (name, node) if book.local(name) => node }.toSet,
-      foreign.values
+      main.values,
+      foreign.values,
+      ResolvedConcepts(
+        book.concepts.collect { case Concept.Lock(item, _) => item }.toSet,
+        concepts.values.flatten.groupMap((topic, _) => topic)((_, concept) => concept).map {
+          (topic, lines) =>
+            topic -> TopicConcepts(
+              lines.collect { case Concept.In(_, item, _) => item },
+              lines.collect { case Concept.Out(_, item, _) => item }.toSet
+            )
+        }
+      )
     )
     val notes = root.notes ++ locks.notes ++ links.notes ++ shares.notes ++ nested.notes ++
-      topics.flatMap(_.notes) ++ subjects.notes ++ foreign.notes
+      topics.flatMap(_.notes) ++ subjects.notes ++ main.notes ++ foreign.notes ++
+      concepts.notes
     (resolved, notes.sortBy(note => (note.file, note.line.getOrElse(0L))))
 
   private def topic(file: TopicFile): Found[ResolvedTopic] =
@@ -120,7 +144,7 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
               node(category, Entered.OfExcept(file.topic, except)).map(Some(_))
             case Excepted.OfRule(_) => Right(None)
         }
-        val links = found(file.marks.collect { case link: Mark.Link => link }) { link =>
+        val links = found(linksOf(file.marks)) { link =>
           linked(link, Entered.OfTopicMark(file.topic, link))
         }
         val resolved = ResolvedTopic(
@@ -143,22 +167,35 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
     )
 
   private def note(key: Entered, message: String): Note =
-    val place = book.places.getOrElse(key, Place("the rulebook", None))
+    val place = book.placed(key)
     Note(place.file, place.line, message)
 
   private def node(category: CategoryName, key: Entered): Either[Note, CategoryNode] =
     graph.category(category).toRight(note(key, s"no category ${category.value}"))
 
-  private def linked(link: Mark.Link, key: Entered): Either[Note, (LinkId, Mark.Link)] =
+  private def linksOf(marks: Vector[Mark]): Vector[Mark.OfLink] =
+    marks.collect { case link: (Mark.Link | Mark.Discuss) => link }
+
+  private def linked(link: Mark.OfLink, key: Entered): Either[Note, (LinkId, Mark.OfLink)] =
+    link match
+      case Mark.Link(_, parent, child, _) => between(parent, child, key).map(_ -> link)
+      case Mark.Discuss(parent, child, _) => between(parent, child, key).map(_ -> link)
+
+  /** The link between two categories by their titles. */
+  private def between(
+      above: CategoryName,
+      below: CategoryName,
+      key: Entered
+  ): Either[Note, LinkId] =
     for
-      parent <- node(link.parent, key)
-      child <- node(link.child, key)
+      parent <- node(above, key)
+      child <- node(below, key)
       id <- graph
         .linksFrom(parent)
         .map(LinkId(_))
         .find(graph.child(_) == child)
         .toRight {
-          val ends = s"${link.parent.value} to ${link.child.value}"
+          val ends = s"${above.value} to ${below.value}"
           note(key, s"no link from $ends")
         }
-    yield id -> link
+    yield id

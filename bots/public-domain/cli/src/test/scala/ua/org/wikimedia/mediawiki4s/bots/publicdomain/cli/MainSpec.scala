@@ -21,7 +21,7 @@ import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.pageviews.PageviewsApi
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikibase.model.TimePrecision
+import ua.org.wikimedia.mediawiki4s.item.TimePrecision
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
 
 /** The command line run without the network, over made-up runs of the list of 2027. */

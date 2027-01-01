@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.model.CategoryMember
 import ua.org.wikimedia.mediawiki4s.modules.{CategoryMembers, CategoryMembersParams}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryTitle, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryTitle, Namespace, PageRef, PageTitle}
 
 /** Why a deletion request of Commons is worth a look in the year of a list. */
 enum LeadKind:
@@ -80,7 +80,7 @@ object CommonsLeads:
       category: CategoryTitle,
       namespaces: Namespace*
   ): Vector[CategoryMember] =
-    val params = CategoryMembersParams().title(category).namespace(namespaces*)
+    val params = CategoryMembersParams(PageRef.category(category)).namespace(namespaces*)
     commons.pager(CategoryMembers(params)).all
 
   private def textsOf(commons: Wiki[Identity], titles: Vector[PageTitle]): Map[PageTitle, String] =

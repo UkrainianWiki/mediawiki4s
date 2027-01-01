@@ -5,15 +5,14 @@ import java.time.LocalDate
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.item.TimeValue
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, PageviewsApi}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikibase.model.Statements.year
 import ua.org.wikimedia.mediawiki4s.wikibase.model.{
   EntityLookup,
   Statement,
   StatementValue,
-  Statements,
-  TimePrecision
+  Statements
 }
 import ua.org.wikimedia.mediawiki4s.wikibase.{WbGetEntities, WbGetEntitiesParams}
 
@@ -81,8 +80,8 @@ object Facts:
     def best(property: EntityId): Vector[StatementValue] =
       Statements.best(claims.getOrElse(property, Vector.empty)).map(_.value)
 
-    def times(property: EntityId): Vector[StatementValue.Time] =
-      best(property).collect { case time: StatementValue.Time => time }
+    def times(property: EntityId): Vector[TimeValue] =
+      best(property).collect { case StatementValue.Time(value) => value }
 
     def items(property: EntityId): Vector[EntityId] =
       best(property).collect { case StatementValue.Item(id) => id }.distinct
@@ -130,7 +129,7 @@ object Facts:
       names = (labelled ++ read.aliases).distinct,
       article = article,
       wikisource = read.links.get(UkWikisource).orElse(found.flatMap(_.wikisource).headOption),
-      born = read.times(Born).flatMap(_.year).headOption,
+      born = read.times(Born).filter(_.yearKnown).flatMap(yearOf).headOption,
       died = read.times(Died).flatMap(deathDate),
       occupations = of(Occupation),
       works = of(NotableWork),
@@ -146,8 +145,12 @@ object Facts:
   /** The year as written, also where the precision is coarser than a year, so that the term can
     * tell a vague date from none.
     */
-  private def deathDate(time: StatementValue.Time): Option[DeathDate] =
-    time.copy(precision = TimePrecision.Year).year.map(DeathDate(_, time.precision))
+  private def deathDate(time: TimeValue): Option[DeathDate] =
+    yearOf(time).map(DeathDate(_, time.precision))
+
+  /** `None` for a year of no person, beyond an `Int`. */
+  private def yearOf(time: TimeValue): Option[Int] =
+    Option.when(time.year.isValidInt)(time.year.toInt)
 
   private def viewsOf(views: PageviewsApi, article: PageTitle, year: Int): Long =
     val (first, last) =

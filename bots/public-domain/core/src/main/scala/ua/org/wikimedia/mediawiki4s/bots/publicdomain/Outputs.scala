@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, Tsv, WikiTable}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikibase.model.TimePrecision
+import ua.org.wikimedia.mediawiki4s.item.TimePrecision
 
 /** A candidate, the verdict on them for the list's year and the decisions about them. */
 final case class Row(person: Person, verdict: Verdict, decisions: Vector[Decision]):

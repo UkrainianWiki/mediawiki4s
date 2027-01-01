@@ -7,13 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.{
-  ModuleGroup,
-  ModuleMeta,
-  ParamMeta,
-  ParamsSupport,
-  WireValue
-}
+import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
@@ -119,14 +113,21 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
     */
   def section(value: String): AllRevisionsParams = withParam("arvsection", ParamValue.Single(value))
 
-  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+  /** Sets `arvdiffto`: the case given sends its own, and the others are taken out.
+    *
+    * Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
     * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
     * performance reasons, if this option is used, `arvlimit` is enforced to 50.
     *
     * `arvdiffto`: string.
     */
   @deprecated("Deprecated in the MediaWiki API.", "")
-  def diffto(value: String): AllRevisionsParams = withParam("arvdiffto", ParamValue.Single(value))
+  def diffto(value: DiffTo): AllRevisionsParams =
+    new AllRevisionsParams(
+      ParamsSupport.dropAll(underlying, Vector("arvdiffto")) ++ AllRevisionsParams.difftoPairs(
+        value
+      )
+    )
 
   /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Text to diff each revision to. Only
     * diffs a limited number of revisions. Overrides `arvdiffto`. If `arvsection` is set, only that
@@ -160,12 +161,21 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
   def contentformat(value: String | AllRevisionsParams.Contentformat): AllRevisionsParams =
     withParam("arvcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** Only list revisions by this user.
+  /** Sets `arvuser`, `arvexcludeuser`: the case given sends its own, and the others are taken out.
+    *
+    * Only list revisions by this user.
     *
     * `arvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    *
+    * Don't list revisions by this user.
+    *
+    * `arvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def user(value: UserName | UserTarget.Actor | UserTarget.Id): AllRevisionsParams =
-    withParam("arvuser", ParamValue.Single(UserTarget.wire(value)))
+  def users(value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]): AllRevisionsParams =
+    new AllRevisionsParams(
+      ParamsSupport.dropAll(underlying, Vector("arvuser", "arvexcludeuser")) ++ AllRevisionsParams
+        .usersPairs(value)
+    )
 
   /** Only list pages in this namespace.
     *
@@ -198,13 +208,6 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
     */
   def dir(value: AllRevisionsParams.Dir): AllRevisionsParams =
     withParam("arvdir", ParamValue.Single(value.wire))
-
-  /** Don't list revisions by this user.
-    *
-    * `arvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
-    */
-  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): AllRevisionsParams =
-    withParam("arvexcludeuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -577,3 +580,19 @@ object AllRevisionsParams:
       )
     def of(value: String): ContentformatSlot =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** The parameters each case of `DiffTo` sends. */
+  private def difftoPairs(value: DiffTo): Vector[(String, ParamValue)] = value match
+    case DiffTo.Revision(id) => Vector("arvdiffto" -> ParamValue.Single(id.value.toString))
+    case DiffTo.Prev         => Vector("arvdiffto" -> ParamValue.Single("prev"))
+    case DiffTo.Next         => Vector("arvdiffto" -> ParamValue.Single("next"))
+    case DiffTo.Cur          => Vector("arvdiffto" -> ParamValue.Single("cur"))
+
+  /** The parameters each case of `UserFilter[UserName | UserTarget.Actor | UserTarget.Id]` sends.
+    */
+  private def usersPairs(
+      value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]
+  ): Vector[(String, ParamValue)] = value match
+    case UserFilter.Only(user)   => Vector("arvuser" -> ParamValue.Single(UserTarget.wire(user)))
+    case UserFilter.Except(user) =>
+      Vector("arvexcludeuser" -> ParamValue.Single(UserTarget.wire(user)))

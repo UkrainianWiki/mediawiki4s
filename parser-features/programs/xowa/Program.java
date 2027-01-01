@@ -14,7 +14,9 @@ import gplx.xowa.parsers.Xop_tkn_itm_;
 import gplx.xowa.parsers.apos.Xop_apos_tkn;
 import gplx.xowa.parsers.apos.Xop_apos_tkn_;
 import gplx.xowa.parsers.hdrs.Xop_hdr_tkn;
+import gplx.xowa.parsers.htmls.Mwh_atr_itm;
 import gplx.xowa.parsers.lists.Xop_list_tkn;
+import gplx.xowa.parsers.lnkes.Xop_lnke_tkn;
 import gplx.xowa.parsers.lnkis.Xop_lnki_tkn;
 import gplx.xowa.parsers.miscs.Xop_ignore_tkn;
 import gplx.xowa.parsers.amps.Xop_amp_tkn_ent;
@@ -37,6 +39,8 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** The probes of runs.py with XOWA: see ../README.md. It reads a page twice: first its templates,
  *  parameters and tags, then the page that they were expanded in. It writes the first tree as wikitext again. */
@@ -84,6 +88,23 @@ public final class Program {
         List<Object> lists = new ArrayList<>();
         lists(children(whole), whole.Root_src(), 0, "ul", lists);
         answer.put("lists", lists);
+        return true;
+      case "weblinks":
+        Xop_root_tkn linking = second(asked);
+        List<Object> links = new ArrayList<>();
+        weblinks(children(linking), linking.Root_src(), links);
+        answer.put("weblinks", links);
+        return true;
+      case "tags":
+        List<Object> tags = new ArrayList<>();
+        tags(children(second(asked)), tags);
+        answer.put("tags", tags);
+        return true;
+      case "emphasis":
+        Xop_root_tkn marked = second(asked);
+        List<Object> texts = new ArrayList<>();
+        emphasis(children(marked), marked.Root_src(), texts);
+        answer.put("emphasis", texts);
         return true;
       case "change":
       case "stays":
@@ -292,7 +313,7 @@ public final class Program {
     open.push(top);
     for (Xop_tkn_itm token : tokens) {
       if (token instanceof Xop_apos_tkn) {
-        String command = Xop_apos_tkn_.Cmd_str(((Xop_apos_tkn) token).Apos_cmd());
+        String command = command(token);
         if (command.matches(".*b[bi]*-.*") && open.size() > 1) open.pop();
         if (command.matches(".*b[bi]*\\+.*")) {
           List<Object> inside = new ArrayList<>();
@@ -387,6 +408,63 @@ public final class Program {
         rows(children(token), src, rows);
       }
     }
+  }
+
+  private static void weblinks(List<Xop_tkn_itm> tokens, byte[] src, List<Object> found) {
+    for (Xop_tkn_itm token : tokens) {
+      if (token instanceof Xop_lnke_tkn) {
+        Xop_lnke_tkn link = (Xop_lnke_tkn) token;
+        String label = link.Lnke_typ() == Xop_lnke_tkn.Lnke_typ_text ? ""
+            : own(children(link), src, one -> false);
+        found.add(Arrays.asList(text(src, link.Lnke_href_bgn(), link.Lnke_href_end()),
+            label.isEmpty() ? null : label));
+        continue;
+      }
+      weblinks(children(token), src, found);
+    }
+  }
+
+  /** The cells of a table in wikitext are tokens of another kind than its tags. */
+  private static void tags(List<Xop_tkn_itm> tokens, List<Object> found) {
+    for (Xop_tkn_itm token : tokens) {
+      if (token instanceof Xop_xnde_tkn) {
+        Xop_xnde_tkn tag = (Xop_xnde_tkn) token;
+        if (!tag.Tag().Xtn() && !tag(tag).equals("nowiki")) {
+          Map<String, String> attributes = new HashMap<>();
+          if (tag.Atrs_ary() != null)
+            for (Mwh_atr_itm one : tag.Atrs_ary())
+              if (one.Valid())
+                attributes.put(String_.new_u8(one.Key_bry()), one.Val_as_str());
+          found.add(Arrays.asList(tag(tag), attributes));
+        }
+      }
+      tags(children(token), found);
+    }
+  }
+
+  private static final Pattern COMMAND = Pattern.compile("([bi]+)([+-])");
+
+  /** A text is what stands between the token that begins it and the one that ends it. */
+  private static void emphasis(List<Xop_tkn_itm> tokens, byte[] src, List<Object> found) {
+    for (int at = 0; at < tokens.size(); at++) {
+      if (tokens.get(at) instanceof Xop_apos_tkn) {
+        Matcher command = COMMAND.matcher(command(tokens.get(at)));
+        while (command.find())
+          if (command.group(2).equals("+"))
+            for (String kind : command.group(1).split("")) {
+              int until = at + 1;
+              while (until < tokens.size() && !(tokens.get(until) instanceof Xop_apos_tkn
+                  && command(tokens.get(until)).matches(".*" + kind + "[bi]?-.*"))) until++;
+              found.add(Arrays.asList(kind.equals("b") ? "bold" : "italic",
+                  own(tokens.subList(at + 1, until), src, one -> false)));
+            }
+      }
+      emphasis(children(tokens.get(at)), src, found);
+    }
+  }
+
+  private static String command(Xop_tkn_itm token) {
+    return Xop_apos_tkn_.Cmd_str(((Xop_apos_tkn) token).Apos_cmd());
   }
 
   private static final Map<Byte, String> KINDS = new HashMap<>();

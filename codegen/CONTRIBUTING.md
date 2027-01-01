@@ -192,7 +192,8 @@ described under [The dump tables](#the-dump-tables); the others are:
   type one of `id-params.tsv`'s, `Namespace` or a title type (`PageTitle`, `FileTitle`,
   `CategoryTitle`, `FileName`, `CategoryName`, `TitleText`): the key a binding's selection reads in the answer
   object it decodes (`parentid`; `merged[].id` for a key of an array's objects) and the kind it
-  holds. The generator does not read it; codegen's `IdKeys` refuses a malformed line, an unknown
+  holds. The generator writes its lines into each set's `docs.json` as the answer keys, and
+`NameFilesSpec` fails for a line whose module no set generates; codegen's `IdKeys` refuses a malformed line, an unknown
   kind, a module pattern and two lines that would give one key path its kind by their order, and
   core's test `IdKeyCheck` (run by core and the packs on their own bindings) fails for a selection
   field whose kind (`Fields.Spec.kind`, recorded from `query.ValueKind` where the field is built) is
@@ -223,7 +224,15 @@ described under [The dump tables](#the-dump-tables); the others are:
    give the entry its reason in the spec's table. A non-empty `droppedKeys` in the manifest means that MediaWiki added a key the snapshot
    does not know (`module:{key}` or `parameter:{key}`): decide in
    `codegen/src/main/scala/ua/org/wikimedia/mediawiki4s/codegen/Snapshot.scala` whether it is kept
-   (`ModuleKeys`, `ParameterKeys`) or dropped, and record again.
+   (`ModuleKeys`, `ParameterKeys`) or dropped, and record again. A group of `groups.json` that
+   the recording added or changed gets its line in `codegen/src/main/resources/sum-params.tsv`: a
+   sum with its cases, or a left-out line with its reason. `SumParamsSpec` holds the table to the
+   recording, whole: it fails for a group without a line, a line no group needs, a `php` line for a
+   group the probe now finds, and the help's "Cannot be used together with" of a group it does not
+   know. The probe's `unreached` must match the spec's `Unreached` exactly: a new one gets its
+   class there (why the probe cannot get past it), and one no longer there goes. An exclusion the
+   help names that is of a value, not of a parameter (`query+allimages`' `user` with a `filterbots` other than `all`), goes in its
+   `ValueConflicts`. Both lists are kept by hand, each line with its reason.
 2. `sbt generateModules`. Read the diff of the generated files: an added method breaks nothing; a
    removed or retyped one breaks callers, and the pull request says so.
 3. `sbt test`. A compile error in a binding, or a line from `BindingsOracleSpec`, names the
