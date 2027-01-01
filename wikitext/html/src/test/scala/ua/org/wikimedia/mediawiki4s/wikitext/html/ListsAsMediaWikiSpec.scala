@@ -124,4 +124,7 @@ class ListsAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     texts should have size 3000
     val wrong = differing(texts)(_.filled.bare)
     withClue(told(wrong))(wrong shouldBe empty)
+    // Text behind the last item of a list without an end is among the known gaps.
+    val otherWords = differing(texts)(_.filled.letters.toString)
+    withClue(told(otherWords))(otherWords.size should be < texts.size / 100)
   }

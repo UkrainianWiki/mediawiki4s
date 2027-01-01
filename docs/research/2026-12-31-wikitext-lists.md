@@ -66,4 +66,4 @@ Processor time of reading the lists, the old reader and the new one in turn, the
 | 200,000 lists of one item | 185 ms | 370 ms |
 | a line of 1,000,000 `*` | 0.6 s | 1.4 s |
 
-Where a page has tags of HTML its tables are read for the lists too, which is most of the difference. They are kept for who asks for `tables`.
+Where a page has tags of HTML its tables are read for the lists too, and kept for who asks for `tables`. That seems to be most of the difference for the articles; it was not measured apart. The last two texts have no tags: there it is the tags that are now made of the marks first.

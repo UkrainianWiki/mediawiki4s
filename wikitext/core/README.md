@@ -66,7 +66,7 @@ println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
 
 A template may make rows, and only the wiki knows them: a call where a row is expected is in the table's `loose`, and so is each line of a `{| … |}` that begins with a call. **Look at `loose` before you count the rows:** where it is not empty, `column` and `records` may lack some of them. For those rows, and for the tables that a template makes as a whole, expand the page with [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates) and read the tables of that text in the same way: `Wikitext.parse(expanded, syntax).tables`. Most tables in HTML are made by templates, infoboxes and navigation boxes among them, so the expanded text has far more of them than the page: `filterNot(_.isHtml)` leaves them out. A page's first table (`tables.head`) may be one of them.
 
-`lists` gives the lists that lines with `*`, `#`, `:` and `;` make, and those written as `<ul>`, `<ol>` and `<dl>` (`isHtml`), as MediaWiki makes them. An item has the `lists` under it, and its `words` leave them out. The categories at the end of a page belong to no item, so an edit at `span.end` stands before them. `; term : text` makes two items, and the first `isTerm`:
+`lists` gives the lists that lines with `*`, `#`, `:` and `;` make, and those written as `<ul>`, `<ol>` and `<dl>` (`isHtml`), as MediaWiki makes them. An item has the `lists` under it, and its `words` leave them and the tables in it out. The categories at the end of a page belong to no item made by a mark, so an edit at `span.end` stands before them. `; term : text` makes two items, and the first `isTerm`:
 
 ```scala
 val city = Wikitext.parse(
@@ -88,6 +88,8 @@ println(city.lists(1).items.map(item => item.isTerm -> item.words))
 A line without a mark ends a list, an empty one and a call alone on its line too. A template may make items, and unlike a table's `loose` nothing here tells of it: for a page with such calls read the lists of the expanded text. The expanded text has more lists in HTML too, those of navigation boxes among them, so **the first list of a page may be one of them**: `filterNot(_.isHtml)` leaves them out.
 
 An item's `text` has a list in HTML in it only where more of the text follows: of `* a <ul><li>b</li></ul> c` it is all behind the mark, and `words` are `a c`. A list that stands right in another one, in none of its items (`<ul><ul><li>a</li></ul></ul>`), is given by itself in `lists`.
+
+An end of a tag may end lists of marks as well: after `<div>`, a line `* a</div>` and a line `* b`, the `b` is an item in no list of the page's HTML, and `lists` do not have it.
 
 `webLinks` gives the links to the web, `[https://example.org words]` and bare addresses, at any depth: also those in footnotes, wherever these stand, and in the values of calls. `target` is the address as MediaWiki links it, and `words` what a reader sees of the label:
 

@@ -125,7 +125,7 @@ The marks of lines are made into tags as `BlockLevelPass` does, and lists are th
   began in a `<div>`, `<blockquote>`, `<center>` or heading in HTML end with it. An end of another kind does nothing, `<li/>` is an empty item, and `<ul/>` begins a list.
 - **Marks and tags end each other's lists,** since the page has one kind of tag in the end. After `* a</ul>` or a `</div>` whose `<div>` stands before the list the next `* b` stands in no list, and is not given.
 - **An item in no list** is a text of the item around it, if any: a `<li>` alone, one in a cell of a table in a list, a `<dd>` in a `<li>`.
-- **A list right in another one,** in none of its items, is given by itself in `Document.lists`, also where the outer one stands in an item, so spans may overlap there and nowhere else. The outer one is given too, if need be without items: what is
+- **A list right in another one,** in none of its items, is given by itself in `Document.lists`, also where the outer one stands in an item, so spans may overlap (the other place is among the gaps below). The outer one is given too, if need be without items: what is
   in a list and in no item of it is not given otherwise.
 - **A list in a cell of a table in an item** is under that item. The item's `words` leave out such tables, as those of a cell do; the words of a cell have the texts of its lists.
 
@@ -137,6 +137,8 @@ Known gaps:
 - A behaviour switch (`__NOTOC__* a`) and a link to another language hide a mark behind them, and such a link alone on a line ends a list, since the wiki's words do not tell them from text.
 - An empty `<references />` ends a list too.
 - A tag of a list in the heading of a section that does not end there (`== <ul><li>a ==`) goes on behind it, and in MediaWiki it ends with the heading.
+- An `<li>` in the caption of a file ends the item around the file, and in MediaWiki it stays in the caption. A list in the caption of a file without a frame is given, though the page shows none of it.
+- Text behind the last item of a list in HTML without its end tag (`<ul><li>a</ol>b`) is in the `words` of the item around that list, though it stands in the list and in no item.
 - What a table has outside of its cells stays where it is written. MediaWiki moves it before the table, so a list there comes before those in the cells.
 - `words` leaves out a mark at the beginning of a line inside a link or behind a category.
 - An address right behind a link is none for MediaWiki, which takes its letters into the link: the `:` of `; [[a]]http://example.org` ends the term there and not here.

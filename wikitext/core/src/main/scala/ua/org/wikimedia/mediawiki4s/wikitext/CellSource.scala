@@ -21,11 +21,17 @@ private[wikitext] final class CellSource(document: Document, nodes: Vector[Node]
 
   /** What a reader sees of `span`, but for `without`, which stand in it in order. */
   def words(span: Span, without: Vector[Span]): String =
-    Words.of(document, pieces(span, without))
+    Words.of(document, around(span, without), without)
 
   /** Whether those words stand together in the source, see [[Words.isTogether]]. */
   def isTogether(span: Span, without: Vector[Span]): Boolean =
-    Words.isTogether(document, pieces(span, without))
+    Words.isTogether(document, around(span, without), without)
 
-  private def pieces(span: Span, without: Vector[Span]): Vector[Vector[Node]] =
-    LinkReader.spansBetween(span, without).map(row.in)
+  /** The nodes of `span` with a comment in the place of each of `without`, so that a link around
+    * one is read as a link, and nothing of what it has is looked at.
+    */
+  private def around(span: Span, without: Vector[Span]): Vector[Node] =
+    val kept = LinkReader.spansBetween(span, without).map(row.in)
+    kept
+      .zipAll(without.map(Node.Comment(_)).map(Vector(_)), Vector.empty, Vector.empty)
+      .flatMap(_ ++ _)

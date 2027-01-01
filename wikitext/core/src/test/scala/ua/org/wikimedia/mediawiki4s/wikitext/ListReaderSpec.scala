@@ -319,3 +319,28 @@ class ListReaderSpec extends AnyFlatSpec with Matchers:
     html(text) shouldBe Vector("<*[a e*[d]]")
     html("* a <table><tr><td>b</table> c") shouldBe Vector("*[a c]")
   }
+
+  /** Of the first item of the first list. */
+  private def words(text: String): String = page(text).lists.head.items.head.words
+
+  it should "be those of a link whose label has a list or a table in it" in {
+    words("<ul><li>[[A|x<ul><li>b</ul>y]]</ul>") shouldBe "x y"
+    words("<ul><li>[https://example.org x<ul><li>b</ul>y]</ul>") shouldBe "x y"
+    words("* [[A|x <table><tr><td>b</table> y]] c") shouldBe "x y c"
+  }
+
+  it should "have nothing of a file whose caption has a list or a table" in {
+    words("* [[File:A.png|thumb|x <ul><li>y</li></ul>]] b") shouldBe "b"
+    words("* [[File:A.png|thumb|x <table><tr><td>y</td></tr></table>]] b") shouldBe "b"
+  }
+
+  it should "be those of a heading with a list in it" in {
+    words("<ul><li>a\n== H <ul><li>q</li></ul> ==\nb</li></ul>") shouldBe "a H b"
+  }
+
+  it should "keep a mark that stands behind a list or a table, and not at the beginning of a line" in {
+    words("* a <ul><li>b</li></ul>: c") shouldBe "a : c"
+    words("* a <ul><li>b</li></ul>---- c") shouldBe "a ---- c"
+    words("<ul><li>a\n{|\n| b\n|}* c\n</ul>") shouldBe "a * c"
+    words("<ul><li>a <ul><li>b</ul>\n----c</ul>") shouldBe "a c"
+  }
