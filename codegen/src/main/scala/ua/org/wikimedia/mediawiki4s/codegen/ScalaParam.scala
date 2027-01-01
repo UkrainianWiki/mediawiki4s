@@ -4,14 +4,16 @@ import ScalaText.{code, define}
 
 /** A required argument of `apply`: its declaration, its entry in the initial parameters, and its
   * `@param` line for the scaladoc of `apply` when the help describes it. A sum's argument is
-  * `spread`: its entry is the vector of the pairs its case sends.
+  * `spread`: its entry is the vector of the pairs its case sends, and its `help` the paragraphs of
+  * its members' help, which the scaladoc of `apply` has before the `@param` lines.
   */
 private[codegen] final case class ApplyArgument(
     declaration: String,
     entry: String,
     doc: Option[String],
     evidence: Option[String],
-    spread: Boolean = false
+    spread: Boolean = false,
+    help: Vector[String] = Vector.empty
 )
 
 /** A value written in an example, `code`, and the wire text it sends. */
@@ -371,9 +373,10 @@ private[codegen] final class ScalaParam(
 
   /** The scaladoc of the main setter: the help's description, the texts of the values an open enum
     * leaves out of its cases (they have no case to carry them), the type line, then each of the
-    * help's notes, each a paragraph of its own.
+    * help's notes, each a paragraph of its own. A sum's setter and `apply` write it for each member
+    * of the sum, which has no setter of its own.
     */
-  private def describe: String =
+  def describe: String =
     (description.toVector.map(help) ++ leftOutTexts ++ Vector(typeLine) ++
       api.info.map(i => help(i.text))).mkString("\n\n")
 

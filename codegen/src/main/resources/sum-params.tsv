@@ -14,9 +14,9 @@
 # left-out: what = {check} {members,…}[<{trigger}]; reason required (setter is `-`)
 # A field that is empty is `-`. Lines are sorted whole, so a sum's cases come in the order of
 # their names.
-block	target	case	Another user newblock!	-
-block	target	case	Change id	-
-block	target	case	Reblock user reblock!	-
+block	target	case	Another user newblock!	A block beside the user's others, even when the user is already blocked.
+block	target	case	Change id	Changes the block of this id, as list=blocks gives it.
+block	target	case	Reblock user reblock!	Overwrites the user's block; MediaWiki refuses it when the user has more than one, whose blocks `Change` reaches by id.
 block	target	case	User user	-
 block	target	group	own id,user,userid,reblock,newblock	-
 changecontentmodel	page	group	PageRef title,pageid	-
@@ -102,8 +102,8 @@ revisiondelete	items	case	Revisions type=revision ids:RevisionId target?	-
 revisiondelete	items	group	own type,ids,target only	`type` decides what `ids` name
 rollback	page	group	PageRef title,pageid	-
 setnotificationtimestamp	-	left-out	conflict entirewatchlist<generator	a generator is a setter of its own: with one, the page set is its input (`ApiPageSet.php:259`)
-setnotificationtimestamp	at	case	After newerthanrevid	-
-setnotificationtimestamp	at	case	Before torevid	-
+setnotificationtimestamp	at	case	After newerthanrevid	The revisions after this one are unseen.
+setnotificationtimestamp	at	case	Before torevid	The revisions from this one on are unseen.
 setnotificationtimestamp	at	case	Time timestamp	-
 setnotificationtimestamp	at	group	own timestamp,torevid,newerthanrevid	-
 setnotificationtimestamp	pages	case	All entirewatchlist!	-
@@ -112,7 +112,7 @@ setnotificationtimestamp	pages	group	own entirewatchlist,titles,pageids,revids	-
 setpagelanguage	page	group	PageRef title,pageid	-
 setpagelanguage	page	php	only title,pageid ApiSetPageLanguage.php:66	requireOnlyOneParameter (ApiBase.php:1161); the stock wiki switches the module off ($wgPageLanguageUseDB), so the probe stops before
 stashedit	-	left-out	only stashedtexthash,text	an internal module, with no generated class
-unblock	target	case	Change id	-
+unblock	target	case	Block id	Lifts the block of this id, as list=blocks gives it.
 unblock	target	case	User user	-
 unblock	target	group	own id,user,userid	-
 upload	-	left-out	only file,filekey,url	the hand-written upload flow sends them (`Upload`, `PageOps.upload`)

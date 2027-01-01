@@ -62,7 +62,16 @@ final class RecentChangesParams private (private val underlying: Vector[(String,
   /** `rcnamespace` = `*`: every value. */
   def namespaceAll(): RecentChangesParams = withParam("rcnamespace", ParamValue.Single("*"))
 
-  /** Sets `rcuser`, `rcexcludeuser`: the case given sends its own, and the others are taken out. */
+  /** Sets `rcuser`, `rcexcludeuser`: the case given sends its own, and the others are taken out.
+    *
+    * Only list changes by this user.
+    *
+    * `rcuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    *
+    * Don't list changes by this user.
+    *
+    * `rcexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def users(value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]): RecentChangesParams =
     new RecentChangesParams(
       ParamsSupport.dropAll(underlying, Vector("rcuser", "rcexcludeuser")) ++ RecentChangesParams

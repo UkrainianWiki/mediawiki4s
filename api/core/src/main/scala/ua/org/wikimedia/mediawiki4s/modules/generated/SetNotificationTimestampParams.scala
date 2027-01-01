@@ -37,6 +37,27 @@ final class SetNotificationTimestampParams private (
 
   /** Sets `entirewatchlist`, `titles`, `pageids`, `revids`: the case given sends its own, and the
     * others are taken out.
+    *
+    * Work on all watched pages.
+    *
+    * `entirewatchlist`: boolean.
+    *
+    * A list of titles to work on.
+    *
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `page`.
+    *
+    * A list of page IDs to work on.
+    *
+    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `PageId`.
+    *
+    * A list of revision IDs to work on. Note that almost all query modules will convert revision
+    * IDs to the corresponding page ID and work on the latest revision instead. Only
+    * `prop=revisions` uses exact revisions for its response.
+    *
+    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `RevisionId`.
     */
   def pages(value: SetNotificationTimestampParams.Pages): SetNotificationTimestampParams =
     new SetNotificationTimestampParams(
@@ -48,6 +69,18 @@ final class SetNotificationTimestampParams private (
 
   /** Sets `timestamp`, `torevid`, `newerthanrevid`: the case given sends its own, and the others
     * are taken out.
+    *
+    * Timestamp to which to set the notification timestamp.
+    *
+    * `timestamp`: timestamp.
+    *
+    * Revision to set the notification timestamp to (one page only).
+    *
+    * `torevid`: integer; a `RevisionId`.
+    *
+    * Revision to set the notification timestamp newer than (one page only).
+    *
+    * `newerthanrevid`: integer; a `RevisionId`.
     */
   def at(value: SetNotificationTimestampParams.At): SetNotificationTimestampParams =
     new SetNotificationTimestampParams(
@@ -328,10 +361,10 @@ object SetNotificationTimestampParams:
 
   /** What `at` takes: each case sends its parameters. */
   enum At:
-    /** Sends `newerthanrevid`. */
+    /** Sends `newerthanrevid`. The revisions after this one are unseen. */
     case After(newerthanrevid: RevisionId)
 
-    /** Sends `torevid`. */
+    /** Sends `torevid`. The revisions from this one on are unseen. */
     case Before(torevid: RevisionId)
 
     /** Sends `timestamp`. */
@@ -351,7 +384,7 @@ object SetNotificationTimestampParams:
     /** Sends `entirewatchlist`. */
     case All
 
-    /** Sends `titles`, `pageids`, `revids`. */
+    /** Sends one of `titles`, `pageids`, `revids`. */
     case Selected(pages: PageSelection)
 
   /** The parameters each case of `SetNotificationTimestampParams.Pages` sends. */

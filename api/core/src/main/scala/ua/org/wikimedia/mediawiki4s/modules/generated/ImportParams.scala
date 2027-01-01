@@ -96,7 +96,16 @@ final class ImportParams private (
   def templates(on: Boolean): ImportParams =
     if on then withParam("templates", ParamValue.Flag) else without("templates")
 
-  /** Sets `namespace`, `rootpage`: the case given sends its own, and the others are taken out. */
+  /** Sets `namespace`, `rootpage`: the case given sends its own, and the others are taken out.
+    *
+    * Import to this namespace. Cannot be used together with `rootpage`.
+    *
+    * `namespace`: namespace.
+    *
+    * Import as subpage of this page. Cannot be used together with `namespace`.
+    *
+    * `rootpage`: string.
+    */
   def into(value: ImportParams.Into): ImportParams =
     new ImportParams(
       ParamsSupport.dropAll(underlying, Vector("namespace", "rootpage")) ++ ImportParams.intoPairs(

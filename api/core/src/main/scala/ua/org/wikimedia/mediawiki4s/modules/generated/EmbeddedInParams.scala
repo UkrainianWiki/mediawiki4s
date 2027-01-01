@@ -94,6 +94,14 @@ object EmbeddedInParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * Title to search. Cannot be used together with eipageid.
+    *
+    * `eititle`: string; title form `page`.
+    *
+    * Page ID to search. Cannot be used together with eititle.
+    *
+    * `eipageid`: integer; a `PageId`.
+    *
     * @param page
     *   sets `eititle`, `eipageid`: the case given sends its own.
     */

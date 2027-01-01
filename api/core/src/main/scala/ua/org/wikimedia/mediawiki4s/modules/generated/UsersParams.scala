@@ -45,7 +45,17 @@ final class UsersParams private (private val underlying: Vector[(String, ParamVa
   def attachedwiki(value: String): UsersParams =
     withParam("usattachedwiki", ParamValue.Single(value))
 
-  /** Sets `ususers`, `ususerids`: the case given sends its own, and the others are taken out. */
+  /** Sets `ususers`, `ususerids`: the case given sends its own, and the others are taken out.
+    *
+    * A list of users to obtain information for.
+    *
+    * `ususers`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    *
+    * A list of user IDs to obtain information for.
+    *
+    * `ususerids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `UserId`.
+    */
   def which(value: UsersParams.Which): UsersParams =
     new UsersParams(
       ParamsSupport.dropAll(underlying, Vector("ususers", "ususerids")) ++ UsersParams.whichPairs(

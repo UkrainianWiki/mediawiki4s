@@ -84,6 +84,19 @@ object UnblockParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * ID of the block to unblock (obtained through `list=blocks`). Cannot be used together with
+    * `user`.
+    *
+    * `id`: integer; a `BlockId`.
+    *
+    * User to unblock. Cannot be used together with `id`.
+    *
+    * `user`: user; subtypes `name`, `ip`, `temp`, `cidr`, `id`.
+    *
+    * Specify `user=#ID` instead.
+    *
+    * `userid`: integer; a `UserId`.
+    *
     * @param target
     *   sets `id`, `user`, `userid`: the case given sends its own. `userid`, with no case, can be
     *   set by `param`.
@@ -132,8 +145,8 @@ object UnblockParams:
 
   /** What `target` takes: each case sends its parameters. */
   enum Target:
-    /** Sends `id`. */
-    case Change(id: BlockId)
+    /** Sends `id`. Lifts the block of this id, as list=blocks gives it. */
+    case Block(id: BlockId)
 
     /** Sends `user`. */
     case User(
@@ -143,5 +156,5 @@ object UnblockParams:
 
   /** The parameters each case of `UnblockParams.Target` sends. */
   private def targetPairs(value: UnblockParams.Target): Vector[(String, ParamValue)] = value match
-    case c: Target.Change => Vector("id" -> ParamValue.Single(c.id.value.toString))
-    case c: Target.User   => Vector("user" -> ParamValue.Single(UserTarget.wire(c.user)))
+    case c: Target.Block => Vector("id" -> ParamValue.Single(c.id.value.toString))
+    case c: Target.User  => Vector("user" -> ParamValue.Single(UserTarget.wire(c.user)))
