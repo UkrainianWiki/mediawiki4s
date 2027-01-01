@@ -78,7 +78,8 @@ class MwxReadmeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   private def offline(args: Vector[String]): (ExitStatus, Vector[String], Int) =
     val io = RecordingIo()
     val backend = ScriptedBackend.sync()
-    val checked = if args.headOption.contains("examples") then args else args :+ "--check"
+    // First, since an option after a chain's --then would be a step's.
+    val checked = if args.headOption.contains("examples") then args else "--check" +: args
     val status = Run.line(checked, env, io, backend, Facts.default, StopSignal())
     (status, io.outText ++ io.errText, backend.sent.size)
 

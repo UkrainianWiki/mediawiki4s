@@ -83,6 +83,11 @@ final class Links(modules: Vector[ModuleDoc], shared: Vector[AnswerKey]):
         case AnswerSource.Shared       => true)
     }
 
+  /** Whether the key of this path of this module's answer names a thing of another wiki, and so
+    * fills no parameter of this one.
+    */
+  def otherWiki(module: String, path: String): Boolean = Links.OtherWiki.contains(module -> path)
+
   /** The links to this parameter of this module, in a sum's case or not. */
   def fedBy(module: String, wireName: String): Vector[Link] =
     all.filter(link => link.to.module == module && link.to.wireName == wireName)

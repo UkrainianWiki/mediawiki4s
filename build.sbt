@@ -711,6 +711,7 @@ lazy val cli = project
   .dependsOn(
     core % "compile->compile;test->test",
     apidocs,
+    cache,
     extWikibase,
     extWikimedia,
     extWikisource,
@@ -731,6 +732,9 @@ lazy val cli = project
       .flatMap(key => sys.props.get(key).map(value => s"-D$key=$value")),
     libraryDependencies ++= Seq(
       "com.monovore" %% "decline" % DeclineVersion,
+      // The API of slf4j 2, which sttp's caching (of --cache) logs through: `Main` names its own
+      // no-operation provider, so mwx says nothing of logging, and no logger is forced on users.
+      "org.slf4j" % "slf4j-api" % Slf4jVersion,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     )
   )

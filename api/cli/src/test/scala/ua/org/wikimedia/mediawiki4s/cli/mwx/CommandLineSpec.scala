@@ -1,5 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
+import java.nio.file.Paths
+
+import scala.concurrent.duration.*
+
 import org.scalactic.Prettifier
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -67,9 +71,30 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
       noLogin = true,
       unknown = true,
       help = true,
-      version = true
+      version = true,
+      cache = None,
+      cacheAge = None
     )
     parsed("query", "--all").options.all shouldBe true
+  }
+
+  it should "read --cache with its age and refuse either alone or an age it cannot read" in {
+    val cached = parsed("--cache", "answers", "--cache-age", "12h", "query", "list=allpages")
+    cached.options.cacheAge shouldBe Some(12.hours)
+    cached.options.cache shouldBe Some(Paths.get("answers"))
+    parsed("--cache=answers", "--cache-age=1d", "query").options.cacheAge shouldBe Some(1.day)
+    parsed("--cache=answers", "--cache-age=30m", "query").options.cacheAge shouldBe Some(30.minutes)
+    error(
+      "--cache",
+      "answers",
+      "query",
+      "list=allpages"
+    ).render shouldBe "--cache needs --cache-age"
+    error("--cache-age", "1d", "query", "list=allpages").render shouldBe "--cache-age needs --cache"
+    error("--cache", "answers", "--cache-age", "soon", "query").render should
+      include("--cache-age takes a whole number and d, h or m")
+    error("--cache", "answers", "--cache-age", "0h", "query").render should
+      include("--cache-age takes a whole number and d, h or m")
   }
 
   it should "give no option for none" in {
@@ -264,6 +289,40 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
     Io.width(Map("COLUMNS" -> "60")) shouldBe 60
     Io.width(Map("COLUMNS" -> "wide")) shouldBe Io.DefaultWidth
     Io.width(Map.empty) shouldBe 100
+  }
+
+  "CommandLine.parse with --then" should "read steps after --then, the options before the first" in {
+    parse(
+      "--wiki",
+      "example.org",
+      "query",
+      "list=recentchanges",
+      "--then",
+      "query",
+      "prop=revisions",
+      "revids={revid}"
+    ).map(_.command) shouldBe Right(
+      Command.Chain(
+        Command.Action("query", Vector(Word.of("list=recentchanges"))),
+        Vector(
+          Command.Action("query", Vector(Word.of("prop=revisions"), Word.of("revids={revid}")))
+        )
+      )
+    )
+  }
+
+  it should "refuse an option after --then" in {
+    error("query", "list=recentchanges", "--then", "query", "--all", "revids={revid}").render should
+      include("a step has no options of its own: put --all before the first --then")
+  }
+
+  it should "refuse an empty step and a step that is not an action" in {
+    error("query", "list=recentchanges", "--then").render should include("--then needs a step")
+    error("query", "list=recentchanges", "--then", "--then", "query").render should
+      include("--then needs a step")
+    error("query", "list=recentchanges", "--then", "whoami").render should
+      include("a step is an action")
+    error("whoami", "--then", "query", "prop=info").render should include("a chain begins with")
   }
 
 object CommandLineSpec:

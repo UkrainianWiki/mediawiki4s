@@ -154,7 +154,10 @@ private[mediawiki4s] object Template:
           if end - at > 1 then scan(end, literal + value.substring(at, end), parts)
           else
             val close = value.indexOf(Close, at + 1)
-            val inner = if close < 0 then None else Some(value.substring(at + 1, close))
+            // A closing brace in a run of two or more is literal too (`{name}}`).
+            val inner =
+              if close < 0 || value.lift(close + 1).contains(Close) then None
+              else Some(value.substring(at + 1, close))
             inner match
               case Some("")   => scan(close + 1, "", flushed :+ Part.Whole)
               case Some(text) =>

@@ -176,3 +176,8 @@ class LinksSpec extends AnyFlatSpec with Matchers:
       links.feeds(module, "title").map(link => (link.to.module, link.to.wireName)) should
         contain("query" -> "titles")
   }
+
+  it should "say which fields name a thing of another wiki" in {
+    links.otherWiki("query+globaluserinfo", "merged[].id") shouldBe true
+    links.otherWiki("query+recentchanges", "revid") shouldBe false
+  }

@@ -88,6 +88,7 @@ private[mediawiki4s] object Chain:
   ):
     private val last = steps.size - 1
     private val limit = wiki.multiValueLimit
+    private val capacities = steps.map(_.capacity(limit))
     private val batches = Vector.fill(steps.size)(ArrayBuffer.empty[Filled])
     private val sent = Vector.fill(steps.size)(SentValues())
     private val requests = Array.fill(steps.size)(0)
@@ -122,7 +123,7 @@ private[mediawiki4s] object Chain:
           units.foreach { unit =>
             if sent(step).add(unit.values) then
               batches(step) += unit
-              if batches(step).size >= (if steps(step).perRow then 1 else limit) then flush(step)
+              if batches(step).size >= capacities(step) then flush(step)
           }
 
     private def flush(step: Int): Unit =

@@ -12,6 +12,7 @@ import sttp.model.Uri
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiRuntime, ParamValue}
+import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.*
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
@@ -61,9 +62,9 @@ private[mediawiki4s] object Run:
   val ChainCut: String =
     s"the chain stopped at its bound: --${Options.All.long} reads all of it"
 
-  /** The value a hole is checked with (`--check`), which an id, a namespace and a title all take.
-    */
-  private val SampleValue = "1"
+  /** The request of `step` with each hole filled by a value of its parameter's kind. */
+  private def sampleOf(step: StepTemplate): ApiRequest =
+    step.request(Vector(Filled(step.samples)))
 
   /** The line on stderr of what a step of a chain did. */
   def stepLine(count: StepCount): String =
@@ -155,6 +156,8 @@ private[mediawiki4s] object Run:
       case _ if options.version => Right(print(io)(Vector(Version.line(Version.current))))
       case Command.Action(name, words) if options.help =>
         Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
+      case Command.Chain(Command.Action(name, words), _) if options.help =>
+        Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
       case Command.Help(words) =>
         words.headOption.fold(Right(print(io)(Help.root(facts, io.width)))) { first =>
           // A command's own help, unless it shadows an action and words follow (`help help
@@ -185,6 +188,26 @@ private[mediawiki4s] object Run:
                 built.copy(params = built.params.filterNot((param, _) => param == MaxLagName)),
                 maxLag
               )
+        yield status
+      case Command.Chain(first, rest) =>
+        for
+          steps <- (first +: rest).zipWithIndex.foldLeft[Either[UsageError, Vector[StepTemplate]]](
+            Right(Vector.empty)
+          ) { case (sofar, (Command.Action(name, words), index)) =>
+            for
+              done <- sofar
+              source = done.lastOption.map { before =>
+                val sample = sampleOf(before)
+                RowSource.of(sample, Rows.mode(sample, options.raw), facts)
+              }
+              step <- StepTemplate.of(name, words, facts, env, options.unknown, source)
+              _ <- laterRefusal(step, index)
+            yield done :+ step
+          }
+          maxLag <- steps.foldLeft[Either[UsageError, Option[Int]]](Right(None)) { (sofar, step) =>
+            sofar.flatMap(found => maxLagOf(step.built.params).map(found.orElse(_)))
+          }
+          status <- run.chain(steps, maxLag)
         yield status
       case Command.Request(query) =>
         for
@@ -222,6 +245,25 @@ private[mediawiki4s] object Run:
       if nearest.nonEmpty then
         io.err(s"$name: an action the docs lack; nearest: ${nearest.mkString(", ")}")
     }
+
+  /** Why step `index` (from 0) of a chain cannot follow the one before it: a later step takes the
+    * fields of that step's rows, so it needs a placeholder, and not `{}`, which takes stdin's
+    * lines.
+    */
+  private def laterRefusal(step: StepTemplate, index: Int): Either[UsageError, Unit] =
+    val number = index + 1
+    if index == 0 then Right(())
+    else if step.holes.isEmpty then
+      Left(
+        UsageError(
+          s"step $number takes nothing from step $index: put a {field} of its rows in a value"
+        )
+      )
+    else if step.wholeLines then
+      Left(
+        UsageError(s"{} takes stdin's lines; step $number takes a {field} of step $index's rows")
+      )
+    else Right(())
 
   /** A usage error on stderr, exit 2. */
   private def usage(io: Io, error: UsageError): ExitStatus =
@@ -350,8 +392,8 @@ private[mediawiki4s] object Run:
 
     /** A chain of reads ([[Chain]]), its first step fed by stdin when it has holes: refused with
       * `--resume` and `--print-code`, with a step that writes, and with holes in its first step
-      * while stdin is a terminal; with `--check` each step is checked with its holes filled by
-      * [[SampleValue]], and stdin is not read.
+      * while stdin is a terminal; with `--check` each step is checked with its holes filled by a
+      * value of its parameter's kind, and stdin is not read.
       */
     def chain(steps: Vector[StepTemplate], maxLag: Option[Int]): Either[UsageError, ExitStatus] =
       val plain = steps.map(step =>
@@ -359,8 +401,7 @@ private[mediawiki4s] object Run:
           step.built.copy(params = step.built.params.filterNot((name, _) => name == MaxLagName))
         )
       )
-      val samples =
-        plain.map(step => step.request(Vector(Filled(Vector.fill(step.holes.size)(SampleValue)))))
+      val samples = plain.map(sampleOf)
       val first = plain.head
       val writing = plain.zip(samples).collectFirst { case (step, sample) if sample.write => step }
       if options.resume.isDefined then
@@ -369,7 +410,18 @@ private[mediawiki4s] object Run:
         Left(UsageError(s"--${Options.PrintCode.long} writes a single request, not a chain"))
       else
         writing match
-          case Some(step) => Left(UsageError(s"${step.action} writes; a chain only reads"))
+          case Some(step) =>
+            val held = step.holes.headOption.flatMap(hole =>
+              step.built.params.collectFirst { case (hole.param, value) =>
+                s"${hole.param}=${Replay.wire(value)}"
+              }
+            )
+            Left(
+              UsageError(
+                s"${step.action} writes; a chain only reads: ${held.getOrElse("a value")} " +
+                  "holds a placeholder; write \\{ for a brace sent as written"
+              )
+            )
           case None if options.check =>
             val statuses = samples.map(check)
             Right(statuses.find(_ != ExitStatus.Ok).getOrElse(ExitStatus.Ok))
@@ -423,8 +475,9 @@ private[mediawiki4s] object Run:
             )
           val sink = Formats.Sink(Formats.chosen(options.output, io), io)
           val input = Option.when(steps.head.holes.nonEmpty)(stdinRows(steps.head.wholeLines))
-          val result = stop.duringWrites(
-            Chain.run(
+          // The rows a format holds are written inside the window too.
+          val (result, count) = stop.duringWrites {
+            val ran = Chain.run(
               wiki,
               steps,
               input,
@@ -435,15 +488,16 @@ private[mediawiki4s] object Run:
               () => io.outFailed,
               options.raw
             )
-          )
-          val count = sink.finish()
+            ran -> sink.finish()
+          }
           result.counts.foreach(counted => io.err(stepLine(counted)))
           io.err(rowCount(count))
           result.end match
-            case ChainEnd.Complete   => ExitStatus.Ok
-            case ChainEnd.OutputLost => ExitStatus.Ok
-            case ChainEnd.Stopped    => stopped(stop)
-            case ChainEnd.Cut        =>
+            case _ if stop.stoppedWith.isDefined => stopped(stop)
+            case ChainEnd.Complete               => ExitStatus.Ok
+            case ChainEnd.OutputLost             => ExitStatus.Ok
+            case ChainEnd.Stopped                => stopped(stop)
+            case ChainEnd.Cut                    =>
               io.err(ChainCut)
               ExitStatus.Ok
             case ChainEnd.Failed(step, error, sent) =>
@@ -536,13 +590,18 @@ private[mediawiki4s] object Run:
       maxLag.fold(base)(seconds => base.copy(maxLag = Some(seconds)))
 
     /** The backend, wrapped in a [[TraceBackend]] writing to stderr with `--trace`, timed by the
-      * runtime's clock.
+      * runtime's clock, and with `--cache` in an [[AnswerCache]] over that, so that an answer kept
+      * is not traced as sent.
       */
     private def traced: Backend[Identity] =
-      if options.trace == TraceLevel.Off then backend
-      else
-        val runtime = summon[ApiRuntime[Identity]]
-        TraceBackend(backend, options.trace, facts, io.err, () => runtime.monotonic.toMillis)
+      val seen =
+        if options.trace == TraceLevel.Off then backend
+        else
+          val runtime = summon[ApiRuntime[Identity]]
+          TraceBackend(backend, options.trace, facts, io.err, () => runtime.monotonic.toMillis)
+      options.cache
+        .zip(options.cacheAge)
+        .fold(seen)((folder, age) => AnswerCache(folder, age).over(seen))
 
     /** The findings of the request against the recorded docs ([[Diagnose.before]]), on stderr, with
       * the high limits only with `--high-limits` (nothing logs in); exit 1 when the wiki would
