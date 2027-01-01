@@ -35,7 +35,16 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "BlockId",
+     "path": "id"
+    },
+    {
+     "kind": "UserId",
+     "path": "userID"
+    }
+   ],
    "className": "BlockParams",
    "description": [
     {
@@ -6028,7 +6037,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "DeleteParams",
    "description": [
     {
@@ -6603,7 +6617,20 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "RevisionId",
+     "path": "newrevid"
+    },
+    {
+     "kind": "RevisionId",
+     "path": "oldrevid"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "EditParams",
    "description": [
     {
@@ -16602,7 +16629,40 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "from"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "subpages-talk[].from"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "subpages-talk[].to"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "subpages[].from"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "subpages[].to"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "talkfrom"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "talkto"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "to"
+    }
+   ],
    "className": "MoveParams",
    "description": [
     {
@@ -19042,8 +19102,44 @@
   {
    "answerKeys": [
     {
+     "kind": "CategoryName",
+     "path": "categories[].category"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "iwlinks[].title"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "langlinks[].title"
+    },
+    {
+     "kind": "Namespace",
+     "path": "links[].ns"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "links[].title"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "sections[].fromtitle"
+    },
+    {
+     "kind": "Namespace",
+     "path": "templates[].ns"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "templates[].title"
+    },
+    {
      "kind": "PageTitle",
      "path": "title"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "tocdata.sections[].fromTitle"
     }
    ],
    "className": "ParseParams",
@@ -21790,7 +21886,12 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "ProtectParams",
    "description": [
     {
@@ -22407,7 +22508,12 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "PurgeParams",
    "description": [
     {
@@ -33650,7 +33756,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "BlockId",
+     "path": "blockid"
+    }
+   ],
    "className": "AllUsersParams",
    "description": [
     {
@@ -35507,6 +35618,18 @@
   },
   {
    "answerKeys": [
+    {
+     "kind": "Namespace",
+     "path": "redirlinks[].ns"
+    },
+    {
+     "kind": "PageId",
+     "path": "redirlinks[].pageid"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "redirlinks[].title"
+    },
     {
      "kind": "PageTitle",
      "path": "title"
@@ -48599,7 +48722,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "FileTitle",
+     "path": "title"
+    }
+   ],
    "className": "ImagesParams",
    "description": [
     {
@@ -49338,6 +49466,10 @@
   },
   {
    "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "protection[].source"
+    },
     {
      "kind": "PageId",
      "path": "talkid"
@@ -52542,7 +52674,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "LinksParams",
    "description": [
     {
@@ -61335,7 +61472,24 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "general.mainpage"
+    },
+    {
+     "kind": "Namespace",
+     "path": "general.nofollownsexceptions[]"
+    },
+    {
+     "kind": "Namespace",
+     "path": "namespacealiases[].id"
+    },
+    {
+     "kind": "Namespace",
+     "path": "namespaces.*.id"
+    }
+   ],
    "className": "SiteInfoParams",
    "description": [
     {
@@ -63012,7 +63166,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "TemplatesParams",
    "description": [
     {
@@ -65241,7 +65400,12 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "UserId",
+     "path": "id"
+    }
+   ],
    "className": "UserInfoParams",
    "description": [
     {
@@ -65694,7 +65858,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "BlockId",
+     "path": "blockid"
+    }
+   ],
    "className": "UsersParams",
    "description": [
     {
@@ -75045,7 +75214,12 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "UndeleteParams",
    "description": [
     {
@@ -75663,7 +75837,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "FileName",
+     "path": "filename"
+    }
+   ],
    "className": "UploadParams",
    "description": [
     {

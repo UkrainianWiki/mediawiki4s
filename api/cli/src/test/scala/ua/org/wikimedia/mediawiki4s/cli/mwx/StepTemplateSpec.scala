@@ -26,6 +26,16 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
 
   private def json(text: String, number: Int): Row = Row.Json(ujson.read(text), number)
 
+  /** The pages of X with one prop. */
+  private def after(prop: String): RowSource = RowSource.of(
+    ApiRequest(
+      "query",
+      Vector("prop" -> ParamValue.Single(prop), "titles" -> ParamValue.Single("X"))
+    ),
+    RowMode.Pages,
+    Facts.default
+  )
+
   "StepTemplate.of" should "find a multi-value hole and a single-value hole" in {
     val revisions = step("query", "prop=revisions", "revids={revid}")
     revisions.holes.map(hole => (hole.param, hole.multi)) shouldBe Vector(("revids", true))
@@ -110,16 +120,10 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
 
   it should "count the values a condition drops inside an array" in {
     // No recorded chain links an array of titles under a condition yet (a bare parameter takes the
-    // page's own title), so the linked hole is made by hand over a file title's link.
-    val afterLinks = RowSource.of(
-      ApiRequest(
-        "query",
-        Vector("prop" -> ParamValue.Single("links"), "titles" -> ParamValue.Single("X"))
-      ),
-      RowMode.Pages,
-      Facts.default
-    )
-    val made = later(afterLinks, "list=imageusage", "iutitle").fold(e => fail(e.render), identity)
+    // page's own title, or is refused beside a link's), so the linked hole is made by hand over a
+    // file title's link.
+    val made = later(after("info"), "list=imageusage", "iutitle")
+      .fold(e => fail(e.render), identity)
     val inArray = made.copy(holes = made.holes.map { hole =>
       hole.fill match
         case Fill.Linked(field, condition) =>
@@ -130,6 +134,65 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
     })
     val row = """{"title":"X","links":[{"ns":6,"title":"File:A.jpg"},{"ns":0,"title":"B"}]}"""
     inArray.fill(json(row, 1)) shouldBe Right(Fills(Vector(Filled(Vector("File:A.jpg"))), 1))
+  }
+
+  it should "refuse a bare title after a page's links, naming the page's title and the links'" in {
+    later(after("links"), "list=imageusage", "iutitle").left.map(_.render).left.getOrElse("") should
+      include("iutitle could take {title}, {links[].title}")
+  }
+
+  /** The fields that the bare parameters of a read take after `source`. */
+  private def taken(source: RowSource, texts: String*): Vector[String] =
+    later(source, texts*).fold(e => fail(e.render), identity).holes.map(_.fill).collect {
+      case Fill.Linked(field, _) => field.paths.head.toString
+    }
+
+  it should "take a row's own key before one of the same kind nested in it" in {
+    val modes = Vector("list" -> RowMode.ListItems("backlinks"), "generator" -> RowMode.Pages)
+    for (param, mode) <- modes do
+      val request = ApiRequest("query", param -> ParamValue.Single("backlinks"))
+      val source = RowSource.of(request, mode, Facts.default)
+      taken(source, "prop=info", "titles") shouldBe Vector("title")
+      taken(source, "prop=info", "pageids") shouldBe Vector("pageid")
+      withClue("a namespace is refused, not taken from redirlinks")(
+        later(source, "list=allpages", "apnamespace").isLeft shouldBe true
+      )
+  }
+
+  it should "not take the source of a page's protection for the page" in {
+    val message = later(after("info"), "prop=templates", "tltemplates")
+    message.left.map(_.render).left.getOrElse("") should
+      include("tltemplates could take {title}: write one")
+  }
+
+  it should "take a prop's key from its own array alone, in any order of the props" in {
+    val row = """{"title":"A","categories":[{"title":"Category:Example"}],
+      "images":[{"title":"File:Example.jpg"}]}"""
+    for props <- Vector("categories|images", "images|categories") do
+      withClue(props) {
+        taken(after(props), "list=allimages", "aifrom") shouldBe Vector("images[].title")
+        val made =
+          later(after(props), "list=allimages", "aifrom").fold(e => fail(e.render), identity)
+        made.fill(json(row, 1)) shouldBe Right(Fills(Vector(Filled(Vector("Example.jpg"))), 0))
+      }
+  }
+
+  it should "refuse a parameter that the links or the templates of a page could fill" in {
+    StepTemplate
+      .of("parse", words("page"), Facts.default, Map.empty, false, Some(after("links|templates")))
+      .left
+      .map(_.render)
+      .left
+      .getOrElse("") should (include("{links[].title}") and include("{templates[].title}"))
+  }
+
+  it should "take a nested key that is the only one of its kind" in {
+    val source = RowSource.of(
+      ApiRequest("query", "list" -> ParamValue.Single("querypage")),
+      RowMode.ListItems("querypage"),
+      Facts.default
+    )
+    taken(source, "prop=info", "titles") shouldBe Vector("results[].title")
   }
 
   it should "repeat a single value beside each value of an array path" in {
