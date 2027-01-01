@@ -4,11 +4,9 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.EntityId
-import ua.org.wikimedia.mediawiki4s.wikibase.model.Statements.year
+import ua.org.wikimedia.mediawiki4s.item.{Calendar, TimePrecision, TimeValue}
 
 class StatementsSpec extends AnyFlatSpec with Matchers with OptionValues:
-
-  private val Gregorian = "http://www.wikidata.org/entity/Q1985727"
 
   private def id(text: String): EntityId = EntityId.parse(text).value
 
@@ -19,8 +17,12 @@ class StatementsSpec extends AnyFlatSpec with Matchers with OptionValues:
     s"""{"snaktype":"value","property":"$property",
        |"datavalue":{"type":"$datatype","value":$value}}""".stripMargin
 
-  private def time(text: String, precision: Int): String =
-    s"""{"time":"$text","precision":$precision,"calendarmodel":"$Gregorian"}"""
+  private def time(
+      text: String,
+      precision: Int,
+      calendar: String = Calendar.Gregorian.model
+  ): String =
+    s"""{"time":"$text","precision":$precision,"calendarmodel":"$calendar"}"""
 
   private def claim(property: String, mainsnak: String, rank: String = "normal"): String =
     s"""{"$property":[{"mainsnak":$mainsnak,"rank":"$rank"}]}"""
@@ -30,12 +32,12 @@ class StatementsSpec extends AnyFlatSpec with Matchers with OptionValues:
       case Right(Vector(statement)) => statement
       case other                    => fail(s"not one statement: ${other.toString}")
 
-  private def timeOf(statement: Statement): StatementValue.Time = statement.value match
-    case value: StatementValue.Time => value
-    case other                      => fail(s"not a time: ${other.toString}")
+  private def valueOf(time: String): StatementValue =
+    only(claim("P570", snak("P570", "time", time))).value
 
-  private def timed(text: String, precision: Int): StatementValue.Time =
-    timeOf(only(claim("P570", snak("P570", "time", time(text, precision)))))
+  private def timed(text: String, precision: Int): TimeValue = valueOf(time(text, precision)) match
+    case StatementValue.Time(value) => value
+    case other                      => fail(s"not a time: ${other.toString}")
 
   "Statements.read" should "read an item value" in {
     val claims = claim("P106", snak("P106", "wikibase-entityid", """{"id":"Q101"}"""))
@@ -49,22 +51,27 @@ class StatementsSpec extends AnyFlatSpec with Matchers with OptionValues:
   }
 
   it should "read a time with its precision" in {
-    val value = timed("+1956-11-25T00:00:00Z", TimePrecision.Day)
-    value shouldBe StatementValue.Time("+1956-11-25T00:00:00Z", 11, Gregorian)
-    value.year shouldBe Some(1956)
+    timed("+1956-11-25T00:00:00Z", TimePrecision.Day) shouldBe
+      TimeValue(1956, 11, 25, TimePrecision.Day, Calendar.Gregorian)
   }
 
-  it should "give no year for a decade" in {
-    timed("+1950-00-00T00:00:00Z", TimePrecision.Decade).year shouldBe None
-    timed("+1950-00-00T00:00:00Z", TimePrecision.Year).year shouldBe Some(1950)
+  it should "know no year of a decade" in {
+    timed("+1950-00-00T00:00:00Z", TimePrecision.Decade).yearKnown shouldBe false
+    timed("+1950-00-00T00:00:00Z", TimePrecision.Year).yearKnown shouldBe true
   }
 
   it should "read a BCE year" in {
-    timed("-0044-03-15T00:00:00Z", TimePrecision.Day).year shouldBe Some(-44)
+    timed("-0044-03-15T00:00:00Z", TimePrecision.Day).year shouldBe -44
   }
 
-  it should "give no year for a time it cannot read" in {
-    timed("soon", TimePrecision.Day).year shouldBe None
+  it should "call a time it cannot read Other" in {
+    val date = "+1956-11-25T00:00:00Z"
+    for value <- Vector(
+        time("soon", TimePrecision.Day),
+        time(date, TimePrecision.Day, "http://www.wikidata.org/entity/Q12138"),
+        time(date, TimePrecision.Day + 1)
+      )
+    do withClue(s"$value: ")(valueOf(value) shouldBe StatementValue.Other("time"))
   }
 
   it should "read a string value as text" in {
@@ -94,7 +101,9 @@ class StatementsSpec extends AnyFlatSpec with Matchers with OptionValues:
     val statement = only(claims)
     statement.rank shouldBe Rank.Preferred
     statement.qualifiers shouldBe Map(
-      id("P585") -> Vector(StatementValue.Time("+1937-00-00T00:00:00Z", 9, Gregorian))
+      id("P585") -> Vector(
+        StatementValue.Time(TimeValue(1937, 0, 0, TimePrecision.Year, Calendar.Gregorian))
+      )
     )
   }
 

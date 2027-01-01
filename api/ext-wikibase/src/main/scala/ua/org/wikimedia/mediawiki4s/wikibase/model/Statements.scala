@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikibase.model
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.item.TimeValue
 
 /** How much a statement is to be believed, as its editors ranked it. */
 enum Rank:
@@ -12,18 +13,17 @@ enum StatementValue:
   /** An item or a property. */
   case Item(id: EntityId)
 
-  /** A time as Wikibase writes it, `+1956-11-25T00:00:00Z`, with its precision ([[TimePrecision]])
-    * and the URL of its calendar's item. The month and the day are `00` where the precision is
-    * coarser. [[Statements.year]] reads the year.
+  /** A date; one that [[TimeValue.parse]] does not read, such as of another calendar than its two,
+    * is [[Other]]. Its year says when it was only where `yearKnown`.
     */
-  case Time(time: String, precision: Int, calendar: String)
+  case Time(value: TimeValue)
 
   /** A string, an external id, a URL or the name of a file on Commons. */
   case Text(value: String)
 
   /** A value of another type, by the name of its `datavalue.type` (`quantity`, `monolingualtext`,
     * `globecoordinate`); also `wikibase-entityid` for an entity that has no [[EntityId]] (a
-    * lexeme).
+    * lexeme), and `time` for a date that cannot be read.
     */
   case Other(datatype: String)
 
@@ -40,15 +40,6 @@ final case class Statement(
     rank: Rank,
     qualifiers: Map[EntityId, Vector[StatementValue]]
 )
-
-/** The precisions of a time from a century to a day; Wikibase has coarser ones, below [[Century]].
-  */
-object TimePrecision:
-  val Century: Int = 7
-  val Decade: Int = 8
-  val Year: Int = 9
-  val Month: Int = 10
-  val Day: Int = 11
 
 /** Claims that are not statements as Wikibase sends them: `property` is the key under which they
   * stand (for an unreadable qualifier, the property of its claim, the qualifier's named in
@@ -75,17 +66,6 @@ object Statements:
   def best(all: Vector[Statement]): Vector[Statement] =
     val preferred = all.filter(_.rank == Rank.Preferred)
     if preferred.nonEmpty then preferred else all.filter(_.rank == Rank.Normal)
-
-  extension (time: StatementValue.Time)
-    /** The year, negative before the common era, as written in the time's own calendar; `None` when
-      * the precision is coarser than [[TimePrecision.Year]] or the time cannot be read.
-      */
-    def year: Option[Int] = time.time match
-      case WrittenYear(sign, digits) if time.precision >= TimePrecision.Year =>
-        digits.toIntOption.map(number => if sign == "-" then -number else number)
-      case _ => None
-
-  private val WrittenYear = "([+-])([0-9]+)-.*".r
 
   private final case class Failure(property: String, reason: String)
 
@@ -182,4 +162,6 @@ object Statements:
       written <- fields.get("time").flatMap(_.strOpt)
       precision <- fields.get("precision").flatMap(_.numOpt)
       calendar <- fields.get("calendarmodel").flatMap(_.strOpt)
-    yield StatementValue.Time(written, precision.toInt, calendar)
+    yield TimeValue
+      .parse(written, precision.toInt, calendar)
+      .fold(StatementValue.Other("time"))(StatementValue.Time(_))

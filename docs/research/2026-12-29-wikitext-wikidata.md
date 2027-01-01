@@ -251,6 +251,13 @@ had other work, up to several times as much as it has threads.
   counts of what is left out too.
 - The design expected 1.1 thousand million links and 3.5 GB, by 7,938 items.
 
+**The dates beside the links, on 2027-01-01** ([the design](../superpowers/specs/2026-12-31-wikidata-dates-design.md)). Nothing was read but 20 places spread evenly over the packed dump of 2026-12-21, 214,715 items; the folder of the whole is to be made yet.
+
+- **Against a script without our code**: the same 147,462 dates, each with its precision, calendar, rank and whether its circumstances are told, and the same counts of what is left out: 42 deprecated, 137 "unknown value", 47 "no value".
+- **The links stay as they are**: 1,201 files of links and pages are the same to the byte as those that the code before the dates makes.
+- **Size**: 340 KB for these dates, 2.3 bytes each, in many small files. Made-up dates in the numbers of the whole dump took 2.6.
+- **Speed of the walk over a line**, one thread, in turns on a computer with other work: 543 to 684 MB/s with the dates, 607 to 670 without, so no difference could be told.
+
 ## What follows
 
 - **Step 2 needs statements first of all.** Without the statements nearly the same articles change as without any item. Labels and links of items matter mostly through statements whose value is an item.
