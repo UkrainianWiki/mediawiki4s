@@ -68,7 +68,7 @@ class WebLinksAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-private object WebLinksAsMediaWikiSpec:
+private[html] object WebLinksAsMediaWikiSpec:
 
   /** Whether an apostrophe of a bold mark may be text, which the parser does not tell. */
   private def isUneven(text: String): Boolean =
@@ -92,7 +92,7 @@ private object WebLinksAsMediaWikiSpec:
   private val Link =
     """(?s)<a [^>]*class="external ([a-z]+)[^"]*" href="([^"]*)"[^>]*>(.*?)</a>""".r
 
-  private def ofHtml(html: String): Vector[Shown] =
+  def ofHtml(html: String): Vector[Shown] =
     Link
       .findAllMatchIn(html)
       .map: link =>
@@ -103,4 +103,4 @@ private object WebLinksAsMediaWikiSpec:
       .toVector
 
   /** Without the runs of blanks that a browser shows as one. */
-  private def plain(words: String): String = words.replaceAll("\\s+", " ").trim
+  def plain(words: String): String = words.replaceAll("[\\s\\u00a0]+", " ").trim

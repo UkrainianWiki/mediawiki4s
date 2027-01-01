@@ -139,23 +139,32 @@ private[wikitext] object WebLinkReader:
       val left = mutable.Stack(Row(document.nodes, Nowhere))
       while left.nonEmpty do
         val row = left.pop()
-        found ++= WebLinkReader(document, row.nodes, borders)
-          .read()
-          .filterNot(link => row.wider.hold(link.span))
-        SourceLines
-          .flat(row.nodes)
-          .foreach:
-            case link: Node.Link if isFile(document, link) =>
-              val options = link.parts.filter(isOption(document, _))
-              val wide = acrossParts(document, link, Places(options.map(_.span)), borders)
-              found ++= wide
-              val places = Places(wide.map(_.span))
-              link.parts
-                .filterNot(isOption(document, _))
-                .foreach(part => left.push(Row(part.nodes, places)): Unit)
-            case node =>
-              inside(document, node).foreach(nodes => left.push(Row(nodes, Nowhere)): Unit)
+        val nodes = SourceLines.flat(row.nodes)
+        if mayHaveLinks(document, nodes) then
+          found ++= WebLinkReader(document, row.nodes, borders)
+            .read()
+            .filterNot(link => row.wider.hold(link.span))
+        nodes.foreach:
+          case link: Node.Link if isFile(document, link) =>
+            val options = link.parts.filter(isOption(document, _))
+            val wide = acrossParts(document, link, Places(options.map(_.span)), borders)
+            found ++= wide
+            val places = Places(wide.map(_.span))
+            link.parts
+              .filterNot(isOption(document, _))
+              .foreach(part => left.push(Row(part.nodes, places)): Unit)
+          case node =>
+            inside(document, node).foreach(nodes => left.push(Row(nodes, Nowhere)): Unit)
       found.result().sortBy(_.span.start)
+
+  /** Whether the text of `nodes` has what each link has: the `:` of a protocol, or the bracket and
+    * the `/` of an address without one. Most values of calls have neither, and need no reading.
+    */
+  private def mayHaveLinks(document: Document, nodes: Vector[Node]): Boolean =
+    def has(char: Char) = nodes.exists:
+      case Node.Text(span) => document.source.indexOf(char, span.start, span.end) >= 0
+      case _               => false
+    has(':') || (has('[') && has('/'))
 
   /** The lists of nodes in `node` whose text the page may show. */
   private def inside(document: Document, node: Node): Vector[Vector[Node]] = node match
