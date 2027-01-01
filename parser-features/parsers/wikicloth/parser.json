@@ -151,6 +151,18 @@
       "answer": "no",
       "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/README#L54",
       "note": "a program gives it the pages, from where it likes"
+    },
+    {
+      "row": "tags of HTML",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth.rb#L60-L100",
+      "note": "it writes HTML while it reads, and keeps no tree"
+    },
+    {
+      "row": "bold and italic text",
+      "answer": "no",
+      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth.rb#L60-L100",
+      "note": "it writes HTML while it reads, and keeps no tree"
     }
   ],
   "remarks": [

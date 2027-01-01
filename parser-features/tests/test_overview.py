@@ -222,7 +222,7 @@ def kinds_in(parsers):
     return {one["name"]: one["kinds"] for one in parsers}
 
 
-A, B, C = (("call", name) for name in "abc")
+A, B, C, D = (("call", name) for name in "abcd")
 URL = "https://example.org/a"
 
 
@@ -748,6 +748,34 @@ class Tables(unittest.TestCase):
         page, text = self.tables(*parsers, judges={"Judge"})
         self.assertEqual(page.every, ["Judge", "none", "all", "few"])
         self.assertEqual(text.every, ["Judge", "all", "few", "none"])
+
+    def test_a_row_of_who_changes_wikitext_moves_nobody_who_makes_a_page(self):
+        both = ["page", "text"]
+        parsers = [parser("P", {A: "yes", B: "yes", C: "yes", D: "no"}, kinds=both),
+                   parser("Q", {A: "partly", B: "yes", C: "yes", D: "yes"}, kinds=both)]
+        rows = [*self.ROWS, row("links", [D], group="Output", tables=("text",))]
+        found = overview.made(rows, parsers, {A, B, C, D})
+        page, text = overview.tables(found, parsers, kinds_in(parsers))
+        before, _ = self.tables(*parsers)
+        self.assertEqual(page, before)
+        self.assertEqual(text.groups[0]["cells"]["P"]["share"], 0.5)
+        shown = "\n".join(overview.section(found, [page, text], lambda *_: "G"))
+        self.assertEqual(shown.count("| links"), 1)
+
+    def test_what_stands_in_a_line_is_of_the_second_table_alone(self):
+        mine = {one.name: one for one in overview.rows()}
+        for name, probes in (("links to the web", "run-weblinks"), ("tags of HTML", "run-tags"),
+                             ("bold and italic text", "run-emphasis")):
+            self.assertEqual((mine[name].group, mine[name].tables, mine[name].probes),
+                             (overview.OUTPUT, ("text",), probes))
+
+    def test_it_moves_no_narrower_one_either(self):
+        parsers = [parser("low", {A: "yes", B: "no", C: "no", D: "no"})]
+        rows = [*self.ROWS, row("links", [D], group="Output", tables=("text",))]
+        found = overview.made(rows, parsers, {A, B, C, D})
+        shown = overview.narrower_table(["low"], {"low": parsers[0]}, found)
+        self.assertIn("100 %", shown)
+        self.assertNotIn("50 %", shown)
 
     def tier(self, kind, **words):
         return overview.tier_of({group.replace("_", " "): {"word": word}
