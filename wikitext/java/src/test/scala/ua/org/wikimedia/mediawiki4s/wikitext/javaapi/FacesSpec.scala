@@ -63,7 +63,8 @@ class FacesSpec extends AnyFlatSpec with Matchers:
     Pair("WikiList", ScalaFace.members[own.WikiList], classOf[WikiList]),
     Pair("ListItem", ScalaFace.members[own.ListItem], classOf[ListItem]),
     Pair("WebLink", ScalaFace.members[own.WebLink], classOf[WebLink]),
-    Pair("HtmlTag", ScalaFace.members[own.HtmlTag], classOf[HtmlTag])
+    Pair("HtmlTag", ScalaFace.members[own.HtmlTag], classOf[HtmlTag]),
+    Pair("Emphasis", ScalaFace.members[own.Emphasis], classOf[Emphasis])
   )
 
   private def withoutLast(member: ScalaFace.Member): ScalaFace.Member =
