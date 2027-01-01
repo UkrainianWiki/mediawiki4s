@@ -68,7 +68,7 @@ private final class WebLinkReader(document: Document, nodes: Vector[Node], borde
               val address = lines.span(start, start + length)
               val whole = Span(address.start, lines.after(start + length - 1))
               found += WebLink(source, whole, whole, None)
-            from(opening.end, close)
+            from(behindAngles(opening.end), close)
     from(0, -1)
     found.result()
 
@@ -85,14 +85,30 @@ private final class WebLinkReader(document: Document, nodes: Vector[Node], borde
       Option.when(label.start < label.end)(label)
     )
 
+  /** Behind what MediaWiki has in the same address as the text before `at`, and then cuts off: an
+    * angle that is no tag is a code by then, and what follows it goes on with the address.
+    */
+  @tailrec private def behindAngles(at: Int): Int =
+    val isTag = at < text.length && (text.charAt(at) match
+      case '<' => at + 1 < text.length && text.charAt(at + 1) == Siblings.Marker
+      case _   => text.charAt(at - 1) == Siblings.Marker)
+    val angle = AfterAngle.matcher(text).region(at, text.length)
+    if isTag || !angle.lookingAt() then at else behindAngles(angle.end)
+
   private def endOfLabel(from: Int): Int =
     text.indexWhere(endsLabel, from) match
       case none if none < 0 => text.length
       case end              => end
 
-  /** Whether the letters at `at` belong to a link to a page before them: `[[a]]s`. */
+  /** Whether the letters at `at` belong to a link to a page before them: `[[a]]s`. A file and a
+    * category take none.
+    */
   private def goesOnWithLink(at: Int): Boolean =
-    at > 0 && lines.linkAt(at - 1).exists(link => !isFile(document, link))
+    at > 0 && lines
+      .linkAt(at - 1)
+      .exists: link =>
+        !isFile(document, link) &&
+          LinkTarget.category(targetOf(document, link), document.syntax.titles).isEmpty
 
 private[wikitext] object WebLinkReader:
 
@@ -109,8 +125,10 @@ private[wikitext] object WebLinkReader:
 
   private val Nowhere = Places(Vector.empty)
 
-  /** Siblings whose links are to be read, but for those within `wider` ones. */
-  private final case class Row(nodes: Vector[Node], wider: Places)
+  /** Siblings whose links are to be read, but for those within `wider` ones. In a label the text
+    * makes no link, and only the footnotes and other tags in it are read.
+    */
+  private final case class Row(nodes: Vector[Node], wider: Places, isLabel: Boolean)
 
   /** The group of [[pattern]] that is the protocol of a bare address. */
   private val Protocol = 1
@@ -123,6 +141,8 @@ private[wikitext] object WebLinkReader:
         s"(?i:${AnyOf.startOf(named)})(?<![\\p{L}\\p{N}_])((?i:${AnyOf(named)}))${AddressRules.Rest}"
     )
 
+  private val AfterAngle = Pattern.compile(s"[<>][^${AddressRules.NotInside}]*+")
+
   /** A blank of Unicode, which stands between an address and its label. */
   private def isSpace(char: Char): Boolean =
     Character.getType(char) == Character.SPACE_SEPARATOR.toInt
@@ -132,48 +152,52 @@ private[wikitext] object WebLinkReader:
 
   /** The links to the web of `document` at any depth, in the order of the text. */
   def read(document: Document): Vector[WebLink] =
-    if !document.source.contains(':') && !document.source.contains("//") then Vector.empty
+    if !mayHaveLinks(document.source.indexOf(_) >= 0) then Vector.empty
     else
       val borders = bordersOf(document.tables)
       val found = Vector.newBuilder[WebLink]
-      val left = mutable.Stack(Row(document.nodes, Nowhere))
+      val left = mutable.Stack(Row(document.nodes, Nowhere, isLabel = false))
       while left.nonEmpty do
         val row = left.pop()
         val nodes = SourceLines.flat(row.nodes)
-        if mayHaveLinks(document, nodes) then
+        if !row.isLabel && mayHaveLinks(isIn(document, nodes)) then
           found ++= WebLinkReader(document, row.nodes, borders)
             .read()
             .filterNot(link => row.wider.hold(link.span))
         nodes.foreach:
-          case link: Node.Link if isFile(document, link) =>
-            val options = link.parts.filter(isOption(document, _))
+          case link: Node.Link if !row.isLabel && isFile(document, link) =>
+            val (options, captions) = link.parts.partition(isOption(document, _))
             val wide = acrossParts(document, link, Places(options.map(_.span)), borders)
             found ++= wide
             val places = Places(wide.map(_.span))
-            link.parts
-              .filterNot(isOption(document, _))
-              .foreach(part => left.push(Row(part.nodes, places)): Unit)
-          case node =>
-            inside(document, node).foreach(nodes => left.push(Row(nodes, Nowhere)): Unit)
+            left.pushAll(captions.map(part => Row(part.nodes, places, isLabel = false)))
+            left.pushAll(options.map(part => Row(part.nodes, Nowhere, isLabel = true))): Unit
+          case node => left.pushAll(inside(document, node, row.isLabel)): Unit
       found.result().sortBy(_.span.start)
 
-  /** Whether the text of `nodes` has what each link has: the `:` of a protocol, or the bracket and
-    * the `/` of an address without one. Most values of calls have neither, and need no reading.
+  /** Whether a text that `has` some characters has what each link has: the `:` of a protocol, or
+    * the bracket and the `/` of an address without one. Most values of calls have neither, and need
+    * no reading.
     */
-  private def mayHaveLinks(document: Document, nodes: Vector[Node]): Boolean =
-    def has(char: Char) = nodes.exists:
-      case Node.Text(span) => document.source.indexOf(char, span.start, span.end) >= 0
-      case _               => false
+  private def mayHaveLinks(has: Char => Boolean): Boolean =
     has(':') || (has('[') && has('/'))
 
-  /** The lists of nodes in `node` whose text the page may show. */
-  private def inside(document: Document, node: Node): Vector[Vector[Node]] = node match
-    case call: Node.Template =>
-      val isFunction = TemplateNames.isFunction(document.source, call, document.syntax)
-      call.arguments.map(shown(_, isFunction))
-    case Node.Parameter(_, _, defaults)    => defaults.take(1).map(shown(_, isWhole = true))
-    case Node.Extension(_, _, _, children) => Vector(children)
-    case _                                 => Vector.empty
+  private def isIn(document: Document, nodes: Vector[Node])(char: Char): Boolean = nodes.exists:
+    case Node.Text(span) => document.source.indexOf(char, span.start, span.end) >= 0
+    case _               => false
+
+  /** The lists of nodes in `node` whose text the page may show; `inLabel` tells where it stands. */
+  private def inside(document: Document, node: Node, inLabel: Boolean): Vector[Row] =
+    node match
+      case call: Node.Template =>
+        val isFunction = TemplateNames.isFunction(document.source, call, document.syntax)
+        val first = Option.when(isFunction)(call.name.nodes).toVector
+        (first ++ call.arguments.map(shown(_, isFunction))).map(Row(_, Nowhere, inLabel))
+      case Node.Parameter(_, _, defaults) =>
+        defaults.take(1).map(one => Row(shown(one, isWhole = true), Nowhere, inLabel))
+      case Node.Extension(_, _, _, children) => Vector(Row(children, Nowhere, isLabel = false))
+      case link: Node.Link => link.parts.map(part => Row(part.nodes, Nowhere, isLabel = true))
+      case _               => Vector.empty
 
   /** The value of an argument; a function and a parameter take it with its name when it `isWhole`.
     */
@@ -206,8 +230,10 @@ private[wikitext] object WebLinkReader:
         .filterNot(link => link.isBare || options.hold(Span(link.span.start, link.span.start)))
 
   private def isFile(document: Document, link: Node.Link): Boolean =
-    val target = Siblings(document.source, link.target.nodes).text
-    LinkTarget.of(target, document.syntax).contains(LinkTarget.File)
+    LinkTarget.of(targetOf(document, link), document.syntax).contains(LinkTarget.File)
+
+  private def targetOf(document: Document, link: Node.Link): String =
+    Siblings(document.source, link.target.nodes).text
 
   /** Whether `part` of a file tells where its picture leads to or what stands for it. */
   private def isOption(document: Document, part: Part): Boolean =
@@ -231,15 +257,10 @@ private[wikitext] object WebLinkReader:
           case _ => ()
     found.result()
 
-  /** In the order of the text. No depth of tables takes stack. */
+  /** In the order of the text. `tables` are all of the page, those in cells of others too. */
   private def bordersOf(tables: Vector[Table]): Places =
-    val found = Vector.newBuilder[Span]
-    val left = mutable.Stack.from(tables)
-    while left.nonEmpty do
-      val table = left.pop()
+    val spans = tables.flatMap: table =>
       val cells = table.caption.toVector ++ table.rows.flatMap(_.cells)
-      found += table.attributes
-      found ++= table.rows.map(_.attributes)
-      found ++= cells.map(cell => Span(cell.span.start, cell.content.start))
-      left.pushAll(cells.flatMap(_.tables)): Unit
-    Places(found.result().filter(span => span.start < span.end).sortBy(_.start))
+      (table.attributes +: table.rows.map(_.attributes)) ++
+        cells.map(cell => Span(cell.span.start, cell.content.start))
+    Places(spans.filter(span => span.start < span.end).sortBy(_.start))

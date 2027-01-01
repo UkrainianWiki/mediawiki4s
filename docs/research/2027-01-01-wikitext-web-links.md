@@ -4,13 +4,13 @@ Measured 2027-01-01 with MediaWiki 1.47 in the test container, Scala 3.9.0 and J
 
 ## Made-up cases
 
-- 135 texts with addresses: `webLinks` has MediaWiki's links, by address and words, in all but six, which stand in `WebLinksAsMediaWikiSpec` with their reasons.
-- 3,000 random texts have the links that our renderer makes. Lines with an uneven number of both `''` and `'''` are left out, a known gap.
+- 154 texts with addresses: `webLinks` has MediaWiki's links, by address and words, in all but six, which stand in `WebLinksAsMediaWikiSpec` with their reasons.
+- 3,000 random texts have the links that our renderer makes. Left out are lines with an uneven number of both `''` and `'''` and headings with braces or brackets that never close, known gaps, and a footnote in a footnote, for which MediaWiki shows an error.
 - The cases of mwparserfromhell and Sweble with links to the web: where we give other links than they, the suites name the case and the reason.
 
 ## Real pages
 
-The same 225 articles of nine wikis as for [tables](2026-12-30-wikitext-tables.md) and [lists](2026-12-31-wikitext-lists.md), with their templates expanded by MediaWiki, against the HTML that it made of them, each read with its own wiki's names. Calls inside footnotes are not expanded in these texts, so MediaWiki has more links than can be found, and ours that touch a call are not counted.
+The same 225 articles of nine wikis as for [tables](2026-12-30-wikitext-tables.md) and [lists](2026-12-31-wikitext-lists.md), with their templates expanded by MediaWiki, against the HTML that it made of them, each read with its own wiki's names. Calls inside footnotes are not expanded in these texts, and ours that touch a call are not counted, so the HTML has more links, 3,303 in all. The table tells how many of ours are right, and not how many of MediaWiki's are found.
 
 | Wiki | Ours | In MediaWiki's HTML | With its words too |
 | --- | ---: | ---: | ---: |

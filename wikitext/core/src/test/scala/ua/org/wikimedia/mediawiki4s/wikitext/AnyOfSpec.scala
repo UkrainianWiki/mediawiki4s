@@ -23,4 +23,5 @@ class AnyOfSpec extends AnyFlatSpec with Matchers:
 
   it should "be nothing for no words" in {
     found("a") shouldBe empty
+    AnyOf.startOf(Vector.empty).r.findAllIn("a").toVector shouldBe empty
   }

@@ -223,6 +223,8 @@ object RandomMarkup:
       ) ++
       Vector("<b>", "</b>", "<br />", "<span title=\"]\">", "</span>", "<nowiki>]</nowiki>") ++
       Vector("<!--c-->", "{{T|", "{{T| h", "}}", "}}", "[[i]]", "[[i|j]]", "\n", "\n* ", "\n; ") ++
+      Vector("<ref>", "<ref>", "</ref>", "</ref>", "[[i|k", "[[Файл:C.jpg|thumb|", "|alt=m") ++
+      Vector("{{lc:", "<", ">") ++
       Vector(
         " : ",
         "\n== ",

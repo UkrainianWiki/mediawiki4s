@@ -96,17 +96,48 @@ class WebLinkReaderSpec extends AnyFlatSpec with Matchers:
       .map(_.target) shouldBe Vector("https://a.example")
   }
 
+  it should "begin with no protocol where the wiki has none" in {
+    def of(protocols: String*) =
+      val wiki = WikiSyntax.of(titles, syntax.words.copy(protocols = protocols.toVector))
+      Wikitext.parse(s"a: [//b.example c] [$A] $A", wiki).webLinks.map(_.target)
+    of() shouldBe empty
+    of("//") shouldBe Vector("//b.example")
+  }
+
+  it should "go on behind an angle that is no tag" in {
+    found(s"$A/1<$B> c $B") shouldBe Vector(s"$A/1", B)
+    found(s"$A/1>$B") shouldBe Vector(s"$A/1")
+    found(s"$A/1</ref>$B") shouldBe Vector(s"$A/1")
+    found(s"$A/1<b>$B</b>$A/2") shouldBe Vector(s"$A/1", B, s"$A/2")
+  }
+
+  it should "stand right behind a category" in {
+    found(s"Text.[[Category:B]]$A") shouldBe Vector(A)
+    found(s"[[:Category:B]]$A") shouldBe empty
+  }
+
   "The links to the web" should "be those at any depth, in the order of the text" in {
     found(s"[$A {{t|$B}}] <ref>$A/c</ref>\n== $A/d ==\n* $A/e") shouldBe
       Vector(s"[$A {{t|$B}}]", B, s"$A/c", s"$A/d", s"$A/e")
     found(s"{{cite web|url=$A|title=b}} {{{1|$B}}}") shouldBe Vector(A, B)
     found(s"{{#if:x|$A?b=c}}") shouldBe Vector(s"$A?b=c")
+    found(s"{{lc:$A/1}} {{#if:<ref>[$B c]</ref>|a}}") shouldBe Vector(s"$A/1", s"[$B c]")
   }
 
   it should "not be in what shows no link" in {
     found(s"<nowiki>$A</nowiki> <!--$A--> <span title=\"$A\">b</span>") shouldBe empty
     found(s"[[b|$A]] [[File:c.jpg|link=$A]] [[File:c.jpg|alt=$A]]") shouldBe empty
     found(s"{{t|$A?b=c}} {{t{{{$A}}}}}") shouldBe empty
+  }
+
+  it should "be in a footnote where no other link is" in {
+    found(s"[[b|$A <ref>$B/1</ref> {{t|$A<ref>$B/2</ref>}}]]") shouldBe Vector(s"$B/1", s"$B/2")
+    found(s"[[File:c.jpg|a [[b|$A<ref>$B/1</ref>]]|alt=$A<ref>$B/2</ref>]]") shouldBe
+      Vector(s"$B/1", s"$B/2")
+  }
+
+  it should "be found with a comment in the only mark of an address" in {
+    targets("[/<!--c-->/a.example b]") shouldBe Vector("//a.example")
   }
 
   it should "be in the caption of a file" in {
