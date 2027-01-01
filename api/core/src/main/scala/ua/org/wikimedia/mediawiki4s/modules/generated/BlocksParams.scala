@@ -61,7 +61,18 @@ final class BlocksParams private (private val underlying: Vector[(String, ParamV
   def ids(values: BlockId*): BlocksParams =
     withParam("bkids", ParamValue.Multi(values.map(_.value.toString)))
 
-  /** Sets `bkusers`, `bkip`: the case given sends its own, and the others are taken out. */
+  /** Sets `bkusers`, `bkip`: the case given sends its own, and the others are taken out.
+    *
+    * List of users to search for (optional).
+    *
+    * `bkusers`: user, multi-value; at most 50 values (500 with `apihighlimits`); subtypes `name`,
+    * `ip`, `temp`, `cidr`.
+    *
+    * Get all blocks applying to this IP address or CIDR range, including range blocks. Cannot be
+    * used together with `bkusers`. CIDR ranges broader than IPv4/16 or IPv6/19 are not accepted.
+    *
+    * `bkip`: string.
+    */
   def whose(value: BlocksParams.Whose): BlocksParams =
     new BlocksParams(
       ParamsSupport.dropAll(underlying, Vector("bkusers", "bkip")) ++ BlocksParams.whosePairs(value)

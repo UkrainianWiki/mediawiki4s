@@ -143,6 +143,28 @@ object UserContribsParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * The users to retrieve contributions for. Cannot be used with `ucuserids`, `ucuserprefix`, or
+    * `uciprange`.
+    *
+    * `ucuser`: user, multi-value; at most 50 values (500 with `apihighlimits`); subtypes `name`,
+    * `ip`, `temp`, `interwiki`.
+    *
+    * The user IDs to retrieve contributions for. Cannot be used with `ucuser`, `ucuserprefix`, or
+    * `uciprange`.
+    *
+    * `ucuserids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `UserId`.
+    *
+    * Retrieve contributions for all users whose names begin with this value. Cannot be used with
+    * `ucuser`, `ucuserids`, or `uciprange`.
+    *
+    * `ucuserprefix`: string.
+    *
+    * The CIDR range to retrieve contributions for. Cannot be used with `ucuser`, `ucuserprefix`, or
+    * `ucuserids`.
+    *
+    * `uciprange`: string.
+    *
     * @param by
     *   sets `ucuser`, `ucuserids`, `ucuserprefix`, `uciprange`: the case given sends its own.
     */

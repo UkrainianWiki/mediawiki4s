@@ -113,7 +113,14 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
     */
   def section(value: String): AllRevisionsParams = withParam("arvsection", ParamValue.Single(value))
 
-  /** Sets `arvdiffto`: the case given sends its own, and the others are taken out. */
+  /** Sets `arvdiffto`: the case given sends its own, and the others are taken out.
+    *
+    * Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
+    * performance reasons, if this option is used, `arvlimit` is enforced to 50.
+    *
+    * `arvdiffto`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def diffto(value: DiffTo): AllRevisionsParams =
     new AllRevisionsParams(
@@ -155,6 +162,14 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
     withParam("arvcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
   /** Sets `arvuser`, `arvexcludeuser`: the case given sends its own, and the others are taken out.
+    *
+    * Only list revisions by this user.
+    *
+    * `arvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    *
+    * Don't list revisions by this user.
+    *
+    * `arvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
   def users(value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]): AllRevisionsParams =
     new AllRevisionsParams(

@@ -2287,7 +2287,7 @@ object CoreExamples:
       "unblock",
       0,
       "action=unblock&id=105",
-      () => UnblockParams(UnblockParams.Target.Change(BlockId(105))).toRequest
+      () => UnblockParams(UnblockParams.Target.Block(BlockId(105))).toRequest
     ),
     (
       "unblock",

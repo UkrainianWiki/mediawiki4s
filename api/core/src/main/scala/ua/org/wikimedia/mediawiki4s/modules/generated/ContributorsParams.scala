@@ -28,6 +28,26 @@ final class ContributorsParams private (private val underlying: Vector[(String, 
 
   /** Sets `pcgroup`, `pcexcludegroup`, `pcrights`, `pcexcluderights`: the case given sends its own,
     * and the others are taken out.
+    *
+    * Only include users in the given groups. Does not include implicit or auto-promoted groups like
+    * &#42;, user, or autoconfirmed.
+    *
+    * `pcgroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    *
+    * Exclude users in the given groups. Does not include implicit or auto-promoted groups like
+    * &#42;, user, or autoconfirmed.
+    *
+    * `pcexcludegroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    *
+    * Only include users having the given rights. Does not include rights granted by implicit or
+    * auto-promoted groups like &#42;, user, or autoconfirmed.
+    *
+    * `pcrights`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    *
+    * Exclude users having the given rights. Does not include rights granted by implicit or
+    * auto-promoted groups like &#42;, user, or autoconfirmed.
+    *
+    * `pcexcluderights`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   def limitTo(value: ContributorsParams.LimitTo): ContributorsParams =
     new ContributorsParams(

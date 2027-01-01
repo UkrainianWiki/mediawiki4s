@@ -84,6 +84,14 @@ object ChangeContentModelParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * Title of the page to change the contentmodel of. Cannot be used together with `pageid`.
+    *
+    * `title`: string; title form `page`.
+    *
+    * Page ID of the page to change the contentmodel of. Cannot be used together with `title`.
+    *
+    * `pageid`: integer; a `PageId`.
+    *
     * @param page
     *   sets `title`, `pageid`: the case given sends its own.
     * @param model

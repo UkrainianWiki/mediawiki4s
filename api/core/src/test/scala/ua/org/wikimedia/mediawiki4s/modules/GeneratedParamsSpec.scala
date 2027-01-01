@@ -80,7 +80,7 @@ class GeneratedParamsSpec
     generated.BlocksParams().ids(BlockId(1), BlockId(2)).toParams shouldBe
       Vector("bkids" -> ParamValue.Multi(Vector("1", "2")))
     generated
-      .UnblockParams(generated.UnblockParams.Target.Change(BlockId(3)))
+      .UnblockParams(generated.UnblockParams.Target.Block(BlockId(3)))
       .toParams shouldBe Vector("id" -> Single("3"))
     generated
       .UndeleteParams(PageTitle("Example"))

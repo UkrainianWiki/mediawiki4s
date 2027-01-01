@@ -208,6 +208,30 @@ object BlockParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * ID of the block to modify (obtained through `list=blocks`). Cannot be used together with
+    * `user`, `reblock`, or `newblock`.
+    *
+    * `id`: integer; a `BlockId`.
+    *
+    * User to block. Cannot be used together with `id`.
+    *
+    * `user`: user; subtypes `name`, `ip`, `temp`, `cidr`, `id`.
+    *
+    * Specify `user=#ID` instead.
+    *
+    * `userid`: integer; a `UserId`.
+    *
+    * If the user is already blocked by a single block, overwrite the existing block. If the user is
+    * blocked more than once, this will fail—use the `id` parameter instead to specify which block
+    * to overwrite. Cannot be used together with `id` or `newblock`.
+    *
+    * `reblock`: boolean.
+    *
+    * Add another block even if the user is already blocked. Cannot be used together with `id` or
+    * `reblock`.
+    *
+    * `newblock`: boolean.
+    *
     * @param target
     *   sets `id`, `user`, `userid`, `reblock`, `newblock`: the case given sends its own. `userid`,
     *   with no case, can be set by `param`.
@@ -300,16 +324,20 @@ object BlockParams:
 
   /** What `target` takes: each case sends its parameters. */
   enum Target:
-    /** Sends `user`, `newblock`. */
+    /** Sends `user`, `newblock`. A block beside the user's others, even when the user is already
+      * blocked.
+      */
     case Another(
         user: UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range |
           UserTarget.Id
     )
 
-    /** Sends `id`. */
+    /** Sends `id`. Changes the block of this id, as list=blocks gives it. */
     case Change(id: BlockId)
 
-    /** Sends `user`, `reblock`. */
+    /** Sends `user`, `reblock`. Overwrites the user's block; MediaWiki refuses it when the user has
+      * more than one, whose blocks `Change` reaches by id.
+      */
     case Reblock(
         user: UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range |
           UserTarget.Id

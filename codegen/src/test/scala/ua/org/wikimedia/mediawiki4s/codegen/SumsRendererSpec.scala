@@ -12,7 +12,9 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
   private val names = ModuleNames.parse("")
 
   private def render(m: SnapshotModule, table: String = TestModules.Sums.table): Rendered =
-    val model = TestModules.Sums.model(m)
+    renderModel(TestModules.Sums.model(m), table)
+
+  private def renderModel(model: ApiModule, table: String = TestModules.Sums.table): Rendered =
     Renderer.render(
       "sample",
       "example.generated",
@@ -24,6 +26,28 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
 
   private def source(m: SnapshotModule, table: String = TestModules.Sums.table): String =
     flat(render(m, table).source)
+
+  /** `model` with a help description for each named parameter. */
+  private def described(model: ApiModule, texts: Map[String, String]): ApiModule =
+    model.copy(parameters = model.parameters.map { p =>
+      texts.get(p.name).fold(p) { text =>
+        p.copy(description = Some(DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text(text)))))))
+      }
+    })
+
+  /** The paragraphs of the scaladoc just before `declaration` in `source`, each on one line. */
+  private def docBefore(source: String, declaration: String): Vector[String] =
+    val at = source.indexOf(declaration)
+    val doc = source.substring(source.lastIndexOf("/**", at), source.lastIndexOf("*/", at))
+    doc
+      .stripPrefix("/**")
+      .linesIterator
+      .map(_.replaceFirst("^\\s*\\*? ?", ""))
+      .mkString("\n")
+      .split("\n\\s*\n")
+      .toVector
+      .map(p => flat(p).trim)
+      .filter(_.nonEmpty)
 
   private def failure(m: SnapshotModule, table: String): String =
     (the[GenerationError] thrownBy render(m, table)).getMessage
@@ -130,6 +154,15 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
     )
   }
 
+  it should "write that a case sends one member of a sum it holds, and an optional one if given" in {
+    source(TestModules.Sums.notification) should include(
+      "/** Sends one of `title`, `pageid`. */ case One(page: PageRef[PageTitle])"
+    )
+    source(TestModules.Sums.delete) should include(
+      "/** Sends `type`, `ids`, `target` if given. */ case Revisions("
+    )
+  }
+
   it should "send a fixed boolean member as a flag" in {
     val block = source(TestModules.Sums.block)
     block should include(
@@ -180,6 +213,14 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
     )
   }
 
+  it should "give a case that holds two shared sums an example for each case of the larger" in {
+    val two = render(TestModules.Sums.two, TestModules.Sums.twoTable)
+    val all = two.example +: two.extraExamples
+    all should have size 3
+    all.last should include("PageSelection.Revisions(")
+    all.last should include("PageRef.Id(")
+  }
+
   it should "call a setter with its first case, then its last, and expect only the last" in {
     val revisions = render(TestModules.Sums.revisions)
     val diffto = revisions.sums.loneElement
@@ -200,6 +241,42 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
     )
     render(TestModules.Sums.delete).extraExamples.head shouldBe
       "SampledeleteParams(SampledeleteParams.Items.Logging(Seq(LogId(7))))"
+  }
+
+  "A sum's setter" should "keep the help of each member as the member's own setter had it" in {
+    val query = TestModules.Sums.query.copy(parameters =
+      TestModules.Sums.query.parameters.map(p =>
+        if p.name == "titles" then p.copy(lowLimit = Some(50), highLimit = Some(500)) else p
+      )
+    )
+    val model = described(
+      TestModules.Sums.model(query),
+      Map("titles" -> "A list of titles to work on.", "revids" -> "A list of revision IDs.")
+    )
+    docBefore(renderModel(model).source, "  def pages(") shouldBe Vector(
+      "Sets `titles`, `pageids`, `revids`: the case given sends its own, and the others are " +
+        "taken out.",
+      "A list of titles to work on.",
+      "`titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form " +
+        "`page`.",
+      "`pageids`: integer, multi-value; each a `PageId`.",
+      "A list of revision IDs.",
+      "`revids`: integer, multi-value; each a `RevisionId`."
+    )
+  }
+
+  "A sum's argument" should "keep the help of each member in the scaladoc of apply" in {
+    val model = described(
+      TestModules.Sums.model(TestModules.Sums.page),
+      Map("title" -> "The page's title.")
+    )
+    docBefore(renderModel(model).source, "  def apply(") shouldBe Vector(
+      "The required parameters; the others are set by the methods of the class.",
+      "The page's title.",
+      "`title`: string; title form `page`.",
+      "`pageid`: integer; a `PageId`.",
+      "@param page sets `title`, `pageid`: the case given sends its own."
+    )
   }
 
   "A sum" should "stop the generation when its setter has the name of another member" in {

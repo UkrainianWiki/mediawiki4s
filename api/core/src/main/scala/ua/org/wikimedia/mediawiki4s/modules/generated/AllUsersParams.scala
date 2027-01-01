@@ -57,6 +57,15 @@ final class AllUsersParams private (private val underlying: Vector[(String, Para
     withParam("audir", ParamValue.Single(value.wire))
 
   /** Sets `augroup`, `auexcludegroup`: the case given sends its own, and the others are taken out.
+    *
+    * Only include users in the given groups. Does not include implicit or auto-promoted groups like
+    * &#42;, user, or autoconfirmed.
+    *
+    * `augroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    *
+    * Exclude users in the given groups.
+    *
+    * `auexcludegroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   def groups(value: AllUsersParams.Groups): AllUsersParams =
     new AllUsersParams(

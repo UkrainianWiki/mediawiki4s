@@ -64,6 +64,14 @@ object PatrolParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * Recentchanges ID to patrol.
+    *
+    * `rcid`: integer; a `RecentChangeId`.
+    *
+    * Revision ID to patrol.
+    *
+    * `revid`: integer; a `RevisionId`.
+    *
     * @param target
     *   sets `rcid`, `revid`: the case given sends its own.
     */

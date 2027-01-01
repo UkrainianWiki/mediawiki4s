@@ -122,7 +122,14 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
     */
   def section(value: String): RevisionsParams = withParam("rvsection", ParamValue.Single(value))
 
-  /** Sets `rvdiffto`: the case given sends its own, and the others are taken out. */
+  /** Sets `rvdiffto`: the case given sends its own, and the others are taken out.
+    *
+    * Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
+    * performance reasons, if this option is used, `rvlimit` is enforced to 50.
+    *
+    * `rvdiffto`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def diffto(value: DiffTo): RevisionsParams =
     new RevisionsParams(
@@ -161,14 +168,42 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def contentformat(value: String | RevisionsParams.Contentformat): RevisionsParams =
     withParam("rvcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** Sets `rvstart`, `rvstartid`: the case given sends its own, and the others are taken out. */
+  /** Sets `rvstart`, `rvstartid`: the case given sends its own, and the others are taken out.
+    *
+    * From which revision timestamp to start enumeration.
+    *
+    * `rvstart`: timestamp.
+    *
+    * May only be used with a single page (mode #2).
+    *
+    * Start enumeration from the timestamp of the revision with this ID. The revision must exist,
+    * but need not belong to this page.
+    *
+    * `rvstartid`: integer; a `RevisionId`.
+    *
+    * May only be used with a single page (mode #2).
+    */
   def start(value: RevisionsParams.Start): RevisionsParams =
     new RevisionsParams(
       ParamsSupport.dropAll(underlying, Vector("rvstart", "rvstartid")) ++ RevisionsParams
         .startPairs(value)
     )
 
-  /** Sets `rvend`, `rvendid`: the case given sends its own, and the others are taken out. */
+  /** Sets `rvend`, `rvendid`: the case given sends its own, and the others are taken out.
+    *
+    * Enumerate up to this timestamp.
+    *
+    * `rvend`: timestamp.
+    *
+    * May only be used with a single page (mode #2).
+    *
+    * Stop enumeration at the timestamp of the revision with this ID. The revision must exist, but
+    * need not belong to this page.
+    *
+    * `rvendid`: integer; a `RevisionId`.
+    *
+    * May only be used with a single page (mode #2).
+    */
   def end(value: RevisionsParams.End): RevisionsParams =
     new RevisionsParams(
       ParamsSupport.dropAll(underlying, Vector("rvend", "rvendid")) ++ RevisionsParams.endPairs(
@@ -185,7 +220,20 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def dir(value: RevisionsParams.Dir): RevisionsParams =
     withParam("rvdir", ParamValue.Single(value.wire))
 
-  /** Sets `rvuser`, `rvexcludeuser`: the case given sends its own, and the others are taken out. */
+  /** Sets `rvuser`, `rvexcludeuser`: the case given sends its own, and the others are taken out.
+    *
+    * Only include revisions made by user.
+    *
+    * `rvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    *
+    * May only be used with a single page (mode #2).
+    *
+    * Exclude revisions made by user.
+    *
+    * `rvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    *
+    * May only be used with a single page (mode #2).
+    */
   def users(value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]): RevisionsParams =
     new RevisionsParams(
       ParamsSupport.dropAll(underlying, Vector("rvuser", "rvexcludeuser")) ++ RevisionsParams
