@@ -314,6 +314,16 @@ class ListReaderSpec extends AnyFlatSpec with Matchers:
     page("* a <ul><li>b</ul>").lists.head.items.head.text shouldBe "a"
   }
 
+  it should "be found with a comment in the name of its tag" in {
+    html("<u<!--a-->l><li>b</ul>") shouldBe Vector("<*[b]")
+    html("<<!--a-->ol><l<!--b-->i>c</ol>") shouldBe Vector("<#[c]")
+    page("<ta<!--a-->ble><tr><td>b</table>").tables should have size 1
+  }
+
+  it should "not end with a heading that another one has ended" in {
+    html("<h1><h2>a</h2><ul><li>b</h1>c</ul>") shouldBe Vector("<*[b c]")
+  }
+
   "The words of an item" should "have nothing of the tables in it" in {
     val text = "<ul><li>a\n{| class=b\n| c\n* d\n|}\ne</li></ul>"
     html(text) shouldBe Vector("<*[a e*[d]]")

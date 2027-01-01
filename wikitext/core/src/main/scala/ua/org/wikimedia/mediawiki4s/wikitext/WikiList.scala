@@ -35,7 +35,8 @@ final class WikiList private[wikitext] (
   * in HTML goes from `<li>` to its `</li>`, if it has one. An item `isTerm` when it stands behind a
   * `;` or is a `<dt>`: `; term : text` makes two items.
   *
-  * A list in HTML may have more of the item's text behind it. Then it is in `content` too.
+  * An item in HTML, or one with a list in HTML in it, may have more of its text behind a list under
+  * it. Then that list is in `content` too.
   *
   * The `lists` under it may stand in one another as deep as a line has marks. An item has no text
   * when its line has more marks than the one before it gave reason for: `** a` alone is a list in
@@ -51,7 +52,7 @@ final class ListItem private[wikitext] (
 ):
 
   /** The source of [[content]] without comments and without blanks at its ends. Its links and marks
-    * stay as they are written, and nothing in it is expanded. A list in HTML is left out only at
+    * stay as they are written, and nothing in it is expanded. A list under it is left out only at
     * its end.
     */
   def text: String = source.text(content)

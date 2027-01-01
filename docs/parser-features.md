@@ -182,7 +182,6 @@ A half is left only where nobody counted: wikitextprocessor (plain text); Sweble
 - **wikitexthtml**, read a value of a template call: `prepare` leaves a call in its tree when the wiki has no such template, so our program tells it of no templates.
 - **Parsoid**, expanded text: it gives no expanded text, so the words of its page were compared.
 - **WikiOxide**, expanded text: by the words of its plain text: it gives no expanded wikitext.
-- **mediawiki4s**, items of lists: those written in HTML (`<ul>`) are not found.
 - **mwparserfromhell**, items of lists: it has the mark of an item (`*`, `#`) as a tag of its own, without what stands behind it; only a list written in HTML has its items.
 - **wikiapi**, rows and cells of tables: a comment before the first cell is taken for a cell.
 - **wikitextprocessor**, HTML: one lack is behind the "no": its `node_to_html` leaves the marks of wikitext (`'''`, `==`, `[[`, `{|`) as they are, as a comment in its code says. Its strength is the expansion of templates and modules.

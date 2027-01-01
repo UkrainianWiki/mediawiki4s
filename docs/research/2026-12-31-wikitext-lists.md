@@ -50,7 +50,7 @@ Lists need the page's links, which are read for them. The time grows with the te
 
 Measured 2027-01-01 with the same MediaWiki, for [the design of links, lists, tags and bold text](../superpowers/specs/2027-01-01-wikitext-inline-design.md). The sections above are of the day before, when only marks were read.
 
-- **Made-up cases:** 106 pages more with `<ul>`, `<ol>` and `<dl>`, recorded twice with the same answers. All have MediaWiki's lists and items. In 3 the words differ or a function makes the list, for reasons given in `ListsAsMediaWikiSpec`.
+- **Made-up cases:** 116 pages more with `<ul>`, `<ol>` and `<dl>`, recorded twice with the same answers. All but one have MediaWiki's lists and items, that one by a function that makes the list. In 6 the words differ, for reasons given in `ListsAsMediaWikiSpec`.
 - **Random texts:** 3,000 of marks, tags of lists, tables, `<div>`s, `<blockquote>`s and headings have the lists and items of our renderer. Left out are those with a text in a table outside of its cells. Of texts of marks none is left out any more: those with `;:` and with a `</div>` behind its `<div>` agree since marks and tags are one sequence.
 - **Real pages:** the 225 articles have 1,460 lists that stand in no item of another one. 1,459 have MediaWiki's items and levels (99.9%), and 1,385 its words too (95%). With those under items there are 1,712, as many as in MediaWiki's HTML: none is lost, and there is none too many. The one that differs stands in a footnote, which the HTML has in another place. Of the 75 without the same words 64 are of Wikivoyage, with the numbers of the map's markers.
 - **Texts and places:** no fault in the 15,067 items.

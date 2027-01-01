@@ -19,7 +19,8 @@ public final class ListItem extends Piece {
 
   /**
    * The place of its own text, from behind the mark on and without the lists under it. Only a list
-   * in HTML that has more of the text behind it is in it.
+   * that has more of the item's text behind it is in it, which tags of HTML make possible; {@link
+   * #words()} leave it out.
    *
    * @return the place
    */
@@ -28,8 +29,8 @@ public final class ListItem extends Piece {
   }
 
   /**
-   * Whether it stands behind a {@code ;} or is a {@code <dt>}. {@code ; term : text} makes two items, and only the first
-   * is a term.
+   * Whether it stands behind a {@code ;} or is a {@code <dt>}. {@code ; term : text} makes
+   * two items, and only the first is a term.
    *
    * @return whether it is a term
    */

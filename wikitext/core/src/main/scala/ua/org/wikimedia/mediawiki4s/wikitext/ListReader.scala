@@ -116,6 +116,9 @@ private final class ListReader(
         case list: OpenList => list.begin(tag)
       push(tag.element, item.orElse(holderOf))
     else
+      // A heading ends another one right around it.
+      if tag.element == Element.Heading && open.lastOption.exists(_.element == Element.Heading) then
+        closeTo(open.size - 1)
       val list = Element.Lists.get(tag.element).map(OpenList(tag, _, holderOf))
       push(tag.element, list.orElse(holderOf))
     if isOfLists(tag.element) then read = read.max(tag.until)
@@ -334,4 +337,5 @@ private[wikitext] object ListReader:
             case _ => ()
       found.result().sortBy(_.span.start)
 
-  private val HtmlList = "(?i)<[uod]l".r
+  /** What a text with a tag of a list has; a comment may stand in the name. */
+  private val HtmlList = "(?i)<(?:[uod]l|[uod]?<)".r

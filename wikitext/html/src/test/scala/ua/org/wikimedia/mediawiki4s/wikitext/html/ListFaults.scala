@@ -98,8 +98,10 @@ final class ListFaults(page: Document):
   private def shown(span: Span): String =
     s"«${span.in(source).take(80).replace("\n", "⏎")}»"
 
-  private val HtmlList = "(?i)<[uod]l\\b".r
-  private val HtmlItem = "(?i)<(?:li|dt|dd)\\b[^<>]*>".r
+  /** Comments, which may stand in the name of a tag. */
+  private val Gone = "(?:<!--.*?-->)*"
+  private val HtmlList = s"(?i)<$Gone[uod]${Gone}l\\b".r
+  private val HtmlItem = s"(?i)<$Gone(?:l${Gone}i|d$Gone[td])\\b[^<>]*>".r
 
   /** What may stand between the last text and the end: blanks, what is not shown, other ends. */
   private val HtmlEnd = "(?i)</(?:li|dt|dd)\\s*>$|/>$".r

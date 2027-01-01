@@ -252,7 +252,8 @@ private[wikitext] object TableReader:
   private def mayHoldTables(source: String): Boolean =
     HtmlTable.findFirstIn(source).isDefined || mayHoldMarks(source)
 
-  private val HtmlTable = "(?i)<table".r
+  /** What a text with such a tag has; a comment may stand in the name. */
+  private val HtmlTable = "(?i)<(?:table|(?:t(?:a(?:bl?)?)?)?<)".r
 
   private def mayHoldMarks(source: String): Boolean =
     @tailrec def from(at: Int): Boolean =
