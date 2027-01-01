@@ -63,7 +63,7 @@ return text; // {{Card|3=stone}}
 
 ## Tables and lists
 
-`tables()` gives the tables that the page writes as `{| … |}`, and `lists()` the lists of lines with `*`, `#`, `:` and `;`, both as MediaWiki cuts them. A cell's or an item's `text()` is its wikitext, and `words()` what a reader sees of it:
+`tables()` gives the tables that the page writes as `{| … |}` or as `<table>` (`isHtml()`), and `lists()` the lists of lines with `*`, `#`, `:` and `;`, both as MediaWiki cuts them. A cell's or an item's `text()` is its wikitext, and `words()` what a reader sees of it:
 
 ```java
 Page results =
@@ -90,7 +90,7 @@ for (ListItem item : cities.lists().get(0).items()) {
 }
 ```
 
-`records()` has the rows by the words of their headings, `column` one column and `grid()` a merged cell in every place that it covers. Where the page does not tell the columns apart, the first two are empty and `grid().lack()` may tell why. **Look at `loose()` before you count the rows:** a call may make rows, and only the wiki knows them. Tables and lists in HTML are not read. All this is as in Scala, and told at more length [there](../core/README.md).
+`records()` has the rows by the words of their headings, `column` one column and `grid()` a merged cell in every place that it covers. Where the page does not tell the columns apart, the first two are empty and `grid().lack()` may tell why. **Look at `loose()` before you count the rows:** a call may make rows, and only the wiki knows them. Lists in HTML are not read. All this is as in Scala, and told at more length [there](../core/README.md).
 
 ## Parameters and rows as records
 

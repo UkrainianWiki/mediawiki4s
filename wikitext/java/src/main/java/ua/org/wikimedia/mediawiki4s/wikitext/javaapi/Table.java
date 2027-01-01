@@ -9,8 +9,9 @@ import scala.jdk.javaapi.OptionConverters;
 import ua.org.wikimedia.mediawiki4s.wikitext.Document;
 
 /**
- * A table of a page, {@code {| … |}}, as the page writes it; {@link Page#tables()} gives them. One
- * that is not closed ends with the page.
+ * A table of a page, written as {@code {| … |}} or, when it {@link #isHtml()}, as {@code <table>};
+ * {@link Page#tables()} gives them. Rows and cells may be written either way in both. One that is not
+ * closed ends with the page.
  */
 public final class Table extends Piece {
 
@@ -24,7 +25,17 @@ public final class Table extends Piece {
   }
 
   /**
-   * The place of what stands behind the <code>{|</code>.
+   * Whether it is written as {@code <table>}. Most such tables are made by templates, so they are in
+   * the text of a page with its templates expanded.
+   *
+   * @return {@code false} for a {@code {| … |}}, also one with rows in HTML
+   */
+  public boolean isHtml() {
+    return table.isHtml();
+  }
+
+  /**
+   * The place of what stands behind the <code>{|</code>, or in the tag behind its name.
    *
    * @return the place, an empty one when that is nothing
    */
@@ -33,7 +44,7 @@ public final class Table extends Piece {
   }
 
   /**
-   * The caption, {@code |+}: the first one, if there are more.
+   * The caption, {@code |+} or {@code <caption>}: the first one, if there are more.
    *
    * @return the caption, read as a cell
    */
@@ -56,15 +67,13 @@ public final class Table extends Piece {
   }
 
   /**
-   * The places of what stands in no cell: a text before a row's first cell, a table there, a second
-   * caption, and above all a call where a row is expected. Look at it before you count the rows:
-   * where it is not empty, the table may have more of them than {@link #rows()}.
+   * The places of what stands in no cell: a text before a row's first cell, a second caption, and
+   * above all a call where a row is expected. Look at it before you count the rows: where it is not
+   * empty, the table may have more of them than {@link #rows()}.
    *
-   * <p>Two things are in it that are also a part of the cell before them. One is a line that begins
-   * with a call: only the wiki knows whether it gives rows. They are in the text of the page with its
-   * templates expanded. The other is a tag of HTML that begins or ends a row, a cell or the caption,
-   * or a whole {@code <table>} that has no other end here: then {@link #grid()} is not whole. A call
-   * elsewhere in a cell may give cells too, and nothing tells of that.
+   * <p>A line of a <code>{|</code> that begins with a call is in it too, though it is a part of the cell
+   * before it: only the wiki knows whether it gives rows. They are in the text of the page with its
+   * templates expanded. A call elsewhere in a cell may give cells too, and nothing tells of that.
    *
    * @return the places; {@link Page#text(Span)} gives their text
    */

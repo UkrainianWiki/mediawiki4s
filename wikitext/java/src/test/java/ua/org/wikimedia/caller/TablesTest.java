@@ -92,7 +92,7 @@ class TablesTest {
         Map.of(
             "{|\n| a || b || rowspan=2 | c\n|-\n| d\n|}",
             TableGrid.Lack.GAP,
-            "{|\n| a\n<tr><td>b</td></tr>\n|}",
+            "{|\n| {{merged}} | a\n|}",
             TableGrid.Lack.UNKNOWN,
             "{|\n" + "| colspan=1000 | a\n|-\n".repeat(101) + "|}",
             TableGrid.Lack.TOO_LARGE);
@@ -164,5 +164,18 @@ class TablesTest {
     assertRefusesNull("heading", () -> table.column(null));
     assertRefusesNull("heading", () -> record.cell(null));
     assertRefusesNull("node", () -> table.caption().orElseThrow().contains(null));
+  }
+
+  @Test
+  void readsATableInHtml() {
+    String text = "<table><tr><th>Name<th>Year<tr id=\"a\"><td>[[Mill]]</td><td>1650</td></tr></table>";
+    Page made = Wiki.english().parse("{|\n| b\n|}\n" + text);
+    assertEquals(List.of(false, true), made.tables().stream().map(Table::isHtml).toList());
+    Table second = made.tables().get(1);
+    assertEquals(text, made.text(second));
+    assertEquals("<td>1650</td>", made.text(second.rows().get(1).cells().get(1)));
+    assertEquals(
+        List.of("Mill", "1650"),
+        words(List.copyOf(second.records().orElseThrow().getFirst().cells().values())));
   }
 }
