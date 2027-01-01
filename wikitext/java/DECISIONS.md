@@ -9,6 +9,7 @@ How a text reads, and which changes are refused, is in [the parser's own list](.
 - **`Category` is a final class for the same reason,** equal by the place of its link and printed without the page's text. `Span` is a record: it has no more to get.
 - **`Node` is an abstract class that extends `Piece`,** no interface beside it as it was at first: `page.text(node)` takes any piece, and a variable of the type `Node` was none. A second `text(Node)` would have made `page.text(link)` ambiguous.
 - **`Piece`, which nodes, parts and arguments extend, is public,** and only this module can extend it. While it was hidden, `List.of(call, link)` with `var` and Kotlin's `listOf(link, call).map { it.span() }` did not compile, and `span()` could not be called by reflection.
+- **Tables, rows, cells, lists and items are `Piece`s:** `page.text(table)` works, and two are equal by place, where in Scala each is equal to itself alone: here they are made anew when they are asked for. `contains` refuses a node of another page, as `Page.text` does. A `TableRecord` is no `Map` but has one, `cells()`.
 - **Nodes are equal by place:** of one kind, at one place of one page. So no depth takes stack in `equals`, `hashCode` and `toString`, and nodes of two pages with the same text differ, as an `Edit` of one is refused by the other. `toString` tells the kind and the place, never the text.
 - **`Node.Argument` has a `span`,** from its name to the end of its value, which the Scala class lacks.
 - **`Page.target` and `Page.text` refuse a link or a piece of another page** with an `IllegalArgumentException`. The Scala methods read whatever stands at that place of their own page, and so does `text(Span)`, since a place is of no page.
@@ -33,7 +34,7 @@ With stand-ins for these calls all tests passed on a Java 17 machine, 594 of `wi
 
 ## Known gaps
 
-- **Tables, lists and named fields** are to follow in Java. `Document.tables` and `Document.lists` have no counterpart yet, and neither have `TemplateCall.as`, `to` and `over` (here perhaps `call.to(Site.class)`). Until then the marks of tables and lists are `Node.Text`, and the calls and links in them are found as everywhere.
+- **Named fields** are to follow in Java: `as`, `to` and `over` of calls and of the rows of tables have no counterpart yet (here perhaps `call.to(Site.class)`).
 - **`markupUsed`** is left out: it is for our own counts. Everything left out is in `src/test/resources/…/left-out.txt` with its reason.
 - **On the module path** only this jar works, with the others on the class path: the names of the jars with `_3` give no name of a module, and their manifests have none (`Automatic-Module-Name`). None is added for now (decided on 2026-12-31): such a name is a public promise.
 - **Expanding and rendering** are not here: a module of their own is planned.
