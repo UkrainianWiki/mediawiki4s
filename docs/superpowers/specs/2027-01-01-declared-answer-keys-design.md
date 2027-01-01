@@ -1,6 +1,6 @@
 # Declared answer keys: the id reads outside selections
 
-Date: 2027-01-01. Status: for approval. The second of the four pieces of [the response-metadata design](2026-12-24-response-metadata-design.md)'s known gaps that the owner chose on 2027-01-01; the first is the resume tokens.
+Date: 2027-01-01. Status: approved by the owner on 2027-01-01. The second of the four pieces of [the response-metadata design](2026-12-24-response-metadata-design.md)'s known gaps that the owner chose on 2027-01-01; the first is the resume tokens.
 
 ## Intent
 
@@ -24,7 +24,7 @@ A wrong key or a wrong id type in a hand-written decoder should fail a test, as 
 
    It has the reading and the failures of `BindingSupport.requiredKey` and `optionalKey`, and takes another reader where a wiki sends a number as text (`BindingSupport.wholeNumber`). It records the kind by `ValueKind`, as a field does.
 2. **Its path** is the key's place in the answer object, as `id-keys.tsv` writes it (`merged[].id`). The read takes the last part from the object that holds it.
-3. **Who declares it:** the binding object, also for a model that several bindings could share, since a line of the table belongs to a module. `IdKeyCheck` finds the declared keys by reflection, as it finds the selections.
+3. **Who declares it:** the binding object, also for a model that several bindings could share, since a line of the table belongs to a module. A model read in several bindings (`PageLink`, `ParsedLink`) holds its keys relative to its row, and each binding declares them at their place in its answer (`links[].title`). `IdKeyCheck` finds the declared keys by reflection, as it finds the selections.
 4. **The fixed rows** (`PageEntry`, `PageLink`, `ParsedLink`, `CategoryMember`, `EmbeddedInPage`, `Backlink` and its form with `via`) get readers written with the keys in place of `macroR`.
 5. **The check, both ways,** as for fields: a declared key needs its line and its kind, and a line needs a field or a key. The entries of `ReadOutside` and `Nested` that name a reader go; those for modules without a binding stay, until the fourth piece.
 6. **A scalafix rule** for the main code of `core` and the packs, the generated code left out: an id, namespace or title type made directly from a JSON value is refused, with a message that names `AnswerKey`. Places that rightly do it (`IdCodecs`, a value whose type another key decides) carry a `scalafix:ok` with the reason.
@@ -40,14 +40,16 @@ What a decoder gives for a valid answer does not change. An error's text may, si
 
 ## What stays outside
 
-- **The query engine's own reads** (a page's `pageid`, `ns` and `title`, the title map): they belong to no module, and the engine's specs pin them (my call).
+- **The query engine's own reads** (a page's `pageid`, `ns` and `title`, the title map), and the same page header that `Revisions.history` reads: they belong to no module, and the engine's specs pin them (my call).
 - **Values whose type another key decides:** `revisiondelete`'s `ids` by its `type`, and a warning of `upload`, whose name decides what its value is. They are listed with the reason.
 - **User names, timestamps and tags:** the third piece.
 - **Whether a key may be absent or 0:** no check settles it.
 
 ## What it gives `mwx`
 
-The new lines go into `docs.json` as answer keys, so `mwx help` shows more links, such as what `edit`'s `newrevid` feeds. Chains do not gain from a write's answer, since they refuse writes.
+The new lines go into `docs.json` as answer keys, so `mwx help` shows more links, such as what `edit`'s `newrevid` feeds. Chains do not gain from a write's answer, since they refuse writes. They gain the rows of reads that have no line yet, such as `prop=links`, `templates` and `images`.
+
+The titles of `parse`'s `langlinks` and `iwlinks` are pages of other wikis: they go into `Links.OtherWiki` in the same pull request as their lines, so they never make a link.
 
 ## Tests
 
