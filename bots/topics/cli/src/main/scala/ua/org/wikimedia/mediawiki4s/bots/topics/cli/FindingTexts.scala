@@ -181,7 +181,10 @@ private[cli] object OverlapsText:
         Words.share(overlap.ceiling)
     ) ++ (if of.links.isEmpty then Vector.empty else "the links that bring them:" +: links) ++
       (if rest.isEmpty then rest else "the others go:" +: rest) ++
-      Vector("if they may share so much, in marks.tsv:", of.declare.line)
+      Vector(
+        "if they may share so much, in marks.tsv, in the place of any other share of the two:",
+        of.declare.line
+      )
 
 /** What `cuts` prints. */
 private[cli] object CutsText:

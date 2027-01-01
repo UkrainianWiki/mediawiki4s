@@ -352,9 +352,9 @@ through.
 
 ### wrongs, leaks, gaps, overlaps and cuts
 
-They find what to look at next, and write nothing. Each begins with the answer, and says how many findings
-or links it leaves out. Where a line of `marks.tsv` is offered, it stands in quotes with ` | ` between
-its cells. To take it, write it into `marks.tsv` by hand, with tabs for the bars; `Category:` is understood on every wiki.
+They find what to look at next, and change neither the rulebook nor a wiki. What a command that judges may write is the
+vote of the other wikis, kept beside the graphs so that the next one need not make it again. Each begins with the answer, and says
+how many findings or links it leaves out.
 
 | Command | What it finds |
 |---|---|
@@ -366,9 +366,10 @@ its cells. To take it, write it into `marks.tsv` by hand, with tabs for the bars
 
 ```text
 Філософія: 240,929 articles of its list, the undecided ones too, are clearly wrong; stopping the 10 links below, in their order, takes 44,572 (18.5%) of them away and leaves 196,357
+Of the 196,357 left: 178,020 in categories that are mostly clearly wrong, to which the links and places below lead; 8,888 in categories of which as many articles belong as are clearly wrong, or more; 9,449 only in categories of which fewer than 5 articles are judged as belonging or clearly wrong. So no link is marked for 18,337 of them
 …
  2. Аналіз > Математичний аналіз
-    brings 8,951 clearly wrong articles; stopping it loses 1,131 that belong
+    brings 8,951 clearly wrong articles; stopping it loses 1,131 that belong; with them go 32 that differ between the wikis and 5,272 not judged
     way: Філософія 16/1/2 > Методологія філософії 7/0/1 > Аналіз 13/0/9 > [Математичний аналіз 48/0/107] > Ряди та послідовності 10/0/19 > Числові послідовності 1/0/13 > Цілочисельні послідовності 2/0/91 > Прості числа 6/0/34 > 2 (число) 5/0/13 > Бінарні сполуки 0/0/5 > Оксиди 2/0/85 > Вода 8/0/37 > Водні організми 1/0/0 > Біота за океаном 0/0/0 > Фауна за океаном 0/0/0 > Риби за океаном 0/0/0 > Риби Атлантики 0/0/299
     or cut lower, in its place:
       Математичний аналіз > Ряди та послідовності: brings 7,774, stopping it loses 834 that belong
@@ -377,6 +378,9 @@ its cells. To take it, write it into `marks.tsv` by hand, with tabs for the bars
       and 6 further links on the way, bringing some alone
       4 links below it on the way, bringing nothing alone
     Wikidata: none found (has use, P366, not fetched)
+    …
+    for Філософія alone in a new file of its own in topics/, or in marks.tsv for every topic (what others lose by it was not counted):
+link	stop	Category:Аналіз	Category:Математичний аналіз	leads out of Філософія
 …
 ```
 
@@ -387,7 +391,44 @@ its cells. To take it, write it into `marks.tsv` by hand, with tabs for the bars
   belong and how many are clearly wrong.
 - An article behind a [link to discuss](#links-to-discuss) is not judged, whatever other way brings it: `wrongs` leaves it out and says how many
   it left out, and `gaps` counts it as not judged and says how many of those there are.
-- `leaks` can find nothing while `foreign.tsv` is empty. It says so; that does not mean that there are no leaks.
+- `wrongs` says where the wrong articles are that stay: in mostly wrong categories, to which further links and places lead, or in
+  categories that are not mostly wrong or have under 5 judged articles, for which no link is marked.
+- `leaks` can find nothing while `foreign.tsv` is empty. It says so; that does not mean that there are no leaks. Pairs with a category
+  that the run does not have are counted apart.
+- `overlaps` compares the `general` subjects of `subjects.tsv`, and names the `local` ones, which it does not compare. An article that both of two
+  subjects lose by a stop is counted for each.
+
+#### The lines that are offered
+
+A finding may end with a line for the rulebook, as it stands in the file, with tabs between its cells. `cuts`, for one:
+
+```text
+ 6. lock Абстрактні поняття, in Філософія
+    keeps out: 7,577 belong, 76 differ between the wikis, 106,935 clearly wrong, 139,128 not judged
+    one link after another, opening it brings:
+      Абстрактні поняття > Структура: 7,574 belong, 75 differ between the wikis, 106,934 clearly wrong, 139,126 not judged
+        way: …
+        no line is offered: of what it brings to Філософія more is clearly wrong than belongs
+      Абстрактні поняття > Переконання: 3 belong, 1 differ between the wikis, 1 clearly wrong, 2 not judged
+        without the links before it: 27 belong, 2 differ between the wikis, 9 clearly wrong, 21 not judged
+        way: …
+        for Філософія alone in a new file of its own in topics/, or in marks.tsv for every topic (what others gain by it was not counted):
+link	follow	Category:Абстрактні поняття	Category:Переконання	brings to Філософія: 27 belong, 9 clearly wrong, 2 differ, 21 not judged; was stopped by lock Абстрактні поняття
+```
+
+To take it, write it into that file by hand; `Category:` is understood on every wiki. A terminal may copy the tabs as spaces, so take the line from an
+output that was written to a file (`> cuts.txt`). A topic's new file begins with its `topic` line ([a rulebook](#a-rulebook)).
+
+- **What it promises:** the numbers in it are what the judges say of the articles that the link alone brings or takes away. `cuts` and `gaps` offer no
+  line where more of these are clearly wrong than belong or none belongs, `gaps` none where a topic that would get articles has no judge,
+  and `wrongs` none where more that belongs would leave than is clearly wrong. The reason stands in the line's place. `overlaps` asks no judge: its lines
+  only bring the share down.
+- **What it does not:** that the link is right. The judges err, and articles that they do not judge move too: with this repository's rulebook `cuts` offers
+  Біологія the link "Династії > Чингізиди". Look at the link before you take its line.
+- **In `marks.tsv` it holds for every topic.** `gaps` counts every subject of `subjects.tsv`. `cuts` and `wrongs` count one topic and `overlaps` two; what others gain
+  or lose was not counted, and they say so. In a topic's own file a `link` holds for that topic, and wins over `marks.tsv`.
+- **Where a person's line for the link stands already,** `cuts`, `wrongs` and `overlaps` name its file and line. Two for one link in one file are a mistake, so
+  the new line takes its place. So are two `share` lines for one pair.
 
 #### What the judges need
 
@@ -430,7 +471,8 @@ All the links to discuss are taken as open for these counts, so an article may b
 twice: into those `only behind` such links and those `also undecided another way`, which are in the undecided part of the list
 already; and into those that `would be certain` and those that `would be undecided`. A link by which no topic would gain anything has "nothing comes over it today" in the place of a
 topic: no topic comes to its category, or other ways bring the same articles as well already. `--wikitext` gives a table to paste into a
-wiki page: an `http` or `https` address in a question is a link there, and everything else of it plain text; the headers are English. The tool posts nothing.
+wiki page: an `http` or `https` address in a question is a link there, and everything else of it plain text; the headers are English. What `--most` leaves out
+of it, and that there is no link to discuss, is told on the standard error, so the table stays clean. The tool posts nothing.
 
 ## What the words mean
 
@@ -462,7 +504,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 | `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below), `references` (other wikis, whose vote [judges](#what-the-judges-need)) and, if the wiki has one, `split`: the word of a split's title, "за" in "X за країною", which no command uses yet |
 | `rules/{name}.rq` | one rule in each file |
 | `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `link`, `discuss`, parent, child, question: it stops until the wiki has decided ([links to discuss](#links-to-discuss)). `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: what two subjects may have in common, for `overlaps` and the judges. `avoid`, property, reason: no rule may use it |
-| `subjects.tsv` | `general` or `local`, category: the topics that the [finders](#wrongs-leaks-gaps-overlaps-and-cuts) look at. `main`, category: a main subject, under one of which every article should be; a category may be both |
+| `subjects.tsv` | `general` or `local`, category: the topics that the [finders](#wrongs-leaks-gaps-overlaps-and-cuts) look at; `overlaps` compares the `general` ones alone. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
 | `ratings.tsv` | how the wiki names the categories of the articles that its projects have rated: `project`, the word before a project's name; `kind`, `level` and `importance`, each with a grade's word, or `-` for none, and how a name begins or ends. The best grade comes first, `kind` and `level` in one order. A wiki without the file has no ratings |
 | `foreign.tsv` | subject, category plainly not of it: for `leaks` |
