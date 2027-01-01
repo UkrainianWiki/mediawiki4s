@@ -222,7 +222,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "ProjectPagesParams",
    "description": [
     {

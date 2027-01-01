@@ -109,6 +109,32 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
     IdKeyCheck.unused(Vector.empty, table, Set.empty, wildcards = true) should have size 1
   }
 
+  it should "not count a line that is read outside the bindings as unused" in {
+    val lines = Vector(IdKeyCheck.Line("query+allpages", "title", "PageTitle"))
+    IdKeyCheck.unused(
+      Vector.empty,
+      lines,
+      Set("query+allpages"),
+      wildcards = false,
+      Vector.empty
+    ) shouldBe
+      Vector("query+allpages\ttitle\tPageTitle: no field reads it")
+    IdKeyCheck.unused(
+      Vector.empty,
+      lines,
+      Set("query+allpages"),
+      wildcards = false,
+      Vector(("query+allpages", "title", "model.PageEntry's reader"))
+    ) shouldBe empty
+  }
+
+  it should "find an entry of the table of lines read outside the bindings without its line" in {
+    IdKeyCheck.staleReadOutside(
+      Vector.empty,
+      Vector(("query+allpages", "title", "model.PageEntry's reader"))
+    ) shouldBe Vector("query+allpages title: no line of id-keys.tsv")
+  }
+
   it should "find a stale entry of the left-out table and a nested line without its reader" in {
     val leftOut = Vector(("query+blocks", "id", "a block id"))
     IdKeyCheck.staleLeftOut(Vector.empty, leftOut, Set("query+blocks")) should have size 1
@@ -176,6 +202,7 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
     IdKeyCheck.unused(fields, IdKeyCheck.lines, modules, wildcards = true) shouldBe empty
     IdKeyCheck.staleLeftOut(fields, IdKeyCheck.LeftOut, modules) shouldBe empty
     IdKeyCheck.nestedProblems(IdKeyCheck.lines, IdKeyCheck.Nested) shouldBe empty
+    IdKeyCheck.staleReadOutside(IdKeyCheck.lines, IdKeyCheck.ReadOutside) shouldBe empty
   }
 
   it should "name only modules of the recorded sets" in {

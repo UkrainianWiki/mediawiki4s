@@ -164,3 +164,15 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     found.map(link => (link.to.wireName, link.condition)) shouldBe
       Vector("from" -> Some(LinkCondition.RequestNamespace))
   }
+
+  it should "link the titles of the common first steps to the page set's titles" in {
+    for module <- Vector(
+        "query+allpages",
+        "query+categorymembers",
+        "query+embeddedin",
+        "query+allimages"
+      )
+    do
+      links.feeds(module, "title").map(link => (link.to.module, link.to.wireName)) should
+        contain("query" -> "titles")
+  }
