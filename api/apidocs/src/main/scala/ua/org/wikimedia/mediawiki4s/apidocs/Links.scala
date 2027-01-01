@@ -32,6 +32,20 @@ enum LinkCondition:
   /** A title's text names the page in the namespace the request names beside it. */
   case RequestNamespace
 
+  /** A page's title fills a file's name when its namespace is File, sent without the prefix. */
+  case FileNamespaceWithoutPrefix
+
+  /** A page's title fills a category's name when its namespace is Category, sent without the
+    * prefix.
+    */
+  case CategoryNamespaceWithoutPrefix
+
+  /** A file's or a category's title fills its name sent without the namespace's prefix. */
+  case WithoutPrefix
+
+  /** A file's or a category's name fills its title sent with the namespace's prefix added. */
+  case WithPrefix
+
 /** One answer field that can fill one parameter: of the same kind, on the answer's wiki but when
   * `acrossWikis` (a global user id, the same on every wiki of the farm).
   */
@@ -49,12 +63,16 @@ final case class Link(
 final class Links(modules: Vector[ModuleDoc], shared: Vector[AnswerKey]):
 
   /** Every link, by the answer's module (the shared keys last), its key, then the parameter's
-    * module and wire name.
+    * module and wire name. A field that names a thing of another wiki ([[Links.OtherWiki]]) has
+    * none.
     */
   lazy val all: Vector[Link] =
     val fields =
-      modules.flatMap(m => m.answerKeys.map(AnswerField(AnswerSource.Module(m.path), _))) ++
-        shared.distinct.map(AnswerField(AnswerSource.Shared, _))
+      modules.flatMap(m =>
+        m.answerKeys
+          .filterNot(key => Links.OtherWiki.contains(m.path -> key.path))
+          .map(AnswerField(AnswerSource.Module(m.path), _))
+      ) ++ shared.distinct.map(AnswerField(AnswerSource.Shared, _))
     fields.flatMap(linksOf).sortBy(order)
 
   /** The links from the key of this path of this module's answer, or of every answer. */
@@ -75,15 +93,17 @@ final class Links(modules: Vector[ModuleDoc], shared: Vector[AnswerKey]):
       case AnswerSource.Shared    => (1, "")
     (rank, path, link.from.key.path, link.to.module, link.to.wireName)
 
-  /** The field's links, one per parameter: a parameter that a case also sends with the kind is
-    * named with that case.
+  /** The field's links: a parameter once with each case that sends it with the kind, else once on
+    * its own.
     */
   private def linksOf(field: AnswerField): Vector[Link] =
     val across = field.key.kind == AnswerKind.Id(IdType.GlobalUserId)
-    val found = modules.flatMap(m => inCases(m, field.key.kind) ++ inParameters(m, field.key.kind))
-    found
-      .distinctBy((target, _) => (target.module, target.wireName))
-      .map((target, condition) => Link(field, target, condition, across))
+    val cases = modules.flatMap(inCases(_, field.key.kind)).distinct
+    val sent = cases.map((target, _) => (target.module, target.wireName)).toSet
+    val plain = modules
+      .flatMap(inParameters(_, field.key.kind))
+      .filterNot((target, _) => sent((target.module, target.wireName)))
+    (cases ++ plain).map((target, condition) => Link(field, target, condition, across))
 
   private def inCases(
       module: ModuleDoc,
@@ -114,24 +134,42 @@ object Links:
   /** The links of every set of these docs. */
   def apply(docs: ApiDocs): Links = new Links(docs.modules, docs.sharedAnswerKeys)
 
+  /** The keys of answers that name a thing of another wiki, by module path and key path: a link
+    * from one would fill a parameter of this wiki with it, so they have none (a global user id, the
+    * same on every wiki, is the one field that holds across wikis).
+    */
+  private[apidocs] val OtherWiki: Set[(String, String)] = Set(
+    "query+globaluserinfo" -> "merged[].id", // the account's id on the wiki of `merged[].wiki`
+    "query+globalusage" -> "title", // a page of the wiki that uses the file
+    "query+langlinks" -> "title" // a page of the wiki of the other language
+  )
+
   /** Whether a value of `kind` fills `param`, with the condition it needs: `None` when it does not,
-    * `Some(None)` when it always does.
+    * `Some(None)` when it always does. A file's or a category's name fills only the forms of its
+    * namespace, since as a page's title it would name a page of the main namespace.
     */
   private def fills(kind: AnswerKind, param: ParamDoc): Option[Option[LinkCondition]] =
     import AnswerKind as K
+    import LinkCondition as C
     import TitleForm as F
+    def when(condition: LinkCondition) = Some(Some(condition))
     val always = Some(None)
     (kind, param.titleForm) match
-      case (K.Id(idType), _)         => Option.when(param.idType.contains(idType))(None)
-      case (K.Namespace, _)          => Option.when(param.kind == ParamKind.Namespace)(None)
-      case (_, None)                 => None
-      case (K.TitleText, Some(form)) =>
-        Option.when(form == F.Text)(Some(LinkCondition.RequestNamespace))
-      case (K.PageTitle, Some(F.Page))                   => always
-      case (K.PageTitle, Some(F.FileTitle | F.FileName)) => Some(Some(LinkCondition.FileNamespace))
-      case (K.PageTitle, Some(F.CategoryTitle | F.CategoryName)) =>
-        Some(Some(LinkCondition.CategoryNamespace))
-      case (K.FileTitle | K.FileName, Some(F.Page | F.FileTitle | F.FileName)) => always
-      case (K.CategoryTitle | K.CategoryName, Some(F.Page | F.CategoryTitle | F.CategoryName)) =>
-        always
-      case _ => None
+      case (K.Id(idType), _)                => Option.when(param.idType.contains(idType))(None)
+      case (K.Namespace, _)                 => Option.when(param.kind == ParamKind.Namespace)(None)
+      case (_, None)                        => None
+      case (K.TitleText, Some(F.Text))      => when(C.RequestNamespace)
+      case (K.PageTitle, Some(F.Page))      => always
+      case (K.PageTitle, Some(F.FileTitle)) => when(C.FileNamespace)
+      case (K.PageTitle, Some(F.FileName))  => when(C.FileNamespaceWithoutPrefix)
+      case (K.PageTitle, Some(F.CategoryTitle))      => when(C.CategoryNamespace)
+      case (K.PageTitle, Some(F.CategoryName))       => when(C.CategoryNamespaceWithoutPrefix)
+      case (K.FileTitle, Some(F.Page | F.FileTitle)) => always
+      case (K.FileTitle, Some(F.FileName))           => when(C.WithoutPrefix)
+      case (K.FileName, Some(F.FileName))            => always
+      case (K.FileName, Some(F.FileTitle))           => when(C.WithPrefix)
+      case (K.CategoryTitle, Some(F.Page | F.CategoryTitle)) => always
+      case (K.CategoryTitle, Some(F.CategoryName))           => when(C.WithoutPrefix)
+      case (K.CategoryName, Some(F.CategoryName))            => always
+      case (K.CategoryName, Some(F.CategoryTitle))           => when(C.WithPrefix)
+      case _                                                 => None

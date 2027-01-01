@@ -231,10 +231,13 @@ private[mediawiki4s] object Help:
       width - Indent.length
     )
 
-  /** The owner's own answer fields that feed a parameter, each with the parameters it feeds. */
+  /** The owner's own answer fields that feed a parameter, each with the parameters it feeds; none
+    * for a generator, whose answer is the pages it gives.
+    */
   private def feeding(owner: Owner, facts: Facts, width: Int): Vector[String] =
     val own = AnswerSource.Module(owner.module.path)
-    val rows = owner.module.answerKeys.flatMap { key =>
+    val keys = if owner.generator then Vector.empty else owner.module.answerKeys
+    val rows = keys.flatMap { key =>
       val links = facts.links.feeds(owner.module.path, key.path).filter(_.from.source == own)
       Option.when(links.nonEmpty)(keyCell(key) -> listed(links.map(target)))
     }
@@ -280,9 +283,15 @@ private[mediawiki4s] object Help:
     name + fixed + when + across
 
   private def condition(c: LinkCondition): String = c match
-    case LinkCondition.FileNamespace     => "when its namespace is File"
-    case LinkCondition.CategoryNamespace => "when its namespace is Category"
-    case LinkCondition.RequestNamespace  => "in the namespace the request names"
+    case LinkCondition.FileNamespace              => "when its namespace is File"
+    case LinkCondition.CategoryNamespace          => "when its namespace is Category"
+    case LinkCondition.RequestNamespace           => "in the namespace the request names"
+    case LinkCondition.FileNamespaceWithoutPrefix =>
+      "when its namespace is File, without the prefix"
+    case LinkCondition.CategoryNamespaceWithoutPrefix =>
+      "when its namespace is Category, without the prefix"
+    case LinkCondition.WithoutPrefix => "without its namespace's prefix"
+    case LinkCondition.WithPrefix    => "with its namespace's prefix added"
 
   /** The fields that feed a parameter, the keys of every answer first, by the condition they need:
     * those that need none first.

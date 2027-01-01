@@ -100,6 +100,12 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     lines.find(_.startsWith("fromtitle (PageTitle)")).value should include("delete title")
   }
 
+  it should "list no answer fields for a generator, whose answer is pages" in {
+    wide("query", "list=allredirects") should contain("answer fields that feed other requests")
+    wide("query", "generator=allredirects") should not contain
+      "answer fields that feed other requests"
+  }
+
   it should "say which answer fields feed a parameter" in {
     val line = wide("query").find(_.startsWith("revids=")).value
     line should include("fed by: lastrevid, parentid, revid")
