@@ -90,7 +90,8 @@ private[expand] final class Run(
   /** The calls that gave the tags. */
   private val places = ByIdentity[Span]
 
-  private val categories = mutable.HashMap.empty[PageTitle, Option[CategorySize]]
+  /** What `{{PAGESINCATEGORY:…}}` was told of categories, `None` past the limit. */
+  private val categories = mutable.HashMap.empty[PageTitle, Option[Option[CategorySize]]]
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
 
@@ -191,16 +192,21 @@ private[expand] final class Run(
 
   /** How many pages the category `title` has for `{{PAGESINCATEGORY:…}}`. The first question about
     * it counts; past the limit it is empty for the rest of the page. A wiki whose language has
-    * variants looks for a category without a page by its name in the others.
+    * variants looks for a category without a page by its name in the others. What is wrong is told
+    * at every call, since a call that is given up takes its problems with it.
     */
   def categorySize(title: Title): CategorySize =
-    val size = categories.getOrElseUpdate(
-      titles.pageTitle(title), {
-        if Languages.hasVariants(site.general.lang) then isPage(title.copy(fragment = None)): Unit
-        if mayAsk() then pages.categorySize(title) else Some(CategorySize.Empty)
-      }
-    )
-    size.getOrElse(throw Unsupported(Kind.NoFunction("pagesincategory")))
+    categories.getOrElseUpdate(
+      titles.pageTitle(title),
+      Option.when(mayAsk())(pages.categorySize(title))
+    ) match
+      case None =>
+        note(Kind.OverLimit("expensive"))
+        CategorySize.Empty
+      case Some(told) =>
+        val size = told.getOrElse(throw Unsupported(Kind.NoFunction("pagesincategory")))
+        if Languages.hasVariants(site.general.lang) then isPage(title): Unit
+        size
 
   /** Counts a question of `#ifexist` or of a module, and tells whether it may be asked. */
   def mayAsk(): Boolean =

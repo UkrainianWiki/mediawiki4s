@@ -57,6 +57,9 @@ private[expand] final class Templates(
   private val missing = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
 
+  /** Those of [[notKnown]] of which the source does not know whether they are there. */
+  private val notKnownToBe = mutable.Set.empty[PageTitle]
+
   /** The tables of Commons, by their names there: a page of the wiki may be called the same. */
   private val tables = mutable.Map.empty[TitleText, Option[RevisionId]]
   private val missingTables = mutable.Set.empty[TitleText]
@@ -107,7 +110,15 @@ private[expand] final class Templates(
   /** Whether `title` is there. */
   def ask(title: Title): Boolean =
     val name = titles.pageTitle(title)
-    val isThere = source.exist(Vector(name)).getOrElse(name, notKnownTo(name))
+    if notKnownToBe(name) then notKnownTo(name)
+    val isThere = source
+      .exist(Vector(name))
+      .getOrElse(
+        name, {
+          notKnownToBe += name
+          notKnownTo(name)
+        }
+      )
     asked(name) = isThere
     isThere
 

@@ -195,8 +195,20 @@ class FactsOfPagesSpec extends AnyFlatSpec with Matchers:
       "{{PAGESINCATEGORY:A}} {{PAGESINCATEGORY:B}} {{PAGESINCATEGORY:A|pages}} {{PAGESINCATEGORY:B}}"
     val done = expander.expand(Expanding.Page, text, at)
     done.text shouldBe "12 0 5 0"
-    done.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("expensive"))
+    done.problems.map(problem => problem.kind -> problem.call.start) shouldBe
+      Vector(22, 72).map(Kind.OverLimit("expensive") -> _)
     source.asked shouldBe Vector("categories Категорія:A")
+  }
+
+  it should "tell of the limit in a call behind one that was given up" in {
+    val expander = Expander(Answers.saved.site, Facts(), Limits.Default.copy(expensive = 0))
+    val givenUp = "{{#if:{{PAGESINCATEGORY:A}}|{{CASCADINGSOURCES:B}}}}"
+    val text = s"$givenUp {{PAGESINCATEGORY:A}}"
+    val done = expander.expand(Expanding.Page, text, at)
+    done.text shouldBe s"$givenUp 0"
+    done.problems.map(problem => problem.kind -> problem.call.in(text)) should contain(
+      Kind.OverLimit("expensive") -> "{{PAGESINCATEGORY:A}}"
+    )
   }
 
   "The numbers of a wiki" should "be a problem when the source does not know them" in {

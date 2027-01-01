@@ -102,9 +102,10 @@ trait PageSource:
 
   /** How many pages are in each of the categories `titles`, which need no page of their own, for
     * `{{PAGESINCATEGORY:…}}` and modules (`mw.site.stats.pagesInCategory`): none in one that the
-    * wiki does not know. Most pages have their categories from templates, so the texts of the pages
-    * do not tell it. One the source does not know about is left out, and so is every one unless a
-    * source says otherwise.
+    * wiki does not know. A module needs the [[numbers]] too, since `mw.site` gives all of
+    * `mw.site.stats` or nothing. Most pages have their categories from templates, so the texts of
+    * the pages do not tell it. One the source does not know about is left out, and so is every one
+    * unless a source says otherwise.
     */
   def categorySizes(@unused titles: Vector[PageTitle]): Map[PageTitle, CategorySize] = Map.empty
 

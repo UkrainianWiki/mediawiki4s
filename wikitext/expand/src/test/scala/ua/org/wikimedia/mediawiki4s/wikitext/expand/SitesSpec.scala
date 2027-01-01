@@ -18,6 +18,21 @@ class SitesSpec extends AnyFlatSpec with Matchers:
   private def in(language: String): ExpansionSite =
     site.copy(general = site.general.copy(lang = language))
 
+  /** A function that no page is given. */
+  private val Lacking = "{{CASCADINGSOURCES:B}}"
+
+  /** Knows no page to be there, or nothing of pages, and gives every category `size`. */
+  final private class Categories(isKnown: Boolean, size: Option[CategorySize]) extends PageSource:
+    private val questions = Vector.newBuilder[String]
+    def asked: Vector[String] = questions.result()
+    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = Map.empty
+    def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
+      questions += "exist"
+      if isKnown then titles.map(_ -> false).toMap else Map.empty
+    override def categorySizes(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
+      questions += "size"
+      size.fold(Map.empty)(one => titles.map(_ -> one).toMap)
+
   private def expand(wiki: ExpansionSite, text: String, at: Instant = Answers.saved.at) =
     Expander(wiki, templates("A" -> "a")).expand(Page, text, at)
 
@@ -53,8 +68,31 @@ class SitesSpec extends AnyFlatSpec with Matchers:
       val done = Expander(in(language), source).expand(Page, text, Answers.saved.at)
       done.text shouldBe "111"
       done.problems.map(_.kind)
-    told("sr") shouldBe Vector(Kind.Variants(PageTitle("Категорія:A")))
+    told("sr") shouldBe Vector.fill(2)(Kind.Variants(PageTitle("Категорія:A")))
     told("uk") shouldBe empty
+  }
+
+  it should "be told of by a call behind one that was given up" in {
+    val source = Categories(isKnown = true, Some(CategorySize(7, 3, 4)))
+    val text = s"{{#if:{{PAGESINCATEGORY:A}}|$Lacking}} {{PAGESINCATEGORY:A}}"
+    val done = Expander(in("sr"), source).expand(Page, text, Answers.saved.at)
+    done.text shouldBe s"{{#if:{{PAGESINCATEGORY:A}}|$Lacking}} 7"
+    done.problems.map(problem => problem.kind -> problem.call.in(text)) should contain(
+      Kind.Variants(PageTitle("Категорія:A")) -> "{{PAGESINCATEGORY:A}}"
+    )
+    source.asked shouldBe Vector("size", "exist")
+  }
+
+  "A category whose page the source does not know" should "be asked about once" in {
+    val text = "{{PAGESINCATEGORY:A}} {{PAGESINCATEGORY:A}}"
+    def told(size: Option[CategorySize]) =
+      val source = Categories(isKnown = false, size)
+      val done = Expander(in("sr"), source).expand(Page, text, Answers.saved.at)
+      done.text shouldBe text
+      (done.problems.map(_.kind).distinct, source.asked)
+    told(None) shouldBe (Vector(Kind.NoFunction("pagesincategory")), Vector("size"))
+    told(Some(CategorySize(7, 3, 4))) shouldBe
+      (Vector(Kind.PageNotKnown(PageTitle("Категорія:A"))), Vector("size", "exist"))
   }
 
   "A text for several ways of writing" should "be told of where the language has them" in {
