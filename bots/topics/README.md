@@ -370,8 +370,9 @@ Of the 196,357 left: 178,020 in categories that are mostly clearly wrong, to whi
 …
  2. Аналіз > Математичний аналіз
     brings 8,951 clearly wrong articles; stopping it loses 1,131 that belong; with them go 32 that differ between the wikis and 5,272 not judged
+    without stopping the links before it: brings 8,950 clearly wrong articles; stopping it loses 1,131 that belong; with them go 32 that differ between the wikis and 5,271 not judged
     way: Філософія 16/1/2 > Методологія філософії 7/0/1 > Аналіз 13/0/9 > [Математичний аналіз 48/0/107] > Ряди та послідовності 10/0/19 > Числові послідовності 1/0/13 > Цілочисельні послідовності 2/0/91 > Прості числа 6/0/34 > 2 (число) 5/0/13 > Бінарні сполуки 0/0/5 > Оксиди 2/0/85 > Вода 8/0/37 > Водні організми 1/0/0 > Біота за океаном 0/0/0 > Фауна за океаном 0/0/0 > Риби за океаном 0/0/0 > Риби Атлантики 0/0/299
-    or cut lower, in its place:
+    or cut lower, in its place, with the links before it stopped:
       Математичний аналіз > Ряди та послідовності: brings 7,774, stopping it loses 834 that belong
       Ряди та послідовності > Числові послідовності: brings 7,766, stopping it loses 833 that belong
       Числові послідовності > Цілочисельні послідовності: brings 7,758, stopping it loses 833 that belong
@@ -398,7 +399,7 @@ link	stop	Category:Аналіз	Category:Математичний аналіз	l
   a longer way may remain, and what topics lose by the lock was not counted.
 - `overlaps` compares the `general` subjects of `subjects.tsv`, and names the `local` ones, which it does not compare. An article that both of two
   subjects lose by a stop is counted for each. What leaves a subject's certain articles may stay among its undecided
-  ones by another way; the numbers of both parts together say what leaves the list.
+  ones by another way; the numbers under "certain and undecided" say what leaves the list.
 
 #### The lines that are offered
 
