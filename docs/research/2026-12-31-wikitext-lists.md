@@ -45,3 +45,25 @@ Processor time, the median of 15 runs after 30 others, on a computer busy with o
 | the longest Ukrainian one (78 lists) | 48,718 | 1 ms | 9 ms | 18 ms |
 
 Lists need the page's links, which are read for them. The time grows with the text: 50,000 and 200,000 lists of one item took 31 and 95 ms, as many lines of `; a : b` 121 and 494 ms, as many categories 0.4 and 1.4 s. The hostile texts of `HostileInputSpec`, a line of 1,000,000 `*` and lines that go one deeper each up to 3,000 among them, stay under its limit of 10 seconds.
+
+## Lists in HTML
+
+Measured 2027-01-01 with the same MediaWiki, for [the design of links, lists, tags and bold text](../superpowers/specs/2027-01-01-wikitext-inline-design.md). The sections above are of the day before, when only marks were read.
+
+- **Made-up cases:** 116 pages more with `<ul>`, `<ol>` and `<dl>`, recorded twice with the same answers. All but one have MediaWiki's lists and items, that one by a function that makes the list. In 6 the words differ, for reasons given in `ListsAsMediaWikiSpec`.
+- **Random texts:** 3,000 of marks, tags of lists, tables, `<div>`s, `<blockquote>`s and headings have the lists and items of our renderer. Left out are those with a text in a table outside of its cells. Of texts of marks none is left out any more: those with `;:` and with a `</div>` behind its `<div>` agree since marks and tags are one sequence.
+- **Real pages:** the 225 articles have 1,460 lists that stand in no item of another one. 1,459 have MediaWiki's items and levels (99.9%), and 1,385 its words too (95%). With those under items there are 1,712, as many as in MediaWiki's HTML: none is lost, and there is none too many. The one that differs stands in a footnote, which the HTML has in another place. Of the 75 without the same words 64 are of Wikivoyage, with the numbers of the map's markers.
+- **Texts and places:** no fault in the 15,067 items.
+
+Processor time of reading the lists, the old reader and the new one in turn, the median of 15 runs after 30 others, on a busy computer:
+
+| Text | Before | Now |
+| --- | ---: | ---: |
+| the longest English article, expanded | 75 ms | 97 ms |
+| the longest French one | 57 ms | 119 ms |
+| the longest German one | 82 ms | 93 ms |
+| the longest Ukrainian one | 8 ms | 12 ms |
+| 200,000 lists of one item | 185 ms | 370 ms |
+| a line of 1,000,000 `*` | 0.6 s | 1.4 s |
+
+Where a page has tags of HTML its tables are read for the lists too, and kept for who asks for `tables`. That seems to be most of the difference for the articles; it was not measured apart. The last two texts have no tags: there it is the tags that are now made of the marks first.

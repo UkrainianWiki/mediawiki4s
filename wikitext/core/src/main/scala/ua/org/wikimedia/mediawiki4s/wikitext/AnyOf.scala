@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.expand
+package ua.org.wikimedia.mediawiki4s.wikitext
 
 import java.util.regex.Pattern
 
@@ -14,7 +14,8 @@ private[wikitext] object AnyOf:
 
   /** Looks ahead for a character by which one of `words` begins. */
   def startOf(words: Vector[String]): String =
-    if words.exists(_.isEmpty) then ""
+    if words.isEmpty then "(?!)"
+    else if words.exists(_.isEmpty) then ""
     else
       val first = words.map(word => Character.toString(word.codePointAt(0))).distinct
       s"(?=[${first.map(Pattern.quote).mkString}])"

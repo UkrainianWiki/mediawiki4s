@@ -110,7 +110,6 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     // The fourth has 102 under the topic; without its voice nobody has.
     vote.wrongOf(0).contains(article(1)) shouldBe true
     vote.having(0, article(1)) shouldBe Vector("de.example", "ru.example", "pl.example")
-    vote.categoryVoices(0, wiki.node("Sub")) shouldBe 3
     notes.map(_.text) shouldBe Vector(
       "topic Topic: fr.example has no voice: the topic holds 40.00% of its articles, over 3 " +
         "times the median of the reference wikis, 10.00%"
@@ -164,7 +163,7 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     * is in the topic, in two that are wholly in it and in seven beside it, so that its chance is
     * 0.3.
     */
-  private def under(parents: Vector[String]): (Boolean, Int) =
+  private def under(parents: Vector[String]): Boolean =
     def beside(name: String, count: Int) =
       (1 to count).toVector.map(n => s"$name${n.toString}")
     val whole = Vector("A", "B")
@@ -180,17 +179,17 @@ class VoteSpec extends AnyFlatSpec with Matchers:
       Vector(FiledArticle(Some(101), Vector("Sub")))
     )
     val vote = voted(graph, graph)
-    (vote.belongs(0, article(0)), vote.categoryUnder(0, wiki.node("Sub")))
+    vote.belongs(0, article(0))
 
   it should "cut at a tenth though the climb ends a little under it" in {
     val beside = (1 to 9).toVector.map(n => s"Beside_${n.toString}")
-    under("Topic" +: beside) shouldBe ((true, 2))
+    under("Topic" +: beside) shouldBe true
     // In itself too: p = (1 + p) / 11, a tenth again, to which the rounds only come near.
-    under(Vector("Topic", "Sub") ++ beside) shouldBe ((true, 2))
+    under(Vector("Topic", "Sub") ++ beside) shouldBe true
     // A third of 0.3, which a Double has a little under 0.1.
-    under("Mid" +: beside.take(2)) shouldBe ((true, 2))
-    under("Mid" +: beside.take(3)) shouldBe ((false, 0))
-    under(Vector("Topic", "Sub", "Mid_1") ++ beside) shouldBe ((false, 0))
+    under("Mid" +: beside.take(2)) shouldBe true
+    under("Mid" +: beside.take(3)) shouldBe false
+    under(Vector("Topic", "Sub", "Mid_1") ++ beside) shouldBe false
   }
 
   it should "give a voice to a reference whose topic holds just 3 times the usual share" in {
@@ -200,7 +199,7 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     voted((steady :+ tenth("fr", 10))*).voices shouldBe Vector(3)
   }
 
-  it should "count as many references as a byte holds, and refuse more" in {
+  it should "count more references than a byte holds" in {
     def vote(count: Int) =
       val (found, _) = Vote.of(
         wiki.graph,
@@ -211,11 +210,8 @@ class VoteSpec extends AnyFlatSpec with Matchers:
         )
       )
       found
-    val most = vote(127)
-    (most.categoryVoices(0, wiki.node("Sub")), most.categoryUnder(0, wiki.node("Sub"))) shouldBe
-      ((127, 127))
-    val refused = the[IllegalArgumentException] thrownBy vote(128)
-    refused.getMessage should include("more than 127 references")
+    val many = vote(300)
+    (many.voices, many.belongs(0, article(0))) shouldBe ((Vector(300), true))
   }
 
   it should "give a reference without the topic no voice for it" in {
@@ -230,36 +226,6 @@ class VoteSpec extends AnyFlatSpec with Matchers:
     vote.voices shouldBe Vector(2)
     vote.judged(0, article(2)) shouldBe false
     vote.belongs(0, article(0)) shouldBe true
-  }
-
-  it should "count the references that have each category, and those with it under the topic" in {
-    val categories = Vector(
-      Filed("Topic", Some(1)),
-      Filed("Sub", Some(2)),
-      Filed("Other", Some(3)),
-      Filed("No_item", None),
-      Filed("Sub_again", Some(2))
-    )
-    val home = FiledGraph("uk.example", Day, categories, Vector.empty, Vector.empty)
-    // "Sub" is beside the topic here, and "Other" is lacking.
-    val apart = FiledGraph(
-      "fr.example",
-      Day,
-      Vector(Filed("Topic", Some(1)), Filed("Sub", Some(2))),
-      Vector.empty,
-      Vector.empty
-    )
-    val without =
-      FiledGraph("nl.example", Day, Vector(Filed("Sub", Some(2))), Vector.empty, Vector.empty)
-    val (vote, _) = Vote.of(
-      home.graph,
-      Vector(home.node("Topic")),
-      Set.empty,
-      Iterator(de.graph, ru.graph, apart.graph, without.graph)
-    )
-    val names = Vector("Topic", "Sub", "Other", "No_item", "Sub_again")
-    names.map(name => vote.categoryVoices(0, home.node(name))) shouldBe Vector(3, 3, 2, 0, 0)
-    names.map(name => vote.categoryUnder(0, home.node(name))) shouldBe Vector(3, 2, 0, 0, 0)
   }
 
   it should "note a topic without an item and one with fewer than two voices" in {

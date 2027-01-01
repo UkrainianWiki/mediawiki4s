@@ -265,6 +265,52 @@ class TypedSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  they should "not lead an occupation to the topic by a facet of it, which brings none" in {
+    // Stone is a kind of a kind of physics and a facet of it: the assayer works in it as the first.
+    val direct = MadeSubjects(
+      Vector("Physics" -> Some(Physics)),
+      Vector(100L, 101L, 102L),
+      Vector(
+        MadeStatement(SubclassOf, Matter, Physics),
+        MadeStatement(SubclassOf, Stone, Matter),
+        MadeStatement(FacetOf, Stone, Physics),
+        MadeStatement(FieldOfOccupation, Assayer, Stone),
+        MadeStatement(SubclassOf, Chemist, Assayer),
+        MadeStatement(Occupation, 100, Assayer),
+        MadeStatement(Occupation, 101, Chemist),
+        MadeStatement(InstanceOf, 102, Stone)
+      ),
+      Set.empty
+    )
+    def reason(item: Long) =
+      direct.typed(Vector.empty, Vector.empty).said(0, direct.article(item)) match
+        case Said.In(why) => why.text(name)
+        case other        => other.toString
+    Vector(100L, 101L, 102L).map(reason) shouldBe Vector(
+      "occupation: assayer, works in stone, kind of matter, kind of physics",
+      "occupation: chemist, kind of assayer, works in stone, kind of matter, kind of physics",
+      "class: stone, facet of physics"
+    )
+  }
+
+  they should "have a concept by the first of two steps that join it" in {
+    val direct = MadeSubjects(
+      Vector("Physics" -> Some(Physics)),
+      Vector(100L),
+      Vector(
+        MadeStatement(SubclassOf, Matter, Physics),
+        MadeStatement(SubclassOf, Stone, Matter),
+        MadeStatement(FieldOfOccupation, Stone, Physics),
+        MadeStatement(FacetOf, Stone, Physics),
+        MadeStatement(InstanceOf, 100, Stone)
+      ),
+      Set.empty
+    )
+    val judge = direct.typed(Vector.empty, Vector.empty)
+    judge.widest(0, 3).map(wide => wide.concept -> wide.step) should
+      contain(ItemId(Stone) -> Step.WorksIn)
+  }
+
   they should "count only the articles that are in the topic" in {
     // The article about a concept taken from the topic names organic chemistry.
     val taken = wiki.typed(

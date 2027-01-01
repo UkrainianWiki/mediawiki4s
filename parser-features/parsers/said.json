@@ -198,12 +198,6 @@
           "tree"
         ],
         "note": "bold text and tables are no elements of its tree; tables and lists have functions of their own"
-      },
-      {
-        "rows": [
-          "items of lists"
-        ],
-        "note": "those written in HTML (`<ul>`) are not found"
       }
     ]
   }

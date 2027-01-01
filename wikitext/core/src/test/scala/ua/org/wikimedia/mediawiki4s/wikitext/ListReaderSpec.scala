@@ -222,3 +222,135 @@ class ListReaderSpec extends AnyFlatSpec with Matchers:
     read.links.map(link => items.map(_.contains(link))) shouldBe
       Vector(Vector(true, false), Vector(true, false), Vector(false, true))
   }
+
+  /** Each list as [[shown]] has it, one in HTML with a `<` before its mark. */
+  private def html(text: String): Vector[String] =
+    def of(list: WikiList): String =
+      val items = list.items.map(item => item.words + item.lists.map(of).mkString)
+      val mark =
+        shown(WikiList(list.span, list.kind, Vector.empty, list.isHtml)).takeWhile(_ != '[')
+      items.mkString(s"${if list.isHtml then "<" else ""}$mark[", ", ", "]")
+    page(text).lists.map(of)
+
+  "A list in HTML" should "have its items, whose ends may be missing" in {
+    html("<ul><li>a</li>\n<li>b</li></ul>") shouldBe Vector("<*[a, b]")
+    html("<OL class=c><LI value=3>a<li>b</OL>") shouldBe Vector("<#[a, b]")
+    html("<dl><dt>a<dd>b<dd>c</dl>") shouldBe Vector("<:[a, b, c]")
+    page("<dl><dt>a<dd>b</dl>").lists.head.items.map(_.isTerm) shouldBe Vector(true, false)
+    html("<ul><li>a") shouldBe Vector("<*[a]")
+    html("<ul><li/>a</ul>") shouldBe Vector("<*[]")
+    page("<ul><li/>a</ul>").lists.head.items.map(_.text) shouldBe Vector("")
+  }
+
+  it should "stand in items of marks, and lists of marks in its items" in {
+    html("* a <ul><li>b</li></ul> c\n* d") shouldBe Vector("*[a c<*[b], d]")
+    html("<ul><li>a\n* b\n* c\n</li><li>d</ul>") shouldBe Vector("<*[a*[b, c], d]")
+    html("<ol><li>a<ul><li>b</ul>c</ol>") shouldBe Vector("<#[a c<*[b]]")
+    html("* a <ul><li>b\n* c</li></ul>\n* d") shouldBe Vector("*[a<*[b, c], d]")
+  }
+
+  it should "be given by itself when it stands right in another one" in {
+    html("<ul><li>a</li><ul><li>b</li></ul></ul>") shouldBe Vector("<*[a]", "<*[b]")
+    html("<ul>\n* a\n</ul>") shouldBe Vector("<*[]", "*[a]")
+    html("<ul><li>a<ul>x<ul><li>b</ul></ul></ul>") shouldBe Vector("<*[a<*[]]", "<*[b]")
+    html("<ul></ul>") shouldBe Vector("<*[]")
+  }
+
+  it should "end with the cell in which it began" in {
+    html("{|\n| <ul><li>a\n| b</li>\n* c\n|}") shouldBe Vector("<*[a]", "*[c]")
+    html("<table><tr><td><ul><li>a<td>b</table>") shouldBe Vector("<*[a]")
+    html("<ul><li><table><tr><td><ul><li>a</ul></ul>b</table>c<li>d</ul>") shouldBe
+      Vector("<*[c<*[a], d]")
+    html("<ul><table><tr><td><li>a</table><li>b</ul>") shouldBe Vector("<*[b]")
+  }
+
+  it should "end with the <div> in which it began, and keep no item open for one in it" in {
+    html("<ul><li><div>a<li>b</div></ul>") shouldBe Vector("<*[a, b]")
+    html("<ul><li><div><ul><li>a</div>b</ul>") shouldBe Vector("<*[b<*[a]]")
+    html("<div><ul><li>a</div>\n* b") shouldBe Vector("<*[a]", "*[b]")
+    html("<span><ul><li>a</span>b</ul>") shouldBe Vector("<*[ab]")
+  }
+
+  it should "not mind ends that end nothing" in {
+    html("</ul></li>\n* a\n* b") shouldBe Vector("*[a, b]")
+    html("<ol><li>a</ul><li>b</ol>") shouldBe Vector("<#[a, b]")
+    html("<ul><li>a</li></li><li>b</ul></ul>\n* c") shouldBe Vector("<*[a, b]", "*[c]")
+  }
+
+  it should "end a list of marks as MediaWiki does" in {
+    html("* a</ul>\n* b") shouldBe Vector("*[a]")
+    html("<div>\n* a</div>\n* b") shouldBe Vector("*[a]")
+    html("<div>\n* a\n* b\n</div>\n* c") shouldBe Vector("*[a, b]", "*[c]")
+    html("* a</li>b\n* c") shouldBe Vector("*[a, c]")
+  }
+
+  it should "have items in it alone, each where a tag may stand" in {
+    html("<li>a</li>") shouldBe empty
+    html("*<li>a</li>") shouldBe Vector("*[, a]")
+    html("<dl><li>a</dl><ul><dd>b</ul>") shouldBe Vector("<:[a]", "<*[b]")
+    html("<menu><li>a</li></menu>") shouldBe empty
+    html("<nowiki><ul><li>a</ul></nowiki><!--<ul>--><ul") shouldBe empty
+    html("{{a|<ul><li>b</ul>}}") shouldBe empty
+    html("{| title=\"b\" <ul>\n| <li>a\n|}") shouldBe empty
+    html("a<ref><ul><li>b</ul></ref>") shouldBe Vector("<*[b]")
+  }
+
+  it should "go from its tag to its end" in {
+    val text = "a <ul class=b>\n<li>c <!--d--></li>\n<li> e\n</ul> f <ol><li>g<ol><li>h\n\n"
+    val read = page(text)
+    read.lists.map(list => read.text(list.span)) shouldBe
+      Vector("<ul class=b>\n<li>c <!--d--></li>\n<li> e\n</ul>", "<ol><li>g<ol><li>h")
+    val items = read.lists.head.items
+    items.map(item => read.text(item.span)) shouldBe Vector("<li>c <!--d--></li>", "<li> e")
+    items.map(item => read.text(item.content)) shouldBe Vector("c", " e")
+    items.map(_.text) shouldBe Vector("c", "e")
+  }
+
+  it should "stand in its item's text when more of it follows" in {
+    val item = page("* a <ul><li>b</ul> c\n** d").lists.head.items.head
+    item.text shouldBe "a <ul><li>b</ul> c"
+    item.words shouldBe "a c"
+    item.lists.map(_.isHtml) shouldBe Vector(true, false)
+    page("* a <ul><li>b</ul>").lists.head.items.head.text shouldBe "a"
+  }
+
+  it should "be found with a comment in the name of its tag" in {
+    html("<u<!--a-->l><li>b</ul>") shouldBe Vector("<*[b]")
+    html("<<!--a-->ol><l<!--b-->i>c</ol>") shouldBe Vector("<#[c]")
+    page("<ta<!--a-->ble><tr><td>b</table>").tables should have size 1
+  }
+
+  it should "not end with a heading that another one has ended" in {
+    html("<h1><h2>a</h2><ul><li>b</h1>c</ul>") shouldBe Vector("<*[b c]")
+  }
+
+  "The words of an item" should "have nothing of the tables in it" in {
+    val text = "<ul><li>a\n{| class=b\n| c\n* d\n|}\ne</li></ul>"
+    html(text) shouldBe Vector("<*[a e*[d]]")
+    html("* a <table><tr><td>b</table> c") shouldBe Vector("*[a c]")
+  }
+
+  /** Of the first item of the first list. */
+  private def words(text: String): String = page(text).lists.head.items.head.words
+
+  it should "be those of a link whose label has a list or a table in it" in {
+    words("<ul><li>[[A|x<ul><li>b</ul>y]]</ul>") shouldBe "x y"
+    words("<ul><li>[https://example.org x<ul><li>b</ul>y]</ul>") shouldBe "x y"
+    words("* [[A|x <table><tr><td>b</table> y]] c") shouldBe "x y c"
+  }
+
+  it should "have nothing of a file whose caption has a list or a table" in {
+    words("* [[File:A.png|thumb|x <ul><li>y</li></ul>]] b") shouldBe "b"
+    words("* [[File:A.png|thumb|x <table><tr><td>y</td></tr></table>]] b") shouldBe "b"
+  }
+
+  it should "be those of a heading with a list in it" in {
+    words("<ul><li>a\n== H <ul><li>q</li></ul> ==\nb</li></ul>") shouldBe "a H b"
+  }
+
+  it should "keep a mark that stands behind a list or a table, and not at the beginning of a line" in {
+    words("* a <ul><li>b</li></ul>: c") shouldBe "a : c"
+    words("* a <ul><li>b</li></ul>---- c") shouldBe "a ---- c"
+    words("<ul><li>a\n{|\n| b\n|}* c\n</ul>") shouldBe "a * c"
+    words("<ul><li>a <ul><li>b</ul>\n----c</ul>") shouldBe "a c"
+  }

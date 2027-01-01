@@ -56,6 +56,19 @@ class ListsTest {
   }
 
   @Test
+  void givesTheListsInHtml() {
+    Page html = Wiki.english().parse("* a <ul><li>b</li></ul> c\n\n<dl><dt>d<dd>e</dl>");
+    WikiList marks = html.lists().getFirst();
+    assertEquals(List.of(false, true), html.lists().stream().map(WikiList::isHtml).toList());
+    ListItem item = marks.items().getFirst();
+    assertEquals("a c", item.words());
+    assertEquals("<ul><li>b</li></ul>", html.text(item.lists().getFirst()));
+    List<ListItem> terms = html.lists().get(1).items();
+    assertEquals(List.of("d", "e"), terms.stream().map(ListItem::words).toList());
+    assertEquals(List.of(true, false), terms.stream().map(ListItem::isTerm).toList());
+  }
+
+  @Test
   void tellsWhichLinksStandInAnItem() {
     ListItem kyiv = page.lists().getFirst().items().getFirst();
     List<Node.Link> held = page.links().stream().filter(kyiv::contains).toList();

@@ -66,7 +66,8 @@ class SameAsScalaSpec extends AnyFlatSpec with Matchers:
         "{| class=\"x\"\n! a !! [[b]]\n|-\n| {{c|d}} || e\n|}\n* f\n# [https://example.org g]",
         "== a ==\n{|\n|+ b\n! c !! d\n|-\n| rowspan=2 | e || {{f}}\n{|\n| g\n|}\n|-\n| h\n|}",
         "{|\n| a || rowspan=2 colspan=2 | b\n{{c}}\n|-\n| d\n|}\n{|\n! a\n! a\n|-\n<tr>\n| b\n|}",
-        "{|\n! a !! b\n|-\n| 1 || 2\n|-\n| 3\n|}\n* a\n*# [[b]]\n** c\n; d : e\n:: f\n\n*** g"
+        "{|\n! a !! b\n|-\n| 1 || 2\n|-\n| 3\n|}\n* a\n*# [[b]]\n** c\n; d : e\n:: f\n\n*** g",
+        "<ul><li>a\n* b\n{|\n| <ol><li>c\n|}</li><ul></ul></ul>\n* d <dl><dt>e<dd>f</dl> g"
       )
     )(wiki.parse, Wikitext.parse(_, wiki.syntax))
 

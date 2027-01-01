@@ -2,27 +2,31 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import scala.annotation.tailrec
 import scala.collection.mutable
+import scala.util.matching.Regex
 import scala.util.matching.Regex.Match
 
 import Words.*
 
-/** Writes what a reader sees of pieces of `document`, in one line.
+/** Writes what a reader sees of siblings of `document`, in one line.
   *
   * The nodes give one text first, in which what is shown as it is stands under a number: a call, or
   * what `<nowiki>` holds. The marks are taken out of that text, and then the kept pieces put back.
   *
   * @param seam
   *   what is written where a mark, a tag, a link's end or something that is not shown was
+  * @param without
+  *   what is left out, a comment for each among the nodes
   */
-private final class Words(document: Document, seam: String):
+private final class Words(document: Document, seam: String, without: Vector[Span]):
 
   import document.{source, syntax}
 
   private val isBar = SourceLines.isBar(source, syntax)
+  private val left = without.toSet
   private val kept = mutable.ArrayBuffer.empty[String]
 
-  private def of(parts: Vector[Vector[Node]]): String =
-    val written = parts.map(piece => marked(LinkReader.read(source, piece, syntax))).mkString("\n")
+  private def of(nodes: Vector[Node]): String =
+    val written = marked(LinkReader.read(source, nodes, syntax))
     val seen = withoutQuotes(withoutTags(withoutAddresses(withoutLineMarks(written)), seam), seam)
     val all = betweenKept(seen)(CharacterReferences.decoded): one =>
       kept.lift(one.group(1).toInt).getOrElse("")
@@ -42,6 +46,7 @@ private final class Words(document: Document, seam: String):
       val text = span.in(source)
       if text.contains(Mark) then text.split(Mark.toString, -1).mkString(keep(Mark.toString))
       else text
+    case Node.Comment(span) if left(span)          => " "
     case _: (Node.Comment | Node.Ignored)          => ""
     case call: Node.Template if isBar(call)        => "|"
     case Node.Template(span, _, _)                 => keep(textOf(span, node))
@@ -97,7 +102,9 @@ private final class Words(document: Document, seam: String):
         val found = if close > open then close else text.indexWhere(isEnd, open)
         val end = if found < 0 then text.length else found
         val start = open + 1
-        val address = text.indexWhere(isNeverInAddress, start)
+        val address = text.indexWhere(isNeverInAddress, start) match
+          case after if after < 0 => after
+          case after              => start + AddressRules.bracketEnd(text.substring(start, after))
         if !text.startsWith("]", end) || !syntax.protocols.exists(one =>
             text.regionMatches(true, start, one, 0, one.length) && address > start + one.length
           )
@@ -118,16 +125,19 @@ private final class Words(document: Document, seam: String):
 
 private[wikitext] object Words:
 
-  /** What a reader sees of `pieces` of `document`, each of siblings with their links as text. */
-  def of(document: Document, pieces: Vector[Vector[Node]]): String = Words(document, "").of(pieces)
+  /** What a reader sees of `nodes`, siblings of `document` with their links as text, and with a
+    * comment in the place of each of `without`.
+    */
+  def of(document: Document, nodes: Vector[Node], without: Vector[Span]): String =
+    Words(document, "", without).of(nodes)
 
   /** Whether [[of]] gives a text that stands in the source in one piece, with marks, tags and what
     * is not shown around it only: of `10<sup>6</sup>` it gives `106`, which the page does not say.
     */
-  def isTogether(document: Document, pieces: Vector[Vector[Node]]): Boolean =
+  def isTogether(document: Document, nodes: Vector[Node], without: Vector[Span]): Boolean =
     val parted =
-      Words(document, Seam.toString).of(pieces).split(Seam).map(_.trim).filter(_.nonEmpty)
-    parted.sameElements(Array(of(document, pieces)))
+      Words(document, Seam.toString, without).of(nodes).split(Seam).map(_.trim).filter(_.nonEmpty)
+    parted.sameElements(Array(of(document, nodes, without)))
 
   /** No page shows this character, and in a number it is none. */
   private val Seam = Siblings.Marker
@@ -155,6 +165,9 @@ private[wikitext] object Words:
 
   private val SpaceSeparator = Character.SPACE_SEPARATOR.toInt
 
+  /** The marks that [[AddressRules.NotInside]] has beside these stand here for something else: what
+    * is kept, and the seams.
+    */
   private def isNeverInAddress(char: Char): Boolean =
     char <= ' ' || "[]<>\"".indexOf(char) >= 0 || Character.getType(char) == SpaceSeparator
 
@@ -213,9 +226,10 @@ private[wikitext] object Words:
       Quotes.replaceAllIn(text, found => "'".repeat(shownOf(found.matched.length)) + seam)
     else text
 
-  private def shownOf(quotes: Int): Int =
+  /** How many of so many `'` are text: the first ones. */
+  def shownOf(quotes: Int): Int =
     if quotes == BoldWithOne then 1 else (quotes - BoldAndItalic).max(0)
 
-  private val Quotes = "'{2,}+".r
+  val Quotes: Regex = "'{2,}+".r
   private val BoldWithOne = 4
   private val BoldAndItalic = 5

@@ -6,6 +6,7 @@ import java.time.LocalDate
 import cats.data.{Validated, ValidatedNel}
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Opts}
+import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.StatementSource
 import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.Kept
 
@@ -27,6 +28,15 @@ final case class Common(
     rules: Option[Path]
 )
 
+/** The entries that `test` tries. */
+enum Entries:
+
+  /** Those typed, one at least, each a rule's file or a line of `marks.tsv`. */
+  case Typed(texts: Vector[String])
+
+  /** All that the rulebook has. */
+  case OfRulebook
+
 /** What a command line asks for. */
 enum Invocation:
 
@@ -38,6 +48,9 @@ enum Invocation:
 
   /** Count the links by state and by entry. */
   case Status(common: Common, statements: Option[Path])
+
+  /** Tell what each two rules say of the same links, and which rules nothing needs. */
+  case Rules(common: Common, statements: Option[Path])
 
   /** Write a topic's articles to `out`; when they are given, the undecided ones to `undecided` and
     * the project of another wiki that the topic's file names to `beside`. With `pastDiscussed` as
@@ -62,13 +75,51 @@ enum Invocation:
       most: Int
   )
 
+  /** Give at most `most` links by which clearly wrong articles come into the topic. */
+  case Wrongs(common: Common, statements: Option[Path], topic: String, most: Int)
+
+  /** Give at most `most` places by which subjects reach what is foreign to them. */
+  case Leaks(common: Common, statements: Option[Path], most: Int)
+
+  /** Give at most `most` groups of undecided links that would settle the most articles. */
+  case Gaps(common: Common, statements: Option[Path], most: Int)
+
+  /** Give at most `most` pairs of subjects that share more than they may. */
+  case Overlaps(common: Common, statements: Option[Path], most: Int)
+
+  /** Give at most `most` entries that cut a topic's own articles off. */
+  case Cuts(common: Common, statements: Option[Path], most: Int)
+
+  /** Give the links to discuss, at most `most` topics of each, with `wikitext` as a wiki table. */
+  case Discuss(common: Common, statements: Option[Path], most: Int, wikitext: Boolean)
+
+  /** Try entries, each alone, and write nothing. */
+  case Test(common: Common, statements: Option[Path], entries: Entries)
+
+  /** Write an entry into the rulebook and its log. */
+  case Accept(common: Common, statements: Option[Path], entry: String, reason: Option[String])
+
+  /** Take an entry out of the rulebook, when it is there, and write that into its log. */
+  case Reject(common: Common, statements: Option[Path], entry: String, reason: String)
+
+  /** Compare two rules or two rulebooks, with `blame` also what each link behind it moves. */
+  case Diff(
+      common: Common,
+      statements: Option[Path],
+      a: String,
+      b: String,
+      blame: Boolean,
+      most: Int
+  )
+
 /** The command line: the arguments read into an [[Invocation]]. */
 object CommandLine:
 
   private val HelpFlags = Set("--help", "-h")
 
-  /** How many ways `explain` gives without `--most`. */
+  /** How many ways `explain`, and how many findings the finders give without `--most`. */
   private val DefaultMost = 10
+  private val MostOfDiff = 20
 
   /** Why there is no invocation: the help was asked for, or the command line is wrong. */
   final case class Stop(text: String, helpWanted: Boolean)
@@ -157,6 +208,12 @@ object CommandLine:
       (common, statements).mapN(Invocation.Status(_, _))
     )
 
+  private val pairs: Opts[Invocation] =
+    Opts.subcommand(
+      "rules",
+      "how many links each two rules both select, whether they agree, and which rules decide nothing"
+    )((common, statements).mapN(Invocation.Rules(_, _)))
+
   private val pastDiscussed: Opts[Boolean] =
     Opts
       .flag("past-discussed", "follow the links to discuss, as if the wiki had decided so")
@@ -196,15 +253,111 @@ object CommandLine:
       "--beside is a file of its own".invalidNel
     else asked.validNel
 
+  /** The option `--most`, of so many `what`. */
+  private def most(what: String): Opts[Int] = most(what, DefaultMost)
+
+  private def most(what: String, default: Int): Opts[Int] =
+    Opts
+      .option[Int]("most", s"at most so many $what (${default.toString})", metavar = "n")
+      .validate("--most is at least 1")(_ >= 1)
+      .withDefault(default)
+
   private val explain: Opts[Invocation] =
     val article = Opts.option[String]("article", "the article's title", metavar = "title")
-    val most = Opts
-      .option[Int]("most", s"at most so many ways (${DefaultMost.toString})", metavar = "n")
-      .validate("--most is at least 1")(_ >= 1)
-      .withDefault(DefaultMost)
     Opts.subcommand("explain", "the ways from a topic to an article, or what closes them")(
-      (common, statements, topic, article, most).mapN(Invocation.Explain(_, _, _, _, _))
+      (common, statements, topic, article, most("ways")).mapN(Invocation.Explain(_, _, _, _, _))
+    )
+
+  private val wrongs: Opts[Invocation] =
+    val subject = Opts.argument[String]("topic")
+    Opts.subcommand(
+      "wrongs",
+      "the links by which clearly wrong articles come into a subject of subjects.tsv"
+    )((common, statements, subject, most("links")).mapN(Invocation.Wrongs(_, _, _, _)))
+
+  /** A command that looks through all the subjects. */
+  private def finder(name: String, help: String, what: String)(
+      made: (Common, Option[Path], Int) => Invocation
+  ): Opts[Invocation] =
+    Opts.subcommand(name, help)((common, statements, most(what)).mapN(made))
+
+  private val finders: Vector[Opts[Invocation]] = Vector(
+    wrongs,
+    finder("leaks", "the places by which subjects reach what is foreign to them", "places")(
+      Invocation.Leaks(_, _, _)
+    ),
+    finder("gaps", "the undecided links that would settle the most articles", "groups of links")(
+      Invocation.Gaps(_, _, _)
+    ),
+    finder("overlaps", "the subjects that share more articles than they may, and why", "pairs")(
+      Invocation.Overlaps(_, _, _)
+    ),
+    finder("cuts", "the entries that cut a topic's own articles off", "entries")(
+      Invocation.Cuts(_, _, _)
+    )
+  )
+
+  private val discuss: Opts[Invocation] =
+    val wikitext = Opts.flag("wikitext", "as a wiki table to paste").orFalse
+    Opts.subcommand(
+      "discuss",
+      "the links that stop until the wiki has decided whether they belong, and what is behind them"
+    )((common, statements, most("topics of a link"), wikitext).mapN(Invocation.Discuss(_, _, _, _)))
+
+  private val entry: Opts[String] = Opts.argument[String]("entry")
+
+  private val entries: Opts[Entries] =
+    Opts
+      .arguments[String]("entry")
+      .map[Entries](texts => Entries.Typed(texts.toList.toVector))
+      .orElse(
+        Opts
+          .flag("all", "every entry of the rulebook, each alone, one line for each")
+          .as(Entries.OfRulebook)
+      )
+
+  private val reason: Opts[String] =
+    Opts
+      .option[String]("reason", "why, in one line, for the rulebook's log", metavar = "text")
+      .map(_.trim)
+      .validate("--reason is one line without tabs, and says something") { text =>
+        text.nonEmpty && Shown.line(text) == text
+      }
+
+  private val trying: Vector[Opts[Invocation]] = Vector(
+    Opts.subcommand(
+      "test",
+      "what an entry, a rule's .rq file or a line of marks.tsv in quotes, would change; several, " +
+        "or --all of the rulebook, as a table"
+    )((common, statements, entries).mapN(Invocation.Test(_, _, _))),
+    Opts.subcommand("accept", "write an entry into the rulebook, and into its log")(
+      (common, statements, entry, reason.orNone).mapN(Invocation.Accept(_, _, _, _))
+    ),
+    Opts.subcommand("reject", "take an entry out of the rulebook, and write why into its log")(
+      (common, statements, entry, reason).mapN(Invocation.Reject(_, _, _, _))
+    )
+  )
+
+  private val diff: Opts[Invocation] =
+    val blame =
+      Opts
+        .flag("blame", "also the links behind what the subjects gain and lose from A to B")
+        .orFalse
+    Opts.subcommand(
+      "diff",
+      "the links only in A and only in B: each a rule's .rq file, a rulebook's folder or " +
+        s"${Diff.Now}, the rulebook as it is"
+    )(
+      (
+        common,
+        statements,
+        Opts.argument[String]("A"),
+        Opts.argument[String]("B"),
+        blame,
+        most("links in each part", MostOfDiff)
+      ).mapN(Invocation.Diff(_, _, _, _, _, _))
     )
 
   private val commands: Opts[Invocation] =
-    prepare.orElse(status).orElse(list).orElse(explain)
+    (Vector(status, pairs, list, explain, diff, discuss) ++ finders ++ trying)
+      .foldLeft(prepare)(_ orElse _)

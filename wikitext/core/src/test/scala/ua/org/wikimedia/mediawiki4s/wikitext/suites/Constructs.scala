@@ -15,7 +15,8 @@ final case class Constructs(
     headings: Vector[Heading],
     links: Vector[Link],
     tags: Vector[Tag],
-    tables: Vector[TablePart]
+    tables: Vector[TablePart],
+    webLinks: Vector[Link]
 ):
 
   /** The same as pieces, to be compared one by one. */
@@ -40,6 +41,9 @@ final case class Constructs(
     ),
     "tables" -> tables.flatMap(it =>
       Piece(it.name, it.attributes) +: it.text.map(Piece("text", _)).toVector
+    ),
+    "addresses" -> webLinks.flatMap(it =>
+      Piece("address", it.target) +: it.text.map(Piece("label", _)).toVector
     )
   )
 
@@ -79,7 +83,8 @@ object Constructs:
       ),
       tags = nodes.collect:
         case Node.Extension(_, tag, content, _) => Tag(tag, content.map(page.text)),
-      tables = tablesIn(page)
+      tables = tablesIn(page),
+      webLinks = page.webLinks.map(link => Link(page.text(link.address), link.label.map(page.text)))
     )
 
   /** The parts of all tables in the order of the text. A row that no `|-` begins is not one of its
