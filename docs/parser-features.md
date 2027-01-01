@@ -116,7 +116,7 @@ A half is left only where nobody counted: wikitextprocessor (plain text); Sweble
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Classic** | [yes](#the-probes) | [yes](#the-probes) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8341926) | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/BlockLevelPass.php#L189) | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1285) | [yes](#the-probes) | [partly, 3 of 15](#the-probes) |
 | **Parsoid** | [yes](#the-probes) | [yes](#the-probes) | unknown | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 12 of 15](#the-probes) |
-| mediawiki4s | [yes](#the-probes) | [yes](#the-probes) | [says yes](../wikitext/html/README.md#the-text-of-an-article) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 9 of 15](#the-probes) |
+| mediawiki4s | [yes](#the-probes) | [yes](#the-probes) | [says yes](../wikitext/html/README.md#the-text-of-an-article) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 9 of 15](#the-probes) |
 | XOWA | [yes](#the-probes) | [yes](#the-probes) | unknown | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 6 of 15](#the-probes) |
 | wikitext&#8203;processor | [yes](#the-probes) | [yes](#the-probes) | [partly, by its source](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L2039-L2046) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [no](#the-probes) | [partly, 13 of 15](#the-probes) |
 | wikiparser-java | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) | [yes](#the-probes) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) | [yes](#the-probes) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) |
@@ -1711,7 +1711,7 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | --- | --- | --- | --- | --- | --- | --- |
 | **Classic** | 3 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | – | – |
 | **Parsoid** | 12 of 15 | 15 of 15 | 15 of 15 | 11 of 13 | 13 of 13 | 13 of 13 |
-| mediawiki4s | 9 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | 13 of 13 | 12 of 13 |
+| mediawiki4s | 9 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | 13 of 13 | 13 of 13 |
 | XOWA | 6 of 15 | 15 of 15 | 15 of 15 | 4 of 13 | 13 of 13 | 13 of 13 |
 | wikitext&#8203;processor | 13 of 15 | 15 of 15 | 15 of 15 | 2 of 13 | 12 of 13 | 13 of 13 |
 | Bliki | 3 of 15 | 14 of 15 | – | – | 11 of 13 | 13 of 13 |
@@ -1819,7 +1819,7 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | `run-lists-8` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | no | yes | – | yes |
 | `run-lists-9` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | no | yes | – | yes |
 | `run-lists-10` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | no | yes | – | yes |
-| `run-lists-11` | – | yes | no | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | yes | no | – | yes |
+| `run-lists-11` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | yes | no | – | yes |
 | `run-lists-12` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | no | yes | – | yes |
 | `run-lists-13` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | no | yes | – | yes |
 
