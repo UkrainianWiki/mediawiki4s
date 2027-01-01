@@ -71,7 +71,7 @@ class DifferenceSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
     )
     val after = before.withEntry(Entry.OfMark(Mark.Lock(CategoryName("Light"), "made up")))
     val changed = Blame.changed(before, after)
-    changed shouldBe Blame.of(before, after).changed
+    changed shouldBe MadeBlame.of(before, after).changed
     changed.map(of => (made.name(of.link), of.before.state, of.after.state)) shouldBe
       Vector(("Light > Ray", State.Undecided, State.Stopped))
     Blame.changed(before, before) shouldBe empty

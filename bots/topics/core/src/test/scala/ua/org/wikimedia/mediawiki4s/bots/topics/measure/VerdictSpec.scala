@@ -40,7 +40,6 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
       8,
       0,
       0,
-      0
     )
   }
 

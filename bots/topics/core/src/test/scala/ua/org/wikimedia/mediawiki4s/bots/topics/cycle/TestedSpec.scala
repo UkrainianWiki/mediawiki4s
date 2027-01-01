@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.State
-import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{MadeJudges, Measured, Trial, Verdict}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{MadeJudges, MadeTrial, Measured, Verdict}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
@@ -56,10 +56,10 @@ class TestedSpec extends AnyFlatSpec with Matchers:
 
   it should "have the trial's verdict and the blame of the same change" in {
     val of = tested(lock)
-    val trial = Trial.of(decider, lock, made.judges)
+    val trial = MadeTrial.of(decider, lock, made.judges)
     of.trial shouldBe trial
     of.blame.possible shouldBe
-      Blame.of(decider, decider.withEntry(lock)).possible
+      MadeBlame.of(decider, decider.withEntry(lock)).possible
   }
 
   it should "have the judges' numbers of the general topics and their changes" in {

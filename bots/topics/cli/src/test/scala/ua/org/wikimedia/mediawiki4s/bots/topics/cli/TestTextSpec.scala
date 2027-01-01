@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
-import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Blame, Filled, MadeTopic, Tested}
+import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Filled, MadeBlame, MadeTopic, Tested}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
@@ -24,7 +24,7 @@ class TestTextSpec extends AnyFlatSpec with Matchers:
     def over(child: String) =
       made.decider(MadeTopic.marks(Direction.Follow, ("Physics" -> child) +: inside))
     val before = over("Optics")
-    val lines = BlameText(Names(before.facts.graph), Blame.of(before, over("Light")))
+    val lines = BlameText(Names(before.facts.graph), MadeBlame.of(before, over("Light")))
     lines should contain inOrder (
       "certain articles: 3 come and 2 go",
       "  5 more go by one link and come by another, so the lists keep them",

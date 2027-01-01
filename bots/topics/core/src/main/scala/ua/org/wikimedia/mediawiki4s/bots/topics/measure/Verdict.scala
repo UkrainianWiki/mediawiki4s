@@ -3,7 +3,6 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 import java.util.Locale
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
-import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 
 /** What the numbers propose for an entry of a rulebook; a person confirms it.
@@ -242,18 +241,11 @@ final case class TrialNumbers(
 
 object Trial:
 
-  /** Tries `entry` on the rulebook of `decider`, whether that has it already or not.
-    *
-    * @param judges
-    *   as [[Scores.of]] takes them, the same for both sides: a `share` or `nested` line on trial
-    *   does not change what is out of a topic
-    */
-  def of(decider: Decider, entry: Entry, judges: Judges): Trial =
-    of(Subjects(decider.without(entry)), Subjects(decider.withEntry(entry)), entry, judges)
-
-  /** The same of the rulebooks without the entry, `before`, and with it, `after`. The judges are
-    * silent on both sides about what is behind a link to discuss on either: a subject is neither
-    * paid nor punished for articles that it may not be said to have.
+  /** Tries `entry`: `before` are the lists of the rulebook without it, `after` of the one with it,
+    * and the judges, as [[Scores.of]] takes them, are the same for both: a `share` or `nested` line
+    * on trial does not change what is out of a topic. They are silent on both sides about what is
+    * behind a link to discuss on either: a subject is neither paid nor punished for articles that
+    * it may not be said to have.
     */
   private[topics] def of(
       before: Subjects,

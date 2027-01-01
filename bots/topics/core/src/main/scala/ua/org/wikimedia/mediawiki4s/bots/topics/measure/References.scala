@@ -62,15 +62,13 @@ object References:
     *
     * The vote is kept beside the graphs, when it can be, since it takes long to make, and is used
     * again while the references' runs and the size and time of their graphs' files, the topics'
-    * items and which of them are local, the cut and the articles and categories of `main` are the
-    * same; then no reference's graph is read. One vote is kept for a wiki and a run, so a caller
-    * gives the rulebook's whole list of topics every time: with a part of it, each call would make
-    * the vote again in the other's place.
+    * items and which of them are local, the cut and the articles of `main` are the same; then no
+    * reference's graph is read. One vote is kept for a wiki and a run, so a caller gives the
+    * rulebook's whole list of topics every time: with a part of it, each call would make the vote
+    * again in the other's place.
     *
     * @param local
     *   those of `topics` that are local
-    * @param wikis
-    *   more kept ones than a vote takes ([[Vote.of]]) are an `IllegalArgumentException`
     */
   def vote(
       main: CategoryGraph,
@@ -85,8 +83,6 @@ object References:
         "and two are needed"
       (None, notes :+ Note("vote", None, why))
     else
-      // Before the graphs are read, which takes long.
-      Vote.holds(runs.size)
       val file = kept.voteFile(main.wiki, main.date)
       val header = VoteFile.Header(
         runs.map(identified(_, kept)),
@@ -94,7 +90,6 @@ object References:
         topics.map(local),
         Vote.Cut,
         main.articles,
-        main.categories,
         fingerprint(main)
       )
       val vote = VoteFile.load(file, header, topics).getOrElse {
@@ -114,9 +109,6 @@ object References:
   private def fingerprint(graph: CategoryGraph): Long =
     def mixed(held: Long, id: PageId, item: Option[ItemId]): Long =
       (held * Mix + id.value) * Mix + item.fold(0L)(_.value)
-    val articles = graph.allArticles.foldLeft(0L) { (held, article) =>
+    graph.allArticles.foldLeft(0L) { (held, article) =>
       mixed(held, graph.articleId(article), graph.articleItem(article))
-    }
-    graph.allCategories.foldLeft(articles) { (held, category) =>
-      mixed(held, graph.pageId(category), graph.item(category))
     }

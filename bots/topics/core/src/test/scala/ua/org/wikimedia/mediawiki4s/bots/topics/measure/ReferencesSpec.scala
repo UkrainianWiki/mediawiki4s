@@ -125,13 +125,6 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     again.map(_.voices) shouldBe first.map(_.voices)
     again.map(_.judgedOf(0)) shouldBe first.map(_.judgedOf(0))
     again.map(_.belongingOf(0)) shouldBe first.map(_.belongingOf(0))
-    def categories(vote: Option[Vote]) =
-      vote.map(held =>
-        wiki.graph.allCategories.toVector
-          .map(category => (held.categoryVoices(0, category), held.categoryUnder(0, category)))
-      )
-    categories(first) shouldBe Some(Vector((3, 3), (3, 3), (3, 0)))
-    categories(again) shouldBe categories(first)
   }
 
   it should "name the references that have no voice each time" in fixture { fx =>
@@ -185,18 +178,6 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     vote.map(_.belongs(0, ArticleNode(0))) shouldBe Some(false)
   }
 
-  it should "be made again when the main wiki's categories are others" in fixture { fx =>
-    Wikis.foreach(fx.keep(_, Day))
-    fx.vote(): Unit
-    // The same articles; "Other" has the item that "Sub" had, and "Sub" none.
-    val other = wiki.copy(categories =
-      Vector(Filed("Topic", Some(1)), Filed("Sub", None), Filed("Other", Some(2)))
-    )
-    val (vote, _) =
-      References.vote(other.graph, Vector(other.node("Topic")), Set.empty, Wikis, fx.kept)
-    vote.map(_.categoryUnder(0, other.node("Other"))) shouldBe Some(3)
-  }
-
   it should "be made again when its file is cut, has more in it or is of an older format" in fixture {
     fx =>
       Wikis.foreach(fx.keep(_, Day))
@@ -208,7 +189,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
       val whole = Files.readAllBytes(file)
       // A byte is a character, so the bits of the sets stay as they are.
       val older = String(whole, StandardCharsets.ISO_8859_1)
-        .replaceFirst("topics vote \\d+", "topics vote 6")
+        .replaceFirst("topics vote \\d+", "topics vote 8")
         .getBytes(StandardCharsets.ISO_8859_1)
       older should not be whole
       for broken <- Vector(whole.dropRight(1), whole :+ 0.toByte, Array[Byte](1), older) do
@@ -259,15 +240,6 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     remade(fx) { (file, _) =>
       Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("-w-------")): Unit
     }
-  }
-
-  "More references than a vote counts" should "be refused before a graph is read" in fixture { fx =>
-    val many = Vector.tabulate(128)(at => s"w${at.toString}.example")
-    many.foreach(fx.keep(_, Day))
-    many.foreach(fx.spoil(_, Day))
-    val refused = the[IllegalArgumentException] thrownBy
-      References.vote(wiki.graph, topics, Set.empty, many, fx.kept)
-    refused.getMessage should include("more than 127 references")
   }
 
   "A vote" should "be given though it cannot be kept" in fixture { fx =>
