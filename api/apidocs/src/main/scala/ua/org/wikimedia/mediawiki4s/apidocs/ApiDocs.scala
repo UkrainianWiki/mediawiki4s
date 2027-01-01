@@ -27,6 +27,11 @@ final class ApiDocs private (sets: Vector[String]):
   /** Every module of every set, set by set in the order given, each set's in path order. */
   def modules: Vector[ModuleDoc] = loaded.flatMap(_.modules)
 
+  /** The keys that every module's answer may have (`pageid`, `ns`, …), once each, in the first
+    * set's order; every set is read.
+    */
+  def sharedAnswerKeys: Vector[AnswerKey] = loaded.flatMap(_.docs.sharedAnswerKeys).distinct
+
 object ApiDocs:
 
   /** The sets whose docs resources this project holds, in the order `apply()` searches them. */
@@ -46,29 +51,36 @@ object ApiDocs:
 
   /** One set, read on first use. */
   private final class LoadedSet(set: String):
-    lazy val modules: Vector[ModuleDoc] = read(set)
+    lazy val docs: SetDocs = read(set)
+    def modules: Vector[ModuleDoc] = docs.modules
     lazy val byPath: Map[String, ModuleDoc] = modules.map(doc => doc.path -> doc).toMap
 
-  private def read(set: String): Vector[ModuleDoc] =
+  private def read(set: String): SetDocs =
     read(set, location => Option(classOf[ApiDocs].getResourceAsStream(location)))
 
-  /** A set's modules from the stream `open` gives for the resource's location, `None` when there is
+  /** A set's docs from the stream `open` gives for the resource's location, `None` when there is
     * none; a failure to read the stream or its content fails with an `IllegalArgumentException`
     * naming the set.
     */
-  private[apidocs] def read(set: String, open: String => Option[InputStream]): Vector[ModuleDoc] =
+  private[apidocs] def read(set: String, open: String => Option[InputStream]): SetDocs =
     if !SetName.matches(set) then
       throw IllegalArgumentException(s"apidocs: '$set' is not the name of a set")
     val location = s"/${classOf[ApiDocs].getPackageName.replace('.', '/')}/$set/$FileName"
     val stream = open(location)
       .getOrElse(throw IllegalArgumentException(s"apidocs: no docs resource for the set '$set'"))
-    try DocsReader.resource(set, ujson.read(Using.resource(stream)(_.readAllBytes())))
+    try DocsReader.set(set, ujson.read(Using.resource(stream)(_.readAllBytes())))
     catch
       case NonFatal(e) =>
         throw IllegalArgumentException(
           s"apidocs: the docs resource of the set '$set' cannot be read: ${e.getMessage}",
           e
         )
+
+/** A set's docs resource as read: its modules, and the keys that every module's answer may have. */
+private[apidocs] final case class SetDocs(
+    modules: Vector[ModuleDoc],
+    sharedAnswerKeys: Vector[AnswerKey]
+)
 
 /** The reader of a docs resource, after the contract of the generator's `DocsResource`. */
 private[apidocs] object DocsReader:
@@ -77,12 +89,20 @@ private[apidocs] object DocsReader:
   private val MaxExact = (1L << 53).toDouble
 
   /** The modules of a set's resource, which must name that set. */
-  def resource(set: String, json: ujson.Value): Vector[ModuleDoc] =
+  def resource(set: String, json: ujson.Value): Vector[ModuleDoc] = this.set(set, json).modules
+
+  /** A set's resource, which must name that set: its modules and the keys of every answer, none for
+    * a resource written before them.
+    */
+  def set(set: String, json: ujson.Value): SetDocs =
     val file = json.obj
     val named = string(file, "set")
     if named != set then throw IllegalArgumentException(s"the resource names the set '$named'")
     val pkg = string(file, "package")
-    array(file, "modules").map(module(set, pkg, _))
+    SetDocs(
+      array(file, "modules").map(module(set, pkg, _)),
+      absentAsNone(file, "sharedAnswerKeys").map(answerKey)
+    )
 
   private def module(set: String, pkg: String, json: ujson.Value): ModuleDoc =
     val m = json.obj
@@ -108,7 +128,8 @@ private[apidocs] object DocsReader:
         },
         parameters = array(m, "parameters").map(parameter),
         groups = absentAsNone(m, "groups").map(groupOf),
-        sums = absentAsNone(m, "sums").map(sumOf)
+        sums = absentAsNone(m, "sums").map(sumOf),
+        answerKeys = absentAsNone(m, "answerKeys").map(answerKey)
       ).checked
     catch case NonFatal(e) => throw IllegalArgumentException(s"module '$path': ${e.getMessage}", e)
 
@@ -160,6 +181,10 @@ private[apidocs] object DocsReader:
   /** The array of `key`, empty when the key is absent (a resource written before it). */
   private def absentAsNone(obj: JsonObject, key: String): Vector[ujson.Value] =
     obj.get(key).fold(Vector.empty)(_.arr.toVector)
+
+  private def answerKey(json: ujson.Value): AnswerKey =
+    val key = json.obj
+    AnswerKey(string(key, "path"), AnswerKind.of(string(key, "kind")))
 
   private def groupOf(json: ujson.Value): GroupDoc =
     val g = json.obj

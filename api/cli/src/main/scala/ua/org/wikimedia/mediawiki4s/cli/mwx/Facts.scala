@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
-import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, ModuleDoc}
+import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, Links, ModuleDoc}
 import ua.org.wikimedia.mediawiki4s.modules.generated.ModuleRegistry
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleSet}
 import ua.org.wikimedia.mediawiki4s.wikibase.generated.WikibaseRegistry
@@ -24,6 +24,9 @@ private[mediawiki4s] final class Facts(val docs: ApiDocs, modulesOf: => ModuleSe
   /** The docs of the action of this path; `None` for a module that is not an action. */
   def action(path: String): Option[ModuleDoc] =
     docs.module(path).filter(_.group == Facts.ActionGroup)
+
+  /** Which answer fields of the docs feed which parameters, joined on first use. */
+  lazy val links: Links = Links(docs)
 
   /** The wire names of the parameters any module of the docs marks sensitive, read on first use. */
   lazy val sensitiveNames: Set[String] =
