@@ -430,7 +430,29 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       "pageids={pageid}"
     )
     ran.status shouldBe ExitStatus.Failed
-    ran.io.errText.mkString should include("line 2 of stdin is not JSON")
+    ran.io.errText.mkString should include("line 2 of stdin is not a JSON object")
+  }
+
+  it should "take a stdin line that is JSON but not an object as a line" in {
+    val ran = runWith(
+      anonymous,
+      ScriptedBackend.sync(),
+      StopSignal(),
+      Vector("""{"title":"A"}""", "7"),
+      "query",
+      "prop=info",
+      "titles={title}"
+    )
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText.mkString should include("line 2 of stdin is not a JSON object")
+  }
+
+  it should "trim the spaces around a stdin line" in {
+    val backend = ScriptedBackend.sync(infoStep("A")(Reply.json(twoPages)))
+    val ran =
+      runWith(anonymous, backend, StopSignal(), Vector("  A  "), "query", "prop=info", "titles={}")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
   }
 
   it should "refuse stdin with more than one query string" in {

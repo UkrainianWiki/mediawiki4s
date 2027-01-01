@@ -40,6 +40,11 @@ private[mediawiki4s] final case class Hole(param: String, multi: Boolean, fill: 
 /** One row's value for each hole of a step, in the order of the holes. */
 private[mediawiki4s] final case class Filled(values: Vector[String])
 
+/** What one row gives a step: its units, and the values a condition of a link dropped from it while
+  * it still sends others (a row that sends nothing is [[RowProblem.LeftOut]] instead).
+  */
+private[mediawiki4s] final case class Fills(units: Vector[Filled], leftOut: Int)
+
 /** Why a row gives no value. */
 private[mediawiki4s] enum RowProblem:
 
@@ -100,14 +105,15 @@ private[mediawiki4s] final case class StepTemplate(
     holes.zipWithIndex.collect { case (Hole(_, _, fill: Fill.Linked, _), index) => fill -> index }
 
   /** The values of `row` for the holes: one [[Filled]] for each value of the one field that gives
-    * several (an array path), the other fields' values repeated beside each; none when that field
-    * gives none. A row a bare parameter takes nothing from is left out ([[RowProblem.LeftOut]]).
+    * several (an array path), the other fields' values repeated beside each. A row that sends
+    * nothing (a field with an empty array, or a bare parameter it gives nothing) is left out
+    * ([[RowProblem.LeftOut]]).
     */
-  def fill(row: Row): Either[RowProblem, Vector[Filled]] = row match
+  def fill(row: Row): Either[RowProblem, Fills] = row match
     case Row.Line(text, number) =>
       if linked.nonEmpty || templates.exists(_.fields.nonEmpty) then
         Left(RowProblem.NotJson(number))
-      else Right(Vector(Filled(templates.map(_.render(Map.empty, text)))))
+      else Right(Fills(Vector(Filled(templates.map(_.render(Map.empty, text)))), 0))
     case Row.Json(value, number) =>
       val paths = templates.flatMap(_.fields).distinct
       val read = paths.map(path => path -> FieldPath.read(path, value))
@@ -120,7 +126,7 @@ private[mediawiki4s] final case class StepTemplate(
           .toLeft(read.collect { case (path, FieldValue.Values(values)) =>
             Source.Named(path) -> values
           })
-        bare <- linked.foldLeft[Either[RowProblem, Vector[(Source, Vector[String])]]](
+        bare <- linked.foldLeft[Either[RowProblem, Vector[(Source, Kept)]]](
           Right(Vector.empty)
         ) { case (sofar, (fill, index)) =>
           sofar.flatMap(done =>
@@ -128,8 +134,12 @@ private[mediawiki4s] final case class StepTemplate(
           )
         }
         sources = paths.map(Source.Named(_)) ++ linked.map((_, index) => Source.Bare(index))
-        filled <- units((named ++ bare).toMap, sources, number)
-      yield filled
+        filled <- units(
+          (named ++ bare.map((source, kept) => source -> kept.values)).toMap,
+          sources,
+          number
+        )
+      yield Fills(filled, bare.map((_, kept) => kept.dropped).sum)
 
   /** The values a bare parameter takes from `row`: those of the first of its field's paths the row
     * has, each as its link's condition says (by the `ns` beside it); the row is left out when it
@@ -138,7 +148,7 @@ private[mediawiki4s] final case class StepTemplate(
   private def linkedValues(
       fill: Fill.Linked,
       row: ujson.Value
-  ): Either[RowProblem, Vector[String]] =
+  ): Either[RowProblem, Kept] =
     fill.field.paths.iterator
       .map(path => path -> FieldPath.read(path, row))
       .collectFirst { case (path, FieldValue.Values(values)) => path -> values }
@@ -154,8 +164,12 @@ private[mediawiki4s] final case class StepTemplate(
               case Conditions.Outcome.Send(text) => Some(text)
               case Conditions.Outcome.LeftOut    => None
           })
-        if values.nonEmpty && sent.isEmpty then Left(RowProblem.LeftOut) else Right(sent)
+        if sent.isEmpty then Left(RowProblem.LeftOut)
+        else Right(Kept(sent, values.size - sent.size))
       }
+
+  /** The values a bare parameter sends from a row, and how many its condition dropped. */
+  private final case class Kept(values: Vector[String], dropped: Int)
 
   private def units(
       values: Map[Source, Vector[String]],
@@ -171,7 +185,7 @@ private[mediawiki4s] final case class StepTemplate(
           case _: Fill.Linked         => chosen(Source.Bare(index))
       })
     val single = values.collect { case (source, Vector(one)) => source -> one }
-    if values.exists((_, found) => found.isEmpty) then Right(Vector.empty)
+    if values.exists((_, found) => found.isEmpty) then Left(RowProblem.LeftOut)
     else
       many match
         case Vector()       => Right(Vector(filled(single)))

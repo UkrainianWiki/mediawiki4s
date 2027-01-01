@@ -58,7 +58,7 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
 
   "StepTemplate.request" should "send a value holding | as one value" in {
     val info = step("query", "prop=info", "titles={}")
-    val filled = info.fill(Row.Line("A|B", 1)).fold(problem => fail(problem.toString), identity)
+    val filled = info.fill(Row.Line("A|B", 1)).fold(problem => fail(problem.toString), _.units)
     info.request(filled).params should contain(("titles", ParamValue.Multi(Vector("A|B"))))
   }
 
@@ -76,23 +76,54 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
 
   "StepTemplate.fill" should "render a field into its value, and the whole line into {}" in {
     step("query", "prop=info", "titles=File:{name}").fill(json("""{"name":"A.jpg"}""", 1)) shouldBe
-      Right(Vector(Filled(Vector("File:A.jpg"))))
+      Right(Fills(Vector(Filled(Vector("File:A.jpg"))), 0))
     step("query", "prop=info", "titles=User:{}").fill(Row.Line("ExampleUser", 1)) shouldBe
-      Right(Vector(Filled(Vector("User:ExampleUser"))))
+      Right(Fills(Vector(Filled(Vector("User:ExampleUser"))), 0))
   }
 
   it should "give one filled unit per value of an array path and name a missing field" in {
     val info = step("query", "prop=info", "pageids={revisions[].revid}")
-    info.fill(json("""{"revisions":[{"revid":1},{"revid":2}]}""", 1)).map(_.size) shouldBe Right(2)
+    info
+      .fill(json("""{"revisions":[{"revid":1},{"revid":2}]}""", 1))
+      .map(_.units.size) shouldBe Right(2)
     info.fill(json("""{"title":"A"}""", 7)) shouldBe
       Left(RowProblem.NoField(7, path("revisions[].revid")))
-    info.fill(json("""{"revisions":[]}""", 8)) shouldBe Right(Vector.empty)
+    info.fill(json("""{"revisions":[]}""", 8)) shouldBe Left(RowProblem.LeftOut)
+  }
+
+  it should "leave out a row whose field is an empty array" in {
+    step("query", "prop=info", "titles={categories[].title}")
+      .fill(json("""{"categories":[]}""", 1)) shouldBe Left(RowProblem.LeftOut)
+  }
+
+  it should "count the values a condition drops inside an array" in {
+    // No recorded chain links an array of titles under a condition yet (a bare parameter takes the
+    // page's own title), so the linked hole is made by hand over a file title's link.
+    val afterLinks = RowSource.of(
+      ApiRequest(
+        "query",
+        Vector("prop" -> ParamValue.Single("links"), "titles" -> ParamValue.Single("X"))
+      ),
+      RowMode.Pages,
+      Facts.default
+    )
+    val made = later(afterLinks, "list=imageusage", "iutitle").fold(e => fail(e.render), identity)
+    val inArray = made.copy(holes = made.holes.map { hole =>
+      hole.fill match
+        case Fill.Linked(field, condition) =>
+          hole.copy(fill =
+            Fill.Linked(field.copy(paths = Vector(path("links[].title"))), condition)
+          )
+        case other => fail(s"not a linked hole: $other")
+    })
+    val row = """{"title":"X","links":[{"ns":6,"title":"File:A.jpg"},{"ns":0,"title":"B"}]}"""
+    inArray.fill(json(row, 1)) shouldBe Right(Fills(Vector(Filled(Vector("File:A.jpg"))), 1))
   }
 
   it should "repeat a single value beside each value of an array path" in {
     val compare = step("compare", "fromrev={parent}", "torev={revisions[].revid}")
     compare.fill(json("""{"parent":5,"revisions":[{"revid":6},{"revid":7}]}""", 1)) shouldBe
-      Right(Vector(Filled(Vector("5", "6")), Filled(Vector("5", "7"))))
+      Right(Fills(Vector(Filled(Vector("5", "6")), Filled(Vector("5", "7"))), 0))
   }
 
   it should "refuse two array paths in one row, and a field that holds no value" in {
@@ -123,10 +154,11 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
       case Vector(Fill.Linked(field, None)) =>
         field.paths shouldBe Vector(path("revid"), path("revisions[].revid"))
       case other => fail(s"not one linked hole: $other")
-    made.fill(json("""{"revid":7,"old_revid":6}""", 1)) shouldBe Right(Vector(Filled(Vector("7"))))
+    made.fill(json("""{"revid":7,"old_revid":6}""", 1)) shouldBe
+      Right(Fills(Vector(Filled(Vector("7"))), 0))
     made.fill(json("""{"type":"log"}""", 2)) shouldBe Left(RowProblem.LeftOut)
     made.fill(json("""{"pageid":1,"revisions":[{"revid":11},{"revid":12}]}""", 3)) shouldBe
-      Right(Vector(Filled(Vector("11")), Filled(Vector("12"))))
+      Right(Fills(Vector(Filled(Vector("11")), Filled(Vector("12"))), 0))
   }
 
   it should "refuse a bare parameter with two candidates, naming them" in {

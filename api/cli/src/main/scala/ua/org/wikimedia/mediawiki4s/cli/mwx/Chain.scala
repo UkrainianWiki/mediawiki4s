@@ -124,8 +124,9 @@ private[mediawiki4s] object Chain:
       steps(step).fill(row) match
         case Left(RowProblem.LeftOut) => leftOut(step) += 1
         case Left(problem)            => throw Ended(ChainEnd.BadRow(step + 1, problem))
-        case Right(units)             =>
-          units.foreach { unit =>
+        case Right(fills)             =>
+          leftOut(step) += fills.leftOut
+          fills.units.foreach { unit =>
             if sent(step).add(unit.values) then
               batches(step) += unit
               if batches(step).size >= capacities(step) then flush(step)
