@@ -24648,7 +24648,12 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "CategoryName",
+     "path": "category"
+    }
+   ],
    "className": "AllCategoriesParams",
    "description": [
     {
@@ -25142,7 +25147,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "AllDeletedRevisionsParams",
    "description": [
     {
@@ -27076,7 +27086,12 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "FileTitle",
+     "path": "title"
+    }
+   ],
    "className": "AllFileUsagesParams",
    "description": [
     {
@@ -27547,7 +27562,16 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "FileName",
+     "path": "name"
+    },
+    {
+     "kind": "FileTitle",
+     "path": "title"
+    }
+   ],
    "className": "AllImagesParams",
    "description": [
     {
@@ -28783,7 +28807,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "AllLinksParams",
    "description": [
     {
@@ -29954,7 +29983,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "AllPagesParams",
    "description": [
     {
@@ -31413,7 +31447,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "AllRevisionsParams",
    "description": [
     {
@@ -33094,7 +33133,12 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "AllTransclusionsParams",
    "description": [
     {
@@ -35462,7 +35506,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "BacklinksParams",
    "description": [
     {
@@ -37301,7 +37350,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "CategoryMembersParams",
    "description": [
     {
@@ -43438,7 +43492,12 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "DeletedRevsParams",
    "description": [
     {
@@ -44723,7 +44782,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "EmbeddedInParams",
    "description": [
     {
@@ -45636,7 +45700,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "ExtUrlUsageParams",
    "description": [
     {
@@ -46236,7 +46305,16 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "FileName",
+     "path": "name"
+    },
+    {
+     "kind": "FileTitle",
+     "path": "title"
+    }
+   ],
    "className": "FileArchiveParams",
    "description": [
     {
@@ -48764,7 +48842,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "ImageUsageParams",
    "description": [
     {
@@ -50399,7 +50482,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "IwBacklinksParams",
    "description": [
     {
@@ -51166,7 +51254,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "LangBacklinksParams",
    "description": [
     {
@@ -54909,7 +55002,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "PagesWithPropParams",
    "description": [
     {
@@ -55259,7 +55357,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "PrefixSearchParams",
    "description": [
     {
@@ -55509,7 +55612,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "ProtectedTitlesParams",
    "description": [
     {
@@ -56418,7 +56526,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "RandomParams",
    "description": [
     {
@@ -66022,7 +66135,12 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "WatchlistParams",
    "description": [
     {
@@ -67253,7 +67371,12 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "WatchlistRawParams",
    "description": [
     {

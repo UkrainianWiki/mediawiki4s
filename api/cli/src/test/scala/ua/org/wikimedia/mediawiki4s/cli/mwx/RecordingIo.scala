@@ -5,12 +5,13 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 
 /** The streams of a run, recorded, for the specs of `cli` and of `examples`: stdin from `input`,
-  * `terminal` and `width` as given. Safe to write from several threads.
+  * `terminal`, `width` and `stdinTerminal` as given. Safe to write from several threads.
   */
 private[mediawiki4s] final class RecordingIo(
     input: Vector[String],
     val terminal: Boolean,
-    val width: Int
+    val width: Int,
+    override val stdinTerminal: Boolean = false
 ) extends Io:
   private val outLines = ConcurrentLinkedQueue[String]()
   private val errLines = ConcurrentLinkedQueue[String]()

@@ -166,9 +166,21 @@ object IdKeyCheck:
       modules: Set[String],
       wildcards: Boolean
   ): Vector[String] =
+    unused(fields, lines, modules, wildcards, ReadOutside)
+
+  /** As [[unused]], leaving out the lines of `readOutside`: (module, path, where it is read). */
+  def unused(
+      fields: Seq[Keyed],
+      lines: Seq[Line],
+      modules: Set[String],
+      wildcards: Boolean,
+      readOutside: Seq[(String, String, String)]
+  ): Vector[String] =
+    val outside = readOutside.map((module, path, _) => (module, path)).toSet
     lines.toVector
       .filter(l => modules(l.module) || (wildcards && l.module == AnyModule))
       .filterNot(l => nested(l.path))
+      .filterNot(l => outside((l.module, l.path)))
       .filterNot { l =>
         fields.exists(f =>
           f.key == l.path && (l.module == AnyModule || f.module == l.module) &&
@@ -212,6 +224,51 @@ object IdKeyCheck:
       ("parse", "displaytitle", "HTML the page shows as its title, not a title"),
       ("parse", "subtitle", "HTML of the line under the title, not a title")
     )
+
+  /** The entries of `readOutside` that no line of `lines` has. */
+  def staleReadOutside(
+      lines: Seq[Line],
+      readOutside: Seq[(String, String, String)]
+  ): Vector[String] =
+    val held = lines.map(l => (l.module, l.path)).toSet
+    readOutside.toVector.collect {
+      case (module, path, _) if !held((module, path)) => s"$module $path: no line of id-keys.tsv"
+    }
+
+  /** The lines of id-keys.tsv that no field of a binding's selection reads, with where they are
+    * read: by a model's own reader (a fixed row), or only by `apidocs`' link graph, for the answers
+    * of modules that have no binding yet (`mwx`'s chains): (module, path, where).
+    */
+  val ReadOutside: Vector[(String, String, String)] = Vector(
+    ("query+allcategories", "category", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+alldeletedrevisions", "title", "AllDeletedRevisions' page reader"),
+    ("query+allfileusages", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+allimages", "name", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+allimages", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+alllinks", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+allpages", "title", "model.PageEntry's reader"),
+    ("query+allrevisions", "title", "AllRevisions' page reader"),
+    ("query+alltransclusions", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+backlinks", "title", "model.Backlink's reader"),
+    ("query+categorymembers", "title", "model.CategoryMember's reader"),
+    ("query+deletedrevs", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+embeddedin", "title", "model.EmbeddedInPage's reader"),
+    ("query+exturlusage", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+filearchive", "name", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+filearchive", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+geosearch", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+imageusage", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+iwbacklinks", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+langbacklinks", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+mostviewed", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+pageswithprop", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+prefixsearch", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+projectpages", "title", "wikimedia.assessments.ProjectPages' page reader"),
+    ("query+protectedtitles", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+random", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+watchlist", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+watchlistraw", "title", "no binding yet: apidocs' link graph (mwx's chains)")
+  )
 
   /** The nested key paths of id-keys.tsv, each read by a model's own reader inside one selection,
     * where the selection's reflection cannot see it: (module, path, the reader).

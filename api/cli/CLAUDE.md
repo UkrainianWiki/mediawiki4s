@@ -24,6 +24,11 @@ A write is a dry run without `--confirm`. An action that the docs lack is taken 
 - A read prints its first answer and a resume token. The token names its read (`ResumeToken.Read`: the endpoint, the account that the wiki reports after the login, the action, the parameters and the row mode), so `--resume` of another read, wiki or account is refused before the read is sent. `-o` and the row limit are no part of it.
 - Ctrl-C ends a read after its rows and its token, with 130 (SIGTERM 143). When stdout failed the status is the same, but no token is printed, since it would skip rows that never arrived. The closing count is of the rows that reached stdout.
 
+## Chains
+
+- An action whose words hold a placeholder (`StepTemplate`, `Placeholder`) runs as a chain (`Chain`): stdin's rows fill it, in batches of the wiki's multi-value limit (a request per row for a parameter of one value), each value once (`SentValues`, compact: a value is kept as a number or as its bytes, never as a `String`).
+- The last step's bound paces the chain, so stdin and the steps above it are read only as far as it needs; an exception (`Chain.Ended`) unwinds them. Stdin is never read to its end first.
+
 ## Secrets
 
 - A secret comes only from `MWX_{NAME}`, never from the line.
