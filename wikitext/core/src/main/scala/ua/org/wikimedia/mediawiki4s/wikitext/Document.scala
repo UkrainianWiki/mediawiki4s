@@ -172,6 +172,19 @@ final class Document private[wikitext] (
   /** Where the apostrophes stand that make these. */
   private[wikitext] lazy val marks: Places = EmphasisReader.marksIn(this)
 
+  /** What is broken in the page, in the order of the text, as [[FaultKind]] has it; `text` of a
+    * fault's `span` is the piece to show. They are looked for when they are first asked for.
+    *
+    * MediaWiki shows any text, so a fault is no error, and nothing here changes the page. They are
+    * told as MediaWiki reads the page: where a tag without its end took the rest of a table into
+    * one value, the ends in it stand alone. The source of a template may rightly begin what another
+    * one ends, so there a fault is often none.
+    *
+    * Nothing in `<nowiki>`, `<math>` and the other tags whose content is no wikitext here is looked
+    * at, and no tag of HTML, no table and no mark of bold or italic.
+    */
+  lazy val faults: Vector[Fault] = FaultFinder.in(this)
+
   /** What `link`, one of this page's, leads to, as MediaWiki reads it: without comments, and with
     * its characters that are written as codes decoded ([[CharacterReferences.decodedInTarget]]).
     * Blanks, a `:` at its beginning and a part after `#` stay, and so does a call in it, as it is

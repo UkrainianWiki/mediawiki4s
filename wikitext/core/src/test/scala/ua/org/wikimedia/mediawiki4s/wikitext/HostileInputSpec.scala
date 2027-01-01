@@ -146,6 +146,20 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       Spans.areWhole(Span(0, text.length), reading.nodes) shouldBe true
     }
 
+  behavior of "Document.faults"
+
+  inputs.foreach: (what, text) =>
+    it should s"tell what is broken in $what without looking at the rest again and again" in {
+      val page = SmallStack(Wikitext.parse(text, syntax))
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        page.faults.map(_.span.start) shouldBe sorted
+        threads.getCurrentThreadCpuTime - before
+      withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
   /** Pages whose calls are many or deep, or whose names and values are long. */
   private val calls = Vector(
     "many calls" -> times("{{a|b}}"),
