@@ -190,7 +190,7 @@ class ItemLinksSpec extends AnyFlatSpec with Matchers:
       val told = Vector.newBuilder[Progress]
       val (_, about) = make(root, whole, told += _)
       told.result() shouldBe Vector(
-        Progress.Reading(whole.length, whole.length, 2001, about.best + about.others),
+        Progress.Reading(whole.length, whole.length, 2001, about.best + about.others, 0),
         Progress.Joining
       )
   }

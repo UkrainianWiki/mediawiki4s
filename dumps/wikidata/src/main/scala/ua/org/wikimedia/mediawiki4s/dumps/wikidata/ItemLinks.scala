@@ -15,9 +15,9 @@ import ua.org.wikimedia.mediawiki4s.dumps.*
 import ua.org.wikimedia.mediawiki4s.dumps.BulkInput.{NotWhole, require}
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 
-/** Which item of Wikidata has which item as the value of which property, and which items have a
-  * page on which wiki, taken from a dump by [[ItemLinks.make]]. Items are their numbers here: 42 is
-  * Q42.
+/** Which item of Wikidata has which item as the value of which property, which has which date, and
+  * which items have a page on which wiki, taken from a dump by [[ItemLinks.make]]. Items are their
+  * numbers here: 42 is Q42.
   *
   * Of a value two ranks are told apart. The ''best'' ones are those that Wikidata's query service
   * calls `wdt:`: the preferred ones, or the normal ones where nothing is preferred. The others are
@@ -52,6 +52,9 @@ final class ItemLinks private (folder: Path, private val head: LinksHead):
       pairs(one.part, from, until, count): pair =>
         use(ItemPairs.item(pair), ItemPairs.value(pair))
 
+  /** The dates that items have, of the same dump. */
+  def dates: ItemDates = ItemDates(head.dates, fileOf)
+
   /** What Wikidata calls the wikis on which an item has a page, sorted. */
   def sites: Vector[String] = head.sites.map(_.name)
 
@@ -72,8 +75,7 @@ final class ItemLinks private (folder: Path, private val head: LinksHead):
       throw LinksHead.damaged(folder.resolve(part.name))
 
   private def linksOf(property: EntityId): Option[LinksHead.Links] =
-    if !property.isProperty then throw IllegalArgumentException(s"${property.value} is no property")
-    val number = -EntityCode.of(property)
+    val number = LinksHead.numberOf(property)
     head.properties.find(_.property == number)
 
   /** Gives `use` the `count` pairs that stand in a file from one place to another. */
@@ -113,6 +115,9 @@ object ItemLinks:
     *   how many links of the best rank there are of all properties, and `others` how many others
     * @param leftOut
     *   the statements that are no links
+    * @param dates
+    *   how many dates there are of all properties and both ranks, and `datesLeftOut` the statements
+    *   that are no dates
     * @param isWhole
     *   whether the dump was read to its end
     */
@@ -122,6 +127,8 @@ object ItemLinks:
       best: Long,
       others: Long,
       leftOut: LeftOut,
+      dates: Long,
+      datesLeftOut: DateCounts,
       isWhole: Boolean
   )
 
@@ -186,21 +193,21 @@ object ItemLinks:
   /** How far the links are. */
   enum Progress:
 
-    /** So much of the dump's file, which has `size` bytes, was read, and so many entities and links
-      * were in it. It is told now and then, and at the end.
+    /** So much of the dump's file, which has `size` bytes, was read, and so many entities, links
+      * and dates were in it. It is told now and then, and at the end.
       */
-    case Reading(bytes: Long, size: Long, entities: Long, links: Long)
+    case Reading(bytes: Long, size: Long, entities: Long, links: Long, dates: Long)
 
-    /** All is read, and the links are being put together by their properties. */
+    /** All is read, and the links and dates are being put together by their properties. */
     case Joining
 
-  /** Takes the links out of `dump`, in one pass over it, into the new folder `folder`; one that is
-    * there is a `FileAlreadyExistsException`. When it fails or is interrupted, nothing is left; a
-    * process that is killed leaves a folder `.mediawiki4s-*` beside `folder`, which is safe to
-    * delete. Until the end the links wait on that disk once more.
+  /** Takes the links and the dates out of `dump`, in one pass over it, into the new folder
+    * `folder`; one that is there is a `FileAlreadyExistsException`. When it fails or is
+    * interrupted, nothing is left; a process that is killed leaves a folder `.mediawiki4s-*` beside
+    * `folder`, which is safe to delete. Until the end all waits on that disk once more.
     *
     * A dump that is cut short gives those of what is there of it, which [[About.isWhole]] tells.
-    * Only the links of items are taken, not those that properties have. An item that the dump has
+    * Only what items have is taken, not the statements of properties. An item that the dump has
     * twice counts by its first line. A line that is not as Wikidata writes it is
     * [[DumpError.Damaged]], which tells the number of the line.
     *
@@ -217,20 +224,24 @@ object ItemLinks:
     make(dump, folder, threads, told, UsualRun)
 
   /** @param together
-    *   how many links are sorted in memory at a time
+    *   how many links and dates are sorted in memory at a time
+    * @param dateBlock
+    *   how many dates a block of the folder has
     */
   private[wikidata] def make(
       dump: ItemDump,
       folder: Path,
       threads: Int,
       told: Progress => Unit,
-      together: Int
+      together: Int,
+      dateBlock: Int = DateBlocks.Together
   ): About =
     dump.requireFile()
     val size = Files.size(dump.file)
-    Using.resource(ItemLinksWriter(folder, together)): writer =>
+    Using.resource(ItemLinksWriter(folder, together, dateBlock)): writer =>
       val progress =
-        BytesRead(bytes => told(Progress.Reading(bytes, size, writer.entities, writer.links)))
+        BytesRead: bytes =>
+          told(Progress.Reading(bytes, size, writer.entities, writer.links, writer.dates))
       val read =
         // A part is added when the next one is there, in their order and on this thread
         dump.read(threads, progress.seen(_))(LinksOfPart())(
@@ -262,14 +273,28 @@ final class ItemNumbers private[wikidata] (numbers: EntityNumbers, val size: Int
   /** Whether Q`item` is one of them. */
   def contains(item: Int): Boolean = item > 0 && numbers.contains(item)
 
+object ItemNumbers:
+
+  /** The set of `items`, in which one may be more than once. A number below 1, which no item has,
+    * is an `IllegalArgumentException`.
+    */
+  def of(items: IterableOnce[Int]): ItemNumbers =
+    val numbers = EntityNumbers()
+    val size = items.iterator.count: item =>
+      if item < 1 then throw IllegalArgumentException(s"$item is no item's number")
+      numbers.add(item)
+    ItemNumbers(numbers, size)
+
 /** The table of contents of [[ItemLinks]]. */
 private[wikidata] final case class LinksHead(
     about: ItemLinks.About,
     properties: Vector[LinksHead.Links],
+    dates: Vector[LinksHead.Dates],
     sites: Vector[LinksHead.Site]
 ):
 
-  def parts: Vector[IndexHead.Part] = properties.map(_.part) ++ sites.map(_.part)
+  def parts: Vector[IndexHead.Part] =
+    properties.map(_.part) ++ dates.map(_.part) ++ sites.map(_.part)
 
   def write(file: Path): Unit = IndexHead.writing(file): out =>
     out.int(LinksHead.Version)
@@ -279,13 +304,22 @@ private[wikidata] final case class LinksHead(
     for count <- Vector(left.deprecated, left.unknown, left.noValue, left.otherEntities) do
       out.long(count)
     out.int(if about.isWhole then 1 else 0)
-    out.int(properties.size)
+    out.int(properties.size + dates.size)
     for one <- properties do
       out.int(one.property)
       out.int(LinksHead.ValuesAreItems)
       out.long(one.best)
       out.long(one.others)
       out.long(one.othersFrom)
+      out.long(one.part.length)
+      out.long(one.part.checksum)
+    for one <- dates do
+      out.int(one.property)
+      out.int(LinksHead.ValuesAreTimes)
+      out.long(one.best)
+      out.long(one.others)
+      out.long(one.table)
+      LinksHead.writeCounts(out, one.leftOut)
       out.long(one.part.length)
       out.long(one.part.checksum)
     out.int(sites.size)
@@ -312,6 +346,22 @@ private[wikidata] object LinksHead:
       part: IndexHead.Part
   )
 
+  /** Where the dates of a property are, sorted by their years.
+    *
+    * @param best
+    *   how many of them are of the best rank, and `others` how many are not
+    * @param table
+    *   where the table of the blocks begins, after them
+    */
+  final case class Dates(
+      property: Int,
+      best: Long,
+      others: Long,
+      table: Long,
+      leftOut: ItemLinks.DateCounts,
+      part: IndexHead.Part
+  )
+
   /** The items with a page on a wiki. */
   final case class Site(name: String, items: Int, part: IndexHead.Part)
 
@@ -319,13 +369,42 @@ private[wikidata] object LinksHead:
 
   def nameOf(property: Int): String = s"P$property.bin"
 
+  def nameOfDates(property: Int): String = s"T$property.bin"
+
   def nameOf(site: String): String = s"$site.items.bin"
 
   /** Raised when the layout of the files changes. */
-  private val Version = 1
+  private val Version = 2
 
-  /** What the values of a property are. Others, such as dates, would get numbers of their own. */
+  /** What the values of a property are. Others would get numbers of their own. */
   private val ValuesAreItems = 1
+  private val ValuesAreTimes = 2
+
+  /** The number of `property`, which must be one. */
+  def numberOf(property: EntityId): Int =
+    if !property.isProperty then throw IllegalArgumentException(s"${property.value} is no property")
+    -EntityCode.of(property)
+
+  private def writeCounts(out: BulkOutput, counts: ItemLinks.DateCounts): Unit =
+    out.long(counts.deprecated)
+    out.long(counts.unknown)
+    out.long(counts.noValue)
+    out.long(counts.otherCalendar)
+    out.long(counts.unreadable)
+    out.long(counts.before)
+    out.long(counts.after)
+    out.long(counts.timezone)
+
+  private def readCounts(in: BulkInput): ItemLinks.DateCounts = ItemLinks.DateCounts(
+    deprecated = in.long(),
+    unknown = in.long(),
+    noValue = in.long(),
+    otherCalendar = in.long(),
+    unreadable = in.long(),
+    before = in.long(),
+    after = in.long(),
+    timezone = in.long()
+  )
 
   def damaged(file: Path): DumpError =
     DumpError.Damaged(s"$file is not as it was written: make the links again")
@@ -350,16 +429,9 @@ private[wikidata] object LinksHead:
     val entities = in.long()
     val leftOut = ItemLinks.LeftOut(in.long(), in.long(), in.long(), in.long())
     val isWhole = in.int() == 1
-    val properties = Vector.fill(in.int()):
-      val property = in.int()
-      require(in.int() == ValuesAreItems)
-      Links(
-        property,
-        in.long(),
-        in.long(),
-        in.long(),
-        IndexHead.Part(nameOf(property), in.long(), in.long())
-      )
+    val entries = Vector.fill(in.int())(entry(in))
+    val properties = entries.collect { case links: Links => links }
+    val dates = entries.collect { case dates: Dates => dates }
     val sites = Vector.fill(in.int()):
       val name = in.text()
       Site(name, in.int(), IndexHead.Part(nameOf(name), in.long(), in.long()))
@@ -369,6 +441,20 @@ private[wikidata] object LinksHead:
       properties.map(_.best).sum,
       properties.map(_.others).sum,
       leftOut,
+      dates.map(one => one.best + one.others).sum,
+      dates.map(_.leftOut).foldLeft(ItemLinks.DateCounts())(_.and(_)),
       isWhole
     )
-    LinksHead(about, properties, sites)
+    LinksHead(about, properties, dates, sites)
+
+  private def entry(in: BulkInput): Links | Dates =
+    val property = in.int()
+    val kind = in.int()
+    require(kind == ValuesAreItems || kind == ValuesAreTimes)
+    val (best, others, place) = (in.long(), in.long(), in.long())
+    if kind == ValuesAreItems then
+      Links(property, best, others, place, IndexHead.Part(nameOf(property), in.long(), in.long()))
+    else
+      val leftOut = readCounts(in)
+      val part = IndexHead.Part(nameOfDates(property), in.long(), in.long())
+      Dates(property, best, others, place, leftOut, part)
