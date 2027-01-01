@@ -22,7 +22,7 @@
 
 - **An id of 0, `""` or `null` for none** (`block`'s `userID`, `edit`'s `oldrevid`, `wbsearchentities`' `pageid`, `userinfo`'s `id`) still reads as `None`. Tests in Tasks 2 and 3.
 - **A number sent as text** (`block`'s `id`, GlobalUsage's and CentralAuth's numbers) still reads. Tests in Tasks 2 and 3.
-- **A title of another wiki** (`parse`'s `langlinks[].title` and `iwlinks[].title`) makes no link and is never sent by a chain. Test in Task 1.
+- **A title of another wiki** (`parse`'s `langlinks[].title` and `iwlinks[].title`) makes no link. (A chain reads `parse`'s rows as whole responses, whose keys it does not know, so a path written there is sent on trust.) Test in Task 1.
 - **A page's own `title` beside a prop's** (`query+links title`, `templates`, `images`): a chain's `{title}` over `prop=links` still means the page, and `{links[].title}` the link. Test in Task 1.
 - **A declared key that reflection misses** (a `lazy val`, a key in a nested object) would go unchecked: the walk finds it, or fails. Test in Task 4.
 

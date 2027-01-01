@@ -141,6 +141,39 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
       include("iutitle could take {title}, {links[].title}")
   }
 
+  /** The fields that the bare parameters of a read take after `source`. */
+  private def taken(source: RowSource, texts: String*): Vector[String] =
+    later(source, texts*).fold(e => fail(e.render), identity).holes.map(_.fill).collect {
+      case Fill.Linked(field, _) => field.paths.head.toString
+    }
+
+  it should "take a row's own key before one of the same kind nested in it" in {
+    val modes = Vector("list" -> RowMode.ListItems("backlinks"), "generator" -> RowMode.Pages)
+    for (param, mode) <- modes do
+      val request = ApiRequest("query", param -> ParamValue.Single("backlinks"))
+      val source = RowSource.of(request, mode, Facts.default)
+      taken(source, "prop=info", "titles") shouldBe Vector("title")
+      taken(source, "prop=info", "pageids") shouldBe Vector("pageid")
+      withClue("a namespace is refused, not taken from redirlinks")(
+        later(source, "list=allpages", "apnamespace").isLeft shouldBe true
+      )
+  }
+
+  it should "not take the source of a page's protection for the page" in {
+    val message = later(after("info"), "prop=templates", "tltemplates")
+    message.left.map(_.render).left.getOrElse("") should
+      include("tltemplates could take {title}: write one")
+  }
+
+  it should "take a nested key that is the only one of its kind" in {
+    val source = RowSource.of(
+      ApiRequest("query", "list" -> ParamValue.Single("querypage")),
+      RowMode.ListItems("querypage"),
+      Facts.default
+    )
+    taken(source, "prop=info", "titles") shouldBe Vector("results[].title")
+  }
+
   it should "repeat a single value beside each value of an array path" in {
     val compare = step("compare", "fromrev={parent}", "torev={revisions[].revid}")
     compare.fill(json("""{"parent":5,"revisions":[{"revid":6},{"revid":7}]}""", 1)) shouldBe
