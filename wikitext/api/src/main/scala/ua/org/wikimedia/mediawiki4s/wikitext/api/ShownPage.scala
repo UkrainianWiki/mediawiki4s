@@ -223,7 +223,7 @@ final private[api] class ShownPage(
     page.displayTitle.getOrElse(frame.displayTitle(title, language))
 
   /** Told by what stands in the page, since nobody can write such classes and types but MediaWiki,
-    * and by the renderer for formulas.
+    * and by the renderer for formulas and highlighted code.
     */
   private def modulesOf(page: Rendered): Vector[(String, Told)] =
     val html = page.html
@@ -237,7 +237,8 @@ final private[api] class ShownPage(
         Option.when(html.contains("class=\"gallery mw-gallery-"))(
           "mediawiki.page.gallery.styles"
         ) ++
-        Option.when(page.scripts.exists(_.startsWith("ext.math.")))("ext.math.styles")
+        Option.when(page.scripts.exists(_.startsWith("ext.math.")))("ext.math.styles") ++
+        Option.when(page.scripts.contains("ext.pygments.view"))("ext.pygments")
     Loaded.modules(scripts.toVector, styles.toVector)
 
   private def propertiesOf(page: Rendered): Told =

@@ -21,6 +21,7 @@ Their scripts alone write the answers and the tables. A new case, a made-up one,
 | `scripts/php-dates.sh` | how PHP reads dates, and `zones.tsv` (expand) |
 | `scripts/live-timelines.py` | uk.wikipedia's answers to timelines |
 | `scripts/math-files.sh` | the tables of the extension Math (math) |
+| `scripts/highlight-languages.sh` | `highlight/languages.tsv`, the languages of SyntaxHighlight (html) |
 | `scripts/scribunto-files.sh`, `scripts/wikibase-files.sh` | the Lua files of Scribunto, TemplateStyles and Wikibase |
 
 No script writes `named-characters.tsv` (core, MediaWiki's own table) and `maps/languages.txt` (html, held by `MapArgumentsSpec`).

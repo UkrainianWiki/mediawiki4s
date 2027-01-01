@@ -14,7 +14,8 @@ private[html] object Extensions:
       Poems(protocols),
       TimelineTags(source, rules.files, protocols),
       ImageMaps(site),
-      MathTags(rules, protocols)
+      MathTags(rules, protocols),
+      HighlightTags(protocols)
     ) ++
       rules.maps.map(Maps(site, _))
 
