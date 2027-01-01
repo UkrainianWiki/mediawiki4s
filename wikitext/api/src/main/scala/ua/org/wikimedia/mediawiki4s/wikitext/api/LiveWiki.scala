@@ -120,6 +120,7 @@ final class LiveWiki private (
 
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
   private val guarded = Kept[PageTitle, Vector[OwnProtection]](clock)(protectionsOf)
+  private val categories = Kept[PageTitle, CategorySize](clock)(categorySizesOf)
 
   /** What the wiki counts, on a shelf for one. */
   private val counted =
@@ -142,6 +143,8 @@ final class LiveWiki private (
     override def protections(
         titles: Vector[PageTitle]
     ): Map[PageTitle, Vector[OwnProtection]] = guarded(titles)
+    override def categorySizes(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
+      categories(titles)
     override def disambiguations(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
       for
         (title, state) <- states(titles)
@@ -289,6 +292,25 @@ final class LiveWiki private (
       .map: page =>
         val all = page("protection").arr.map(upickle.default.read[Protection](_))
         PageTitle(page("title").str) -> all.toVector.flatMap(ownOf)
+      .toMap
+
+  /** None in a category that the wiki does not know. */
+  private def categorySizesOf(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
+    val asked = for
+      title <- titles
+      category <- wiki.site.titleCodec.asCategory(title)
+    yield title -> category
+    val told = asked
+      .map((_, category) => category)
+      .distinct
+      .grouped(wiki.multiValueLimit)
+      .flatMap(some => wiki.pager(CategoryInfo.byNames(some)).all)
+      .toMap
+    asked
+      .map: (title, category) =>
+        title -> told
+          .get(category)
+          .fold(CategorySize.Empty)(size => CategorySize(size.size, size.subcats, size.files))
       .toMap
 
   private def filesOf(names: Vector[FileName]): Map[FileName, FileAnswer] =

@@ -480,7 +480,53 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     asked.live.source.numbers.map(_.articles) shouldBe Some(3)
     asked.isWhole()
 
+  it should "ask how many pages categories have, those without a page too" in:
+    def size(all: Int, pages: Int) =
+      s""""categoryinfo":{"size":$all,"pages":$pages,"files":4,"subcats":3,"hidden":false}"""
+    val asked = Asked(
+      LiveEntitiesSpec.Site,
+      sizesOf(
+        "A" -> size(12, 5),
+        "B" -> s""""missing":true,${size(8, 1)}""",
+        "C" -> "\"missing\":true"
+      ),
+      sizesOf("A" -> size(13, 6))
+    )
+    val names = Vector("A", "B", "C").map(categoryOf)
+    val sizes = Vector(CategorySize(12, 3, 4), CategorySize(8, 3, 4), CategorySize.Empty)
+    val source = asked.live.source
+    source.categorySizes(names) shouldBe names.zip(sizes).toMap
+    asked.now = Start.plus(LiveWiki.KeptFor).minusSeconds(1)
+    source.categorySizes(names) shouldBe names.zip(sizes).toMap
+    asked.now = Start.plus(LiveWiki.KeptFor)
+    source.categorySizes(names.take(1)) shouldBe Map(names.head -> CategorySize(13, 3, 4))
+    source.categorySizes(Vector(PageTitle("A"))) shouldBe empty
+    asked.isWhole()
+
+  it should "ask for the sizes of 50 categories at a time" in:
+    val names = Vector.tabulate(51)(number => s"A$number")
+    val (first, second) = names.map(_ -> "\"missing\":true").splitAt(50)
+    val asked = Asked(LiveEntitiesSpec.Site, sizesOf(first*), sizesOf(second*))
+    val titles = names.map(categoryOf)
+    asked.live.source.categorySizes(titles) shouldBe titles.map(_ -> CategorySize.Empty).toMap
+    asked.isWhole()
+
 private object LiveWikiSpec:
+
+  def categoryOf(name: String): PageTitle = PageTitle(s"Категорія:$name")
+
+  /** How many pages these categories have: their names and what the wiki tells of each. */
+  def sizesOf(told: (String, String)*): Step =
+    val names = told.map((name, _) => s"Category:$name").mkString("|")
+    val normalized = told.map: (name, _) =>
+      s"""{"fromencoded":false,"from":"Category:$name","to":"${categoryOf(name)}"}"""
+    val all = told.map((name, more) => s"""{"ns":14,"title":"${categoryOf(name)}",$more}""")
+    Step.api("action" -> "query", "titles" -> names, "prop" -> "categoryinfo")(
+      Reply.json(
+        s"""{"batchcomplete":true,"query":{"normalized":[${normalized.mkString(",")}],
+           |"pages":[${all.mkString(",")}]}}""".stripMargin
+      )
+    )
 
   def protectionOf(title: String)(all: String*): Step =
     protectionBy("linkclasses|protection")(title)(all*)
