@@ -10,7 +10,7 @@
   "told": [
     "the wiki's name, its names of namespaces, the prefixes of other wikis, the letters behind a link that belong to it, and the wiki's own names of the functions and variables that it has",
     "the wiki's texts of messages, and the pages of the case, as pages of its own database",
-    "the items and properties as pages of a wiki `www.wikidata.org`, and pages of tables as those of `commons.wikimedia.org`, where it looks for them",
+    "the items and properties as pages of a wiki `www.wikidata.org`, and pages of tables and the files of the official tests as those of `commons.wikimedia.org`, where it looks for them",
     "the numbers of the wiki, where it keeps those of a dump (`Stats().Load_by_db`)",
     "the clock and the wiki's time zone, as those of the computer"
   ],
@@ -23,6 +23,12 @@
     "Modules get their own title with the English name of the namespace (`Module:`) on every wiki."
   ],
   "remarks": [
+    {
+      "rows": [
+        "variables of page and wiki"
+      ],
+      "note": "it runs `NAMESPACEE`, `ROOTPAGENAMEE`, `SUBJECTSPACEE` and `TALKSPACEE`, but gives their names without the codes of an address (`%D0%91`), so they count as a \"no\""
+    },
     {
       "rows": [
         "pictures and galleries"

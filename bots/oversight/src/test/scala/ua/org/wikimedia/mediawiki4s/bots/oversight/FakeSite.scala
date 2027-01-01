@@ -4,6 +4,30 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 // its id counters are vars of that state, not a style the engine's code may copy.
 // scalafix:off DisableSyntax.var
 
+import ua.org.wikimedia.mediawiki4s.bots.oversight.site.{
+  ArchivedRev,
+  Central,
+  Change,
+  CleanEdit,
+  CleanKind,
+  CleanResult,
+  Diff,
+  GlobalAccount,
+  Hidden,
+  ItemOutcome,
+  ItemRef,
+  Kind,
+  LocalAccount,
+  Log,
+  Outcome,
+  PageRef,
+  Part,
+  Rev,
+  SiteReader,
+  SiteWriter,
+  Suppression
+}
+import ua.org.wikimedia.mediawiki4s.bots.oversight.text.Matcher
 import java.time.Instant
 import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.bots.Site

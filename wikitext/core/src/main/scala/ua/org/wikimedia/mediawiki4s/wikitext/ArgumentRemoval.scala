@@ -16,13 +16,15 @@ private[wikitext] final class ArgumentRemoval(
   protected def changes: Vector[Edit.Change] =
     checkCall()
     val removed = call.positionsOf(name)
-    if removed.nonEmpty && call.isCut then refuse("the call has a mark such as <noinclude> in it")
+    if removed.nonEmpty && call.isCut then
+      refuse(EditRefusal.Page, "the call has a mark such as <noinclude> in it")
     removed.map(removal) ++ numbersAfter(removed)
 
   private def removal(n: Int): Edit.Change =
     val span = whole(call.parameters(n).argument)
     checkLoss(span)
-    if !mayEndAt(n) then refuse("what stands before it would read differently without it")
+    if !mayEndAt(n) then
+      refuse(EditRefusal.Page, "what stands before it would read differently without it")
     Edit.Change(span, "")
 
   /** Those without a name after the first removed one without a name would count one less. */

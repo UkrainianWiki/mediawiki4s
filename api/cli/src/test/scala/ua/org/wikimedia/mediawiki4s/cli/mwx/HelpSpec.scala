@@ -12,7 +12,11 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
 
   private def words(texts: String*): Vector[Word] = texts.toVector.map(Word.of)
 
-  "Help.root" should "list the commands, the options and the actions of each set" in {
+  "Help.root" should "list --then among the options" in {
+    Help.root(facts, width).exists(_.strip.startsWith("--then")) shouldBe true
+  }
+
+  it should "list the commands, the options and the actions of each set" in {
     val lines = Help.root(facts, width)
     lines.head should startWith("usage: mwx")
     val text = lines.mkString("\n")
@@ -85,6 +89,53 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
       .mkString("\n")
     text should include("gapfrom=")
     text should include("its names take the prefix g")
+  }
+
+  /** The help of a line, wide enough that no row wraps. */
+  private def wide(action: String, texts: String*): Vector[String] =
+    Help.forLine(action, words(texts*), facts, 1000, allowUnknown = false).value.map(_.strip)
+
+  it should "list the answer fields of a module that feed other requests" in {
+    val lines = wide("compare")
+    lines should contain("answer fields that feed other requests")
+    val row = lines.find(_.startsWith("fromrevid (RevisionId)")).value
+    row should include("fromrev")
+    row should include("edit undo")
+    lines.find(_.startsWith("fromtitle (PageTitle)")).value should include("delete title")
+  }
+
+  it should "list no answer fields for a generator, whose answer is pages" in {
+    wide("query", "list=allredirects") should contain("answer fields that feed other requests")
+    wide("query", "generator=allredirects") should not contain
+      "answer fields that feed other requests"
+  }
+
+  it should "say which answer fields feed a parameter" in {
+    val line = wide("query").find(_.startsWith("revids=")).value
+    line should include("fed by: lastrevid, parentid, revid")
+  }
+
+  it should "show a generator's parameter with its prefix, fed by the title keys and their condition" in {
+    val line = wide("query", "generator=categorymembers").find(_.startsWith("gcmtitle=")).value
+    line should include("fed by: query+categories title")
+    line should include("fed by, when its namespace is Category: compare fromtitle")
+  }
+
+  it should "end with the fields of every answer, once" in {
+    val lines = wide("query", "list=categorymembers")
+    lines.count(_ == "fields of every answer") shouldBe 1
+    lines.dropWhile(_ != "fields of every answer").exists(_.startsWith("pageid (PageId)")) shouldBe
+      true
+  }
+
+  it should "cut a long list to six and a count, within the width" in {
+    wide("query").find(_.startsWith("revid (RevisionId)")).value should include regex
+      "and [0-9]+ more$"
+    Help
+      .forLine("query", words(), facts, 60, allowUnknown = false)
+      .value
+      .filter(_.length > 60)
+      .filter(_.strip.contains(" ")) shouldBe empty
   }
 
   it should "show a parameter's facts" in {

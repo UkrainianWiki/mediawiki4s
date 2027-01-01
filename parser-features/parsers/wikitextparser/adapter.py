@@ -11,9 +11,6 @@ import wikitextparser
 KINDS = ("includeonly", "noinclude", "onlyinclude")
 # It has one kind of links for these too.
 LACKS = ["category", "file", "language"]
-# Tags whose content is wikitext, and those that a page as it is viewed has as if they were not there.
-HOLDING = ("abschnitt", "indicator", "poem", "ref", "references", "section",
-           "noinclude", "onlyinclude")
 
 
 def element(kind, node, **fields):
@@ -31,10 +28,10 @@ def tag(node):
 
 def headings(page):
     """Sections are the one kind that the parser looks for in the text itself alone, so what may hold
-    some is asked too: arguments, defaults, captions, and tags that hold wikitext."""
+    some is asked too: arguments, defaults and captions. What stands in a tag is not: which tags
+    hold wikitext would be our knowledge."""
     parts = [page, *(arg for one in page.templates for arg in one.arguments), *page.parameters,
-             *page.wikilinks, *(one.parsed_contents for one in page.get_tags()
-                                if one.name.strip().lower() in HOLDING)]
+             *page.wikilinks]
     found = {one.span[0]: element("heading", one, level=one.level, title=one.title)
              for part in parts for one in part.get_sections(include_subsections=False)
              if one.level}

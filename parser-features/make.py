@@ -27,6 +27,8 @@ import trees  # noqa: E402
 import use  # noqa: E402
 import variants  # noqa: E402
 import wiki_list  # noqa: E402
+import without  # noqa: E402
+import words  # noqa: E402
 from common import (  # noqa: E402
     COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, PROBES, SAYS_SO, YES,
     OWN, Refused, cell, code, compared, expands, is_lacked, is_left, lines, makes_pages, once,
@@ -724,14 +726,23 @@ def documents():
     check_probes(lines(HERE / "cases" / "probes.jsonl"), lines(ANSWERS / PROBES))
     sets = case_sets()
     asked_of_all = [case for some in sets.values() for case in some.cases]
+    asked_of_all = without.marked(
+        asked_of_all, without.told_nothing(sets, lines(without.ANSWERED)))
     of_a_name = [case for case in asked_of_all if not is_probe(case)]
     asked = expansion.parsers(OTHER_PARSERS, RESULTS, asked_of_all,
                               lambda folder: head(folder, sets))
     parsers = with_official([expansion.own(asked_of_all, columns.said()[OWN]),
                              *filter(expands, asked)])
-    pages_only = [one for one in asked if not expands(one)]
     of_names = {row["name"]: row["group"] for row in names if row["kind"] == "call"}
     of_groups = table_of(HERE / "groups.tsv")
+    folders = {json.loads(path.read_text(encoding="utf-8"))["name"]: path.parent
+               for path in OTHER_PARSERS.glob("*/parser.json")}
+    pages_only = words.with_counts(
+        [(folders[one["name"]].name, one) for one in asked if not expands(one)], RESULTS,
+        of_a_name, of_names, of_groups,
+        lambda name: (head(OTHER_PARSERS / name, sets), official_head(OTHER_PARSERS / name)),
+        official.judge_states(), [row.suite for row in overview.rows() if row.suite],
+        words.pages(asked_of_all, lines(words.ANSWERED)))
     expanded = expansion.rows(of_a_name, of_names, of_groups, parsers)
     summed = (of_a_name, lambda case: expansion.row_of(case, of_names, of_groups)[0], parsers,
               counts, projects, same_by_parsoid(rows))
@@ -752,7 +763,9 @@ def documents():
     archive.check_all_there(not_compared, wiki_list.read(HERE / "wiki-list.tsv"), names_compared)
     for one in compared_parsers:
         overview.check_purpose(one)
-    of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases))
+    of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases),
+                            {("call", row["name"].replace("`", "")) for row in expanded
+                             if row["name"] in of_names})
     kinds = overview.kinds_of(of_rows)
     in_rows = overview.by_support(of_rows, kinds, judges)
     first = overview.tables(in_rows, compared_parsers, kinds, judges)
@@ -775,7 +788,8 @@ def documents():
                 for (kind, name), used in count["names"].items()]}
                 for wiki, count in counts.items()},
             "parsers": [{key: value for key, value in parser.items()
-                         if key not in ("cells", "suites", "parts", "files", "variants")}
+                         if key not in ("cells", "suites", "parts", "files", "variants",
+                                        "words")}
                         for parser in [*parsers, *pages_only]],
             "official": {parser["name"]: {
                 suite: share if isinstance(share, str) else share._asdict()
@@ -790,6 +804,7 @@ def documents():
                                     *trees.section(with_trees, of_trees)],
                                    [*overview.first_tables(first, compared_parsers, in_rows),
                                     archive.short(not_compared), *overview.ROWS,
+                                    *overview.halves(in_rows, compared_parsers, kinds),
                                     *overview.section(in_rows, first, places),
                                     f"### {overview.TESTS_HEADING}",
                                     *overview.official_section(

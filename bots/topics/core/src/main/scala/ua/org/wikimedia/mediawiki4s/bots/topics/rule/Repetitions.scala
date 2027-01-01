@@ -31,7 +31,7 @@ private[rule] object Repetitions:
 
   private val Lookarounds = Set("(?=", "(?!", "(?<=", "(?<!")
 
-  /** The flag under which blanks and comments may stand inside a count. */
+  /** The flag under which blanks and comments may stand inside a count and before a quantifier. */
   private val Comments = 'x'
 
   /** The escapes that read no character: boundaries, and what a group matched, maybe nothing. */
@@ -113,8 +113,8 @@ private[rule] object Repetitions:
             val start = alone.orElse(Start.findPrefixMatchOf(rest))
             val head = start.fold("(")(_.matched)
             val flags = start.flatMap(found => Option(found.group(1))).getOrElse("")
-            if flags.takeWhile(_ != '-').contains(Comments) && rest.contains('{') then
-              Some("has a `{` under the flag `x`, where a count cannot be told")
+            if flags.takeWhile(_ != '-').contains(Comments) then
+              Some("has the flag `x`, under which its counts and quantifiers cannot be told")
             else if alone.isDefined then from(at + head.length, Nothing, group.and(last), around)
             else
               from(

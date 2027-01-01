@@ -28,9 +28,8 @@ object TableGrid:
     /** A cell from above goes on behind a column that a row lacks, and is not in that row. */
     case Gap
 
-    /** The source does not tell the columns: rows or cells of the table are written in HTML, `<tr>`
-      * or `<td>`, or an HTML table begins or ends in it (the tags are in [[Table.loose]]), or a
-      * call stands among a cell's attributes, where it may say how much the cell covers.
+    /** The source does not tell the columns: a call stands among a cell's attributes, where it may
+      * say how much the cell covers.
       */
     case Unknown
 
@@ -40,11 +39,10 @@ object TableGrid:
   /** The places that the merged cells of one table may fill: more than any real one has. */
   private val MostCovered = 100_000L
 
-  /** `isKnown` is whether these are all rows and cells that the page writes. */
-  private[wikitext] def of(rows: Vector[TableRow], isKnown: Boolean): TableGrid =
+  private[wikitext] def of(rows: Vector[TableRow]): TableGrid =
     val cells = rows.map(_.cells)
     val laid =
-      if !isKnown || cells.exists(_.exists(!_.covered.isKnown)) then Left(Lack.Unknown)
+      if cells.exists(_.exists(!_.covered.isKnown)) then Left(Lack.Unknown)
       else
         val none: Either[Lack, Laid] = Right(Laid(Vector.empty, Map.empty, 0, hasGap = false))
         cells.foldLeft(none)((laid, row) => laid.flatMap(_.next(row)))

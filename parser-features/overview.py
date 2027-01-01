@@ -12,14 +12,16 @@ import re
 from fractions import Fraction
 
 import official
-from common import (NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, SAYS_SO, UNKNOWN, YES, Refused,
-                    broken, by_parser, cell as escaped, code, marked, percent, table)
+from common import (MEASURE, NO, NOT_MEASURED, TELLS_NOTHING, PARTLY, SAYS_SO, UNKNOWN, YES,
+                    Refused, broken, by_parser, cell as escaped, code, marked, percent, table)
 from shown import HIDDEN, VOID, Shown
 
 HERE = pathlib.Path(__file__).resolve().parent
 
 # What a cell comes from.
 RUN, SAYS, TESTS = "run", "says", "tests"
+# What the count of a cell that comes from a documentation or a source was made by.
+WORDS = "words"
 # An address of a program's source, where nobody says it but we read it so.
 SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|pyx?|rs|scala|toml|ts)(?:#.*)?")
 
@@ -120,7 +122,7 @@ def rows():
 def of_names(states):
     """Whether a row is there, by the states of its names. One that was not measured, or that has
     nothing but empty answers right, tells nothing."""
-    told = {YES: YES, PARTLY: PARTLY, NO: NO, SAYS_SO: NO, NOT_MEASURED: None, ONLY_NOTHING: None}
+    told = {YES: YES, PARTLY: PARTLY, NO: NO, SAYS_SO: NO, NOT_MEASURED: None, TELLS_NOTHING: None}
     states = list(states)
     unknown = [state for state in states if state not in told]
     if unknown:
@@ -223,6 +225,40 @@ def by_any_run(parser):
                  **({"probes": probe} if probe else {"names": name})}
 
 
+def counts_in(names, parser):
+    """Of each name that is right in part how many of its cases are right and how many there are,
+    where they were counted."""
+    of = parser.get("cases", {})
+    some = [[*key, *of[key]] for key, state in names.items() if state == PARTLY and key in of]
+    return {"counts": some} if some else {}
+
+
+def by_words(row, parser, judged, asked, answer):
+    """What a parser shows of a row that it is said to have, whole or in part, by the words of its
+    pages (words.py): the row's official tests, else its functions and variables. None where a row
+    is mostly tags, or functions of which no parser is `asked` a case. Every other row can be
+    counted, so one without a count is refused, or what is said would count a half or a whole
+    beside the others' counts."""
+    calls = {key for key in row.names & judged & asked if key[0] == "call"}
+    if not row.suite and 2 * len(calls) <= len(row.names & judged):
+        return None
+    told, why = parser.get("words"), "nobody counted what it shows of it"
+    if told and row.suite in told["tests"]:
+        share = told["tests"][row.suite]
+        if isinstance(share, official.Share):
+            return {"by": WORDS, "tests": {"passed": share.passed, "of": share.of}}
+        why = f"its share of the official tests is {share}"
+    if told and not row.suite:
+        names = {key: told["names"][key] for key in sorted(calls) if key in told["names"]}
+        states = [of_names([state]) for state in names.values()
+                  if state not in (NOT_MEASURED, TELLS_NOTHING)]
+        if 2 * len(states) >= len(calls):
+            return {"by": WORDS, "right": states.count(YES), "in_part": states.count(PARTLY),
+                    "of": len(states), **counts_in(names, told)}
+    raise Refused(f"{parser['name']}: {row.name} is \"{answer}\" by what is said, and {why}: "
+                  "python3 -I parser-features/run.py {parser} --words all")
+
+
 def by_run(row, parser, judged):
     """What the runs of a parser say of a row: its state, or None, with how many names and probes
     are right, right in part, asked and left out, and with them all.
@@ -235,14 +271,14 @@ def by_run(row, parser, judged):
     names = {key: parser["names"][key] for key in sorted(row.names) if key in parser["names"]}
     behind = {**({"probes": probes} if probes else {}),
               **({"names": [[*key, state] for key, state in names.items()]} if names else {})}
-    asked = [state for state in names.values() if state not in (NOT_MEASURED, ONLY_NOTHING)]
+    asked = [state for state in names.values() if state not in (NOT_MEASURED, TELLS_NOTHING)]
     if not probes and 2 * len(asked) < len(row.names & judged):
         return None, behind
     states = [OF_PROBE[state] for state in probes.values()] + [of_names([one]) for one in asked]
     if not states:
         return None, behind
     return joined(states), {"right": states.count(YES), "in_part": states.count(PARTLY),
-                            "of": len(states),
+                            "of": len(states), **counts_in(names, parser),
                             "left": len(row.names) - len(asked)
                             + len(given) - len(probes),
                             **behind}
@@ -307,7 +343,7 @@ def of_tests(share, behind):
             "tests": share._asdict()}
 
 
-def cell_of(row, parser, judged):
+def cell_of(row, parser, judged, asked=frozenset()):
     """The state of a row for a parser and what it comes from: a run, then what its documentation
     says or its source shows. What a run overrules stays beside it."""
     state, behind = by_run(row, parser, judged)
@@ -324,11 +360,14 @@ def cell_of(row, parser, judged):
     if state:
         return {"state": state, "from": RUN, **found}
     if said:
-        return {"state": of_said(said), "from": SAYS, **found}
+        count = by_words(row, parser, judged, asked, said["answer"]) \
+            if said["answer"] != NO else None
+        return {"state": of_said(said), "from": SAYS, **found,
+                **({"count": count} if count else {})}
     return {"state": UNKNOWN, **found}
 
 
-def made(rows, parsers, judged):
+def made(rows, parsers, judged, asked=frozenset()):
     """The rows with what each holds and a cell for each parser, `parsers` in the order of the
     columns."""
     for parser in parsers:
@@ -344,7 +383,8 @@ def made(rows, parsers, judged):
              "names": [list(key) for key in sorted(
                  row.names, key=lambda key: (key[1].lower(), key))],
              "probes": probes(row),
-             "cells": {parser["name"]: cell_of(row, parser, judged) for parser in parsers}}
+             "cells": {parser["name"]: cell_of(row, parser, judged, asked)
+                       for parser in parsers}}
             for row in rows]
 
 
@@ -360,6 +400,7 @@ def anchor(heading):
 
 # How the ids of the probes of the programs begin (runs.py).
 RUNS = "run-"
+HALVES_HEADING = "How partly counts"
 PROBES_HEADING, TESTS_HEADING = "The probes", "The official tests"
 
 
@@ -372,7 +413,7 @@ def link_of(cell, parser, places):
     if cell.get("from") != RUN:
         return cell.get("url")
     names = [((kind, name), state) for kind, name, state in cell.get("names", [])
-             if state not in (NOT_MEASURED, ONLY_NOTHING)]
+             if state not in (NOT_MEASURED, TELLS_NOTHING)]
     lesser = [key for key, state in names if state != YES]
     if lesser or not cell.get("probes"):
         return anchor(places(parser, lesser[0] if lesser else names[0][0]))
@@ -423,12 +464,14 @@ ROWS = [
         "many, for an English wiki too. \"Yes\" is all m, \"no\" is none, not even in part.",
         "- **not measured**: so many names and probes of the feature are not in m. MediaWiki or "
         "the "
-        "parser was not asked for them, or for too few cases, or all that was right was 0 or "
-        "nothing, which a parser may always say. A \"yes\" does not speak for them.",
+        "parser was not asked for them, or for too few cases, or all that was right is what a "
+        "parser without the name may give too, as 0 or nothing. A \"yes\" does not speak for them.",
         "- **says yes**, **says partly**, **says no**: nobody ran it here; the parser's own "
         "documentation says so, at the link. **yes**, **partly** or **no, by its source**: its "
         "authors do not say it, we read it in its code, at the link. Where we tried something, a "
-        "note below the table tells it.",
+        "note below the table tells it. **n of m by its words**: such a parser gives no expanded "
+        "text, so we compared the words of its pages: of the official tests, or of our cases of "
+        "the feature's functions and variables.",
         "- **unknown** does not mean \"no\". **only … was run**: the others were not asked, so "
         "they had no chance to show it.",
         "- Classic's \"yes\" is so by definition, but in the features that "
@@ -436,8 +479,9 @@ ROWS = [
         "compared by what a reader sees.",
         "- **The word of a group** is the mean of its features, each feature counting the same: a "
         "feature "
-        "gives its share of official tests, else n of m, and half for what is right in part; a "
-        "\"yes\" that nobody ran gives 1, such a \"partly\" a half, \"no\", \"unknown\" and "
+        "gives its share of official tests, else n of m, and what is right in part "
+        "[by its count](#how-partly-counts); a "
+        "\"yes\" that nobody ran gives 1, \"no\", \"unknown\" and "
         "\"not measured\" nothing. The feature of Wiktionary, which nobody measured yet, "
         "is left out. \"All\" is every feature whole, and needs a "
         "run of each feature that any parser was run for: resting on documentation or source "
@@ -511,9 +555,9 @@ def runs_section(cases, wanted, parsers):
         "whoever can expand them. \"–\": the parser has nothing to call for it.",
         "**Who keeps the blanks around a value** that is changed: mwparserfromhell, "
         "wikitextparser (and wikitexthtml by it), Parsoid and mediawiki4s do by themselves. In "
-        "the trees of Classic, wikiparser-node, Sweble, wikitextprocessor and XOWA they are part "
-        "of the value, and our "
-        "program puts them around the new one, as who uses these parsers would have to.",
+        "the trees of Classic, wikiparser-node, Sweble, wikitextprocessor, XOWA and "
+        "MwParserFromScratch they are part of the value, and our program puts them "
+        "around the new one, as who uses these parsers would have to.",
         by_parser([], [marked(parser["name"]) for parser in asked], [
             (wanted[row], [], [share(parser, ids) for parser in asked])
             for row, ids in by_row.items()]),
@@ -657,6 +701,12 @@ def official_section(suites, rows, parsers, reasons, not_run):
 
 def words(cell):
     """A cell of a row."""
+    if "count" in cell:
+        found = cell["count"]
+        told = f"{found['tests']['passed']} of {found['tests']['of']} tests" if "tests" in found \
+            else f"{found['right']} of {found['of']}" + in_brackets(
+                [f"{found['in_part']} in part" if found["in_part"] else ""])
+        return f"{cell['state']}, {told} by its words"
     if cell.get("from") != RUN:
         return cell["state"]
     beside = [f"{cell['in_part']} in part" if cell["state"] == PARTLY and cell["in_part"] else "",
@@ -673,28 +723,52 @@ def in_brackets(some):
 ALL, MOST, SOME, FEW, NONE = "all", "most", "some", "few", "none"
 # The least share of a word, from the most to the least.
 SHARES = ((ALL, Fraction(1)), (MOST, Fraction(2, 3)), (SOME, Fraction(1, 3)))
+# What is right in part and has no count.
 HALF = Fraction(1, 2)
 OF_SAID = {"yes": Fraction(1), "partly": HALF, "no": Fraction(0)}
 SAID = re.compile("yes|partly|no")
 
 
+def share_of_names(found):
+    """The mean of the names and probes: one that is right in part gives the share of its cases that
+    are right, or a half where nobody counted them."""
+    counts = [Fraction(same, cases) for *_, same, cases in found.get("counts", [])]
+    left = found["in_part"] - len(counts)
+    return Fraction(found["right"] + sum(counts) + HALF * left) / found["of"]
+
+
 def share_of(cell):
     """How much of a row a parser does, from 0 to 1. What is unknown gives nothing, so that nobody
     gains by it."""
-    if cell.get("from") == RUN:
-        return (cell["right"] + HALF * cell["in_part"]) / cell["of"]
-    if "tests" in cell:
-        return Fraction(cell["tests"]["passed"], cell["tests"]["of"])
+    found = cell.get("count", cell)
+    if "tests" in found:
+        return Fraction(found["tests"]["passed"], found["tests"]["of"])
+    if cell.get("from") == RUN or "count" in cell:
+        return share_of_names(found)
     if cell["state"] in (UNKNOWN, NOT_MEASURED):
         return Fraction(0)
     return OF_SAID[SAID.search(cell["state"])[0]]
+
+
+# So many digits of a share are kept: with two, one just under a bar would look to be on it.
+DIGITS = 4
 
 
 def is_run(cell):
     return cell.get("from") == RUN or "tests" in cell
 
 
-def in_short(cells, others_run=()):
+def share_by_halves(cell):
+    """The share of a cell if all that is right in part counted a half, as it did until
+    2026-12-31, and what is said to be right counted whole."""
+    if "count" in cell:
+        return OF_SAID[SAID.search(cell["state"])[0]]
+    if cell.get("from") == RUN:
+        return share_of({**cell, "counts": []})
+    return share_of(cell)
+
+
+def in_short(cells, others_run=(), share_of=share_of):
     """The cells of a group's rows in one word, with the share that it goes by, and whether some row
     was `said` and not run, or is `unknown`. `others_run` tells of each cell whether any parser was
     run for its row: without a run of its own there a parser has not "all"."""
@@ -706,7 +780,7 @@ def in_short(cells, others_run=()):
     word = next((word for word, least in SHARES if mean >= least), FEW if mean else NONE)
     if word == ALL and any(run and not is_run(cell) for cell, run in zip(cells, others_run)):
         word = MOST
-    return {"word": word, "share": round(float(mean), 2),
+    return {"word": word, "share": round(float(mean), DIGITS),
             "said": any(cell.get("from") == SAYS for cell in cells), "unknown": bool(unknown)}
 
 
@@ -796,11 +870,12 @@ def only_one_run(rows):
             if name]
 
 
-def glance(found, parsers):
+def glance(found, parsers, share_of=share_of):
     """Each group with a word for each parser. What is not measured yet has no part in it."""
     def line(rows):
         run = [any(map(is_run, one["cells"].values())) for one in rows]
-        return {parser["name"]: in_short([one["cells"][parser["name"]] for one in rows], run)
+        return {parser["name"]: in_short([one["cells"][parser["name"]] for one in rows], run,
+                                         share_of)
                 for parser in parsers}
     return [{"group": group, "cells": line([one for one in mine if one["row"] != WIKTIONARY])}
             for group, mine in by_group(found).items()]
@@ -922,6 +997,74 @@ def wide(name):
     return f"{space}{name}{space}"
 
 
+# A change of a share by so many points of a percent is told by its name.
+TOLD = 3
+
+
+def moved(found, parsers, kinds):
+    """What the counts change against a half for each: who gained and who lost at least `TOLD`
+    points in a group, by the numbers that a table shows, and who has another word."""
+    gained, lost, words_ = {}, {}, {}
+    for kind in (PAGE, TEXT):
+        rows = [one for one in found if kind in one["tables"]]
+        some = [parser for parser in parsers if kind in kinds[parser["name"]]]
+        for now, before in zip(glance(rows, some), glance(rows, some, share_by_halves)):
+            group = now["group"]
+            for name, cell in now["cells"].items():
+                old = before["cells"][name]
+                was, is_ = (round(100 * one.get("share", 0)) for one in (old, cell))
+                if abs(is_ - was) >= TOLD:
+                    (gained if is_ > was else lost).setdefault(name, {})[group] = \
+                        f"{group} {was} to {is_} %"
+                if old["word"] != cell["word"]:
+                    words_.setdefault(name, {})[group] = \
+                        f"{group}, {cell['word']} in the place of {old['word']}"
+
+    def line(head, of):
+        return f"- **{head}**: " + "; ".join(
+            f"{name} ({', '.join(some.values())})" for name, some in of.items()) + "."
+    return [line(head, of) for head, of in (
+        ("Gained", gained), ("Lost", lost), ("Another word", words_)) if of]
+
+
+def halves(found, parsers, kinds):
+    """How what is right in part counts, what that changes, and for whom a half is left, by the
+    rows with their cells."""
+    left = {}
+    for one in found:
+        for name, cell in one["cells"].items():
+            some = cell.get("count", cell)
+            if cell["state"] in (UNKNOWN, NOT_MEASURED) or "tests" in some:
+                continue
+            if cell.get("from") == RUN or "count" in cell:
+                is_left = some["in_part"] > len(some.get("counts", []))
+            else:
+                is_left = SAID.search(cell["state"])[0] == PARTLY
+            if is_left:
+                left.setdefault(name, []).append(one["row"])
+    changes = moved(found, parsers, kinds)
+    return [
+        f"#### {HALVES_HEADING}",
+        "Something that works in part counts by how much of it works, wherever we counted that: a "
+        "function that is right in 3 of its 10 cases gives 30 % of a function, and a feature of "
+        "which a parser shows 5 of 18 official tests right gives 28 % of a feature. This holds for "
+        "every parser, mediawiki4s too. The official tests of a parser that gives an expanded text "
+        "always counted so. Until 2026-12-31 a half was counted for a name that is right in part, "
+        "and for a feature that a parser without an expanded text is said to have in part. **We "
+        "changed that after we had seen the results**, since a half was more than some parsers "
+        "show and less than others do. WikiCloth left the first table by it, and the order of the "
+        "others stayed.",
+        "**Tags are not counted alike for all.** A tag that is right in part counts by its cases "
+        "for mediawiki4s, from the tests of its own authors, who write this page, and by the "
+        "compared pages for Parsoid. For the other parsers nobody counted the cases of tags, so "
+        "what they have in part there keeps a half, which may be more or less than they do.",
+        *([f"What differs by {TOLD} points or more from a half for each, and which words:\n\n"
+           + "\n".join(changes)] if changes else []),
+        *(["A half is left only where nobody counted: "
+           + "; ".join(f"{name} ({', '.join(rows)})" for name, rows in left.items()) + "."]
+          if left else [])]
+
+
 def groups_table(one, parsers):
     """A row for each parser of a table of `tables`, with its word of each group, whose name leads
     to the group's features."""
@@ -1029,6 +1172,34 @@ def below_the_bar(one, made):
         if low else []
 
 
+# Who is over a bar by less than this is told below the table, as those under it are.
+NEAR = Fraction(1, 20)
+
+
+def over_the_bar(one, judges):
+    """Who has a row of a table by little, with the share and the bar to a tenth of a percent. Of
+    the two groups of which one is enough, the better one decides."""
+    bars = dict((word, float(least)) for word, least in SHARES)
+    wanted = [((TEMPLATES,), bars[SOME]), ((OUTPUT, BASIC_HTML), bars[MOST])] \
+        if one.kind == PAGE else [((EDITING,), bars[MOST])]
+    cells = {group["group"]: group["cells"] for group in one.groups}
+
+    def tenth(share):
+        return f"{100 * share:.1f} %"
+
+    def told(name):
+        for groups, bar in wanted:
+            share, group = max(((cells[group][name].get("share", 0), group) for group in groups
+                                if name in cells.get(group, {})), key=lambda pair: pair[0],
+                               default=(0, None))
+            if group and share < bar + NEAR:
+                yield f"{group} {tenth(share)}, with a bar of {tenth(bar)}"
+    low = [f"{name} ({'; '.join(some)})" for name in one.parsers if name not in judges
+           for some in [list(told(name))] if some]
+    return [f"Just over the bar, by less than {round(100 * NEAR)} points in a share that decides: "
+            f"{', '.join(low)}. The bars are compared unrounded."] if low else []
+
+
 def first_tables(made, parsers, found):
     """The first tables in Markdown, then who is in neither. `found` has the rows of all."""
     by_name = {parser["name"]: parser for parser in parsers}
@@ -1038,7 +1209,8 @@ def first_tables(made, parsers, found):
     told = "\n".join(f"- **{name}** has: {some}." for name, some in has if some)
     return [*(part for one in made for part in (
         f"### {HEADINGS[one.kind]}", introduction(one, parsers), groups_table(one, parsers),
-        *([f"{shortened(one)}."] if shortened(one) else []), *below_the_bar(one, made))),
+        *([f"{shortened(one)}."] if shortened(one) else []),
+        *over_the_bar(one, MEASURE), *below_the_bar(one, made))),
         *([f"### {NARROWER}",
            "They were run too, and do something of use, but not the work of a table above on a "
            "page of a wiki. What each has right stands in "

@@ -27,11 +27,15 @@ final class Document private[wikitext] (
 
   /** What the page is made of, one after another. */
   lazy val nodes: Vector[Node] =
-    TreeReader.read(source, whole, syntax, reading, LinkReader.read(source, _, syntax))
+    val withLinks = LinkReader.read(source, _, syntax)
+    read(siblings => withLinks(ShownHeadings.in(source, siblings, withLinks)))
 
   /** The same with the links still text. */
   private[wikitext] lazy val nodesWithoutLinks: Vector[Node] =
-    TreeReader.read(source, whole, syntax, reading)
+    read(ShownHeadings.in(source, _, identity))
+
+  private def read(finish: Vector[Node] => Vector[Node]): Vector[Node] =
+    TreeReader.read(source, whole, syntax, reading, finish)
 
   private def whole: Span = Span(0, source.length)
 
@@ -112,26 +116,61 @@ final class Document private[wikitext] (
   /** Every link at any depth, in the order of the text, a file before the links in its caption. */
   def links: Vector[Node.Link] = all.collect { case link: Node.Link => link }.toVector
 
-  /** The tables that the page writes as `{| … |}`, in the order in which they begin, one in a cell
-    * of another too, cut where MediaWiki cuts them. They are read when they are first asked for.
+  /** The tables of the page, written as `{| … |}` or as `<table>`, in the order in which they
+    * begin, one in a cell of another too, cut where MediaWiki cuts them. They are read when they
+    * are first asked for.
     *
     * What only a call could tell is not here: a table that a template makes, or one in an argument
     * of a call. [[Table.loose]] tells of the calls that may stand for rows. The text of the page
-    * with its templates expanded has these tables too, and is read in the same way. Tables written
-    * as HTML are not read.
+    * with its templates expanded has these tables too, and is read in the same way. Most tables in
+    * HTML are made by templates; [[Table.isHtml]] tells them apart.
     */
   lazy val tables: Vector[Table] = TableReader.read(this)
 
-  /** The lists that lines with `*`, `#`, `:` and `;` make, those in no other list, in the order of
-    * the text, as MediaWiki makes them. They are read when they are first asked for.
+  /** The lists that lines with `*`, `#`, `:` and `;` make, and those written as `<ul>`, `<ol>` or
+    * `<dl>` ([[WikiList.isHtml]]), in the order of the text, as MediaWiki makes them. They are read
+    * when they are first asked for. Those under an item are in [[ListItem.lists]]; one that stands
+    * right in another list, in no item of it, is given here too.
     *
     * What only a call could tell is not here: a list that a template makes, or one in an argument
     * of a call. The text of the page with its templates expanded has these lists too, and is read
-    * in the same way. Lists written as HTML are not read, and a `:` before a table makes none. The
-    * line of a redirect, `#REDIRECT [[Example]]`, is given as a list though the page shows none:
-    * [[Wikitext.redirect]] tells whether a text is one.
+    * in the same way. A `:` before a `{|` makes none. The line of a redirect,
+    * `#REDIRECT [[Example]]`, is given as a list though the page shows none: [[Wikitext.redirect]]
+    * tells whether a text is one.
     */
   lazy val lists: Vector[WikiList] = ListReader.read(this)
+
+  /** The links to the web, in brackets and bare, at any depth and in the order of the text, as
+    * MediaWiki makes them. They are read when they are first asked for.
+    *
+    * An address in a value of a call, `{{cite web|url=https://example.org}}`, is given though only
+    * the call knows whether it makes a link of it. Not found is one in the name of an argument, as
+    * in `{{a|https://example.org?b=c}}`, whose value is `c`, one that a call begins, and one in a
+    * tag whose content is no wikitext here, such as a caption of `<gallery>`.
+    */
+  lazy val webLinks: Vector[WebLink] = WebLinkReader.read(this)
+
+  /** The tags of HTML that MediaWiki allows, `<span>`, `</span>` and `<br>` each by itself, at any
+    * depth and in the order of the text. They are read when they are first asked for.
+    *
+    * A tag of an extension, `<ref>`, is none of them but a [[Node.Extension]]. Not found are
+    * `<meta>` and `<link>`, and a tag that the name of an argument cuts: in
+    * `{{a|<b class="c">d</b>}}` the `=` ends a name, for MediaWiki too, so only the `</b>` is one.
+    * `{{a|1=<b class="c">d</b>}}` has both.
+    */
+  lazy val tags: Vector[HtmlTag] = TagReader.read(this)
+
+  /** The bold and italic texts that `''`, `'''` and `'''''` make, at any depth and in the order of
+    * the text, a wider one before those in it. They are read when they are first asked for.
+    *
+    * MediaWiki reads each line by itself, and so each cell, each label of a link, each caption and
+    * each value of a call. A mark without an end is given too, often with an empty `content`, for
+    * which the page shows nothing. `<b>` and `<i>` are among [[tags]].
+    */
+  lazy val emphasis: Vector[Emphasis] = EmphasisReader.read(this)
+
+  /** Where the apostrophes stand that make these. */
+  private[wikitext] lazy val marks: Places = EmphasisReader.marksIn(this)
 
   /** What `link`, one of this page's, leads to, as MediaWiki reads it: without comments, and with
     * its characters that are written as codes decoded ([[CharacterReferences.decodedInTarget]]).
@@ -167,9 +206,9 @@ final class Document private[wikitext] (
     * `IllegalArgumentException`. The page read again is another one, with the same text too: find
     * the calls in it and make the edits anew.
     *
-    * Edits that overlap are refused with an `IllegalArgumentException`: two of one parameter, one
-    * of a call that stands in the name or the value of a parameter which another sets or removes,
-    * and two of parameters without a name when one of them has to write the number of the other.
+    * Edits that overlap are refused with an [[EditRefusedException]]: two of one parameter, one of
+    * a call that stands in the name or the value of a parameter which another sets or removes, and
+    * two of parameters without a name when one of them has to write the number of the other.
     * Setting and removing one parameter is refused only where the call has it: where it lacks it,
     * there is nothing to remove and the parameter is added. Several parameters may be added to one
     * call: they come in the order of the edits, and one name twice is refused.

@@ -6,37 +6,55 @@ import java.time.{Instant, LocalDate}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.{
+  Nth,
+  NumberedPayment,
+  PaymentId,
+  UnusedReason
+}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{
-  CategoryKey,
   BudgetCheck,
+  CategoryKey,
   Fills,
   LineOf,
   Money,
-  Nth,
-  NumberedPayment,
   PageNotCompared,
-  PaymentId,
   Rates,
-  SpentNotCompared,
-  UnusedReason
+  SpentNotCompared
 }
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.findings.{
+  Finding as PublishedFinding,
+  FindingKind,
+  NamesAre,
+  ProgrammeName,
+  Remark
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.PublishedMoney
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
   FetchProblem,
-  FindingKind,
   Level,
   LinkedFrom,
   NotRead,
-  NamesAre,
   Part,
-  ProgrammeName,
-  PublishedMoney,
   PublishedTable,
   ReadProblem,
   ReadingFile,
-  Reason,
-  Remark,
-  Finding as PublishedFinding
+  Reason
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run.{
+  ActivityStepView,
+  HistoryView,
+  PartView,
+  PassView,
+  ProgressView,
+  RunActivity,
+  RunView,
+  StepView
 }
 import upickle.default.Writer
 

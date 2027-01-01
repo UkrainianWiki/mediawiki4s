@@ -10,6 +10,11 @@ private[mediawiki4s] enum Command:
   /** A request of an action, with its parameter words. */
   case Action(name: String, words: Vector[Word])
 
+  /** A chain of reads: `first`, then each of `rest`, a step fed by the rows of the one before it
+    * (`--then`).
+    */
+  case Chain(first: Action, rest: Vector[Action])
+
   /** A replay of a query string; `None` reads it from stdin. */
   case Request(query: Option[String])
 

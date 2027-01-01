@@ -1,5 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.bots.oversight.run.{
+  ConsoleOperator,
+  ExitCode,
+  Options,
+  Run,
+  RunResult,
+  RunSpec
+}
+import ua.org.wikimedia.mediawiki4s.bots.oversight.site.{WikiSiteReader, WikiSiteWriter}
 import java.nio.file.Path
 
 import java.nio.charset.StandardCharsets.UTF_8
@@ -20,10 +29,10 @@ import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
-import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
+import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Items, Suppress}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.testkit.TestWiki
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageRef, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The bot end to end on the three container wikis (`MEDIAWIKI4S_CONTAINER_WIKIS=3`): an attack is
@@ -98,13 +107,12 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
       saved(vandals(1).pages.save(b, s"$SectionOne\n$Street\n\n$SectionTwo", "update"))
     val sectionEdit = saved(
       patrollers(1).call(
-        Edit(EditParams().title(b).section("2").text(Expanded).summary("expand"))
+        Edit(EditParams(PageRef.page(b)).section("2").text(Expanded).summary("expand"))
       )
     )
     admins(1).call(
       RevisionDelete(
-        RevisionDeleteParams(Type.Revision, Seq(vandalB.newRevId.toString))
-          .target(b)
+        RevisionDeleteParams(Items.Revisions(Seq(vandalB.newRevId), Some(b)))
           .hide(Hide.Content)
           .suppress(Suppress.No)
           .reason("Vandalism")
@@ -114,7 +122,7 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
     // Wiki 3.
     val c = PageTitle(s"Oversight C $stamp")
     val vandalC = saved(vandals(2).pages.save(c, Street, "new page"))
-    patrollers(2).call(Delete(DeleteParams().title(c)))
+    patrollers(2).call(Delete(DeleteParams(PageRef.page(c))))
     val deletion = deletionLog(admins(2), c)
     withClue("the default deletion reason quotes the content: ") {
       deletion.comment.exists(_.contains(Street)) shouldBe true
@@ -339,7 +347,9 @@ object OversightContainerSpec:
       .pager(
         LogEvents(
           LogEvents.default,
-          LogEventsParams().title(title).`type`(LogEventsParams.Type.Delete)
+          LogEventsParams()
+            .page(LogEventsParams.Page.Title(title))
+            .`type`(LogEventsParams.Type.Delete)
         )
       )
       .all
@@ -349,7 +359,13 @@ object OversightContainerSpec:
 
   /** Lifts any block on `ExampleVandal` (an earlier run's), whatever state it was left in. */
   def unblockVandal(wiki: Wiki[Identity]): Unit =
-    try wiki.request(generated.UnblockParams().user(UserName(Vandal)).reason("test").toRequest)
+    try
+      wiki.request(
+        generated
+          .UnblockParams(generated.UnblockParams.Target.User(UserName(Vandal)))
+          .reason("test")
+          .toRequest
+      )
     catch case _: ApiError => () // not blocked
 
   def logOut(wiki: Wiki[Identity]): Unit =

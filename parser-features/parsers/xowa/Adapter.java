@@ -66,6 +66,7 @@ public final class Adapter {
   private static final String TABLES = "commons.wikimedia.org";
   private static final String DATA = "Data";
   private static final String MESSAGE = "MediaWiki:";
+  private static final String FILE_OF_CASE = "Media:";
   /** The letters behind a link that belong to it, as a wiki's siteinfo writes them. */
   private static final Pattern TRAIL = Pattern.compile("\\(\\[([^\\]]*)\\]\\+\\)");
   private static final int DATA_ID = 486;
@@ -336,8 +337,12 @@ public final class Adapter {
               page.getValue().getAsString());
         }
       for (Map.Entry<String, JsonElement> page : question.getAsJsonObject("pages").entrySet())
-        save(page.getKey().startsWith(DATA + ":") ? tables : wiki, page.getKey(),
-            page.getValue().getAsString());
+        if (page.getKey().startsWith(FILE_OF_CASE))
+          // A file that the wiki has: XOWA looks for its page on Commons.
+          save(tables, "File:" + page.getKey().substring(FILE_OF_CASE.length()), "");
+        else
+          save(page.getKey().startsWith(DATA + ":") ? tables : wiki, page.getKey(),
+              page.getValue().getAsString());
       asked.clear();
       Xoae_page page =
           Xoae_page.New(wiki, wiki.Ttl_parse(bytes(question.get("title").getAsString())));

@@ -206,9 +206,7 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
   "What is in no cell" should "be told" in {
     loose("{|\na\n|-\n{{Row|One|2}}\n|-\n| Two\n|}") shouldBe Vector(Vector("a", "{{Row|One|2}}"))
     loose("{|\n|+ Caption\ngoes on\n|-\n\n| Two\ngoes on\n|}") shouldBe Vector(Vector.empty)
-    loose("{|\n|-\n{|\n| a\n|} b\n|}") shouldBe
-      Vector(Vector("{|\n| a\n|}", "b"), Vector.empty)
-    loose("{|\n|-\n{|\n| a\n|}\n|}") shouldBe Vector(Vector("{|\n| a\n|}"), Vector.empty)
+    loose("{|\n| a\n|-\nb\n\n c \n|}") shouldBe Vector(Vector("b", "c"))
   }
 
   it should "be a line that begins with a call too, though it is also the text of the cell before" in {
@@ -222,15 +220,6 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     page(data).tables.head.records.map(_.size) shouldBe Some(2)
   }
 
-  /** The loose text of the first table, whether its grid is whole, and its column `a`. */
-  private def told(rows: String): (Vector[String], Boolean, Option[Vector[String]]) =
-    val text = s"{|\n! a !! b\n|-\n$rows\n|}"
-    val table = page(text).tables.head
-    if !table.grid.isWhole then
-      table.records shouldBe None
-      table.grid.lack shouldBe Some(TableGrid.Lack.Unknown)
-    (loose(text).head, table.grid.isWhole, table.column("a").map(_.map(_.words)))
-
   "A cell without a text" should "be a cell, though it is the only one" in {
     page("{|\n|\n|}").tables.map(_.rows.map(_.cells.map(_.text))) shouldBe Vector(
       Vector(Vector(""))
@@ -242,44 +231,103 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
       withClue(bar)(page(s"{$bar\n| a\n|}").tables should have size 1)
   }
 
-  "Rows and cells in HTML" should "be told, and no column be given" in {
-    told("| 1<td>x</td>\n| 2") shouldBe (Vector("<td>", "</td>"), false, None)
-    told("| 1\n<TR CLASS=\"a\"><th >x\n| 2")(0) shouldBe Vector("<TR CLASS=\"a\">", "<th >")
-    told("<caption>c</caption>\n| 1 || 2") shouldBe (Vector("<caption>c</caption>"), false, None)
-    told("| 1 || 2\n</tr>") shouldBe (Vector("</tr>"), false, None)
-    told("| 1 || 2 <td<!--c--> id=\"||\">") shouldBe
-      (Vector("<td<!--c--> id=\"||\">"), false, None)
+  // Tables in HTML
+
+  "A <table>" should "have the rows and cells of its tags, also where ends are left out" in {
+    only("<table><tr><td>a</td><td>b</td></tr><tr><th>c</th></tr></table>") shouldBe
+      Vector(Vector("a", "b"), Vector("c"))
+    val table = page("<table><caption>x<tr><th>a<td>b<tr><td>c</table>").tables.head
+    table.rows.map(_.cells.map(cell => cell.isHeader -> cell.text)) shouldBe
+      Vector(Vector(true -> "a", false -> "b"), Vector(false -> "c"))
+    table.caption.map(_.text) shouldBe Some("x")
+    only("<table><td>a</td></tr><td>b") shouldBe Vector(Vector("a"), Vector("b"))
   }
 
-  it should "be told of an HTML table that does not begin or end in the table" in {
-    told("| 1 || <table><tr><td>2</td></tr>") shouldBe (Vector("<table>"), false, None)
-    told("| 1</table> || 2") shouldBe (Vector("</table>"), false, None)
-    told("| 1 || <table><table></table>") shouldBe (Vector("<table>"), false, None)
-    told("| 1 || <table></table><td>")(0) shouldBe Vector("<td>")
+  it should "be told from a {|" in {
+    page("{|\n| <table><tr><td>a</td></tr></table>\n|}").tables.map(_.isHtml) shouldBe
+      Vector(false, true)
+    page("{|\n<tr><td>a</td></tr>\n|}").tables.map(_.isHtml) shouldBe Vector(false)
   }
 
-  it should "be told of an HTML table that ends in another cell" in {
-    val tags = (Vector("<table>", "</table>"), false, None)
-    told("| <table><tr><td>1</td></tr> || 2 </table>") shouldBe tags
-    told("| <table> || 2 </table>") shouldBe tags
-    told("| <table>\n| 2 </table>") shouldBe tags
-    told("| 1 || <table>\n|-\n| 2 </table>") shouldBe tags
-    told("| 1 || 2 <table/>") shouldBe (Vector("<table/>"), false, None)
+  it should "have the places of all its parts, with their ends" in {
+    val text = "a <table\nclass=b >\n<caption>c</caption><tr id=\"d\"> <td colspan=2/>e </td>" +
+      "<!-- f --><th>g</tr>\n</table > h"
+    val read = page(text)
+    val table = read.tables.head
+    val cells = table.rows.flatMap(_.cells)
+    read.text(table.span) shouldBe text.drop(2).dropRight(2)
+    read.text(table.attributes) shouldBe "class=b"
+    table.rows.map(row => read.text(row.attributes)) shouldBe Vector("id=\"d\"")
+    table.rows.map(row => read.text(row.span)) shouldBe
+      Vector("<tr id=\"d\"> <td colspan=2/>e </td><!-- f --><th>g</tr>")
+    cells.map(cell => read.text(cell.span)) shouldBe Vector("<td colspan=2/>e </td>", "<th>g")
+    cells.map(cell => read.text(cell.content)) shouldBe Vector("e ", "g")
+    cells.map(cell => read.text(cell.attributes)) shouldBe Vector("colspan=2", "")
+    cells.map(_.colspan) shouldBe Vector(2, 1)
+    table.caption.map(cell => read.text(cell.span)) shouldBe Some("<caption>c</caption>")
+    table.loose shouldBe empty
   }
 
-  it should "not be told where they stand in another table or a piece" in {
-    val whole = (Vector.empty, true, Some(Vector("1")))
-    told(
-      "| 1 || <table><tr><td>2\n<table><caption>c</caption></table></td></tr>\n</table>"
-    ) shouldBe
-      whole
-    told("| 1 || <ref><td></ref> {{a|<td>}} <nowiki><td></nowiki> <!--<td>--> <tdx> <b>") shouldBe
-      whole
-    told("| 1 || 2\n{|\n| <td>\n|}") shouldBe whole
-    page("{|\n| a\n{|\n| <td>\n|} </td>\n|}").tables.map(_.grid.isWhole) shouldBe
-      Vector(false, false)
-    page("<table><tr><td>\n{|\n| a\n|}\n</td></tr></table>").tables.map(_.grid.isWhole) shouldBe
-      Vector(true)
+  it should "stand in a cell of the table around it, whose words have nothing of it" in {
+    val text = "<table><tr><td>a <table><tr><td>b</td></tr></table> c</td><td>d</td></tr></table>"
+    val tables = page(text).tables
+    tables.map(_.rows.map(_.cells.map(_.words))) shouldBe
+      Vector(Vector(Vector("a c", "d")), Vector(Vector("b")))
+    tables.head.rows.head.cells.map(_.tables) shouldBe Vector(Vector(tables(1)), Vector.empty)
+  }
+
+  it should "end a table in which it stands in no cell, as a {| does" in {
+    val inner = "<table><tr><td>a</td></tr></table>"
+    val one = Vector(Vector.empty, Vector(Vector("a")))
+    texts(s"<table><tr>$inner</tr><tr><td>b</td></tr></table>") shouldBe one
+    texts(s"{|\n|-\n$inner\n| b\n|}") shouldBe one
+    texts("{|\n|-\n{|\n| a\n|} b\n|}\n") shouldBe one
+  }
+
+  it should "have a `|` at the beginning of a line as text, but for a cell of a {| around it" in {
+    only("<table><tr><td>\n| a\n|-\n</td></tr></table>") shouldBe Vector(Vector("| a\n|-"))
+    texts("{|\n| <table><tr><td>a\n| b\n|}\nc") shouldBe
+      Vector(Vector(Vector("<table><tr><td>a\n| b\n|}\nc")), Vector(Vector("a", "b")))
+  }
+
+  "Rows and cells in HTML" should "be those of the {| in which they stand" in {
+    only("{|\n|-\n<tr><td>a</td><td>b</td></tr>\n|-\n| c || d\n|}") shouldBe
+      Vector(Vector("a", "b"), Vector("c", "d"))
+    only("{|\n| a\n<TD CLASS=\"x\">b</td >\n| c\n|}") shouldBe Vector(Vector("a", "b", "c"))
+    only("{|\n|-\n<td>a</td>\n| b\n|}") shouldBe Vector(Vector("a"), Vector("b"))
+    only("{|\n|-\n<td>a</td>\n|-\n<td>b</td>\n|}") shouldBe Vector(Vector("a", "b"))
+    // A `|-` ends only what a mark has begun. Its line shows nothing, as in MediaWiki.
+    val left = page("{|\n<tr><td>a\n|- b\n| c\n|}")
+    left.tables.head.rows.map(row => left.text(row.span)) shouldBe Vector("<tr><td>a\n|- b", "| c")
+    left.tables.head.rows.flatMap(_.cells).map(_.words) shouldBe Vector("a", "c")
+    val headed = page("{|\n! a !! b\n|-\n<tr><td>1</td><td>2</td></tr>\n|}").tables.head
+    headed.column("b").map(_.map(_.text)) shouldBe Some(Vector("2"))
+    headed.loose shouldBe empty
+  }
+
+  it should "be none in another piece, or among the attributes of a mark" in {
+    only("{|\n| a <ref><td></ref> {{a|<td>}} <nowiki><td></nowiki> <tdx>\n|}").map(_.size) shouldBe
+      Vector(1)
+    only("{|\n|- <td>a</td>\n| <td>b</td> | c<!--<td>-->\n|}") shouldBe Vector(Vector("c"))
+    only("{|\n| a <td<!--c--> id=\"||\">b\n|}") shouldBe Vector(Vector("a", "b"))
+  }
+
+  "An end tag" should "do nothing where nothing of its kind is open" in {
+    only("</table></td><table></tr><tr><td>a</th></caption>b</td></td></tr></table>") shouldBe
+      Vector(Vector("a</th></caption>b"))
+    only("{|\n| a\n</table>\n| b\n|}") shouldBe Vector(Vector("a"))
+    texts("<td>a</td></table>") shouldBe Vector.empty
+  }
+
+  "What is in no cell of a <table>" should "be told" in {
+    loose("<table>a\n<tr>{{Row}}<td>b</td> {{c}}\n d </tr>\n\n{{Rows|1}}</table>e") shouldBe
+      Vector(Vector("a", "{{Row}}", "{{c}}", "d", "{{Rows|1}}"))
+    // In a cell a call is a part of its text.
+    loose("<table><tr><td>\n{{a}}\n</td></tr></table>") shouldBe Vector(Vector.empty)
+    loose("{|\n| <table><tr><td>\n{{a}}\n</table>\n|}") shouldBe
+      Vector(Vector("{{a}}"), Vector.empty)
+    loose("<table><caption>a</caption><caption>b</caption></table>") shouldBe
+      Vector(Vector("<caption>b</caption>"))
   }
 
   "A page" should "give the same tables to all who ask at once" in {

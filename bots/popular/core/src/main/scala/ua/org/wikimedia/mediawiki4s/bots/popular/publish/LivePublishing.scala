@@ -16,7 +16,7 @@ import ua.org.wikimedia.mediawiki4s.cli.{StopSignal, UsageError}
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult, UploadWarning}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.session.{Credentials, UserRight}
-import ua.org.wikimedia.mediawiki4s.title.{File, FileName, FileTitle, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{File, FileName, FileTitle, PageRef, PageTitle}
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent, Wiki, WikiConfig}
 
 /** Publishing on the counted wiki and on Wikimedia Commons, through the library's writes: the list
@@ -68,7 +68,7 @@ final class LivePublishing private (
   /** The list on a new page, which `createonly` keeps from replacing one made since the read. */
   private def created(target: Wiki[Identity], page: String, list: String, summary: String) =
     val text = ListPage.created(list)
-    val params = EditParams().title(PageTitle(page)).text(text).summary(summary).createonly()
+    val params = EditParams(PageRef.page(PageTitle(page))).text(text).summary(summary).createonly()
     try
       target.call(Edit(params)) match
         case _: EditResult.Saved     => ListSaved.Saved

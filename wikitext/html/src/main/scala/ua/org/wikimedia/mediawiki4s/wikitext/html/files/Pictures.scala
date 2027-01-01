@@ -2,9 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.files
 
 import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
 import ua.org.wikimedia.mediawiki4s.title.*
-import ua.org.wikimedia.mediawiki4s.wikitext.Escapes
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{LinkHolders, LinkHtml, WebAddress, WebLinks}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{LinkHolders, LinkHtml, WebLinks}
+import ua.org.wikimedia.mediawiki4s.wikitext.{AddressRules, Escapes}
 
 /** The files of a page as it shows them. `unmarked` puts back what stands behind marks. */
 final private[html] class Pictures(
@@ -120,7 +120,7 @@ final private[html] class Pictures(
       .map(title => FileName(title.text.value))
 
   private final class Reader(val protocols: Protocols) extends FileOptions.Reader:
-    private val address = (protocols.pattern + WebAddress.Rest).r
+    private val address = (protocols.pattern + AddressRules.Rest).r
 
     def isAddress(text: String): Boolean = address.matches(text)
     def plain(html: String): String = AltText.of(holders.wordsWith(html)(unmarked))

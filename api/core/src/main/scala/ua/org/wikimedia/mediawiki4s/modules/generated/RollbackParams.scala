@@ -5,7 +5,6 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -13,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Undo the last edit to the page.
@@ -36,20 +35,6 @@ final class RollbackParams private (private val underlying: Vector[(String, Para
 
   private def without(name: String): RollbackParams =
     new RollbackParams(ParamsSupport.drop(underlying, name))
-
-  /** Title of the page to roll back. Cannot be used together with `pageid`.
-    *
-    * `title`: string; title form `page`.
-    */
-  def title[A](value: A)(using form: PageForm[A]): RollbackParams =
-    withParam("title", ParamValue.Single(form.title(value).value))
-
-  /** Page ID of the page to roll back. Cannot be used together with `title`.
-    *
-    * `pageid`: integer; a `PageId`.
-    */
-  def pageid(value: PageId): RollbackParams =
-    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Tags to apply to the rollback.
     *
@@ -111,12 +96,25 @@ object RollbackParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * Title of the page to roll back. Cannot be used together with `pageid`.
+    *
+    * `title`: string; title form `page`.
+    *
+    * Page ID of the page to roll back. Cannot be used together with `title`.
+    *
+    * `pageid`: integer; a `PageId`.
+    *
+    * @param page
+    *   sets `title`, `pageid`: the case given sends its own.
     * @param user
     *   Name of the user whose edits are to be rolled back.
     */
-  def apply(user: UserName | UserTarget.Actor | UserTarget.Id): RollbackParams =
+  def apply(
+      page: PageRef[PageTitle],
+      user: UserName | UserTarget.Actor | UserTarget.Id
+  ): RollbackParams =
     new RollbackParams(
-      Vector(
+      pagePairs(page) ++ Vector(
         "user" -> ParamValue.Single(UserTarget.wire(user))
       )
     )
@@ -175,3 +173,8 @@ object RollbackParams:
   object Watchlist:
     private val wires: Array[String] =
       Array("nochange", "preferences", "unwatch", "watch")
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def pagePairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("title" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("pageid" -> ParamValue.Single(id.value.toString))

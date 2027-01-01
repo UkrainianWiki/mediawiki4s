@@ -141,6 +141,25 @@ class TimelinesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "be asked about with those of footnotes, without those of calls that are given up" in {
+    val names = Vector("a", "b", "c", "d").map(text => text -> Timelines.nameOf(text)).toMap
+    val source = new Drawing(names.values.map(_ -> TimelineFile.Drawn(None)).toMap):
+      override def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+        titles
+          .filter(_.value == "Шаблон:G")
+          .map: title =>
+            title -> PageAnswer.Found("<timeline>d</timeline>{{NUMBEROFARTICLES}}", None)
+          .toMap
+    val page = render(
+      "<timeline>a</timeline>{{G}}<ref group=\"g\"><timeline>b</timeline></ref>" +
+        "<references group=\"g\"/><ref><timeline>c</timeline></ref>",
+      source
+    )
+    source.asked.map(_.map(_.name).toSet) shouldBe Vector(Set("a", "b", "c").map(names))
+    for name <- Vector("a", "b", "c").map(names) do page.html should include(s"$name.svg")
+    page.html should include("{{G}}")
+  }
+
   "A timeline that no wiki draws" should "not be asked about" in {
     val source = Drawing(Map.empty)
     for text <- Vector(
@@ -178,7 +197,7 @@ object TimelinesSpec:
   private def Drawn(areas: String) = TimelineFile.Drawn(Some(areas))
 
   /** A wiki that has drawn `files` and no other timeline, and keeps what it was asked. */
-  private final class Drawing(files: Map[String, TimelineFile]) extends PageSource:
+  private class Drawing(files: Map[String, TimelineFile]) extends PageSource:
     val asked: mutable.ArrayBuffer[Vector[TimelineAsked]] = mutable.ArrayBuffer.empty
     def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = Map.empty
     def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = Map.empty

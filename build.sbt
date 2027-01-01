@@ -81,7 +81,8 @@ lazy val wikitextCore = project
   )
 
 // The parser for programs in Java and Kotlin: Java's own types over `wikitextCore`, in Java. Its specs
-// compare the two, and read what wikis say of themselves with core.
+// compare the two, and read what wikis say of themselves with core; its JUnit tests, in Java too, use
+// it as a program does. The plugin sets the version of JUnit that it was built with.
 lazy val wikitextJava = project
   .in(file("wikitext/java"))
   .dependsOn(wikitextCore % "compile->compile;test->test", core % Test)
@@ -93,7 +94,9 @@ lazy val wikitextJava = project
     description := "The parser of wikitext of mediawiki4s for programs in Java and Kotlin",
     libraryDependencies ++= Seq(
       "org.jspecify" % "jspecify" % JSpecifyVersion % CompileOnly,
-      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+      "com.github.sbt.junit" % "jupiter-interface" % JupiterKeys.jupiterVersion.value % TestOnly,
+      "org.junit.jupiter" % "junit-jupiter" % JupiterKeys.junitJupiterVersion.value % TestOnly
     )
   )
 
@@ -184,7 +187,8 @@ lazy val wikitextHtml = project
     wikitextExpand % "compile->compile;test->test",
     wikitextMath,
     wikitextCore % "test->test",
-    wikitextLua % Test
+    wikitextLua % Test,
+    wikitextWikidata % Test
   )
   .settings(
     compatSettings,
@@ -349,16 +353,21 @@ lazy val compatSettings = Seq(
 // Libraries that a project is compiled with and that its POM does not name.
 lazy val CompileOnly = config("compile-only").hide
 
+// Libraries of a project's tests that its POM does not name either, as it does those in `Test`.
+lazy val TestOnly = config("test-only").hide
+
 // An artifact written in Java, after `compatSettings`: its name has no Scala version, MiMa asks for it
 // so, and it has no TASTy. javac and javadoc take no warning.
 lazy val javaArtifact = Seq(
   crossPaths := false,
-  ivyConfigurations += CompileOnly,
+  ivyConfigurations ++= Seq(CompileOnly, TestOnly),
   Compile / unmanagedClasspath ++=
     update.value.select(configurationFilter(CompileOnly.name)).map(Attributed.blank),
   // A spec that reads the annotations sees none without their classes.
   Test / unmanagedClasspath ++=
-    update.value.select(configurationFilter(CompileOnly.name)).map(Attributed.blank),
+    update.value
+      .select(configurationFilter(CompileOnly.name | TestOnly.name))
+      .map(Attributed.blank),
   Compile / javacOptions := Seq("--release", "21", "-Xlint:all", "-Werror"),
   Compile / doc / javacOptions := Seq("--release", "21", "-Xdoclint:all", "-Werror", "-quiet"),
   mimaPreviousArtifacts := {
@@ -702,6 +711,7 @@ lazy val cli = project
   .dependsOn(
     core % "compile->compile;test->test",
     apidocs,
+    cache,
     extWikibase,
     extWikimedia,
     extWikisource,
@@ -722,6 +732,9 @@ lazy val cli = project
       .flatMap(key => sys.props.get(key).map(value => s"-D$key=$value")),
     libraryDependencies ++= Seq(
       "com.monovore" %% "decline" % DeclineVersion,
+      // The API of slf4j 2, which sttp's caching (of --cache) logs through: `Main` names its own
+      // no-operation provider, so mwx says nothing of logging, and no logger is forced on users.
+      "org.slf4j" % "slf4j-api" % Slf4jVersion,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     )
   )
@@ -1201,6 +1214,7 @@ lazy val botsTopics = project
   .dependsOn(
     botsCommon % "compile->compile;test->test",
     dumpsCategories % "compile->compile;test->test",
+    dumpsWikidata % "compile->compile;test->test",
     extWikimedia,
     replicas,
     tablesCore

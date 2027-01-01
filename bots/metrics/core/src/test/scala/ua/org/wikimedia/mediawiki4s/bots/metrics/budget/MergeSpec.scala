@@ -7,6 +7,7 @@ import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.form.{ReadFund, ReadLine}
 
 /** Made-up workbooks, read into the lines of a project one after another. */
 class MergeSpec extends AnyFlatSpec with Matchers:

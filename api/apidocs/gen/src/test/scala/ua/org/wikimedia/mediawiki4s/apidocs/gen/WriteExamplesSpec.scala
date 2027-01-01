@@ -97,6 +97,25 @@ class WriteExamplesSpec extends AnyFlatSpec with Matchers:
     text should not include "import ua.org.wikimedia.mediawiki4s.modules.generated.*\n"
   }
 
+  it should "keep a package's names apart where its wildcard would make a used name ambiguous" in {
+    val text = WriteExamples.typedSource(docs)
+    // title has a SiteInfo of its own, beside the binding that the examples call.
+    text should include("SiteInfo(")
+    text should not include "import ua.org.wikimedia.mediawiki4s.title.*\n"
+    text should include("import ua.org.wikimedia.mediawiki4s.title.{")
+  }
+
+  "collapsed" should "fold more than five names of a package unless a used name is in another wildcard" in {
+    val names = Vector("A", "B", "C", "D", "E", "S").map("x.y." + _)
+    val other = "p.q.*"
+    val inBoth = Set("x.y.S", "p.q.S")
+    WriteExamples.collapsed(names :+ other, Set("A", "S"), inBoth) shouldBe
+      Vector(other, "x.y.{A, B, C, D, E, S}")
+    WriteExamples.collapsed(names :+ other, Set("A"), inBoth) shouldBe Vector(other, "x.y.*")
+    WriteExamples.collapsed(names :+ other, Set("A", "S"), Set("x.y.S")) shouldBe
+      Vector(other, "x.y.*")
+  }
+
   "main's files" should "be written once: a second write of them writes nothing" in {
     val directory = temporary()
     val files = WriteExamples.files(docs)

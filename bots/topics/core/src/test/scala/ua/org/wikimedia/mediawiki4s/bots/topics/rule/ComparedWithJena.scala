@@ -15,8 +15,14 @@ import org.apache.jena.sparql.graph.GraphFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.{Outcome, TestSuite}
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.{
+  SmallCategory,
+  SmallLink,
+  SmallStatement,
+  SmallWiki
+}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** Made-up wikis, and a rule run on one of them in this engine and in Jena's, which must select the
@@ -173,15 +179,22 @@ trait ComparedWithJena extends TestSuite:
       Some(found.toSet)
     catch case _: QueryCancelledException => None
 
-  /** The links that `engine`, of `graph`, selects. */
+  /** The links that `engine`, of `facts`, selects: the same with the rule run whole and with its
+    * topic's part judged apart.
+    */
   protected def ours(
       engine: RuleEngine,
-      graph: CategoryGraph,
+      facts: Facts,
       rule: Rule,
       topic: Option[Int]
   ): Set[SmallLink] =
+    val graph = facts.graph
+    val node = topic.map(CategoryNode(_))
+    val whole = engine.run(rule, node)
+    if Selections(facts, engine.run, engine.holds)(rule, node) != whole then
+      fail(s"in two parts, topic ${topic.toString}, this selects other links:\n${rule.text}")
     val found = mutable.Set.empty[SmallLink]
-    engine.run(rule, topic.map(CategoryNode(_))).foreach { link =>
+    whole.foreach { link =>
       found += SmallLink(graph.parent(link).value, graph.child(link).value)
     }
     found.toSet
@@ -195,7 +208,7 @@ trait ComparedWithJena extends TestSuite:
       topic: Option[Int]
   ): Option[(Set[SmallLink], Set[SmallLink])] =
     val facts = wiki.facts
-    val here = ours(RuleEngine(facts), facts.graph, asked.rule, topic)
+    val here = ours(RuleEngine(facts), facts, asked.rule, topic)
     jena(jenaGraph(wiki), asked, topic, Patience).map(there => (here -- there, there -- here))
 
   /** `wiki` without what can be left out while the two still differ. */

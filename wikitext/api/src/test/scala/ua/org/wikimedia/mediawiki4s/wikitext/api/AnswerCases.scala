@@ -5,14 +5,17 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** Compares the answers to requests of one kind with MediaWiki's. */
-abstract class AnswerCases(kind: String) extends AnyFlatSpec with Matchers:
-
-  private val api = CasesWiki.api
+abstract class AnswerCases(
+    kind: String,
+    saved: => ApiCases = ApiCase.saved,
+    api: => WikitextApi = CasesWiki.api
+) extends AnyFlatSpec
+    with Matchers:
 
   protected def answered(params: (String, String)*): ApiAnswer = api.answer(params.toVector)
 
   protected def allAnswerAsMediaWiki(leastCases: Int): Assertion =
-    val cases = ApiCase.saved.of(kind)
+    val cases = saved.of(kind)
     cases.size should be >= leastCases
     val known = Differs.all.filter(_.id.startsWith(s"$kind-")).map(one => (one.id, one.part)).toSet
     val found =

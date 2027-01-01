@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Category, FileName, PageRef, PageTitle}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
@@ -14,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.BindingStyle
 import ua.org.wikimedia.mediawiki4s.modules.Revisions
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The hand-kept table of the typed core bindings, checked against the bindings: their files and
   * tiers (through core's `BindingStyle`), their objects' public selections and entry points (by
@@ -264,12 +266,40 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
       () => ExpandTemplatesParams("{{Example}}"),
       "text is a required argument"
     ),
-    "Move" -> (() => MoveParams(PageTitle("Example 2")), "to is a required argument"),
+    "Move" -> (
+      () => MoveParams(PageRef.page(PageTitle("Example")), PageTitle("Example 2")),
+      "the page and to are required arguments"
+    ),
     "Undelete" -> (() => UndeleteParams(PageTitle("Example")), "title is a required argument"),
-    "Protect" -> (() => ProtectParams(Seq("edit=sysop")), "protections is a required argument"),
+    "Protect" -> (
+      () => ProtectParams(PageRef.page(PageTitle("Example")), Seq("edit=sysop")),
+      "the page and protections are required arguments"
+    ),
     "RevisionDelete" -> (
-      () => RevisionDeleteParams(RevisionDeleteParams.Type.Revision, Seq("1")),
-      "type and ids are required arguments"
+      () => RevisionDeleteParams(RevisionDeleteParams.Items.Revisions(Seq(RevisionId(1)), None)),
+      "the items are a required argument"
+    ),
+    "Edit" -> (() => EditParams(PageRef.page(PageTitle("Example"))), "the page is required"),
+    "Delete" -> (() => DeleteParams(PageRef.page(PageTitle("Example"))), "the page is required"),
+    "CategoryMembers" -> (
+      () => CategoryMembersParams(PageRef.category(Category("Example"))),
+      "the category is a required argument"
+    ),
+    "EmbeddedIn" -> (
+      () => EmbeddedInParams(PageRef.page(PageTitle("Template:Example"))),
+      "the page is a required argument"
+    ),
+    "Backlinks" -> (
+      () => BacklinksParams(PageRef.page(PageTitle("Example"))),
+      "the page is a required argument"
+    ),
+    "UserContribs" -> (
+      () => UserContribsParams(UserContribsParams.By.Users(Seq(UserName("ExampleUser")))),
+      "whose contributions is a required argument"
+    ),
+    "Block" -> (
+      () => BlockParams(BlockParams.Target.User(UserName("ExampleUser"))),
+      "the target is a required argument"
     ),
     "Upload" -> (
       () => UploadParams().filename(FileName("Example.png")).filekey("example-key"),

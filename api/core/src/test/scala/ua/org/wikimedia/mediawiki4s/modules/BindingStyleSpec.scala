@@ -16,6 +16,7 @@ import ua.org.wikimedia.mediawiki4s.title.{
   File,
   FileTitle,
   Namespace,
+  PageRef,
   PageTitle,
   TitleText
 }
@@ -121,6 +122,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
 
   private val users = Users.identity ++ Users.editcount
   private val contribs = UserContribs.user ++ UserContribs.ids
+  private val byExampleUser = UserContribsParams.By.Users(Seq(UserName("ExampleUser")))
   private val revisions = Revisions.ids ++ Revisions.timestamp
   private val files = ImageInfo.url ++ ImageInfo.size
   private val changes = RecentChanges.user ++ RecentChanges.flags
@@ -185,10 +187,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Backlinks(PageTitle("Example")).generatorParams
     ),
     form("Backlinks.apply(BacklinksParams)", BacklinksParams.meta)(
-      Backlinks(BacklinksParams().title(PageTitle("Example"))).request.params
+      Backlinks(BacklinksParams(PageRef.page(PageTitle("Example")))).request.params
     ),
     generatorForm("Backlinks.apply(BacklinksParams)", BacklinksParams.meta)(
-      Backlinks(BacklinksParams().title(PageTitle("Example"))).generatorParams
+      Backlinks(BacklinksParams(PageRef.page(PageTitle("Example")))).generatorParams
     ),
     form("Backlinks.throughRedirects(String)", BacklinksParams.meta)(
       Backlinks.throughRedirects(PageTitle("Example")).request.params
@@ -197,10 +199,12 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Backlinks.throughRedirects(PageTitle("Example")).generatorParams
     ),
     form("Backlinks.throughRedirects(BacklinksParams)", BacklinksParams.meta)(
-      Backlinks.throughRedirects(BacklinksParams().title(PageTitle("Example"))).request.params
+      Backlinks.throughRedirects(BacklinksParams(PageRef.page(PageTitle("Example")))).request.params
     ),
     generatorForm("Backlinks.throughRedirects(BacklinksParams)", BacklinksParams.meta)(
-      Backlinks.throughRedirects(BacklinksParams().title(PageTitle("Example"))).generatorParams
+      Backlinks
+        .throughRedirects(BacklinksParams(PageRef.page(PageTitle("Example"))))
+        .generatorParams
     ),
     form("Categories.apply()", CategoriesParams.meta)(Categories().params),
     form("Categories.apply(Fields)", CategoriesParams.meta)(Categories(Categories.hidden).params),
@@ -231,10 +235,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       CategoryMembers(Category("Example")).generatorParams
     ),
     form("CategoryMembers.apply(CategoryMembersParams)", CategoryMembersParams.meta)(
-      CategoryMembers(CategoryMembersParams().title(Category("Example"))).request.params
+      CategoryMembers(CategoryMembersParams(PageRef.category(Category("Example")))).request.params
     ),
     generatorForm("CategoryMembers.apply(CategoryMembersParams)", CategoryMembersParams.meta)(
-      CategoryMembers(CategoryMembersParams().title(Category("Example"))).generatorParams
+      CategoryMembers(CategoryMembersParams(PageRef.category(Category("Example")))).generatorParams
     ),
     form("EmbeddedIn.apply(String)", EmbeddedInParams.meta)(
       EmbeddedIn(PageTitle("Template:Example")).request.params
@@ -243,10 +247,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       EmbeddedIn(PageTitle("Template:Example")).generatorParams
     ),
     form("EmbeddedIn.apply(EmbeddedInParams)", EmbeddedInParams.meta)(
-      EmbeddedIn(EmbeddedInParams().title(PageTitle("Template:Example"))).request.params
+      EmbeddedIn(EmbeddedInParams(PageRef.page(PageTitle("Template:Example")))).request.params
     ),
     generatorForm("EmbeddedIn.apply(EmbeddedInParams)", EmbeddedInParams.meta)(
-      EmbeddedIn(EmbeddedInParams().title(PageTitle("Template:Example"))).generatorParams
+      EmbeddedIn(EmbeddedInParams(PageRef.page(PageTitle("Template:Example")))).generatorParams
     ),
     form("ImageInfo.apply(Fields)", ImageInfoParams.meta)(ImageInfo(files).params),
     form("ImageInfo.apply(Fields, ImageInfoParams)", ImageInfoParams.meta)(
@@ -395,7 +399,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       UserContribs.byUser(UserName("ExampleUser"), contribs).request.params
     ),
     form("UserContribs.apply(Fields, UserContribsParams)", UserContribsParams.meta)(
-      UserContribs(contribs, UserContribsParams().user(UserName("ExampleUser"))).request.params
+      UserContribs(contribs, UserContribsParams(byExampleUser)).request.params
     )
   )
 
@@ -445,26 +449,32 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   }
 
   "The entry points" should "take the selection first and the params second" in {
-    typeCheckErrors("Users(Users.identity, UsersParams().users(\"A\"))") shouldBe empty
     typeCheckErrors(
-      "UserContribs(UserContribs.ids, UserContribsParams().user(UserName(\"A\")))"
+      "Users(Users.identity, UsersParams().which(UsersParams.Which.Names(Seq(\"A\"))))"
+    ) shouldBe empty
+    typeCheckErrors(
+      "UserContribs(UserContribs.ids, " +
+        "UserContribsParams(UserContribsParams.By.Users(Seq(UserName(\"A\")))))"
     ) shouldBe empty
     def wants(params: String) = include(s"Required: ua.org.wikimedia.mediawiki4s.modules.$params")
-    typeCheckErrors("Users(UsersParams().users(\"A\"), Users.identity)").head.message should
+    typeCheckErrors(
+      "Users(UsersParams().which(UsersParams.Which.Names(Seq(\"A\"))), Users.identity)"
+    ).head.message should
       wants("UsersParams")
     typeCheckErrors("LogEvents(LogEventsParams(), LogEvents.ids)").head.message should
       wants("LogEventsParams")
     typeCheckErrors("RecentChanges(RecentChangesParams(), RecentChanges.ids)").head.message should
       wants("RecentChangesParams")
     typeCheckErrors(
-      "UserContribs(UserContribsParams().user(UserName(\"A\")), UserContribs.ids)"
+      "UserContribs(UserContribsParams(UserContribsParams.By.Users(Seq(UserName(\"A\")))), " +
+        "UserContribs.ids)"
     ).head.message should wants("UserContribsParams")
-    typeCheckErrors("Parse(ParseParams().page(\"A\"), Parse.text)").head.message should
+    typeCheckErrors("Parse(ParseParams(), Parse.text)").head.message should
       wants("ParseParams")
     typeCheckErrors("Parse.page(Parse.text, \"A\")").head.message should
       include("Required: ua.org.wikimedia.mediawiki4s.query.Fields[N, V]")
     typeCheckErrors(
-      "Compare(CompareParams().fromrev(RevisionId(1)), Compare.diff)"
+      "Compare(CompareParams().from(Compare.Side.Rev(RevisionId(1))), Compare.diff)"
     ).head.message should
       wants("CompareParams")
     typeCheckErrors("Compare.revisions(Compare.diff, 1L, 2L)").head.message should
@@ -516,7 +526,9 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       AllUsers.active().decodeBatch(batch).map(_.user.userid.value),
       AllUsers.active(Users.editcount).decodeBatch(batch).map(_.user.editcount),
       AllUsers.active(Users.editcount, AllUsersParams()).decodeBatch(batch).map(_.user.editcount),
-      UserContribs(UserContribs.ids, UserContribsParams()).decodeBatch(batch).map(_.revid.value)
+      UserContribs(UserContribs.ids, UserContribsParams(byExampleUser))
+        .decodeBatch(batch)
+        .map(_.revid.value)
     )
     val urls: Seq[Vector[Option[String]]] = Seq(
       ImageInfo(ImageInfo.url).decode(page).map(_.url),

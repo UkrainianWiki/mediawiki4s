@@ -197,14 +197,7 @@
         "rows": [
           "tree"
         ],
-        "note": "bold text and tables are no elements of its tree; tables and lists have functions of their own"
-      },
-      {
-        "rows": [
-          "rows and cells of tables",
-          "items of lists"
-        ],
-        "note": "those written in HTML (`<table>`, `<ul>`) are not found"
+        "note": "bold text and tables are no elements of its tree; tables, lists and bold text have functions of their own"
       }
     ]
   }

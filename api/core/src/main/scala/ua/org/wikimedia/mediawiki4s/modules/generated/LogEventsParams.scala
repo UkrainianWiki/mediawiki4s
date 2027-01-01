@@ -15,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get events from logs.
@@ -94,25 +94,28 @@ final class LogEventsParams private (private val underlying: Vector[(String, Par
   def user(value: UserName | UserTarget.Actor | UserTarget.Id): LogEventsParams =
     withParam("leuser", ParamValue.Single(UserTarget.wire(value)))
 
-  /** Filter entries to those related to a page.
+  /** Sets `letitle`, `leprefix`, `lenamespace`: the case given sends its own, and the others are
+    * taken out.
+    *
+    * Filter entries to those related to a page.
     *
     * `letitle`: string; title form `page`.
-    */
-  def title[A](value: A)(using form: PageForm[A]): LogEventsParams =
-    withParam("letitle", ParamValue.Single(form.title(value).value))
-
-  /** Filter entries to those in the given namespace.
+    *
+    * Filter entries that start with this prefix.
+    *
+    * `leprefix`: string.
+    *
+    * Filter entries to those in the given namespace.
     *
     * `lenamespace`: namespace.
     */
-  def namespace(value: Namespace): LogEventsParams =
-    withParam("lenamespace", ParamValue.Single(value.value.toString))
-
-  /** Filter entries that start with this prefix.
-    *
-    * `leprefix`: string.
-    */
-  def prefix(value: String): LogEventsParams = withParam("leprefix", ParamValue.Single(value))
+  def page(value: LogEventsParams.Page): LogEventsParams =
+    new LogEventsParams(
+      ParamsSupport.dropAll(
+        underlying,
+        Vector("letitle", "leprefix", "lenamespace")
+      ) ++ LogEventsParams.pagePairs(value)
+    )
 
   /** Only list event entries tagged with this tag.
     *
@@ -586,3 +589,21 @@ object LogEventsParams:
   object Dir:
     private val wires: Array[String] =
       Array("newer", "older")
+
+  /** What `page` takes: each case sends its parameters. */
+  enum Page:
+    /** Sends `lenamespace`. */
+    case InNamespace(namespace: Namespace)
+
+    /** Sends `leprefix`. */
+    case Prefix(prefix: String)
+
+    /** Sends `letitle`. */
+    case Title(title: PageTitle)
+
+  /** The parameters each case of `LogEventsParams.Page` sends. */
+  private def pagePairs(value: LogEventsParams.Page): Vector[(String, ParamValue)] = value match
+    case c: Page.InNamespace =>
+      Vector("lenamespace" -> ParamValue.Single(c.namespace.value.toString))
+    case c: Page.Prefix => Vector("leprefix" -> ParamValue.Single(c.prefix))
+    case c: Page.Title  => Vector("letitle" -> ParamValue.Single(c.title.value))

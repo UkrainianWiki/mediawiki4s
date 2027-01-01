@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, PageRef, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** The page-content actions, each a selection: `parse`, `expandtemplates` and `compare`. */
@@ -23,6 +23,8 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   private def response(json: String): ApiResponse = ApiResponse(ujson.read(json), Nil, None, true)
 
   private def at(seconds: Int) = Instant.parse(f"2026-01-02T03:04:$seconds%02dZ")
+
+  private val revision5001 = ParseParams().source(ParseParams.Source.Revision(RevisionId(5001)))
 
   private def err(code: String) =
     Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"main"}]}""")
@@ -249,7 +251,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     (page.title, page.pageid, page.revid, page.text) shouldBe
       ((PageTitle("Example page"), Some(PageId(101)), Some(RevisionId(5001)), "<p>x</p>"))
     val deleted = run(
-      Parse(Parse.revid ++ Parse.text ++ Parse.visibility, ParseParams().oldid(RevisionId(5001))),
+      Parse(Parse.revid ++ Parse.text ++ Parse.visibility, revision5001),
       "action" -> "parse",
       "prop" -> "revid|text",
       "oldid" -> "5001"
@@ -274,7 +276,9 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     )
     Parse(
       Parse.links,
-      ParseParams().page(PageTitle("A")).prop(ParseParams.Prop.Text)
+      ParseParams()
+        .source(ParseParams.Source.Page(PageRef.Title(PageTitle("A"))))
+        .prop(ParseParams.Prop.Text)
     ).request.params shouldBe
       Vector("prop" -> Multi(Seq("links")), "page" -> Single("A"))
   }
@@ -290,7 +294,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     ).code shouldBe "missingtitle"
     intercept[ApiError](
       run(
-        Parse(Parse.text, ParseParams().oldid(RevisionId(5001))),
+        Parse(Parse.text, revision5001),
         "action" -> "parse",
         "prop" -> "text",
         "oldid" -> "5001"
@@ -299,7 +303,9 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse onlypst, whose answer has no title, before sending anything" in {
-    refused(Parse(Parse.text, ParseParams().text("x").onlypst())).getMessage should
+    refused(
+      Parse(Parse.text, ParseParams().source(ParseParams.Source.Text("x", None, None)).onlypst())
+    ).getMessage should
       startWith("onlypst")
   }
 
@@ -504,7 +510,12 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
 
   it should "read an answer the server writes as an empty array, rel alone with no neighbour" in {
     val r = run(
-      Compare(Compare.rel, CompareParams().fromrev(RevisionId(5001)).torev(RevisionId(5002))),
+      Compare(
+        Compare.rel,
+        CompareParams()
+          .from(Compare.Side.Rev(RevisionId(5001)))
+          .to(Compare.Side.Rev(RevisionId(5002)))
+      ),
       "action" -> "compare",
       "prop" -> "rel",
       "fromrev" -> "5001",
@@ -516,7 +527,12 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   it should "still refuse an answer that is an array with items" in {
     intercept[DecodeError](
       run(
-        Compare(Compare.rel, CompareParams().fromrev(RevisionId(5001)).torev(RevisionId(5002))),
+        Compare(
+          Compare.rel,
+          CompareParams()
+            .from(Compare.Side.Rev(RevisionId(5001)))
+            .to(Compare.Side.Rev(RevisionId(5002)))
+        ),
         "action" -> "compare",
         "prop" -> "rel",
         "fromrev" -> "5001",
@@ -538,7 +554,10 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       Compare.revisions(RevisionId(5001), RevisionId(5002), Compare.default).request
     Compare(
       Compare.diffsize,
-      CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2)).prop(CompareParams.Prop.Diff)
+      CompareParams()
+        .from(Compare.Side.Rev(RevisionId(1)))
+        .to(Compare.Side.Rev(RevisionId(2)))
+        .prop(CompareParams.Prop.Diff)
     ).request.params shouldBe
       Vector("prop" -> Multi(Seq("diffsize")), "fromrev" -> Single("1"), "torev" -> Single("2"))
   }
@@ -587,7 +606,10 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     refused(
       Compare(
         Compare.diff,
-        CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2)).slots("main")
+        CompareParams()
+          .from(Compare.Side.Rev(RevisionId(1)))
+          .to(Compare.Side.Rev(RevisionId(2)))
+          .slots("main")
       )
     ).getMessage should startWith("slots")
   }

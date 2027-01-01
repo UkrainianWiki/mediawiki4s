@@ -14,32 +14,30 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Document;
  * that reads HTML tags and links to the web, a kind may get new methods too, such as the attributes
  * of an {@link Extension}.
  *
- * <p>What is not read yet is a {@link Text} as it is written: the marks of tables ({@code {| … |}})
- * and lists, tags of HTML, links to the web, and the quotes of bold and italic text.
+ * <p>What is no node is a {@link Text} as it is written: the marks of tables ({@code {| … |}}) and
+ * lists, which {@link Page#tables()} and {@link Page#lists()} read, tags of HTML, links to the web,
+ * and the quotes of bold and italic text.
  *
  * <p>Two nodes are equal when they are of the same kind and stand at the same place of the same
  * page. {@link Page#all()} gives those of every depth, however deep a page nests them; a method of
  * your own that calls itself for each level may run out of stack on a hostile page, which nests
  * tens of thousands.
  */
-public sealed interface Node {
+public abstract sealed class Node extends Piece {
 
-  /**
-   * Its place in the source of its page.
-   *
-   * @return the place
-   */
-  Span span();
+  private Node(Document document, ua.org.wikimedia.mediawiki4s.wikitext.Span span) {
+    super(document, span);
+  }
 
   /** Text that is nothing else here. */
-  final class Text extends Piece implements Node {
+  public static final class Text extends Node {
     Text(Document document, ua.org.wikimedia.mediawiki4s.wikitext.Node.Text node) {
       super(document, node.span());
     }
   }
 
   /** {@code <!-- … -->}. */
-  final class Comment extends Piece implements Node {
+  public static final class Comment extends Node {
     Comment(Document document, ua.org.wikimedia.mediawiki4s.wikitext.Node.Comment node) {
       super(document, node.span());
     }
@@ -52,7 +50,7 @@ public sealed interface Node {
    * is in it, the tags {@code <includeonly>} and {@code </includeonly>}, and what stands outside
    * {@code <onlyinclude>}.
    */
-  final class Ignored extends Piece implements Node {
+  public static final class Ignored extends Node {
     Ignored(Document document, ua.org.wikimedia.mediawiki4s.wikitext.Node.Ignored node) {
       super(document, node.span());
     }
@@ -62,7 +60,7 @@ public sealed interface Node {
    * <code>{{name|argument|…}}</code>: a call of a template, a parser function or a variable. {@link
    * Page#templates()} gives the calls with their names and values read.
    */
-  final class Call extends Piece implements Node {
+  public static final class Call extends Node {
     private final ua.org.wikimedia.mediawiki4s.wikitext.Node.Template node;
     private final Part name;
     private @Nullable List<Argument> arguments;
@@ -99,7 +97,7 @@ public sealed interface Node {
   }
 
   /** <code>{{{name|default}}}</code>: a parameter of a template. */
-  final class Parameter extends Piece implements Node {
+  public static final class Parameter extends Node {
     private final ua.org.wikimedia.mediawiki4s.wikitext.Node.Parameter node;
     private final Part name;
     private @Nullable List<Argument> defaults;
@@ -135,7 +133,7 @@ public sealed interface Node {
   }
 
   /** The tag of an extension, such as {@code <ref>…</ref>}. */
-  final class Extension extends Piece implements Node {
+  public static final class Extension extends Node {
     private final ua.org.wikimedia.mediawiki4s.wikitext.Node.Extension node;
     private @Nullable List<Node> children;
 
@@ -181,7 +179,7 @@ public sealed interface Node {
   }
 
   /** {@code == … ==}. */
-  final class Heading extends Piece implements Node {
+  public static final class Heading extends Node {
     private final ua.org.wikimedia.mediawiki4s.wikitext.Node.Heading node;
     private @Nullable List<Node> children;
 
@@ -202,8 +200,9 @@ public sealed interface Node {
     /**
      * The number of the section that begins here, as {@code action=edit&section=…} names it.
      *
-     * @return the number, from 1; empty for a heading in a call, which begins no section but is
-     *     counted
+     * @return the number, from 1; empty for a heading that begins no section: one in a call, which is
+     *     counted all the same, and one whose line begins with a comment or a mark such as {@code
+     *     <noinclude>}
      */
     public OptionalInt number() {
       return node.number().isEmpty()
@@ -231,7 +230,7 @@ public sealed interface Node {
    * may hold links; any other link has one part at most, its label, in which a {@code |} is text. A
    * comment between two brackets that belong together ({@code [<!-- … -->[}) is in the span only.
    */
-  final class Link extends Piece implements Node {
+  public static final class Link extends Node {
     final ua.org.wikimedia.mediawiki4s.wikitext.Node.Link node;
     private final Part target;
     private @Nullable List<Part> parts;
@@ -270,7 +269,7 @@ public sealed interface Node {
    * A run of nodes with nothing between them: a name, a value or a part of a link. It is no node
    * itself.
    */
-  final class Part extends Piece {
+  public static final class Part extends Piece {
     private final ua.org.wikimedia.mediawiki4s.wikitext.Part part;
     private @Nullable List<Node> nodes;
 
@@ -295,7 +294,7 @@ public sealed interface Node {
   }
 
   /** What follows a {@code |} of a call or a parameter. It is no node itself. */
-  final class Argument extends Piece {
+  public static final class Argument extends Piece {
     private final @Nullable Part name;
     private final Part value;
 

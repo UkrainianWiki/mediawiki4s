@@ -46,7 +46,8 @@ enum Node:
 
   /** `== … ==`, its `level` from 1 to 6, with the nodes of its line. `number` is that of the
     * section that begins here, as `action=edit&section=…` names it: the headings are counted from
-    * 1, also those in calls, which begin no section and have `None`.
+    * 1, also those in calls. `None` has one that begins no section: one in a call, and one whose
+    * line begins with a comment or a mark such as `<noinclude>`.
     */
   case Heading(span: Span, level: Int, number: Option[Int], children: Vector[Node])
 
