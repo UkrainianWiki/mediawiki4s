@@ -268,6 +268,7 @@ object RandomMarkup:
   private val OfTags =
     Vector("<b>", "</b>", "<i>", "</i>", "<div>", "</div>", "<SPAN", "<br", "<li/>", "<dd />") ++
       Vector("<", "</", ">", ">", ">", "/>", "/", "b", "td", "foo", "<a", "<b/", "<th ", "</td") ++
+      Vector("<q\r", "</q\f", "<ruby\f", "\r") ++
       Vector(
         " ",
         " ",

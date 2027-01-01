@@ -4,7 +4,7 @@ Measured 2027-01-01 with MediaWiki 1.47 in the test container, Scala 3.9.0 and J
 
 ## Made-up cases
 
-- 140 texts with tags: each of ours that begins something is in MediaWiki's HTML, in the same order and with the attributes that it passes on, in all but eight, which stand in `TagsAsMediaWikiSpec` with their reasons.
+- 146 texts with tags: each of ours that begins something is in MediaWiki's HTML, in the same order and with the attributes that it passes on, in all but eight, which stand in `TagsAsMediaWikiSpec` with their reasons. The other way, the HTML has no element beyond ours but what MediaWiki makes itself.
 - 3,000 random texts have the tags and values that our renderer's filter lets through.
 - The cases of mwparserfromhell and Sweble with tags: where we give others than they, the suites name the case and the reason. MediaWiki was asked about each of these. Most often they give a tag that MediaWiki does not allow, or Sweble gives an element that it begins again where tags cross.
 

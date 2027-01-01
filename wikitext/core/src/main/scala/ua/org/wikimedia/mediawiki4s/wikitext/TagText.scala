@@ -3,9 +3,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 import scala.collection.immutable.VectorMap
 
 /** What stands in a tag behind its name, as MediaWiki has it when it reads the attributes: comments
-  * are gone, and what `<nowiki>` holds stands there itself, so a quote or a blank in it counts.
-  * `others` are the nodes that a character of `text` stands for, such as a call, by the places of
-  * these.
+  * are gone, and what `<nowiki>` holds stands there itself, so a quote or a blank in it counts. Its
+  * `<` and `>` are codes, as MediaWiki has them, and end nothing. `others` are the nodes that a
+  * character of `text` stands for, such as a call, by the places of these.
   */
 private[wikitext] final class TagText(source: String, text: String, others: VectorMap[Int, Node]):
 
@@ -42,7 +42,10 @@ private[wikitext] object TagText:
       text ++= siblings.text.substring(before, at)
       siblings.nodeAt(at) match
         case Node.Extension(_, "nowiki", content, _) =>
-          text ++= Siblings.readFrom(content.fold("")(_.in(source)))
+          text ++= Siblings
+            .readFrom(content.fold("")(_.in(source)))
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
         case other =>
           others += text.length -> other
           text += Siblings.Marker

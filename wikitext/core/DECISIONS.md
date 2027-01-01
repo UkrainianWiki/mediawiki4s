@@ -176,7 +176,7 @@ Known gaps:
 - **The end of a tag** is the next one of its name that belongs to no later tag, as an editor marks it, and not where the element ends in the HTML: of `<b>a<i>b</b>c</i>` MediaWiki ends the `<i>` at the `</b>` and begins it again. A tag that may leave its end out (`<li>`, `<dt>`, `<dd>`, `<td>`, `<th>`, `<tr>`, `<p>` and the like) has none behind the end of what is around it.
 - **Across a link, and not across a call:** tags are read before links, as MediaWiki does, so `<b>[[a|b</b>c]]` has its end. A call gives a text of its own, and what it does with a tag in a value only the call knows.
 - **In the same cell:** MediaWiki ends all that is open at the border of a cell, so a tag in one cell has no end in the next.
-- **Attributes** are read by the same code as the renderer's (`TagAttributes`), before it takes out what is not allowed. What `<nowiki>` holds counts as if it stood in the tag, so a quote in it ends a value. The tag of another extension in a value is there as it is written.
+- **Attributes** are read by the same code as the renderer's (`TagAttributes`), before it takes out what is not allowed. What `<nowiki>` holds counts as if it stood in the tag, so a quote in it ends a value, and a `>` in it does not. The tag of another extension in a value is there as it is written.
 
 Known gaps:
 

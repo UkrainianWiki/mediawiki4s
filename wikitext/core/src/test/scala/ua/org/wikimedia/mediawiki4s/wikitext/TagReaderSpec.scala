@@ -59,6 +59,12 @@ class TagReaderSpec extends AnyFlatSpec with Matchers:
       "id" -> "b"
     )
     attributes("<span <NOWIKI>title</NOWIKI>=a<nowiki/>b>") shouldBe Map("title" -> "ab")
+    attributes("<span title=a<nowiki>></nowiki>b id=c<nowiki><b></nowiki>>") shouldBe
+      Map("title" -> "a>b", "id" -> "c<b>")
+  }
+
+  it should "have the | of {{!}} in its values" in {
+    attributes("<span title=\"a{{!}}b\">") shouldBe Map("title" -> "a|b")
   }
 
   it should "be one that MediaWiki allows" in {
@@ -71,6 +77,12 @@ class TagReaderSpec extends AnyFlatSpec with Matchers:
     found("<sp<!--a-->an<!--b-->>c</span\n>") shouldBe
       Vector("<sp<!--a-->an<!--b-->> 1", "</span\n>")
     attributes("<span\ntitle=\"<!--a-->b\"\n>") shouldBe Map("title" -> "b")
+  }
+
+  it should "have any blank behind its name" in {
+    found("<div\r\nid=a>b</div\f><br\r/>") shouldBe
+      Vector("<div\r\nid=a> 1", "</div\f>", "<br\r/>")
+    attributes("<div\r\nid=a>") shouldBe Map("id" -> "a")
   }
 
   it should "be found at any depth, in the order of the text" in {

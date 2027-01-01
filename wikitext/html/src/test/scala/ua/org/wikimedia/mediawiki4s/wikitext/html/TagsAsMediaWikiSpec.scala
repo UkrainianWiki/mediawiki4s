@@ -52,6 +52,42 @@ class TagsAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  /** What the HTML has beyond the tags that a page writes, by the names of the elements: what
+    * MediaWiki makes of wikitext, what it begins again where tags cross, and what ours does not
+    * give (`</br>`, `<meta>` and `<link>`).
+    */
+  private val made = Map(
+    "tag-10" -> "br",
+    "tag-13" -> "i",
+    "tag-16" -> "b",
+    "tag-17" -> "b",
+    "tag-19" -> "table tbody td td tr",
+    "tag-20" -> "table tbody td td tr",
+    "tag-21" -> "table tbody td tr",
+    "tag-28" -> "a",
+    "tag-31" -> "li ul",
+    "tag-32" -> "a",
+    "tag-33" -> "a a",
+    "tag-36" -> "div h2",
+    "tag-39" -> "b",
+    "tag-42" -> "link meta",
+    "tag-103" -> "li li ul",
+    "tag-104" -> "dd dl dt",
+    "tag-105" -> "caption table tbody td td tr",
+    "tag-106" -> "div h2",
+    "tag-107" -> "a",
+    "tag-108" -> "a",
+    "tag-123" -> "a a div li ol span span span span sup"
+  )
+
+  it should "be all that are in MediaWiki's HTML, but for what it makes itself" in {
+    val beyond = cases.pages.flatMap: one =>
+      val names = ofHtml(one.html).map(_.name).filterNot(_ == "p")
+      val more = names.diff(read(one.page).tags.filterNot(_.isEnd).map(_.name))
+      Option.when(more.nonEmpty)(one.page.id -> more.sorted.mkString(" "))
+    beyond.toMap shouldBe made
+  }
+
   "Tags in random texts" should "be those that the renderer lets through" in {
     val filter = TagFilter(syntax.protocols)
     def allowed(tag: HtmlTag): Map[String, String] =
