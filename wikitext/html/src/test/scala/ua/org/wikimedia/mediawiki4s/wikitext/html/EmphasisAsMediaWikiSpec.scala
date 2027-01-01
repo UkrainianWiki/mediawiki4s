@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, PageCase}
-import ua.org.wikimedia.mediawiki4s.wikitext.{CharacterReferences, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{CharacterReferences, WikiSyntax, Wikitext}
 
 /** The bold and italic texts that the parser reads, against those of MediaWiki's HTML: a page whose
   * marks are replaced by the tags of what was read shows each character as MediaWiki does.
@@ -22,29 +22,7 @@ class EmphasisAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     val text = Expander(cases.wiki.site, page.source(syntax))
       .expand(PageTitle(page.title), page.text, cases.wiki.at)
       .text
-    cases.ours(page.copy(text = withTags(text)), hasMagicLinks = false).html
-
-  private def withTags(text: String): String =
-    val changes = Wikitext
-      .parse(text, syntax)
-      .emphasis
-      .flatMap: one =>
-        val names = Option.when(one.isItalic)("i").toVector ++ Option.when(one.isBold)("b")
-        // A label of nothing but marks shows its target, as one of blanks does.
-        val isLabel = one.content.start == one.content.end &&
-          text.substring(0, one.span.start).endsWith("|") &&
-          text.substring(one.span.end).startsWith("]]")
-        if isLabel then Vector(Change(one.span.start, one.span.end, " "))
-        else
-          Vector(
-            Change(one.span.start, one.content.start, names.map(name => s"<$name>").mkString),
-            Change(one.content.end, one.span.end, names.reverse.map(name => s"</$name>").mkString)
-          )
-      .sortBy(change => (change.start, change.end))
-    val (out, end) = changes.foldLeft(("", 0)):
-      case ((out, from), change) =>
-        (out + asCodes(text.substring(from, change.start)) + change.tag, change.end)
-    out + asCodes(text.substring(end))
+    cases.ours(page.copy(text = withTags(text, syntax)), hasMagicLinks = false).html
 
   /** Where ours is meant to be otherwise, and why. */
   private val otherwise = Map(
@@ -95,6 +73,29 @@ private[html] object EmphasisAsMediaWikiSpec:
 
   /** `tag` in the place of what stands from `start` until `end`. */
   private final case class Change(start: Int, end: Int, tag: String)
+
+  /** `text` with tags for the marks that the parser reads. */
+  def withTags(text: String, syntax: WikiSyntax): String =
+    val changes = Wikitext
+      .parse(text, syntax)
+      .emphasis
+      .flatMap: one =>
+        val names = Option.when(one.isItalic)("i").toVector ++ Option.when(one.isBold)("b")
+        // A label of nothing but marks shows its target, as one of blanks does.
+        val isLabel = one.content.start == one.content.end &&
+          text.substring(0, one.span.start).endsWith("|") &&
+          text.substring(one.span.end).startsWith("]]")
+        if isLabel then Vector(Change(one.span.start, one.span.end, " "))
+        else
+          Vector(
+            Change(one.span.start, one.content.start, names.map(name => s"<$name>").mkString),
+            Change(one.content.end, one.span.end, names.reverse.map(name => s"</$name>").mkString)
+          )
+      .sortBy(change => (change.start, change.end))
+    val (out, end) = changes.foldLeft(("", 0)):
+      case ((out, from), change) =>
+        (out + asCodes(text.substring(from, change.start)) + change.tag, change.end)
+    out + asCodes(text.substring(end))
 
   /** A character that a page shows. */
   final case class Shown(char: Char, isBold: Boolean, isItalic: Boolean)

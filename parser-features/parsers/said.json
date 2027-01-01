@@ -197,7 +197,7 @@
         "rows": [
           "tree"
         ],
-        "note": "bold text and tables are no elements of its tree; tables and lists have functions of their own"
+        "note": "bold text and tables are no elements of its tree; tables, lists and bold text have functions of their own"
       }
     ]
   }
