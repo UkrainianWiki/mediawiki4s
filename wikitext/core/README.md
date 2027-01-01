@@ -41,64 +41,6 @@ println(links.map(link => article.text(link.target.span)))
 // Vector(Example, File:Example.jpg, A, Category:Example files)
 println(article.categories.map(category => category.name -> category.sortKey))
 // Vector((Example files,Some(key)))
-
-val results = Wikitext.parse(
-  """== Results ==
-    |{| class="wikitable"
-    |! Name !! Place !! Photos
-    ||-
-    || [[User:ExampleUser|Example]] || rowspan="2" | 1 || 12
-    ||-
-    || Another || 12
-    ||}""".stripMargin,
-  syntax
-)
-val table = results.tables.head
-println(table.rows(2).cells.map(_.text)) // Vector(Another, 12)
-println(table.column("Name").map(_.map(_.words))) // Some(Vector(Example, Another))
-println(table.grid.rows(2).map(_.cell.words)) // Vector(Another, 1, 12)
-println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
-
-val city = Wikitext.parse(
-  """* [[Kyiv]]
-    |** [[Podil]]
-    |* [[Lviv]]
-    |
-    |; Area : 839 km²
-    |; Founded : 482""".stripMargin,
-  syntax
-)
-val cities = city.lists.head
-println(cities.items.map(_.words)) // Vector(Kyiv, Lviv)
-println(cities.items.head.lists.flatMap(_.items).map(_.text)) // Vector([[Podil]])
-println(city.lists(1).items.map(item => item.isTerm -> item.words))
-// Vector((true,Area), (false,839 km²), (true,Founded), (false,482))
-
-val cited = Wikitext.parse(
-  "Old.<ref>[https://example.org/a The ''report'']</ref> New.<ref>{{cite web|url=https://example.org/b}}</ref>",
-  syntax
-)
-println(cited.webLinks.map(link => link.target -> link.words))
-// Vector((https://example.org/a,Some(The report)), (https://example.org/b,None))
-
-val built = Wikitext.parse(
-  "Built <span class=\"year\">1650</span>,<br>burnt <span class=\"year\">1711</span>.",
-  syntax
-)
-val texts =
-  for
-    tag <- built.tags if tag.attributes.get("class").contains("year")
-    end <- tag.end
-  yield built.text(Span(tag.span.end, end.span.start))
-println(texts) // Vector(1650, 1711)
-
-val article = Wikitext.parse(
-  "{{Card|name=Mill}}\nThe '''Old mill''' (''Vodianyi mlyn'') is a '''mill'''.",
-  syntax
-)
-println(
-  article.emphasis.find(_.isBold).map(name => article.text(name.content))
-) // Some(Old mill)
 ```
 
 `tables` gives the tables of the page, written as `{| … |}` or as `<table>` (`isHtml`), cut where MediaWiki cuts them; rows and cells may be written either way in both. `rows` has the cells as the page has them, and `grid` a merged cell in every place that it covers. `column` gives the cells under a heading, and `records` the rows by their headings; both are `None` where the page does not tell the columns apart (`grid.isWhole` and `grid.lack` tell why), and where the headings do not name them: one is there twice, stands over several columns or has a second row of headings below it. `column` leaves out the rows that lack its cell, so take two values of one row from `records`. A cell's `text` is its wikitext, and `words` what a reader sees of it:
@@ -182,11 +124,12 @@ Nothing is mended: a tag is there also where MediaWiki moves it or leaves it out
 `emphasis` gives the bold and italic texts that `''`, `'''` and `'''''` make. `span` has the marks and `content` what stands between them. The first bold text of an article is most often the name of what it is about:
 
 ```scala
-val article = Wikitext.parse(
+val mill = Wikitext.parse(
   "{{Card|name=Mill}}\nThe '''Old mill''' (''Vodianyi mlyn'') is a '''mill'''.",
   syntax
 )
-println(article.emphasis.find(_.isBold).map(name => article.text(name.content))) // Some(Old mill)
+val names = mill.emphasis.filter(_.isBold).map(name => mill.text(name.content))
+println(names.headOption) // Some(Old mill)
 ```
 
 A text that is both is one, `'''''a'''''`, and the italic one in a bold one is not `isBold` itself. Each line is read by itself, and a mark without an end goes to the end of its line, often with an empty `content`. `<b>` and `<i>` are among the `tags`, and what a call gives is in the expanded text only.

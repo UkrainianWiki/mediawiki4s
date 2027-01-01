@@ -79,13 +79,12 @@ object ReadingWikitext:
       yield built.text(Span(tag.span.end, end.span.start))
     println(texts) // Vector(1650, 1711)
 
-    val article = Wikitext.parse(
+    val mill = Wikitext.parse(
       "{{Card|name=Mill}}\nThe '''Old mill''' (''Vodianyi mlyn'') is a '''mill'''.",
       syntax
     )
-    println(
-      article.emphasis.find(_.isBold).map(name => article.text(name.content))
-    ) // Some(Old mill)
+    val names = mill.emphasis.filter(_.isBold).map(name => mill.text(name.content))
+    println(names.headOption) // Some(Old mill)
 
   def fields(): Unit =
     import ua.org.wikimedia.mediawiki4s.title.TitleCodec
