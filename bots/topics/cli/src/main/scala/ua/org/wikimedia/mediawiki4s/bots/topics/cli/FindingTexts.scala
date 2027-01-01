@@ -146,7 +146,9 @@ private[cli] object CutsText:
         "more entries are open"
     }
     val told =
-      if cuts.findings.isEmpty then Vector("no entry alone cuts an article that belongs off")
+      if cuts.findings.isEmpty then
+        val of = if cuts.unjudged.isEmpty then "" else " a topic that has a judge"
+        Vector(s"no entry alone cuts an article that belongs off$of")
       else
         val count = Words.counted(cuts.findings.size + cuts.leftOut, "time")
         val head =

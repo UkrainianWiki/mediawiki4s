@@ -1658,8 +1658,9 @@ class MainSpec extends AnyFlatSpec with Matchers:
         answer("wrongs", "Physics") should startWith(
           "Physics has no judge, so nothing is said of it"
         )
-        answer("cuts") should
-          include("without a judge, so nothing is said of them: Physics, Art")
+        answer("cuts") shouldBe
+          "no entry alone cuts an article that belongs off a topic that has a judge\n\n" +
+          "without a judge, so nothing is said of them: Physics, Art\n"
         answer("gaps") should include("no judge")
         answer("leaks") should startWith(
           "the rulebook declares nothing foreign: foreign.tsv has no"
