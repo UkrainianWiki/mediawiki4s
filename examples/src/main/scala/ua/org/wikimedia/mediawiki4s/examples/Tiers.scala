@@ -41,3 +41,24 @@ object Tiers:
     println(wiki.call(GlobalUserInfo.byName(UserName("ExampleUser"))))
     val wikidata = Wiki("www.wikidata.org")
     println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
+
+  def statements(): Unit =
+    import ua.org.wikimedia.mediawiki4s.Wiki
+    import ua.org.wikimedia.mediawiki4s.id.EntityId
+    import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
+    import ua.org.wikimedia.mediawiki4s.wikibase.model.{EntityLookup, StatementValue, Statements}
+    import ua.org.wikimedia.mediawiki4s.wikibase.model.Statements.year
+
+    val wikidata = Wiki("www.wikidata.org")
+    val years =
+      for
+        case EntityLookup.Found(entity) <- wikidata.call(WbGetEntities.byIds(Seq("Q101")))
+        claims <- entity.claims.toVector
+        statements <- Statements.read(claims).toOption.toVector
+        died <- EntityId.parse("P570").toVector
+        statement <- Statements.best(statements.getOrElse(died, Vector.empty))
+        year <- statement.value match
+          case time: StatementValue.Time => time.year
+          case _                         => None
+      yield year
+    println(years)

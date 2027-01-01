@@ -181,7 +181,7 @@ The artifacts follow `early-semver`, and CI compares each release's binary and T
 
 - The REST API.
 - OAuth 1.0a, and OAuth 2 for a client that holds a secret.
-- A Wikibase datamodel and typed Wikibase edits.
+- A full Wikibase datamodel (only statements are read) and typed Wikibase edits.
 - A bot framework in the published packages. The bots under `bots/` are unpublished applications built on the library.
 - `{{bots}}` exclusion compliance (the caller's responsibility).
 - Anything but the JVM.
