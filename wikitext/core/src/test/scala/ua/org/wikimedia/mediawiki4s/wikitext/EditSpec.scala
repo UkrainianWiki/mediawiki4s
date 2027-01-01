@@ -158,6 +158,12 @@ class EditSpec extends AnyFlatSpec with Matchers:
         an[IllegalArgumentException] should be thrownBy
           parse(source).templates.head.set("1", "c")
 
+  it should "add a parameter whose name and value make a mark only without the = between them" in
+    check(
+      Row("<ref>{{t}}</ref>", "</ref", ">", "<ref>{{t|</ref=>}}</ref>"),
+      Row("{{t}}", "<noinc", "lude>", "{{t|<noinc=lude>}}")
+    )
+
   it should "refuse what would close a tag that is open before the value" in {
     refusal("<ref>{{t|a=1}}</ref>", "a", "<ref>b</ref>")
     refusal("<ref>{{t}}</ref>", "a", "</REF >")

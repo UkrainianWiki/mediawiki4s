@@ -23,13 +23,15 @@ object Edit:
   private[wikitext] def applied(page: Document, edits: Iterable[Edit]): String =
     val made = edits.toVector
     if !made.forall(_.madeFor eq page.mark) then
-      refuse("an edit is of another page: a text that is parsed again is another one")
+      throw IllegalArgumentException(
+        "an edit is of another page: a text that is parsed again is another one"
+      )
     val changes = inOrder(made)
     if overlap(changes) then refuse("two edits change the same place")
     if addTwice(page, changes) then refuse("two edits add a parameter of one name to the same call")
     put(inPlaceOfRemoved(changes), page.source)
 
-  private def refuse(why: String): Nothing = throw IllegalArgumentException(why)
+  private def refuse(why: String): Nothing = throw EditRefusedException(EditRefusal.Overlap, why)
 
   /** A parameter that is added where the last one is removed takes its place, line and all: with a
     * line of its own it would add one to the parameter before it.

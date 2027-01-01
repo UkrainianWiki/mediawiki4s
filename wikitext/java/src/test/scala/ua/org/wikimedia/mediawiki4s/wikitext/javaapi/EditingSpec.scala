@@ -41,10 +41,16 @@ class EditingSpec extends AnyFlatSpec with Matchers:
       val swallowed = if drops then own.Swallowed.Drop else own.Swallowed.Refuse
       value.fold(call.remove(name, swallowed))(call.set(name, _, swallowed))
 
-  /** A text, or the class and the words of what was thrown. */
+  /** A text, or the class, the reason and the words of what was thrown. */
   private def told(result: Try[Any]): String = result match
-    case Success(value)  => s"gives $value"
+    case Success(value)                             => s"gives $value"
+    case Failure(refused: EditRefusedException)     => of(refused.reason.name, refused)
+    case Failure(refused: own.EditRefusedException) =>
+      of(FacesSpec.constant(refused.reason.toString), refused)
     case Failure(thrown) => s"$thrown"
+
+  private def of(reason: String, refused: Exception): String =
+    s"refuses by $reason: ${refused.getMessage}"
 
   /** Checks `changes`, each alone and with the next one, and tells how many were made. */
   private def same(source: String, changes: Vector[Change]): Int =

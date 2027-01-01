@@ -2,6 +2,8 @@ package ua.org.wikimedia.caller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static ua.org.wikimedia.caller.Refusals.assertRefusesNull;
 import static ua.org.wikimedia.caller.Refusals.refusal;
 
@@ -9,7 +11,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Edit;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.EditRefusal;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.EditRefusedException;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Page;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Template;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki;
@@ -62,6 +67,35 @@ class EditingTest {
       assertFalse(message.toLowerCase(Locale.ROOT).contains("document"), message);
       assertFalse(message.contains("Wikitext"), message);
     }
+  }
+
+  private static EditRefusal reason(Executable change) {
+    return assertThrows(EditRefusedException.class, change).reason();
+  }
+
+  @Test
+  void tellsWhatCanBeDoneAboutAChangeThatIsRefused() {
+    Page page = wiki.parse("{{t|a= x |b}} {{#if:a|b}} {{u|a=<ref>}} {{u}}</ref>}}");
+    Template call = page.templates("t").getFirst();
+    Template function = page.templates().get(1);
+    Template around = page.templates("u").getFirst();
+    assertEquals(EditRefusal.VALUE, reason(() -> call.set("a", "b|c")));
+    assertEquals(EditRefusal.NOT_A_TEMPLATE, reason(() -> function.remove("1")));
+    assertEquals(EditRefusal.OTHER_CALLS, reason(() -> around.set("a", "1")));
+    assertEquals(EditRefusal.OTHER_CALLS, reason(() -> around.remove("a")));
+    Edit set = call.set("a", "1");
+    assertEquals(EditRefusal.OVERLAP, reason(() -> page.edited(set, call.remove("a"))));
+    Template marked = wiki.parse("{{t|a=1<noinclude/>}}").templates().getFirst();
+    assertEquals(EditRefusal.PAGE, reason(() -> marked.remove("a")));
+  }
+
+  @Test
+  void tellsAMistakeOfTheProgramFromAChangeThatIsRefused() {
+    Page page = wiki.parse("{{t|a=1}}");
+    Edit ofAnother = wiki.parse("{{t|a=1}}").templates().getFirst().set("a", "2");
+    Template transcluded = wiki.parseTranscluded("{{t|a=1}}").templates().getFirst();
+    assertThrowsExactly(IllegalArgumentException.class, () -> page.edited(ofAnother));
+    assertThrowsExactly(IllegalArgumentException.class, () -> transcluded.set("a", "2"));
   }
 
   @Test
