@@ -20,3 +20,12 @@ class ReadTagsSpec extends AnyFlatSpec with Matchers:
     years.flatMap(inside) shouldBe Vector("1650", "1711")
     page.tags.map(_.name) shouldBe Vector("span", "span", "br", "span", "span")
   }
+
+  it should "get the attributes in the order of the tag" in {
+    val page = Wikitext.parse(
+      "<td id=a class=b f=c e=d dir=e lang=f id=g>",
+      WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+    )
+    page.tags.head.attributes.toVector shouldBe
+      Vector("id" -> "g", "class" -> "b", "f" -> "c", "e" -> "d", "dir" -> "e", "lang" -> "f")
+  }

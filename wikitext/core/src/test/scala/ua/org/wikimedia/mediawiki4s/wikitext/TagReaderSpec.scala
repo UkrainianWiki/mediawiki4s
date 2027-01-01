@@ -48,8 +48,17 @@ class TagReaderSpec extends AnyFlatSpec with Matchers:
     attributes("<span {{a}}=c id{{a}}=d id=b>") shouldBe Map("id" -> "b")
     attributes("<span style=\"{{a|b=\"c\"}};&amp; {{{d}}}\">") shouldBe
       Map("style" -> "{{a|b=\"c\"}};& {{{d}}}")
-    attributes("<span title=\"<nowiki>a</nowiki>\ufffc\">") shouldBe
-      Map("title" -> "<nowiki>a</nowiki>\ufffc")
+    attributes("<span title=\"<pre>a</pre>\ufffc\">") shouldBe Map("title" -> "<pre>a</pre>\ufffc")
+  }
+
+  it should "have what stands in <nowiki> as if it stood in the tag" in {
+    attributes("<span title=\"<nowiki>[[a]]  &amp; <b></nowiki>{{c}}\ufffc\">") shouldBe
+      Map("title" -> "[[a]] & <b>{{c}}\ufffc")
+    attributes("<span title=\"<nowiki>a\" id=\"b</nowiki>\">") shouldBe Map(
+      "title" -> "a",
+      "id" -> "b"
+    )
+    attributes("<span <NOWIKI>title</NOWIKI>=a<nowiki/>b>") shouldBe Map("title" -> "ab")
   }
 
   it should "be one that MediaWiki allows" in {

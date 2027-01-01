@@ -52,7 +52,7 @@ object Faces:
       page.links.map(link => s"${of(link)} ${page.target(link)}") ++
       page.categories.map(it => s"category ${it.name.value} ${it.sortKey} ${of(it.node)}") ++
       page.tables.map(of) ++ within(page.lists)(_.items.flatMap(_.lists)).map(of) ++
-      page.webLinks.map(of)
+      page.webLinks.map(of) ++ page.tags.map(of)
 
   private def of(cell: own.TableCell): String =
     s"cell ${at(cell.span)} ${at(cell.content)} ${at(cell.attributes)} ${cell.isHeader} " +
@@ -68,6 +68,10 @@ object Faces:
       s"${table.loose.map(at)} ${table.section.map(of)} $grid " +
       s"${table.grid.isWhole} ${table.grid.lack.map(it => FacesSpec.constant(it.toString))} " +
       s"$columns $records"
+
+  private def of(tag: own.HtmlTag): String =
+    s"tag ${at(tag.span)} ${tag.name} ${tag.isEnd} ${tag.attributes.toVector} " +
+      s"${tag.end.map(end => at(end.span))}"
 
   private def of(link: own.WebLink): String =
     s"web ${at(link.span)} ${at(link.address)} ${link.label.map(at)} ${link.isBare} " +
@@ -125,7 +129,7 @@ object Faces:
         s"category ${it.name} ${it.sortKey.toScala} ${of(it.link)}"
       ) ++ page.tables.asScala.map(of) ++
       within(page.lists.asScala.toVector)(_.items.asScala.toVector.flatMap(_.lists.asScala))
-        .map(of) ++ page.webLinks.asScala.map(of)
+        .map(of) ++ page.webLinks.asScala.map(of) ++ page.tags.asScala.map(of)
 
   private def of(cell: TableCell): String =
     s"cell ${at(cell.span)} ${at(cell.content)} ${at(cell.attributes)} ${cell.isHeader} " +
@@ -153,6 +157,10 @@ object Faces:
     val lists =
       within(page.lists.asScala.toVector)(_.items.asScala.toVector.flatMap(_.lists.asScala))
     page.tables.asScala.toVector ++ lists ++ lists.flatMap(_.items.asScala)
+
+  private def of(tag: HtmlTag): String =
+    s"tag ${at(tag.span)} ${tag.name} ${tag.isEnd} ${tag.attributes.asScala.toVector} " +
+      s"${tag.end.toScala.map(end => at(end.span))}"
 
   private def of(link: WebLink): String =
     s"web ${at(link.span)} ${at(link.address)} ${link.label.toScala.map(at)} ${link.isBare} " +

@@ -27,11 +27,11 @@ class TagsAsMediaWikiSpec extends AnyFlatSpec with Matchers:
 
   /** Where ours is meant to be otherwise, and why. */
   private val otherwise =
-    Vector("t40", "t41", "t56", "t95", "t96", "t98")
+    Vector("tag-40", "tag-41", "tag-56", "tag-95", "tag-96", "tag-98")
       .map(_ -> "MediaWiki drops a part of a table outside of one, and ours tells what is written")
       .toMap ++ Map(
-      "t44" -> "MediaWiki replaces a style that it does not trust",
-      "t124" -> "MediaWiki adds a class to an empty item"
+      "tag-44" -> "MediaWiki replaces a style that it does not trust",
+      "tag-124" -> "MediaWiki adds a class to an empty item"
     )
 
   "The tags of a page" should "be those that MediaWiki reads" in {
@@ -87,7 +87,7 @@ private[html] object TagsAsMediaWikiSpec:
   final case class Shown(name: String, attributes: Map[String, String])
 
   /** What a page writes and MediaWiki does not pass on. */
-  private val NotPassedOn = Set("onclick", "foo", "hidden", "x:y")
+  private val NotPassedOn = Set("onclick", "foo", "hidden", "x:y", "b")
 
   private val Tag = """<(/?)([a-z][a-z0-9]*)((?:\s[^<>]*)?)/?>""".r
   private val InTag = """([^\s="/]+)="([^"]*)"""".r
@@ -118,10 +118,15 @@ private[html] object TagsAsMediaWikiSpec:
         case at               => missing(others, theirs.drop(at + 1), found)
     case _ => found
 
-  /** Whether `shown` is the element of `written`. A heading has an id and a class of its own. */
+  /** Whether `shown` is the element of `written`. */
   private def isOf(written: Shown, shown: Shown): Boolean =
-    val own = if Heading.matches(written.name) then Set("id", "class") else Set.empty[String]
-    written.name == shown.name &&
-    (shown.attributes -- own) == (written.attributes -- own -- NotPassedOn)
+    val passed = written.copy(attributes = written.attributes -- NotPassedOn)
+    withoutOwn(passed) == withoutOwn(shown)
+
+  /** Without the id and the class that MediaWiki gives to each heading. */
+  def withoutOwn(shown: Shown): Shown =
+    if Heading.matches(shown.name) then
+      shown.copy(attributes = shown.attributes -- Set("id", "class"))
+    else shown
 
   private val Heading = "h[1-6]".r

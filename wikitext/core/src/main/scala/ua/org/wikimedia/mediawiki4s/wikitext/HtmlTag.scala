@@ -21,9 +21,10 @@ final class HtmlTag private[wikitext] (
     read: => Map[String, String]
 ):
 
-  /** The attributes by their names in small letters, each value with its codes decoded, without
-    * blanks at its ends and with one for each run of them; the last of a name counts, and one
-    * without a value has an empty one. A call in a value is there as it is written. One that stands
-    * among the attributes may give some, and only the wiki knows them.
+  /** The attributes by their names in small letters, in the order of the tag, each value with its
+    * codes decoded, without blanks at its ends and with one for each run of them; the last of a
+    * name counts, and one without a value has an empty one. What `<nowiki>` holds counts as if it
+    * stood in the tag itself. A call in a value is there as it is written. One that stands among
+    * the attributes may give some, and only the wiki knows them.
     */
   lazy val attributes: Map[String, String] = read

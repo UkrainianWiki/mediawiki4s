@@ -76,6 +76,7 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of maps" -> HtmlCases.englishMaps,
       " of tables" -> HtmlCases.tables,
       " of lists" -> HtmlCases.lists,
+      " of HTML" -> HtmlCases.tags,
       " of grouped maps" -> HtmlCases.groupedMaps,
       " of maps without groups" -> HtmlCases.ungroupedMaps,
       " of image maps" -> HtmlCases.imageMaps,
