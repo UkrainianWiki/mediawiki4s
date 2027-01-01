@@ -165,6 +165,27 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
       include("tltemplates could take {title}: write one")
   }
 
+  it should "take a prop's key from its own array alone, in any order of the props" in {
+    val row = """{"title":"A","categories":[{"title":"Category:Example"}],
+      "images":[{"title":"File:Example.jpg"}]}"""
+    for props <- Vector("categories|images", "images|categories") do
+      withClue(props) {
+        taken(after(props), "list=allimages", "aifrom") shouldBe Vector("images[].title")
+        val made =
+          later(after(props), "list=allimages", "aifrom").fold(e => fail(e.render), identity)
+        made.fill(json(row, 1)) shouldBe Right(Fills(Vector(Filled(Vector("Example.jpg"))), 0))
+      }
+  }
+
+  it should "refuse a parameter that the links or the templates of a page could fill" in {
+    StepTemplate
+      .of("parse", words("page"), Facts.default, Map.empty, false, Some(after("links|templates")))
+      .left
+      .map(_.render)
+      .left
+      .getOrElse("") should (include("{links[].title}") and include("{templates[].title}"))
+  }
+
   it should "take a nested key that is the only one of its kind" in {
     val source = RowSource.of(
       ApiRequest("query", "list" -> ParamValue.Single("querypage")),
