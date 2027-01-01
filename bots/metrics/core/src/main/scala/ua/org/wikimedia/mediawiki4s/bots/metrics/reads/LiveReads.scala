@@ -18,7 +18,7 @@ import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.{Edit as _, *}
 import ua.org.wikimedia.mediawiki4s.query.{ListModule, PageResult, TitleMap}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.title.{PageRef as TitleRef, *}
 import ua.org.wikimedia.mediawiki4s.user.{TemporaryNames, UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.wikisource.ProofreadInfo
@@ -374,8 +374,7 @@ private[metrics] object LiveReads:
         found.toMap
 
     def template(title: String): Vector[PageRef] =
-      val params = EmbeddedInParams()
-        .title(titleIn(Namespace.Template, title))
+      val params = EmbeddedInParams(TitleRef.page(titleIn(Namespace.Template, title)))
         .namespace(Namespace.Main, Namespace.Talk)
       wiki.pager(EmbeddedIn(params)).map(page => PageRef(page.ns, page.title)).all
 
@@ -506,7 +505,7 @@ private[metrics] object LiveReads:
       */
     private def listed(category: CategoryTitle, withAuthor: Boolean): Vector[ListedFile] =
       val members =
-        CategoryMembersParams().title(category).`type`(CategoryMembersParams.Type.File)
+        CategoryMembersParams(TitleRef.category(category)).`type`(CategoryMembersParams.Type.File)
       val files = wiki.query
         .generator(CategoryMembers(members))
         .prop(Info())

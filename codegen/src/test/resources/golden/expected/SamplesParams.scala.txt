@@ -7,9 +7,8 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport, WireValue}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageRef, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Lists samples of the wiki, in the order of their titles.
@@ -37,16 +36,9 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
   private def without(name: String): SamplesParams =
     new SamplesParams(ParamsSupport.drop(underlying, name))
 
-  /** The title to start from.
-    *
-    * `smtitle`: string; at most 255 bytes; title form `page`.
-    */
-  def title[A](value: A)(using form: PageForm[A]): SamplesParams =
-    withParam("smtitle", ParamValue.Single(form.title(value).value))
-
-  /** `smpageid`: integer; at least 1; a `PageId`. */
-  def pageid(value: PageId): SamplesParams =
-    withParam("smpageid", ParamValue.Single(value.value.toString))
+  /** Sets `smtitle`, `smpageid`: the case given sends its own, and the others are taken out. */
+  def page(value: PageRef[PageTitle]): SamplesParams =
+    new SamplesParams(ParamsSupport.dropAll(underlying, Vector("smtitle", "smpageid")) ++ SamplesParams.pagePairs(value))
 
   /** Only list samples in these namespaces.
     *
@@ -304,3 +296,8 @@ object SamplesParams:
       Vector(TextXWiki)
     def of(value: String): ContentformatSlot =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def pagePairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("smtitle" -> ParamValue.Single(title.value))
+    case PageRef.Id(id) => Vector("smpageid" -> ParamValue.Single(id.value.toString))

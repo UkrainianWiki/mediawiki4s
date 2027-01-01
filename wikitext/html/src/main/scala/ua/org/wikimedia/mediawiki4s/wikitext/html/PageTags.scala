@@ -77,6 +77,9 @@ final private[html] class PageTags(
   /** Lets the extensions ask the source about what they have read. */
   def ask(): Unit = reading.foreach(_.ask())
 
+  /** What the extensions tell of scripts ([[tags.TagsOnPage.scripts]]). */
+  def scripts: Vector[String] = reading.flatMap(_.scripts)
+
   /** What was made while the page was expanded, in the order of the steps after that. */
   def before: Vector[Made] = state.made.take(ofPage)
 

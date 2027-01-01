@@ -16,6 +16,7 @@
    "examples": [],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
    "licenseTag": "GPL-2.0-or-later",
@@ -99,6 +100,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -125,7 +127,8 @@
     }
    ],
    "path": "query+imageforpage",
-   "prefix": "prppifp"
+   "prefix": "prppifp",
+   "sums": []
   },
   {
    "className": "ProofreadParams",
@@ -155,13 +158,15 @@
    ],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
    "licenseTag": "GPL-2.0-or-later",
    "name": "proofread",
    "parameters": [],
    "path": "query+proofread",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "ProofreadInfoParams",
@@ -203,6 +208,7 @@
    ],
    "generator": false,
    "group": "meta",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
    "licenseTag": "GPL-2.0-or-later",
@@ -258,6 +264,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -284,7 +291,8 @@
     }
    ],
    "path": "query+proofreadinfo",
-   "prefix": "prpi"
+   "prefix": "prpi",
+   "sums": []
   },
   {
    "className": "ProofreadPagesInIndexParams",
@@ -314,6 +322,7 @@
    ],
    "generator": true,
    "group": "list",
+   "groups": [],
    "helpUrls": [
     "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:ProofreadPage/Index pagination API"
    ],
@@ -399,6 +408,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -439,6 +449,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -479,6 +490,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": "PageId",
@@ -505,7 +517,8 @@
     }
    ],
    "path": "query+proofreadpagesinindex",
-   "prefix": "prppii"
+   "prefix": "prppii",
+   "sums": []
   }
  ],
  "package": "ua.org.wikimedia.mediawiki4s.wikisource.generated",

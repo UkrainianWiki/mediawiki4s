@@ -26,6 +26,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   private val ImportParamValue = "// import ua.org.wikimedia.mediawiki4s.api.ParamValue"
   private val ImportCategory = "// import ua.org.wikimedia.mediawiki4s.title.Category"
   private val ImportTitle = "// import ua.org.wikimedia.mediawiki4s.title.PageTitle"
+  private val ImportPageRef = "// import ua.org.wikimedia.mediawiki4s.title.PageRef"
 
   private def request(query: String): ApiRequest = Query.request(query, docs).get
 
@@ -73,7 +74,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   "Snippet.typed" should "write one list module as a pager" in {
     val code = typed(listQuery).toOption.get
     code.linesIterator.toVector.last shouldBe
-      "wiki.pager(CategoryMembers(CategoryMembersParams().title(Category(\"Physics\")))).all"
+      "wiki.pager(CategoryMembers(CategoryMembersParams(PageRef.Title(Category(\"Physics\"))))).all"
     code.linesIterator.toVector should contain(ImportCategoryMembers)
   }
 
@@ -95,7 +96,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
 
   it should "write a generator with a prop module" in {
     call(generatorQuery) shouldBe
-      "wiki.query.generator(CategoryMembers(CategoryMembersParams().title(Category(\"Physics\"))))" +
+      "wiki.query.generator(CategoryMembers(CategoryMembersParams(PageRef.Title(Category(\"Physics\")))))" +
       ".prop(Info()).pages.all"
   }
 
@@ -155,7 +156,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     typed("action=compare&fromrev=1&torev=2") shouldBe Right(
       "// import ua.org.wikimedia.mediawiki4s.modules.Compare\n" +
         "// import ua.org.wikimedia.mediawiki4s.id.RevisionId\n" +
-        "wiki.call(Compare(Compare.default, CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2))))"
+        "wiki.call(Compare(Compare.default, CompareParams().from(Compare.Side.Rev(RevisionId(1))).to(Compare.Side.Rev(RevisionId(2)))))"
     )
     typed("action=query&list=recentchanges&rcnamespace=0").map(_.linesIterator.toVector) should
       matchPattern {
@@ -263,12 +264,13 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     lines.head shouldBe ImportCategoryMembers
     lines.tail.head shouldBe "// import ua.org.wikimedia.mediawiki4s.modules.Info"
     lines(2) shouldBe ImportCategory
-    lines(3) shouldBe "wiki.query"
-    lines(4) should startWith(
-      "  .generator(CategoryMembers(CategoryMembersParams().title(Category(\"Physics\")))) // "
+    lines(3) shouldBe ImportPageRef
+    lines(4) shouldBe "wiki.query"
+    lines(5) should startWith(
+      "  .generator(CategoryMembers(CategoryMembersParams(PageRef.Title(Category(\"Physics\"))))) // "
     )
-    lines(5) should startWith("  .prop(Info()) // ")
-    lines.drop(6) shouldBe Vector("  .pages", "  .all")
+    lines(6) should startWith("  .prop(Info()) // ")
+    lines.drop(7) shouldBe Vector("  .pages", "  .all")
     val list =
       Snippet.typed(request(listQuery), docs, commented).toOption.get.linesIterator.toVector
     list.takeRight(2).head should startWith("wiki.pager(CategoryMembers(")
@@ -326,9 +328,9 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep the read rules of a list's model" in {
-    typed("action=query&list=categorymembers&cmtitle=X&cmprop=timestamp") shouldBe
+    typed("action=query&list=categorymembers&cmtitle=Category:X&cmprop=timestamp") shouldBe
       Left(NotTyped.Unreadable("query+categorymembers"))
-    call("action=query&list=categorymembers&cmtitle=X&cmprop=ids|title|timestamp") should
+    call("action=query&list=categorymembers&cmtitle=Category:X&cmprop=ids|title|timestamp") should
       startWith("wiki.pager(CategoryMembers(")
   }
 
@@ -339,14 +341,15 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       "action=edit&title=Test&summary=test%20summary&text=article%20content&baserevid=1234567" +
         "&token=123ABC"
     ) shouldBe
-      "wiki.call(Edit(EditParams().title(PageTitle(\"Test\")).summary(\"test summary\")" +
+      "wiki.call(Edit(EditParams(PageRef.Title(PageTitle(\"Test\"))).summary(\"test summary\")" +
       ".text(\"article content\").baserevid(RevisionId(1234567))))"
     typed("action=edit&title=Test&text=x&token=123ABC").map(_.linesIterator.toVector.head) shouldBe
       Right(ImportEdit)
     call(
       "action=move&from=Badtitle&to=Goodtitle&token=123ABC&reason=Misspelled%20title&movetalk="
     ) shouldBe
-      "wiki.call(Move(MoveParams(PageTitle(\"Goodtitle\")).from(PageTitle(\"Badtitle\")).reason(\"Misspelled title\")" +
+      "wiki.call(Move(MoveParams(PageRef.Title(PageTitle(\"Badtitle\")), PageTitle(\"Goodtitle\"))" +
+      ".reason(\"Misspelled title\")" +
       ".movetalk()))"
   }
 
@@ -372,7 +375,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     call("action=paraminfo&modules=parse|query%2Ballpages") shouldBe
       "wiki.call(ParamInfo(ParamInfoParams().modules(\"parse\", \"query+allpages\")))"
     call("action=compare&fromrev=1&torev=2") shouldBe
-      "wiki.call(Compare(Compare.default, CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2))))"
+      "wiki.call(Compare(Compare.default, CompareParams().from(Compare.Side.Rev(RevisionId(1))).to(Compare.Side.Rev(RevisionId(2)))))"
     call("action=parse&page=Example&prop=text|categories") shouldBe
       "wiki.call(Parse(Parse.title ++ Parse.parsedsummary ++ Parse.visibility ++ Parse.text ++ " +
       "Parse.categories, " +
@@ -384,10 +387,10 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
 
   it should "carry a name the docs lack in an action's request with param, not drop it" in {
     call("action=edit&title=X&foo=bar&token=123ABC") shouldBe
-      "wiki.call(Edit(EditParams().title(PageTitle(\"X\")).param(\"foo\", ParamValue.Single(\"bar\"))))"
+      "wiki.call(Edit(EditParams(PageRef.Title(PageTitle(\"X\"))).param(\"foo\", ParamValue.Single(\"bar\"))))"
     typed("action=edit&title=X&foo=bar").map(
       _.linesIterator.toVector.takeWhile(_.startsWith(Snippet.ImportLine))
-    ) shouldBe Right(Vector(ImportEdit, ImportParamValue, ImportTitle))
+    ) shouldBe Right(Vector(ImportEdit, ImportParamValue, ImportPageRef, ImportTitle))
   }
 
   it should "give the reason an action's call stays raw" in {
@@ -432,8 +435,8 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     Snippet.typed(request("action=edit&title=Test&text=x&token=s3cr3t"), docs, kept) shouldBe
       Right(
         "// import ua.org.wikimedia.mediawiki4s.modules.Edit\n" +
-          ImportTitle + "\n" +
-          "wiki.call(Edit(EditParams().title(PageTitle(\"Test\")).text(\"x\")))"
+          ImportPageRef + "\n" + ImportTitle + "\n" +
+          "wiki.call(Edit(EditParams(PageRef.Title(PageTitle(\"Test\"))).text(\"x\")))"
       )
     val other = request("action=edit&title=Test&text=x&password=s3cr3t&token=s3cr3t")
     Snippet.typed(other, docs, kept) shouldBe Left(NotTyped.Secret("password"))
@@ -493,9 +496,10 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
 
   "Snippet.render" should "write the raw form as before without typed" in {
     val rawOff = typedOn.copy(typed = false)
-    Snippet.render(request(listQuery), docs, rawOff) shouldBe ImportCategory + "\n" +
+    Snippet.render(request(listQuery), docs, rawOff) shouldBe
+      ImportCategory + "\n" + ImportPageRef + "\n" +
       "QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).toParams ++ " +
-      "CategoryMembersParams().title(Category(\"Physics\")).toParams)"
+      "CategoryMembersParams(PageRef.Title(Category(\"Physics\"))).toParams)"
     Snippet.render(request(revisionsQuery), docs, rawOff) shouldBe ImportTitle + "\n" +
       "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions)" +
       ".titles(PageTitle(\"API\"), PageTitle(\"Main Page\")).toParams ++ RevisionsParams().slotsAll()" +

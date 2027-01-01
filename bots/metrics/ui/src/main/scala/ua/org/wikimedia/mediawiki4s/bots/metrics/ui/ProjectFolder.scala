@@ -25,6 +25,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{
   Options,
   TargetsFile
 }
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget.{ExpenseSettings, ExpenseTableAsked}
 import ua.org.wikimedia.mediawiki4s.bots.{Messages, SafeError}
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.tables.ReadError

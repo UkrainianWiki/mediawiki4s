@@ -5,7 +5,7 @@ import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.id.LogId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.DeleteResult
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 import BindingSupport.*
 
@@ -41,9 +41,9 @@ object Delete:
       override def mapError(error: WikiError): WikiError =
         DeleteError.from(error, singleValue(params.toParams, wireName(DeleteParams.meta, "title")))
 
-  /** Deletes the page `title`: `DeleteParams().title(title).reason(reason)`. */
+  /** Deletes the page `title`: `DeleteParams(PageRef.page(title)).reason(reason)`. */
   def apply(title: PageTitle, reason: String): ApiCall[DeleteResult] =
-    apply(DeleteParams().title(title).reason(reason))
+    apply(DeleteParams(PageRef.page(title)).reason(reason))
 
   private def read(delete: ujson.Obj): DeleteResult =
     val title = requiredKey[PageTitle](delete, "delete", "title")
