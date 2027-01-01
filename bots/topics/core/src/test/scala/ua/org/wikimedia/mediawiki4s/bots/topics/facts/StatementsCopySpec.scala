@@ -1,11 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.facts
 
+import java.io.{ByteArrayOutputStream, DataOutputStream}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.{Files, NoSuchFileException, Path}
 import java.time.LocalDate
+import java.util.zip.{CRC32C, GZIPOutputStream}
 
-import scala.util.Random
+import scala.util.{Random, Using}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -69,6 +71,85 @@ class StatementsCopySpec extends AnyFlatSpec with Matchers:
       spoiled(text)
       Statements.read(text).isLeft shouldBe true
       told(read(text)) shouldBe direct
+    }
+
+  it should "tell where the statements are from, a cut dump among the sources" in temporary {
+    folder =>
+      Vector(
+        StatementOrigin.Service,
+        StatementOrigin.Dump(isWhole = true),
+        StatementOrigin.Dump(isWhole = false)
+      ).foreach { origin =>
+        val builder = Statements.builder(Wiki, LocalDate.of(2026, 12, 24), Sets, origin)
+        builder.add(Property.InstanceOf, ItemId(1), ItemId(2))
+        val text = written(folder, builder.result())
+        read(text).origin shouldBe origin
+        // From the copy alone.
+        spoiled(text)
+        read(text).origin shouldBe origin
+      }
+  }
+
+  it should "be made of a text of the second version, as the service's" in temporary { folder =>
+    val lines = Vector(
+      "mediawiki4s-statements\t2\txx.wikipedia\t2026-01-02\tP31 pages",
+      "P31\tQ102\tQ101",
+      "end\t1"
+    )
+    val text = folder.resolve("statements.tsv.gz")
+    Using.resource(GZIPOutputStream(Files.newOutputStream(text))) { out =>
+      out.write(lines.map(_ + "\n").mkString.getBytes(UTF_8))
+    }
+    read(text)
+    spoiled(text)
+    val copied = read(text)
+    copied.origin shouldBe StatementOrigin.Service
+    copied.fetched shouldBe Vector(Wanted(Property.InstanceOf, Scope.PagesOf(Wiki)))
+    copied.values(Property.InstanceOf, ItemId(102)).toVector shouldBe Vector(ItemId(101))
+  }
+
+  it should "be made again when it is of the format that told no origin" in temporary { folder =>
+    val text = written(folder, made(1))
+    read(text)
+    val copy = StatementsCopy.of(text)
+    val whole = Files.readAllBytes(copy)
+    Files.write(copy, secondFormat(text))
+    told(read(text)) shouldBe told(made(1))
+    Files.readAllBytes(copy) shouldBe whole
+  }
+
+  /** A whole copy of `text` in the second format, whose header has no origin; it says that one
+    * statement, Q1 P31 Q2, is all there is.
+    */
+  private def secondFormat(text: Path): Array[Byte] =
+    val time = Files.getLastModifiedTime(text).toInstant
+    def bytes(write: DataOutputStream => Unit): Array[Byte] =
+      val held = ByteArrayOutputStream()
+      write(DataOutputStream(held))
+      held.toByteArray
+    val header = bytes { out =>
+      out.writeUTF("mediawiki4s topics statements copy 2")
+      out.writeLong(Files.size(text))
+      out.writeLong(time.getEpochSecond)
+      out.writeInt(time.getNano)
+      out.writeUTF(Wiki)
+      out.writeLong(LocalDate.of(2026, 12, 24).toEpochDay)
+      out.writeInt(1)
+      out.writeUTF("P31 pages")
+      out.writeInt(1)
+      out.writeUTF("P31")
+      out.writeInt(1)
+    }
+    val held = bytes { out =>
+      out.writeInt(header.length)
+      out.write(header)
+      out.writeLong((1L << Integer.SIZE) | 2L)
+    }
+    val sum = CRC32C()
+    sum.update(held)
+    held ++ bytes { out =>
+      out.writeLong(sum.getValue)
+      out.writeLong(0x6d77347353746d74L)
     }
 
   it should "be made with the text" in temporary { folder =>

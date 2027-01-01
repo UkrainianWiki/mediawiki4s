@@ -514,6 +514,28 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.stdout.toString should not include "P361"
   }
 
+  it should "fetch P361 once, for the judges, a rule and a topic's file" in fresh { fx =>
+    val rule = """# follow
+                 |# reason: a part of what its parent is about
+                 |?child mediawiki:isInCategory ?parent .
+                 |?parent schema:about ?whole .
+                 |?child schema:about/wdt:P361 ?whole .
+                 |""".stripMargin
+    val topic = "topic\tCategory:Science\ninside\tP361\tQ2\ta part of it\n"
+    fx.write(Map("rules/part-follow.rq" -> rule, "topics/science.tsv" -> topic))
+    val online = Online("20261201")
+    fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    // Counted and then asked, of every item.
+    val asked = online.asked.filter(_.contains("wdt:P361 ")).toVector
+    asked should have size 2
+    asked.filter(_.contains("isPartOf")) shouldBe empty
+    val made = Statements.read(fx.kept.statementsFile(Wiki, Today)).toOption.get
+    made.size(Property.PartOf) shouldBe 1
+    fx.offline("status") shouldBe ExitStatus.Ok
+    fx.stdout.toString should include("part-follow")
+    fx.stdout.toString should not include "P361"
+  }
+
   it should "refuse a folder of links that is not there" in fresh { fx =>
     fx.offline("prepare", "--wikidata", fx.path("none")) shouldBe ExitStatus.Usage
     fx.told.last should include("no such folder")
