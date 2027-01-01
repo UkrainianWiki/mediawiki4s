@@ -2,12 +2,12 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import java.util.{HexFormat, Locale}
+import java.util.HexFormat
 
 import scala.util.Try
 
 import sttp.model.Uri
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, Continuation}
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, Continuation, WikiMark}
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 
 /** Where a stopped read goes on: the `continue` object of the request whose answer was being read
@@ -80,21 +80,8 @@ private[mediawiki4s] object ResumeToken:
       "parameters"
   )
 
-  /** The default port of each scheme, which an address may name or leave out. */
-  private val DefaultPorts = Map("https" -> 443, "http" -> 80)
-
-  /** `endpoint` as a read's digest names it: its scheme and host in lower case, without a default
-    * port, a fragment or user info, so the spellings of one address name one wiki; http and https,
-    * another port or another path stay other wikis.
-    */
-  private def canonical(endpoint: Uri): Uri =
-    val scheme = endpoint.scheme.map(_.toLowerCase(Locale.ROOT))
-    val lowered = endpoint.host.fold(endpoint)(host => endpoint.host(host.toLowerCase(Locale.ROOT)))
-    val port = endpoint.port.filterNot(port => scheme.flatMap(DefaultPorts.get).contains(port))
-    lowered.scheme(scheme).port(port).fragment(None).userInfo(None)
-
-  /** A read as its tokens name it: the wiki's endpoint (the api.php address, [[canonical]]), the
-    * account the read runs as (the user name the wiki reported after the login, whatever the
+  /** A read as its tokens name it: the wiki's endpoint (the api.php address, `WikiMark.canonical`),
+    * the account the read runs as (the user name the wiki reported after the login, whatever the
     * credentials were; none for an anonymous read), the action and the parameters of `request` as
     * sent (wire names and values, sorted by name; of a name in `secrets` the name alone, so a
     * digest cannot be searched for a password) and the row mode, without the parameters the library
@@ -111,11 +98,14 @@ private[mediawiki4s] object ResumeToken:
   ):
 
     /** The token of a request asked with `continuation` (none: the first request), `skip` rows of
-      * its answer given; the keys in order, so one position always prints as one token.
+      * its answer given; the keys in order, so one position always prints as one token. The key
+      * that names the wiki is left out, since the digest names it.
       */
     def at(continuation: Option[Continuation], skip: Int): ResumeToken =
-      val keys =
-        continuation.fold(Map.empty[String, String])(_.params).toVector.sortBy((key, _) => key)
+      val keys = continuation
+        .fold(Map.empty[String, String])(WikiMark.without(_).params)
+        .toVector
+        .sortBy((key, _) => key)
       val continue = ujson.Obj.from(keys.map((key, value) => key -> ujson.Str(value)))
       ResumeToken(continue, digest(continue.value.keySet.toSet), skip)
 
@@ -131,7 +121,7 @@ private[mediawiki4s] object ResumeToken:
           if secrets(name) then ujson.Arr(name)
           else ujson.Arr(name, Replay.wire(value))
         }
-      val wiki = canonical(endpoint).toString
+      val wiki = WikiMark.canonical(endpoint).toString
       val user = account.fold[ujson.Value](ujson.Null)(ujson.Str(_))
       val text =
         ujson.write(ujson.Arr(wiki, user, request.action, modeName, ujson.Arr.from(params)))

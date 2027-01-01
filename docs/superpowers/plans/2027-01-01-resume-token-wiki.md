@@ -154,9 +154,9 @@ git add api/core && git commit -m "feat(core): a continuation names its wiki, an
 **Interfaces:**
 - Consumes: `WikiMark.Key`, `WikiMark.canonical(endpoint: Uri): Uri`, `WikiMark.without(continuation)`.
 
-- [ ] **Step 1: Pin today's token.** Before changing `ResumeToken.scala`, print `readOf(allPages).at(continuation, 1).encode` of `ResumeTokenSpec`'s read and write it as a literal in a new test, "be the token printed before continuations named their wiki". It passes now and must pass at the end.
+- [x] **Step 1: Pin today's token.** Before changing `ResumeToken.scala`, print `readOf(allPages).at(continuation, 1).encode` of `ResumeTokenSpec`'s read and write it as a literal in a new test, "be the token printed before continuations named their wiki". It passes now and must pass at the end.
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 ```scala
 // ResumeTokenSpec
@@ -167,21 +167,21 @@ it should "leave out the key that names the wiki" in {
 // RunSpec: a read cut at its first answer prints a token without "mediawiki4s-wiki", and --resume with it asks the next request
 ```
 
-- [ ] **Step 3: Run them to see them fail**
+- [x] **Step 3: Run them to see them fail**
 
 Run: `sbt "cli/testOnly *ResumeTokenSpec *RunSpec"`
 Expected: FAIL, the token holds `mediawiki4s-wiki`.
 
-- [ ] **Step 4: Implement:** `Read.at` takes its keys from `WikiMark.without`, before it computes the digest.
+- [x] **Step 4: Implement:** `Read.at` takes its keys from `WikiMark.without`, before it computes the digest.
 
-- [ ] **Step 5: Run them again.** Expected: PASS, the literal of Step 1 among them.
+- [x] **Step 5: Run them again.** Expected: PASS, the literal of Step 1 among them.
 
-- [ ] **Step 6: Check the whole build**
+- [x] **Step 6: Check the whole build**
 
 Run: `sbt scalafmtAll scalafmtSbt "scalafixAll --check" test compatCheck`
 Expected: all pass; `DocumentsSpec` holds the size of `api/core/CLAUDE.md`.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add api/cli && git commit -m "feat(mwx): the resume token leaves out the continuation's wiki key"

@@ -32,6 +32,7 @@ import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.api.Continuation
+import ua.org.wikimedia.mediawiki4s.api.WikiMark
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
@@ -1318,6 +1319,18 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       .collectFirst { case line if line.startsWith("resume: '") => line }
       .map(_.stripPrefix("resume: '").stripSuffix("'"))
       .getOrElse(fail(s"no resume line in ${ran.io.errText}"))
+
+  it should "print a token without the key that names the wiki, which asks the next answer" in {
+    val first = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
+    val token = printedToken(run(anonymous, first, "query", "list=allpages"))
+    first.assertExhausted()
+    token should not include WikiMark.Key
+    val backend = ScriptedBackend.sync(pagesStep(pagesAnswer(3 to 3, None), Some("P3")))
+    val ran = run(anonymous, backend, "query", "list=allpages", "--resume", token)
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText shouldBe Vector(row(3))
+  }
 
   it should "resume the token a read printed with another output format and row limit" in {
     val first = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 5, Some("P6"))))
