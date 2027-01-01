@@ -1,4 +1,4 @@
-{"id":"tag-abschnitt-1","problems":["NoTag:abschnitt"]}
+{"id":"tag-abschnitt-1","problems":[]}
 {"id":"tag-article-guidance-1","problems":["NoTag:article-guidance"]}
 {"id":"tag-categorytree-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;categorytree&gt;Немає&lt;/categorytree&gt;</span>\n</p>"},"problems":["NoTag:categorytree"]}
 {"id":"tag-categorytree-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;categorytree/&gt;</span>\n</p>"},"problems":["NoTag:categorytree"]}
@@ -55,7 +55,7 @@
 {"id":"tag-templatedata-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;templatedata&gt;&lt;/templatedata&gt;</span>\n</p>"},"problems":["NoTag:templatedata"]}
 {"id":"tag-templatedata-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;templatedata&gt;{а&lt;/templatedata&gt;</span>\n</p>"},"problems":["NoTag:templatedata"]}
 {"id":"tag-timeline-1","problems":["TimelineNotSeen"]}
-{"id":"tag-קטע-1","problems":["NoTag:קטע"]}
+{"id":"tag-קטע-1","problems":[]}
 {"id":"call-=-1","same":true,"problems":[]}
 {"id":"call-=-2","same":true,"problems":[]}
 {"id":"call-=-3","same":true,"problems":[]}

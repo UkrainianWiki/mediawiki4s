@@ -32,6 +32,9 @@ private[wikitext] object LabeledSections:
   /** The names of the tag in a wiki whose language is `language`, in lower case. */
   def tags(language: String): Set[String] = wordsOf(language).map(_.tag).toSet
 
+  /** The languages that have a name of their own for the tag. */
+  val languages: Set[String] = OfLanguages.keySet
+
   /** What `\s` is in a pattern of PHP. */
   private val Space = " \t\n\u000b\f\r"
 

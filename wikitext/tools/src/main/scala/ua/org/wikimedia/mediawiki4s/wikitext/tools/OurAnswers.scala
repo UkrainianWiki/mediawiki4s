@@ -36,6 +36,14 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
     val all = WikiWords.joined(Vector(elsewhere, syntax.words))
     wiki.site.copy(syntax = WikiSyntax.of(syntax.titles, all))
 
+  /** That wiki for a case of the tag `name`: in the language whose wikis alone have the name. */
+  private def withTag(name: String): ExpansionSite =
+    val general = withAll.general
+    LabeledSections.languages
+      .find(LabeledSections.tags(_).contains(name))
+      .filterNot(_ => LabeledSections.tags(general.lang).contains(name))
+      .fold(withAll)(language => withAll.copy(general = general.copy(lang = language)))
+
   /** Our answer to `line`, a case with MediaWiki's: whether it is the `same`, and what was `given`
     * where it is not; only our problems for a name that MediaWiki does not have, and that a switch
     * of that kind `stays` in the text. A case that throws has `failed` in place of all that.
@@ -44,7 +52,7 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
     val answer = ujson.Obj("id" -> line("id"))
     try
       val isJudged = line("judged").bool
-      val site = if isJudged then wiki.site else withAll
+      val site = if isJudged then wiki.site else withTag(line("name").str)
       val (given_, problems) = answered(PageCase.of(line), line("as").str, site)
       if isJudged then
         val isSame = given_ == line("given")

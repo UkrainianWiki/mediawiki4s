@@ -96,7 +96,7 @@ object SavedCases:
 
   /** The functions that put in the parts that a tag names, and the names of that tag. */
   private val OfParts = Set("lst", "lstx")
-  private val NamesOfParts = Vector("uk", "de", "he").flatMap(LabeledSections.tags).toSet
+  private val NamesOfParts = LabeledSections.languages.flatMap(LabeledSections.tags)
 
   /** A page that was compared, `ownText` ours where its characters are others. */
   final private case class Seen(

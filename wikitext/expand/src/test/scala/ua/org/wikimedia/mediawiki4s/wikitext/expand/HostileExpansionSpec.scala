@@ -250,6 +250,9 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     heapFor(soon("{{X|{{X|{{X|aaaaaaaaaa}}}}}}", "X" -> "{{{1}}}" * 1000)) should be < 256L
   }
 
+  /** No page is longer with what is put into it. */
+  private val Most = Limits.Default.includeBytes.toInt
+
   /** The page in a wiki with parts of pages, where `П` has `text`. */
   private def withParts(page: String, text: String): Expansion =
     warm
@@ -286,10 +289,10 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
       withClue(line):
         val page = headings(line)
         withParts("{{#lsth:Шаблон:П|a}}", page).text shouldBe ""
-        withParts("{{#lsth:Шаблон:П||=}}", page).problems should not be null
-        withParts(calls("#lsth", 20_000), page).text should not be null
+        withParts("{{#lsth:Шаблон:П||=}}", page).text.length should be <= Most
+        withParts(calls("#lsth", 20_000), page).text.length should be <= Most
     val signs = "=\n" * 1_000_000
-    withParts(s"{{#lsth:Шаблон:П|${"=\n" * 5_000}a}}", signs).text should not be null
+    withParts(s"{{#lsth:Шаблон:П|${"=\n" * 5_000}a}}", signs).text.length should be <= Most
     withParts(calls("#lsth", 20_000), signs).problems should not be empty
     withParts(calls("#lsth", 20_000), "=" * 2_000_000).problems shouldBe empty
   }
@@ -305,8 +308,8 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
       )
     do
       withClue(text.take(8)):
-        withParts(calls("#lsth", 20_000), text).text should not be null
-        withParts("{{#lsth:Шаблон:П|n1}}" * 20_000, text).text should not be null
+        withParts(calls("#lsth", 20_000), text).text.length should be <= Most
+        withParts("{{#lsth:Шаблон:П|n1}}" * 20_000, text).text.length should be <= Most
   }
 
   "A long part under a heading" should "not be read again and again" in {
