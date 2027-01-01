@@ -303,7 +303,12 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
     * tells of those that cannot be removed.
     */
   def selections(wiki: String): Unit =
-    val cleaned = KeptSelections.clean(kept, wiki)
+    val cleaned = KeptSelections.clean(
+      kept.folder,
+      wiki,
+      kept.graphs(wiki).map(kept.graphFile(wiki, _)),
+      kept.statements(wiki).map(kept.statementsFile(wiki, _))
+    )
     if cleaned.removed.files > 0 then tell(Preparing.SelectionsRemoved(cleaned.removed))
     cleaned.left.headOption.foreach(why => tell(Preparing.SelectionsLeft(cleaned.left.size, why)))
 
@@ -406,7 +411,13 @@ object Prepared:
           case Some(day) => finished(runs, wiki, day)
         Prepared(read(runs, found), held, runs.checking(found), None)
       case None =>
-        val (read, selections) = KeptSelections.beside(kept, wiki, run, statements) {
+        def sources = for
+          day <- run.orElse(kept.graphs(wiki).headOption)
+          file <- statements.orElse(
+            kept.statements(wiki).headOption.map(kept.statementsFile(wiki, _))
+          )
+        yield KeptSelections.Sources(kept.graphFile(wiki, day), file)
+        val (read, selections) = KeptSelections.beside(kept.folder, wiki, sources) {
           AtOnce.both(facts, graph(wiki, run, kept))
         }
         val (held, found) = read

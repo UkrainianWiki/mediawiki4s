@@ -188,7 +188,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
         RatingText.counts(work.graph.date, work.ratings),
         work.book.version,
         // Those that this command has kept are among them.
-        KeptSelections.size(kept, work.graph.wiki),
+        KeptSelections.size(kept.folder, work.graph.wiki),
         decisions,
         entries,
         work.decider.notes ++ Lacking.notes(work.statements, work.book)

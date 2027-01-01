@@ -52,7 +52,11 @@ class KeptSelectionsSpec extends AnyFlatSpec with Matchers with ComparedWithJena
     /** The selections beside the files as they are now. */
     def now: Option[KeptSelections] = during(())
     def during(read: => Unit): Option[KeptSelections] =
-      val (_, found) = KeptSelections.beside(kept, Wiki, None, None)(read)
+      def sources = for
+        graph <- kept.graphs(Wiki).headOption
+        day <- kept.statements(Wiki).headOption
+      yield KeptSelections.Sources(kept.graphFile(Wiki, graph), kept.statementsFile(Wiki, day))
+      val (_, found) = KeptSelections.beside(folder, Wiki, sources)(read)
       found
 
     /** How many of the rules, each for each topic, are run and not read; what they select is what a
@@ -184,7 +188,7 @@ class KeptSelectionsSpec extends AnyFlatSpec with Matchers with ComparedWithJena
       val newer = fx.kept.statementsFile(Wiki, Day.plusDays(1))
       Files.copy(fx.statements, newer)
       fx.runs(fx.now.get, rules): Unit
-      val both = KeptSelections.size(fx.kept, Wiki)
+      val both = KeptSelections.size(fx.kept.folder, Wiki)
       both.files shouldBe 2 * fx.all
       preparation.selections(Wiki)
       told shouldBe empty

@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.{Files, Path}
 import java.security.MessageDigest
-import java.time.LocalDate
 import java.util.HexFormat
 import java.util.regex.Pattern
 import java.util.zip.CRC32C
@@ -75,29 +74,27 @@ object KeptSelections:
   /** How many name a rule with its topic: 128 bits. */
   private val DigitsOfRule = 32
 
-  /** What `read` gives, and beside it the selections of the graph and the statements that it reads:
-    * of the run `run` of the wiki, else of the newest one, and of the file `statements`, else of
-    * the newest one that is kept. None when one of the files is replaced while `read` runs: nobody
-    * knows then which of the two it has read.
+  /** The files that the rules are run on. */
+  private[topics] final case class Sources(graph: Path, statements: Path)
+
+  /** What `read` gives, and beside it the selections in `folder` of the files of `wiki` that it
+    * reads, `sources`. None when there are none, or when one of them is replaced while `read` runs:
+    * nobody knows then which of the two it has read.
     */
-  private[topics] def beside[A](
-      kept: Kept,
-      wiki: String,
-      run: Option[LocalDate],
-      statements: Option[Path]
-  )(read: => A): (A, Option[KeptSelections]) =
+  private[topics] def beside[A](folder: Path, wiki: String, sources: => Option[Sources])(
+      read: => A
+  ): (A, Option[KeptSelections]) =
     def now: Option[KeptSelections] = for
-      day <- run.orElse(kept.graphs(wiki).headOption)
-      facts <- statements.orElse(kept.statements(wiki).headOption.map(kept.statementsFile(wiki, _)))
-      graph <- named(kept.graphFile(wiki, day))
-      said <- named(facts)
-    yield KeptSelections(kept.folder, wiki, graph, said)
+      files <- sources
+      graph <- named(files.graph)
+      said <- named(files.statements)
+    yield KeptSelections(folder, wiki, graph, said)
     val before = now
     val found = read
     (found, before.filter(was => now.exists(was.isOf)))
 
-  /** What the kept selections of `wiki` take. */
-  def size(kept: Kept, wiki: String): Size = sizeOf(files(kept, wiki))
+  /** What the selections of `wiki` in `folder` take. */
+  def size(folder: Path, wiki: String): Size = sizeOf(files(folder, wiki))
 
   /** What [[clean]] did.
     *
@@ -108,14 +105,19 @@ object KeptSelections:
     */
   private[topics] final case class Cleaned(removed: Size, left: Vector[IOException])
 
-  /** Removes the selections of `wiki` that are of a graph or of statements that are not kept any
-    * more, or not as they were. One that cannot be removed stays: nothing reads it.
+  /** Removes the selections of `wiki` in `folder` that are of none of the files `graphs` and
+    * `statements`, or not of them as they are. One that cannot be removed stays: nothing reads it.
     */
-  private[topics] def clean(kept: Kept, wiki: String): Cleaned =
-    val graphs = kept.graphs(wiki).map(kept.graphFile(wiki, _)).flatMap(named).toSet
-    val statements = kept.statements(wiki).map(kept.statementsFile(wiki, _)).flatMap(named).toSet
-    val gone = files(kept, wiki).filterNot { file =>
-      graphs(file.graph) && statements(file.statements)
+  private[topics] def clean(
+      folder: Path,
+      wiki: String,
+      graphs: Vector[Path],
+      statements: Vector[Path]
+  ): Cleaned =
+    val ofGraphs = graphs.flatMap(named).toSet
+    val ofStatements = statements.flatMap(named).toSet
+    val gone = files(folder, wiki).filterNot { file =>
+      ofGraphs(file.graph) && ofStatements(file.statements)
     }
     val (left, removed) = gone.partitionMap { file =>
       val size = sizeOf(Vector(file))
@@ -129,13 +131,13 @@ object KeptSelections:
   /** A file of the folder, by the parts of its name. */
   private final case class Found(path: Path, graph: String, statements: String)
 
-  private def files(kept: Kept, wiki: String): Vector[Found] =
+  private def files(folder: Path, wiki: String): Vector[Found] =
     val part = s"([0-9a-f]{${DigitsOfFile.toString}})"
     val rule = s"[0-9a-f]{${DigitsOfRule.toString}}"
     val name = s"${Pattern.quote(start(wiki))}$part-$part-$rule${Pattern.quote(Ending)}".r
-    if !Files.isDirectory(kept.folder) then Vector.empty
+    if !Files.isDirectory(folder) then Vector.empty
     else
-      val all = Using.resource(Files.list(kept.folder))(_.iterator.asScala.toVector)
+      val all = Using.resource(Files.list(folder))(_.iterator.asScala.toVector)
       all.flatMap { path =>
         path.getFileName.toString match
           case name(graph, statements) => Some(Found(path, graph, statements))
