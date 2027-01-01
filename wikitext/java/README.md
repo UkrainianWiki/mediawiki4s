@@ -63,7 +63,7 @@ return text; // {{Card|3=stone}}
 
 ## Tables and lists
 
-`tables()` gives the tables that the page writes as `{| … |}` or as `<table>` (`isHtml()`), and `lists()` the lists of lines with `*`, `#`, `:` and `;`, both as MediaWiki cuts them. A cell's or an item's `text()` is its wikitext, and `words()` what a reader sees of it:
+`tables()` gives the tables that the page writes as `{| … |}` or as `<table>` (`isHtml()`), and `lists()` the lists of lines with `*`, `#`, `:` and `;` and those written as `<ul>`, `<ol>` or `<dl>` (`isHtml()` too), both as MediaWiki cuts them. A cell's or an item's `text()` is its wikitext, and `words()` what a reader sees of it:
 
 ```java
 Page results =

@@ -234,7 +234,7 @@ private[wikitext] object ListLines:
   private val PreName = "pre"
 
   /** Stands for what MediaWiki has taken out of the text by then. No page has this character. */
-  val Gone = '\u0000'
+  val Gone: Char = '\u0000'
 
   private final case class Pre(opens: Boolean, closes: Boolean)
 

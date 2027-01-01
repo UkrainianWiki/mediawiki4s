@@ -213,13 +213,14 @@ public final class Page {
   }
 
   /**
-   * The lists that lines with {@code *}, {@code #}, {@code :} and {@code ;} make, those in no other
-   * list, in the order of the text, as MediaWiki makes them.
+   * The lists that lines with {@code *}, {@code #}, {@code :} and {@code ;} make, and those written
+   * as {@code <ul>}, {@code <ol>} or {@code <dl>} ({@link WikiList#isHtml()}), in the order of the
+   * text, as MediaWiki makes them. Those under an item are in {@link ListItem#lists()}; one that
+   * stands right in another list, in no item of it, is given here too.
    *
    * <p>What only a call could tell is not here: a list that a template makes, or one in an argument
    * of a call. The text of the page with its templates expanded has these lists too, and is read in
-   * the same way. Lists written as HTML are not read, and a {@code :} before a table makes none. The
-   * line of a redirect, {@code #REDIRECT [[Example]]}, is given as a list though the page shows none:
+   * the same way. A {@code :} before a table made with marks makes none. The line of a redirect, {@code #REDIRECT [[Example]]}, is given as a list though the page shows none:
    * {@link Wiki#redirect(String)} tells whether a text is one.
    *
    * @return the lists

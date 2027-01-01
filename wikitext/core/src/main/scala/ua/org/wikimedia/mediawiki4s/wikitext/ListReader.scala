@@ -38,8 +38,8 @@ private final class ListReader(
 
   private val open = mutable.ArrayBuffer.empty[Open]
 
-  /** Where in [[open]] those of each element stand, the innermost on top. */
-  private val depths = Element.values.map(_ -> mutable.Stack.empty[Int]).toMap
+  /** Where in [[open]] those of each element stand, by its number, the innermost last. */
+  private val depths = Element.values.map(_ => mutable.ArrayBuffer(Nowhere))
 
   /** The same of the tables and cells by their ids. */
   private val borders = mutable.Map.empty[Int, Int]
@@ -144,28 +144,28 @@ private final class ListReader(
     * its `<li>`s.
     */
   private def depthOf(element: Element): Option[Int] =
-    val keepers =
-      if element == Element.Entry then
-        Vector(Element.Table, Element.Cell, Element.Bullets, Element.Numbers)
-      else Vector(Element.Table, Element.Cell)
-    Option(innermost(element)).filter(_ > keepers.map(innermost).max)
+    val depth = innermost(element)
+    val keepers = if element == Element.Entry then KeepersOfEntries else KeepersOfAll
+    Option.when(depth > Nowhere && keepers.forall(innermost(_) < depth))(depth)
 
   /** The innermost open item that one of `element` ends. Any element but a `<div>` keeps its item
     * open.
     */
   private def itemBefore(element: Element): Option[Int] =
-    val same = if element == Element.Entry then Entries else Definitions
-    val depth = same.map(innermost).max
-    Option(depth).filter(_ > Keepers.filterNot(same.contains).map(innermost).max)
+    if element == Element.Entry then endedBy(Entries) else endedBy(Definitions)
 
-  /** Where the innermost open `element` stands, or -1. */
-  private def innermost(element: Element): Int = depths(element).headOption.getOrElse(-1)
+  private def endedBy(items: ItemsEnded): Option[Int] =
+    val depth = items.same.foldLeft(Nowhere)((last, one) => last.max(innermost(one)))
+    Option.when(depth > Nowhere && items.keepers.forall(innermost(_) < depth))(depth)
+
+  /** Where the innermost open `element` stands, or [[Nowhere]]. */
+  private def innermost(element: Element): Int = depths(element.ordinal).last
 
   /** The innermost list or item in which a text would stand now. */
   private def holderOf: Option[Holder] = open.lastOption.flatMap(_.holder)
 
   private def push(element: Element, holder: Option[Holder], border: Option[Int] = None): Unit =
-    depths(element).push(open.size): Unit
+    depths(element.ordinal) += open.size
     open += Open(element, holder, border)
 
   @tailrec private def closeTo(size: Int): Unit =
@@ -176,7 +176,7 @@ private final class ListReader(
   /** Ends the innermost element, at `end` of the source if a tag of its own ends it. */
   private def close(end: Option[Int]): Unit =
     val closed = open.remove(open.size - 1)
-    depths(closed.element).pop(): Unit
+    depths(closed.element.ordinal).dropRightInPlace(1): Unit
     closed.border.foreach(borders.remove)
     // An item in no list has the holder of what is around it.
     if closed.holder != holderOf then
@@ -277,11 +277,22 @@ private final class TablesByStart(tables: Vector[Table]):
 
 private[wikitext] object ListReader:
 
-  private val Entries = Vector(Element.Entry)
-  private val Definitions = Vector(Element.Term, Element.Description)
+  /** The place of an element that is not open. */
+  private val Nowhere = -1
 
-  /** What keeps an item open that stands around it. */
-  private val Keepers = Element.values.toVector.filterNot(_ == Element.Division)
+  /** What keeps in all that is in it, and what keeps in its `<li>`s. */
+  private val KeepersOfAll = Vector(Element.Table, Element.Cell)
+  private val KeepersOfEntries = KeepersOfAll ++ Vector(Element.Bullets, Element.Numbers)
+
+  /** The items that a new one ends, `same` as it, and what keeps them open around it: any other
+    * element but a `<div>`.
+    */
+  private final class ItemsEnded(val same: Vector[Element]):
+    val keepers: Vector[Element] =
+      Element.values.toVector.filterNot(one => one == Element.Division || same.contains(one))
+
+  private val Entries = ItemsEnded(Vector(Element.Entry))
+  private val Definitions = ItemsEnded(Vector(Element.Term, Element.Description))
 
   /** Whether a tag of `element` is no text of the item in which it stands. */
   private def isOfLists(element: Element): Boolean =
@@ -293,9 +304,9 @@ private[wikitext] object ListReader:
   private object Rank:
     private val TableEnd = 0
     private val Begin = 1
-    val Marks = 2
+    val Marks: Int = 2
     private val CellEnd = 3
-    val Html = 4
+    val Html: Int = 4
 
     def of(tag: ListTag.Border): Int =
       if !tag.isEnd then Begin else if tag.element == Element.Table then TableEnd else CellEnd

@@ -77,7 +77,7 @@ object Faces:
     val items = list.items.map: it =>
       s"item ${at(it.span)} ${at(it.content)} ${it.isTerm} ${it.text} ${it.words} " +
         it.lists.map(under => at(under.span))
-    s"list ${at(list.span)} ${FacesSpec.constant(list.kind.toString)} $items"
+    s"list ${list.isHtml} ${at(list.span)} ${FacesSpec.constant(list.kind.toString)} $items"
 
   /** Some headings to ask for, and one that no table has. */
   private def headings(words: Vector[String]): Vector[String] = words.distinct.take(5) :+ "none"
@@ -162,4 +162,4 @@ object Faces:
     val items = list.items.asScala.toVector.map: it =>
       s"item ${at(it.span)} ${at(it.content)} ${it.isTerm} ${it.text} ${it.words} " +
         it.lists.asScala.toVector.map(under => at(under.span))
-    s"list ${at(list.span)} ${list.kind.name} $items"
+    s"list ${list.isHtml} ${at(list.span)} ${list.kind.name} $items"

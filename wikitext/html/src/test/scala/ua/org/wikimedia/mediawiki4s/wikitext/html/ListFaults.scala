@@ -57,9 +57,11 @@ final class ListFaults(page: Document):
       "does not end with what it holds" ->
         (item.span.end == last || (begun.isDefined &&
           HtmlEnd.findFirstIn(Span(last, item.span.end).in(source)).isDefined)),
-      "has its text among its lists" -> (isBehindMarks(item) || under.forall(
-        one => one.start >= content.end || isIn(one, content)
+      "has its text among its lists" -> (isBehindMarks(item) || under.forall(one =>
+        one.start >= content.end || isIn(one, content)
       )),
+      "has lists that overlap" ->
+        under.zip(under.drop(1)).forall((one, next) => one.end <= next.start),
       "ends in a blank" ->
         (content.start == content.end || !" \t\n\r".contains(source.charAt(content.end - 1))),
       "ends in a category" -> !categories.exists(one =>

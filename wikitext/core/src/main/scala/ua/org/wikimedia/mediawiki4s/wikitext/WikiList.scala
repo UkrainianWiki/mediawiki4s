@@ -18,9 +18,9 @@ enum ListKind:
   * A list in HTML may have no `items`, as `<ul></ul>`, or `<ul>` around lines with marks, which
   * make a list of their own. What is in it but in no item is not given.
   *
-  * MediaWiki ends a list of marks at each line that has no marks, at an empty one too. So a call alone on
-  * its line ends it here: whether it gives more items only the text of the page with its templates
-  * expanded can tell.
+  * MediaWiki ends a list of marks at each line that has no marks, at an empty one too. So a call
+  * alone on its line ends it here: whether it gives more items only the text of the page with its
+  * templates expanded can tell.
   */
 final class WikiList private[wikitext] (
     val span: Span,
@@ -63,7 +63,7 @@ final class ListItem private[wikitext] (
     val inside = (lists.map(_.span) ++ tables)
       .filter(one => one.start >= content.start && one.start < content.end)
       .map(one => Span(one.start, one.end.min(content.end)))
-    source.words(content, TableReader.apart(inside))
+    source.words(content, if inside.isEmpty then inside else TableReader.apart(inside))
 
   /** Whether `node`, one of the page's, stands in it or in the lists under it. */
   def contains(node: Node): Boolean = node.span.start >= span.start && node.span.end <= span.end

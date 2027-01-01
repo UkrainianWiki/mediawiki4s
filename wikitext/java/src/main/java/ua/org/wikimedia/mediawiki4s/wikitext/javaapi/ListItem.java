@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Document;
 /**
  * An item of a {@link WikiList}. Its place has all of it from its last mark on, with the lists under
  * it, and ends with the last character that the page shows, so before the categories that stand
- * behind the last item.
+ * behind the last item. An item in HTML goes from {@code <li>} to its {@code </li>}, if it has one.
  */
 public final class ListItem extends Piece {
 
@@ -18,7 +18,8 @@ public final class ListItem extends Piece {
   }
 
   /**
-   * The place of its own text, from behind the mark on and without the lists under it.
+   * The place of its own text, from behind the mark on and without the lists under it. Only a list
+   * in HTML that has more of the text behind it is in it.
    *
    * @return the place
    */
@@ -27,7 +28,7 @@ public final class ListItem extends Piece {
   }
 
   /**
-   * Whether it stands behind a {@code ;}. {@code ; term : text} makes two items, and only the first
+   * Whether it stands behind a {@code ;} or is a {@code <dt>}. {@code ; term : text} makes two items, and only the first
    * is a term.
    *
    * @return whether it is a term
@@ -59,7 +60,7 @@ public final class ListItem extends Piece {
 
   /**
    * What a reader sees of it, in one line, as {@link TableCell#words()} has it, without the {@link
-   * #lists()} under it.
+   * #lists()} under it and the tables in it.
    *
    * @return its words
    */
