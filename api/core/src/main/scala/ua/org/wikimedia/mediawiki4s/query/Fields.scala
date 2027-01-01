@@ -42,7 +42,10 @@ object FieldReader extends LowPriorityFieldReaders:
   given json: FieldReader[ujson.Value] = value => value
 
   given vector[A](using reader: FieldReader[A]): FieldReader[Vector[A]] =
-    value => value.arr.iterator.map(reader.read).toVector
+    value =>
+      value.arr.iterator.zipWithIndex
+        .map((item, index) => KeyFailure.row(index)(reader.read(item)))
+        .toVector
 
   given map[A](using reader: FieldReader[A]): FieldReader[Map[String, A]] =
     value => value.obj.iterator.map((key, item) => key -> reader.read(item)).toMap
@@ -268,20 +271,26 @@ object Fields:
     obj.value.get(key) match
       case None | Some(ujson.Null) =>
         throw new NoSuchElementException(s"field $label: key $key is absent")
-      case Some(value) => reading(s"field $label: key $key")(reader.read(value))
+      case Some(value) => read(label, key, reader, value)
 
   private def readOptional[A](label: String, key: String, reader: FieldReader[A])(
       obj: ujson.Obj
   ): Option[A] =
     obj.value.get(key) match
       case None | Some(ujson.Null) => None
-      case Some(value)             => Some(reading(s"field $label: key $key")(reader.read(value)))
+      case Some(value)             => Some(read(label, key, reader, value))
 
-  /** Runs `read`; a failure becomes an `IllegalArgumentException` that names the field. */
+  private def read[A](label: String, key: String, reader: FieldReader[A], value: ujson.Value): A =
+    reading(s"field $label: key $key")(KeyFailure.within(key)(reader.read(value)))
+
+  /** Runs `read`; a failure becomes an `IllegalArgumentException` that names the field, but for a
+    * [[KeyFailure]], which names its place itself.
+    */
   private def reading[A](field: String)(read: => A): A =
     try read
     catch
-      case NonFatal(cause) =>
+      case failure: KeyFailure => throw failure
+      case NonFatal(cause)     =>
         throw IllegalArgumentException(s"$field: $cause", cause)
 
   private def readFlag(key: String)(obj: ujson.Obj): Boolean =

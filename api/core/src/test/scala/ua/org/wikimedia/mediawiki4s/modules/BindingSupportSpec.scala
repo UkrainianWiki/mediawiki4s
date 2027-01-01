@@ -125,11 +125,11 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       (the[IllegalArgumentException] thrownBy module.decode(obj(json))).getMessage
     failure("""{"links":5}""") shouldBe "links is not an array: 5"
     failure("""{"links":{"ns":0}}""") should startWith("links is not an array: ")
-    failure("""{"links":[{"ns":0,"title":"A"},7]}""") shouldBe "links: not an object: 7"
+    failure("""{"links":[{"ns":0,"title":"A"},7]}""") shouldBe "links: $[1]: not an object: 7"
     failure("""{"links":[{"ns":0}]}""") shouldBe
-      "links: key title is absent in {\"ns\":0}"
+      "links: $[0]: key title is absent in {\"ns\":0}"
     val mistyped = failure("""{"links":[{"ns":"zero","title":"A"}]}""")
-    mistyped should startWith("links: key ns: ")
+    mistyped should startWith("links: $[0]: key ns: ")
     mistyped should endWith("""in {"ns":"zero","title":"A"}""")
   }
 

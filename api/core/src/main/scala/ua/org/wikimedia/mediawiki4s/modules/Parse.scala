@@ -7,7 +7,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.*
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, keyed, optionalId, required}
-import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate, KeyFailure, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 import BindingSupport.{objectOf, propParameter, wireName}
@@ -257,7 +257,9 @@ object Parse:
             "selection reads; send it with wiki.request"
         )
       meta.request(propParameter(meta, fields, params.toParams))
-    }(response => fields.decode(objectOf(response.body("parse"), meta.name)))
+    }(response =>
+      KeyFailure.within(meta.name)(fields.decode(objectOf(response.body("parse"), meta.name)))
+    )
 
   /** The field of `prop=name`, whose key is the same, read by `read`; an answer without the key and
     * a value that does not read fail naming the field.

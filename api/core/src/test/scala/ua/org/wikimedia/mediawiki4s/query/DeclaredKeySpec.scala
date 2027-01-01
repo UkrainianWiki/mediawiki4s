@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.{BlockId, PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, PageTitle}
 
 class DeclaredKeySpec extends AnyFlatSpec with Matchers:
 
@@ -24,6 +24,18 @@ class DeclaredKeySpec extends AnyFlatSpec with Matchers:
     for obj <- Vector(ujson.Obj(), ujson.Obj("id" -> ujson.Null), ujson.Obj("id" -> true)) do
       withClue(obj)(failure(nested.required(obj)) should include("merged[].id"))
     failure(nested.optional(ujson.Obj("id" -> true))) should include("merged[].id")
+  }
+
+  it should "read a title or a name from a text only" in {
+    for value <- Vector(ujson.Num(7), ujson.True) do
+      val obj = ujson.Obj("title" -> value)
+      withClue(obj) {
+        failure(DeclaredKey[PageTitle]("title").optional(obj)) should include("not a string")
+        failure(DeclaredKey[CategoryName]("title").required(obj)) should include("not a string")
+      }
+    DeclaredKey[PageTitle]("title").required(ujson.Obj("title" -> "2026")) shouldBe
+      PageTitle("2026")
+    DeclaredKey[String]("title").required(ujson.Obj("title" -> 7)) shouldBe "7"
   }
 
   it should "read an optional value, none for an absent or null one" in {

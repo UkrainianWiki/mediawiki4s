@@ -30,7 +30,7 @@ A wrong key or a wrong id type in a hand-written decoder should fail a test, as 
 6. **A scalafix rule** for the main code of `core` and the packs, the generated code left out: an id, namespace or title type made directly from a JSON value is refused, with a message that names `AnswerKey`. Places that rightly do it (`IdCodecs`, a value whose type another key decides) carry a `scalafix:ok` with the reason.
 7. **`id-keys.tsv`** gets the lines the declared keys need, such as `edit newrevid RevisionId`.
 
-What a decoder gives for a valid answer does not change. An error's text may, since it now names the list or the module, the key and the row. Two kinds of malformed answer that used to be read fail since: `null` for a required `pageid`, `ns` or `title`, and a value of the wrong type for a protection's `source`, a `blockid` or an optional `pageid`, which was read as none.
+What a decoder gives for a valid answer does not change. An error's text may, since a declared key that is absent or mistyped now fails naming the list, the module or the field, the key and the row, with the row's index for the rows of a field or a prop. Two kinds of malformed answer that used to be read fail since: `null` for a required `pageid`, `ns` or `title`, and a value of the wrong type for a protection's `source`, a `blockid` or an optional `pageid`, which was read as none.
 
 ## Approaches
 

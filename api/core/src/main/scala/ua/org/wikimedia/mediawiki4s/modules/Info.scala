@@ -150,6 +150,7 @@ object Info:
         propParameter(InfoParams.meta, fields, options.toParams)
       )
 
-    def decode(page: ujson.Obj): RowOf[N, V] = fields.decode(page)
+    def decode(page: ujson.Obj): RowOf[N, V] = KeyFailure.within(name)(fields.decode(page))
 
-    def decodeSlice(page: ujson.Obj): SliceOf[N, V] = fields.decodeSlice(page)
+    def decodeSlice(page: ujson.Obj): SliceOf[N, V] =
+      KeyFailure.within(name)(fields.decodeSlice(page))

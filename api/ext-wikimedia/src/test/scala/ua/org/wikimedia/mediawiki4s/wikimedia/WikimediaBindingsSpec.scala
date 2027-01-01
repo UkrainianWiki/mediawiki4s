@@ -223,7 +223,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         s"""{"query":{"globaluserinfo":{$identityJson,"editcount":1,"merged":[$account]}}}"""
       )
     )
-    noId.getMessage shouldBe s"globaluserinfo: key merged[].id is absent in $account"
+    noId.getMessage shouldBe s"globaluserinfo: $$['merged'][0]: key merged[].id is absent in $account"
   }
 
   it should "not compile a read of a field that was not selected or a duplicate selection" in {
@@ -999,12 +999,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     IdKeyCheck.staleLeftOut(fields, IdKeyCheck.LeftOut, modules) shouldBe empty
   }
 
-  it should "read no key that it does not declare, the pack's models too" in {
-    DeclaredKeyUses.problems(
-      Seq(
-        BindingStyle
-          .sourceDir("api/ext-wikimedia", "src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia")
-      ),
-      objects :+ assessments.ProjectPages.getClass
-    ) shouldBe empty
+  it should "declare the keys it reads, as the pack's models do" in {
+    DeclaredKeyUses.problems("api/ext-wikimedia", "wikimedia") shouldBe empty
+    DeclaredKeyUses.problems("api/ext-wikimedia", "wikimedia/assessments") shouldBe empty
   }

@@ -5,7 +5,15 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.modules.{CategoryMembers, EmbeddedIn, Purge, Users}
+import ua.org.wikimedia.mediawiki4s.modules.{
+  Backlinks,
+  CategoryMembers,
+  EmbeddedIn,
+  Info,
+  Parse,
+  Purge,
+  Users
+}
 import ua.org.wikimedia.mediawiki4s.query.ListModule
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
@@ -66,6 +74,48 @@ class RowReadersSpec extends AnyFlatSpec with Matchers:
       .decode(
         ApiResponse(ujson.read("""{"purge":[{"ns":0,"purged":true}]}"""), Nil, None, true)
       )).getMessage shouldBe """purge: key title is absent in {"ns":0,"purged":true}"""
+  }
+
+  it should "name the place of a nested row that is not an object" in {
+    failure(
+      Backlinks.throughRedirects(page),
+      """{"query":{"backlinks":[{"pageid":1,"ns":0,"title":"A","redirlinks":[7]}]}}"""
+    ) shouldBe "backlinks: $['redirlinks'][0]: not an object: 7"
+  }
+
+  private def message(read: => Any): String =
+    (the[IllegalArgumentException] thrownBy read).getMessage
+
+  private def parsed(links: String): String =
+    message(
+      Parse
+        .page(page, Parse.links)
+        .decode(
+          ApiResponse(
+            ujson.read(s"""{"parse":{"title":"Example page","pageid":1,"links":$links}}"""),
+            Nil,
+            None,
+            true
+          )
+        )
+    )
+
+  "A selection" should "name the module, the field, the row's index and the key of a model's row" in {
+    val link = """{"ns":0,"title":"A","exists":true}"""
+    parsed(s"""[$link,{"ns":0,"exists":true}]""") shouldBe
+      """parse: $['links'][1]: key title is absent in {"ns":0,"exists":true}"""
+    parsed(s"[$link,7]") shouldBe "parse: $['links'][1]: not an object: 7"
+    val protection =
+      """{"type":"edit","level":"sysop","expiry":"infinity","source":7}"""
+    val info = Info(Info.protection)
+    val row = ujson.Obj(
+      "protection" -> ujson.Arr(ujson.read(protection)),
+      "restrictiontypes" -> ujson.Arr()
+    )
+    for read <- Vector(() => info.decode(row), () => info.decodeSlice(row)) do
+      val said = message(read())
+      said should startWith("info: $['protection'][0]: key source: ")
+      said should endWith(s"not a string: 7 in $protection")
   }
 
   "A row's reader" should "fail readably for what is not an object" in {

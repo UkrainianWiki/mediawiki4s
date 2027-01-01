@@ -184,16 +184,16 @@ private[mediawiki4s] object BindingSupport:
 
   /** [[readObject]] of the row `index` of the array under `key`. */
   private def readRow[A: Reader](key: String, index: Option[Int], value: ujson.Value): A =
-    value match
-      case row: ujson.Obj =>
-        try KeyFailure.within(key, index)(upickle.default.read[A](row))
-        catch
-          case failure: KeyFailure => throw failure
-          case NonFatal(e)         =>
-            // upickle wraps the reader's own failure in one whose message is only the path
-            val detail = Option(e.getCause).fold(e.toString)(c => s"${e.getMessage}: $c")
-            throw IllegalArgumentException(s"$key: $detail in ${show(row)}", e)
-      case other => throw IllegalArgumentException(s"$key: not an object: ${show(other)}")
+    def row: A = value match
+      case obj: ujson.Obj => upickle.default.read[A](obj)
+      case other          => throw KeyFailure.notAnObject(show(other))
+    try KeyFailure.within(key)(index.fold(row)(KeyFailure.row(_)(row)))
+    catch
+      case failure: KeyFailure => throw failure
+      case NonFatal(e)         =>
+        // upickle wraps the reader's own failure in one whose message is only the path
+        val detail = Option(e.getCause).fold(e.toString)(c => s"${e.getMessage}: $c")
+        throw IllegalArgumentException(s"$key: $detail in ${show(value)}", e)
 
   /** The reader of a row, an object whose keys `read` takes; anything else fails as not an object.
     * (A reader of `ujson.Obj` would fail with a `ClassCastException`.)
@@ -201,7 +201,7 @@ private[mediawiki4s] object BindingSupport:
   def rowReader[A](read: ujson.Obj => A): Reader[A] =
     upickle.default.reader[ujson.Value].map {
       case row: ujson.Obj => read(row)
-      case other          => throw IllegalArgumentException(s"not an object: ${show(other)}")
+      case other          => throw KeyFailure.notAnObject(show(other))
     }
 
   /** A list module of the selection: the module's prop from `fields`, then `params` without their
