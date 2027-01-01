@@ -1,10 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.flagOf
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.{flagOf, rowReader}
 import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
-import upickle.default.*
+import upickle.default.Reader
 
 import PageKeys.{NsKey, PageIdKey, TitleKey}
 
@@ -20,7 +20,7 @@ object EmbeddedInPage:
   /** The keys read, in the row. */
   private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = PageKeys.keys
 
-  given Reader[EmbeddedInPage] = reader[ujson.Obj].map(row =>
+  given Reader[EmbeddedInPage] = rowReader(row =>
     EmbeddedInPage(
       PageIdKey.required(row),
       NsKey.required(row),

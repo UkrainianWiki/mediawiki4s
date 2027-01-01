@@ -5,7 +5,7 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
-import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, KeyFailure}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikibase.model.{WbSearchHit, WbSearchPage}
 
@@ -59,7 +59,7 @@ object WbSearchEntities:
   private def decode(response: ApiResponse): WbSearchPage =
     val body = objectOf(response.body, meta.name)
     val hits = body.value.get("search") match
-      case Some(ujson.Arr(items)) => items.iterator.map(hit).toVector
+      case Some(ujson.Arr(items)) => KeyFailure.within(meta.name)(items.iterator.map(hit).toVector)
       case Some(other)            =>
         throw IllegalArgumentException(s"search is not an array: ${ApiResponse.shown(other)}")
       case None =>

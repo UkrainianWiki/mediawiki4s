@@ -179,7 +179,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
             """"redirect":true,"redirlinks":[{"ns":0,"title":"Example linker"}]}]}}"""
         )
       )
-    thrown.getMessage should (startWith("backlinks:") and include("redirlinks:"))
+    thrown.getMessage should startWith("backlinks: $['redirlinks'][0]:")
     thrown.getMessage should include("key pageid is absent")
   }
 

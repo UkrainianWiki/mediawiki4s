@@ -3,9 +3,9 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, PropModule}
 import ua.org.wikimedia.mediawiki4s.title.FileTitle
-import upickle.default.{Reader, reader}
+import upickle.default.Reader
 
-import BindingSupport.{FixedRows, propGenerator, sized}
+import BindingSupport.{FixedRows, propGenerator, rowReader, sized}
 
 /** The parameters of `prop=images`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Images
@@ -22,7 +22,7 @@ object Images:
   private[mediawiki4s] val TitleKey: DeclaredKey[FileTitle] = DeclaredKey[FileTitle]("title")
 
   /** A row of `images`, `ns` and `title`, as the file's title. */
-  private val row: Reader[FileTitle] = reader[ujson.Obj].map(TitleKey.required)
+  private val row: Reader[FileTitle] = rowReader(TitleKey.required)
 
   def apply(): PropModule["images", Vector[FileTitle], Vector[FileTitle]] = apply(ImagesParams())
 

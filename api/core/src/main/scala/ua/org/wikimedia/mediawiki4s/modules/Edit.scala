@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.model.EditResult
 import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
-import BindingSupport.answerOf
+import BindingSupport.readAnswer
 
 /** The parameters of `action=edit`, generated from the snapshot, in the order they were set. The
   * token is the session's. https://www.mediawiki.org/wiki/API:Edit
@@ -37,7 +37,7 @@ object Edit:
 
       def decode(response: ApiResponse): EditResult =
         if response.isDryRun then EditResult.DryRun(request)
-        else read(answerOf(response, "edit"))
+        else readAnswer(response, "edit")(read)
 
       override def mapError(error: WikiError): WikiError = EditError.from(error, title)
 

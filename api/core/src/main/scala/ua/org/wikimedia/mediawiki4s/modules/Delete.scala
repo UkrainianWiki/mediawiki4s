@@ -40,7 +40,7 @@ object Delete:
 
       def decode(response: ApiResponse): DeleteResult =
         if response.isDryRun then DeleteResult.DryRun(request)
-        else read(answerOf(response, "delete"))
+        else readAnswer(response, "delete")(read)
 
       override def mapError(error: WikiError): WikiError =
         DeleteError.from(error, singleValue(params.toParams, wireName(DeleteParams.meta, "title")))

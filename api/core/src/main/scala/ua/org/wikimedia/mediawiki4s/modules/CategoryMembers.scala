@@ -3,9 +3,8 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.model.CategoryMember
 import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, ListModule}
 import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, PageRef}
-import upickle.default.reader
 
-import BindingSupport.sized
+import BindingSupport.{readObject, sized}
 
 /** The parameters of `list=categorymembers`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Categorymembers
@@ -21,12 +20,12 @@ object CategoryMembers:
 
   private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = CategoryMember.keys
 
-  private val members = reader[CategoryMember]
-
   /** `cmlimit=max` is sent unless `params` set a limit. */
   def apply(params: CategoryMembersParams): ListModule[CategoryMember] & GeneratorModule =
     val meta = CategoryMembersParams.meta
-    ListModule.generator(meta.name, sized(meta, params.toParams))(_.transform(members))
+    ListModule.generator(meta.name, sized(meta, params.toParams))(
+      readObject[CategoryMember](meta.name, _)
+    )
 
   /** The members of `category`, given by its name or its title and sent as its title,
     * `cmlimit=max`.

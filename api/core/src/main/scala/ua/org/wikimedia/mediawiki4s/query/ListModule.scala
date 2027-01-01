@@ -26,7 +26,7 @@ object ListModule:
         .get("query")
         .flatMap(_.obj.get(name))
         .map {
-          case ujson.Arr(items) => items.iterator.map(item).toVector
+          case ujson.Arr(items) => KeyFailure.within(name)(items.iterator.map(item).toVector)
           case ujson.Null       => Vector.empty
           case _ => throw new IllegalArgumentException(s"query.$name is not an array")
         }

@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, KeyFailure}
 import ua.org.wikimedia.mediawiki4s.title
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.title.SiteInfo.{
@@ -133,7 +133,9 @@ object SiteInfo:
         _.obj.collect { case (name, on) if on.bool => name }.toSet
       ),
       noFollow = present(general, "nofollowlinks").forall(_.bool),
-      noFollowNamespaces = listed(NoFollowExceptionsKey.key).map(NoFollowExceptionsKey.read).toSet,
+      noFollowNamespaces = KeyFailure.within("siteinfo")(
+        listed(NoFollowExceptionsKey.key).map(NoFollowExceptionsKey.read).toSet
+      ),
       noFollowDomains = listed("nofollowdomainexceptions").map(_.str)
     )
 
@@ -243,7 +245,7 @@ object SiteInfo:
           throw IllegalArgumentException(s"siteinfo general: '$key' is missing or not a string", e)
     General(
       sitename = required("sitename"),
-      mainpage = MainPageKey.required(g),
+      mainpage = KeyFailure.within("siteinfo")(MainPageKey.required(g)),
       base = required("base"),
       generator = required("generator"),
       caseRule = NamespaceInfo.Case.fromWire(required("case")),

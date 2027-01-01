@@ -50,7 +50,7 @@ object Move:
 
       def decode(response: ApiResponse): MoveResult =
         if response.isDryRun then MoveResult.DryRun(request)
-        else read(answerOf(response, "move"))
+        else readAnswer(response, "move")(read)
 
       override def mapError(error: WikiError): WikiError =
         MoveError.from(error, singleValue(params.toParams, wireName(MoveParams.meta, "from")))

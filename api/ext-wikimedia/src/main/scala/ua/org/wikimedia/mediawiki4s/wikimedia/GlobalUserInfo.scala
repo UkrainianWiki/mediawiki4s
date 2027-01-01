@@ -7,8 +7,8 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
+import ua.org.wikimedia.mediawiki4s.query.*
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
-import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, FieldReader, Fields, Gate, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.{LocalBlock, MergedAccount, UnattachedAccount}
@@ -146,7 +146,7 @@ object GlobalUserInfo:
         throw IllegalArgumentException(
           s"the answer has no ${meta.name}: ${ApiResponse.shown(response.body)}"
         )
-    Option.unless(flagOf(account, "missing"))(fields.decode(account))
+    Option.unless(flagOf(account, "missing"))(KeyFailure.within(meta.name)(fields.decode(account)))
 
   private given FieldReader[MergedAccount] = value =>
     val account = objectOf(value, "merged")

@@ -127,9 +127,9 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     failure("""{"links":{"ns":0}}""") should startWith("links is not an array: ")
     failure("""{"links":[{"ns":0,"title":"A"},7]}""") shouldBe "links: not an object: 7"
     failure("""{"links":[{"ns":0}]}""") shouldBe
-      "links: $: java.lang.IllegalArgumentException: key title is absent in {\"ns\":0} in {\"ns\":0}"
+      "links: key title is absent in {\"ns\":0}"
     val mistyped = failure("""{"links":[{"ns":"zero","title":"A"}]}""")
-    mistyped should (startWith("links: ") and include("key ns: "))
+    mistyped should startWith("links: key ns: ")
     mistyped should endWith("""in {"ns":"zero","title":"A"}""")
   }
 

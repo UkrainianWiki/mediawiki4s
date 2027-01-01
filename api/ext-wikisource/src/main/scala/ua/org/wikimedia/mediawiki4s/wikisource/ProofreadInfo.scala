@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
-import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, KeyFailure}
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace}
 import ua.org.wikimedia.mediawiki4s.wikisource.model.ProofreadSetup
 
@@ -32,11 +32,10 @@ object ProofreadInfo:
   private val PageNamespace = "page"
   private val WorkNamespace = "index"
 
-  private def namespaceKey(of: String): DeclaredKey[Namespace] =
-    DeclaredKey[Namespace](s"$Namespaces.$of.id")
-
-  private[mediawiki4s] val PageNamespaceKey: DeclaredKey[Namespace] = namespaceKey(PageNamespace)
-  private[mediawiki4s] val WorkNamespaceKey: DeclaredKey[Namespace] = namespaceKey(WorkNamespace)
+  private[mediawiki4s] val PageNamespaceKey: DeclaredKey[Namespace] =
+    DeclaredKey[Namespace](s"$Namespaces.$PageNamespace.id")
+  private[mediawiki4s] val WorkNamespaceKey: DeclaredKey[Namespace] =
+    DeclaredKey[Namespace](s"$Namespaces.$WorkNamespace.id")
   private[mediawiki4s] val CategoryKey: DeclaredKey[CategoryName] =
     DeclaredKey[CategoryName](s"$Levels[].category")
 
@@ -44,7 +43,9 @@ object ProofreadInfo:
     import ProofreadInfoParams.Prop
     val meta = ProofreadInfoParams.meta
     val params = ProofreadInfoParams().prop(Prop.Namespaces, Prop.Qualitylevels).toParams
-    ApiCall(ApiRequest("query", ("meta" -> Single(meta.name)) +: params))(decode)
+    ApiCall(ApiRequest("query", ("meta" -> Single(meta.name)) +: params))(response =>
+      KeyFailure.within(meta.name)(decode(response))
+    )
 
   private def decode(response: ApiResponse): ProofreadSetup =
     ModuleUnavailable.check(ProofreadInfoParams.meta, response)

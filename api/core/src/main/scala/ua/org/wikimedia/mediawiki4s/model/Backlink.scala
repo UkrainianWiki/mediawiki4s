@@ -1,10 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.{flagOf, readRows}
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.{flagOf, readRows, rowReader}
 import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
-import upickle.default.*
+import upickle.default.Reader
+import upickle.implicits.key
 
 import PageKeys.{NsKey, PageIdKey, TitleKey}
 
@@ -13,7 +14,7 @@ import PageKeys.{NsKey, PageIdKey, TitleKey}
   * for a redirect: `ApiQueryBacklinks::runFirstQuery`).
   */
 final case class Backlink(
-    pageId: PageId,
+    @key("pageid") pageId: PageId,
     ns: Namespace,
     title: PageTitle,
     redirect: Boolean = false
@@ -23,7 +24,7 @@ object Backlink:
   /** The keys read, in the row. */
   private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = PageKeys.keys
 
-  given Reader[Backlink] = reader[ujson.Obj].map(row =>
+  given Reader[Backlink] = rowReader(row =>
     Backlink(
       PageIdKey.required(row),
       NsKey.required(row),
@@ -41,11 +42,11 @@ object Backlink:
   * server follows one level only.
   */
 final case class BacklinkWithVia(
-    pageId: PageId,
+    @key("pageid") pageId: PageId,
     ns: Namespace,
     title: PageTitle,
     redirect: Boolean = false,
-    via: Vector[Backlink] = Vector.empty
+    @key("redirlinks") via: Vector[Backlink] = Vector.empty
 )
 
 object BacklinkWithVia:
@@ -55,7 +56,7 @@ object BacklinkWithVia:
   private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =
     PageKeys.keys ++ Backlink.keys.map(_.at(s"$Via[]"))
 
-  given Reader[BacklinkWithVia] = reader[ujson.Obj].map(row =>
+  given Reader[BacklinkWithVia] = rowReader(row =>
     BacklinkWithVia(
       PageIdKey.required(row),
       NsKey.required(row),

@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.PageKeys.{NsKey, PageIdKey, TitleKey}
 import ua.org.wikimedia.mediawiki4s.model.{PageKeys, PurgeResult, PurgedPage}
-import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, KeyFailure}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 import BindingSupport.{flagOf, objectOf, requiredKey}
@@ -40,7 +40,11 @@ object Purge:
       else
         response.body.objOpt.flatMap(_.value.get("purge")) match
           case Some(ujson.Arr(items)) =>
-            PurgeResult.Purged(items.iterator.map(i => page(objectOf(i, "purge"))).toVector)
+            PurgeResult.Purged(
+              KeyFailure.within("purge")(
+                items.iterator.map(i => page(objectOf(i, "purge"))).toVector
+              )
+            )
           case _ =>
             throw IllegalArgumentException(
               s"the answer has no purge array: ${ApiResponse.shown(response.body)}"

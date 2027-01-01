@@ -64,18 +64,15 @@ object ParsedSection:
       offset: String
   )
 
-  private val InContents = Keys(
-    "hLevel",
-    "tocLevel",
-    DeclaredKey[PageTitle]("tocdata.sections[].fromTitle"),
-    "codepointOffset"
-  )
-  private val InSections =
-    Keys("level", "toclevel", DeclaredKey[PageTitle]("sections[].fromtitle"), "byteoffset")
+  private val ContentsTitleKey = DeclaredKey[PageTitle]("tocdata.sections[].fromTitle")
+  private val SectionsTitleKey = DeclaredKey[PageTitle]("sections[].fromtitle")
+
+  private val InContents = Keys("hLevel", "tocLevel", ContentsTitleKey, "codepointOffset")
+  private val InSections = Keys("level", "toclevel", SectionsTitleKey, "byteoffset")
 
   /** The keys read, at their places in the answer of `action=parse`. */
   private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =
-    Vector(InContents.fromTitle, InSections.fromTitle)
+    Vector(ContentsTitleKey, SectionsTitleKey)
 
   private def sections(value: ujson.Value, keys: Keys): Vector[ParsedSection] =
     value.arr.iterator.map(one => section(ujson.Obj(one.obj), keys)).toVector

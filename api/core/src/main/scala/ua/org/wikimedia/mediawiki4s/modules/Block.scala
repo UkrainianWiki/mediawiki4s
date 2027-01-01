@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
 import ua.org.wikimedia.mediawiki4s.model.BlockResult
 import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, FieldReader}
 
-import BindingSupport.answerOf
+import BindingSupport.readAnswer
 
 /** The parameters of `action=block`, generated from the snapshot, in the order they were set. The
   * token is the session's. https://www.mediawiki.org/wiki/API:Block
@@ -41,16 +41,17 @@ object Block:
 
       def decode(response: ApiResponse): BlockResult =
         if response.isDryRun then BlockResult.DryRun(request)
-        else
-          val block = answerOf(response, "block")
-          BlockResult.Blocked(
-            UserIdKey.optionalId(block),
-            IdKey.optionalId(block),
-            block.value.get("expiry").flatMap(_.strOpt).getOrElse(""),
-            block.value.get("hidename").exists(_.boolOpt.contains(true))
-          )
+        else readAnswer(response, "block")(read)
 
       override def mapError(error: WikiError): WikiError = BlockError.from(error)
+
+  private def read(block: ujson.Obj): BlockResult =
+    BlockResult.Blocked(
+      UserIdKey.optionalId(block),
+      IdKey.optionalId(block),
+      block.value.get("expiry").flatMap(_.strOpt).getOrElse(""),
+      block.value.get("hidename").exists(_.boolOpt.contains(true))
+    )
 
 /** What `action=block` can fail with, beyond the errors every request has. Each case keeps the
   * original error as its cause.

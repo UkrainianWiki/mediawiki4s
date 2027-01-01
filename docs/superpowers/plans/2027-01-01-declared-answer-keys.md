@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Two pull requests. PR 1 (Task 1, branch `declared-answer-keys`): the table's lines, the regenerated files and `Links.OtherWiki`. PR 2 (Tasks 2–5, branch `declared-answer-keys-code`, stacked on PR 1). Each is merged only when the owner approves it.
-- What a decoder gives for a valid answer does not change. An error keeps its class; its text may now name the key.
+- What a decoder gives for a valid answer does not change. An error keeps its class; its text may now name the key. `null` for a required `pageid`, `ns` or `title`, and a value of the wrong type for a protection's `source`, a `blockid` or an optional `pageid`, were read and now fail.
 - A key's path is its place in the answer object, as in `id-keys.tsv`: `[]` for an array's elements, `*` for an object's values under keys that vary.
 - The model types, their constructors and their public givens keep their signatures (`sbt compatCheck`).
 - The generated files are never edited by hand. Warnings are fatal; scalafix and scalafmt must pass. Use `SBT_OPTS=-Xmx5g`.

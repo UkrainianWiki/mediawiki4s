@@ -5,7 +5,7 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.model.PageKeys
 import ua.org.wikimedia.mediawiki4s.model.PageKeys.{NsKey, PageIdKey, TitleKey}
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
-import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, KeyFailure, ListModule}
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.{Assessment, ProjectPage}
 
 import BindingSupport.{answerObjectOf, objectOf, propGenerator, requiredKey, sized}
@@ -47,7 +47,7 @@ object ProjectPages:
       def generatorParams: Vector[(String, ParamValue)] = generator.generatorParams
       def decodeBatch(response: ApiResponse): Vector[ProjectPage] =
         ModuleUnavailable.check(meta, response)
-        pagesOf(response)
+        KeyFailure.within(meta.name)(pagesOf(response))
 
   /** The answer has the pages under the name of their project, not in an array of its own. */
   private def pagesOf(response: ApiResponse): Vector[ProjectPage] =

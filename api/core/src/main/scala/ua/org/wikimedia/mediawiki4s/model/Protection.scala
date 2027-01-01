@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.rowReader
 import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import upickle.default.*
+import upickle.default.Reader
 
 /** One protection of a page. `expiry` is a timestamp or `"infinity"`; `source` is the page a
   * cascading protection comes from, `None` for a protection of the page itself.
@@ -22,7 +23,7 @@ object Protection:
   /** The keys read, in the row. */
   private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = Vector(SourceKey)
 
-  given Reader[Protection] = reader[ujson.Obj].map { obj =>
+  given Reader[Protection] = rowReader { obj =>
     Protection(
       obj("type").str,
       obj("level").str,

@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.rowReader
 import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
-import upickle.default.*
+import upickle.default.Reader
 
 /** A category of a parsed text (`action=parse`, `prop=categories`), as
   * `ApiParse::formatCategoryLinks` builds it.
@@ -35,7 +36,7 @@ object ParsedCategory:
   /** The keys read, in the row. */
   private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = Vector(CategoryKey)
 
-  given Reader[ParsedCategory] = reader[ujson.Obj].map { obj =>
+  given Reader[ParsedCategory] = rowReader { obj =>
     def flag(key: String): Boolean = obj.value.get(key).exists {
       case ujson.False | ujson.Null => false
       case _                        => true

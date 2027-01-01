@@ -32,7 +32,7 @@ object Protect:
 
       def decode(response: ApiResponse): ProtectResult =
         if response.isDryRun then ProtectResult.DryRun(request)
-        else read(answerOf(response, "protect"))
+        else readAnswer(response, "protect")(read)
 
       override def mapError(error: WikiError): WikiError =
         ProtectError.from(

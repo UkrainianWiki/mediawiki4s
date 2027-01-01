@@ -9,8 +9,8 @@ import ua.org.wikimedia.mediawiki4s.api.ApiResponse
   *
   * A binding object declares its keys as members of its own, `private[mediawiki4s]`, a model that
   * bindings read in its `keys`, and core's test `IdKeyCheck` holds each to `id-keys.tsv` by its
-  * [[path]] and its [[kind]], as it holds the fields. A failure to read is an
-  * `IllegalArgumentException` with the whole path.
+  * [[path]] and its [[kind]], as it holds the fields. A failure to read is a [[KeyFailure]], an
+  * `IllegalArgumentException` with the whole path and the row.
   *
   * @param path
   *   the key's place in the answer object, as `id-keys.tsv` writes it: `[]` after a key for the
@@ -32,28 +32,26 @@ private[mediawiki4s] final class DeclaredKey[A] private (
   /** The value; an absent or `null` key fails. */
   def required(obj: ujson.Obj): A =
     optional(obj).getOrElse(
-      throw IllegalArgumentException(s"key $path is absent in ${ApiResponse.shown(obj)}")
+      throw KeyFailure.absent(path, ApiResponse.shown(obj))
     )
 
   /** The value, `None` for an absent or `null` key. */
   def optional(obj: ujson.Obj): Option[A] =
     obj.value.get(key) match
       case None | Some(ujson.Null) => None
-      case Some(value)             => Some(read(value))
+      case Some(value)             => Some(read(value, obj))
 
   /** An id for which the wiki sends 0 to mean none: `None` for 0 too. */
   def optionalId(obj: ujson.Obj)(using id: IdNumber[A]): Option[A] =
     optional(obj).filter(value => id.number(value) != 0L)
 
   /** A value taken out of its object already: an element of the array of a path ending in `[]`. */
-  def read(value: ujson.Value): A =
+  def read(value: ujson.Value): A = read(value, value)
+
+  /** The value, a failure showing `row`, which holds it. */
+  private def read(value: ujson.Value, row: ujson.Value): A =
     try reader.read(value)
-    catch
-      case NonFatal(cause) =>
-        throw IllegalArgumentException(
-          s"key $path: $cause in ${ApiResponse.shown(value)}",
-          cause
-        )
+    catch case NonFatal(cause) => throw KeyFailure.mistyped(path, cause, ApiResponse.shown(row))
 
   /** The same key at its place in a larger answer: `title` at `links[]` is `links[].title`. */
   def at(prefix: String): DeclaredKey[A] = new DeclaredKey(s"$prefix.$path", reader, kind)

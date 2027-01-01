@@ -32,7 +32,7 @@ object Undelete:
 
       def decode(response: ApiResponse): UndeleteResult =
         if response.isDryRun then UndeleteResult.DryRun(request)
-        else read(answerOf(response, "undelete"))
+        else readAnswer(response, "undelete")(read)
 
       override def mapError(error: WikiError): WikiError = UndeleteError.from(error)
 

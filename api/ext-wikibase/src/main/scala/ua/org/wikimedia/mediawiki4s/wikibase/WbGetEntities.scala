@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, optional, required}
-import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate, KeyFailure, RowOf}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo.HighMultiValueLimit
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikibase.model.EntityLookup
@@ -173,7 +173,7 @@ object WbGetEntities:
     new ApiCall[Vector[EntityLookup[RowOf[N, V]]]]:
       def request: ApiRequest = meta.request(propParameter(meta, "props", fields, params.toParams))
       def decode(response: ApiResponse): Vector[EntityLookup[RowOf[N, V]]] =
-        WbGetEntities.decode(fields, response)
+        KeyFailure.within(meta.name)(WbGetEntities.decode(fields, response))
       override def mapError(error: WikiError): WikiError = ModuleUnavailable.fromError(meta)(error)
 
   private def decode[N <: Tuple, V <: Tuple](
