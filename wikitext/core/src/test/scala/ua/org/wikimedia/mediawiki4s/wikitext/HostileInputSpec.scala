@@ -353,7 +353,16 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "links that do not end" -> ("{|\n| " + times("[[a|"), 1),
     "tags that do not end" -> ("{|\n| " + times("<b <i "), 1),
     "cells in HTML" -> ("{|\n| a" + times("<td>b</td>\n"), 1),
-    "HTML tables in one another" -> ("{|\n| a" + times("<table>\n") + times("</table>"), 1),
+    "HTML tables that begin in no cell" ->
+      ("{|\n| a" + times("<table>\n") + times("</table>"), Times + 1),
+    "HTML tables in one another" -> (times("<table><tr><td>a\n"), Times),
+    "HTML tables in one another that close" ->
+      (times("<table><td>a") + times("</table>"), Times),
+    "tables of both kinds in one another" ->
+      (("{|\n| a <table><tr><td>\n") * (Times / 2), Times),
+    "ends of HTML tables" -> ("<table><td>" + times("</table></td>"), 1),
+    "HTML tables without the end of their tag" -> ("<table><td>" + times("<table "), 1),
+    "rows in HTML without a cell" -> ("<table>" + times("<tr>\n{{a}}"), 1),
     "lines that begin with a call" -> ("{|\n| a\n" + times("{{b}} c\n"), 1),
     "cells that go on in one column" ->
       ("{|\n" + times("|-\n| rowspan=65534 colspan=9 | a\n"), 1),

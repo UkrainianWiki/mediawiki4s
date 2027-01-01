@@ -4,12 +4,15 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import TableReader.*
+import TableTag.Kind
 
-/** Cuts the tables that `nodes`, siblings of `document`, hold in their lines, as
-  * `Parser::handleTables` of MediaWiki 1.47 does.
+/** Makes the tables that `nodes`, siblings of `document`, hold in their lines, as the page has them
+  * in MediaWiki 1.47: the marks of a `{| … |}` and the tags of HTML are one sequence of tags, and a
+  * table is made of them by the rules that HTML has for tables that lack some.
   *
-  * It goes over the lines once. The tables that are open are on a stack, the innermost on top, so
-  * no depth takes stack of the thread.
+  * It goes over the tags once. The tables that are open are on a stack, the innermost on top, so no
+  * depth takes stack of the thread. Only that one takes what follows, and another table begins in
+  * it only where it has an open cell or caption.
   */
 private final class TableReader(
     document: Document,
@@ -19,106 +22,53 @@ private final class TableReader(
 
   private val lines = SourceLines(document.source, nodes, document.syntax)
   private val source = CellSource(document, nodes)
+  private val marks = TableLines(lines)
 
   import lines.text
 
-  private val tags = lines.tableTags.iterator.buffered
+  private val html = lines.tableTags.iterator.buffered
+  private val calls = marks.callLines.iterator.buffered
   private val open = mutable.Stack.empty[OpenTable]
   private val done = Vector.newBuilder[Table]
   private val headingEnds = headings.map(_.span.end).toArray
 
   def read(): Vector[Table] =
-    lines.foreach(line)
+    marks.tags.foreach: mark =>
+      htmlBefore(mark.start)
+      take(mark)
+      // Among the attributes of a mark a tag is no tag any more.
+      while html.headOption.exists(_.start < mark.until) do html.next(): Unit
+    htmlBefore(text.length)
+    callsBefore(text.length)
+    if open.nonEmpty then open.top.textUntil(text.length)
     while open.nonEmpty do close(text.length, lines.end)
     done.result()
 
-  private def line(from: Int, until: Int): Unit =
-    val start = lines.afterBlanks(from, until)
-    val end = lines.beforeBlanks(start, until)
-    val table = TableMarks.startIn(text, start, end)
-    if table >= 0 then open.push(OpenTable(start, table, end)): Unit
-    else if open.nonEmpty && start < end then lineOf(open.top, from, start, end)
-    // Those of a line that ends a table stand behind its end, and belong to the table around it.
-    tagsBefore(until)
+  private def htmlBefore(until: Int): Unit =
+    while html.headOption.exists(_.start < until) do take(html.next())
 
-  /** Gives the innermost table the tags that begin before `until` and that no table has yet. */
-  private def tagsBefore(until: Int): Unit =
-    while tags.headOption.exists(_.start < until) do
-      val tag = tags.next()
-      open.headOption.foreach(_.add(tag))
+  /** Gives the lines that begin with a call before `until` to the innermost `{|`. */
+  private def callsBefore(until: Int): Unit =
+    while calls.headOption.exists(_.start < until) do
+      val line = calls.next()
+      open.find(!_.isHtml).foreach(_.addCall(line))
 
-  private def lineOf(table: OpenTable, from: Int, start: Int, end: Int): Unit =
-    // A cell ends before the end of the line above.
-    val before = from - 1
-    if text.startsWith(TableMarks.End, start) then
-      close(before, lines.after(start + 1))
-      val after = lines.afterBlanks(start + TableMarks.End.length, end)
-      if after < end then open.headOption.foreach(textIn(_, after, end))
-    else if text.startsWith(TableMarks.Row, start) then
-      table.endRow(before)
-      val attributes = text.indexWhere(_ != '-', start + 1)
-      table.row = Some(
-        OpenRow(start, lines.trimmed(if attributes < 0 then end else attributes, end))
-      )
-    else if text.startsWith(TableMarks.Caption, start) then
-      table.endRow(before)
-      cells(table, Kind.Caption, before, start, TableMarks.Caption.length, end)
-    else if text.charAt(start) == '|' then cells(table, Kind.Data, before, start, 1, end)
-    else if text.charAt(start) == '!' then cells(table, Kind.Header, before, start, 1, end)
-    else textIn(table, start, end)
+  private def take(tag: TableTag): Unit =
+    callsBefore(tag.start)
+    if open.nonEmpty then open.top.textUntil(tag.before)
+    tag match
+      case one: TableTag.Begin if one.kind == Kind.Table => beginTable(one)
+      case one: TableTag.Begin                           => open.headOption.foreach(_.begin(one))
+      case one: TableTag.RowMark                         => open.headOption.foreach(_.mark(one))
+      case TableTag.End(Kind.Table, before, _, until)    =>
+        if open.nonEmpty then close(before, lines.after(until - 1))
+      case one: TableTag.End => open.headOption.foreach(_.end(one))
+    open.headOption.foreach(_.read = tag.until)
 
-  /** A text that begins no part of `table`. */
-  private def textIn(table: OpenTable, start: Int, end: Int): Unit =
-    table.piece match
-      case None => table.loose += lines.span(start, end)
-      // The call may give rows, or more of this text.
-      case Some(piece) if !piece.isLoose && lines.isCall(start) =>
-        table.loose += lines.span(start, end)
-      case _ => ()
-
-  /** The cells or captions of the line whose mark of `length` stands at `start`. */
-  private def cells(
-      table: OpenTable,
-      kind: Kind,
-      before: Int,
-      start: Int,
-      length: Int,
-      end: Int
-  ): Unit =
-    val from = start + length
-    val written = text.substring(from, end)
-    // Those in tags are hidden, and MediaWiki has a plain `<` as `&lt;` by now.
-    val line =
-      if kind == Kind.Header then written.replace(TableMarks.Headers, TableMarks.Cells) else written
-
-    @tailrec def next(mark: Int, at: Int, endBefore: Int): Unit =
-      val cut = line.indexOf(TableMarks.Cells, at)
-      tagsBefore(endBefore)
-      table.endPiece(endBefore)
-      begin(table, kind, mark, from + at, line.substring(at, if cut < 0 then line.length else cut))
-      if cut >= 0 then next(from + cut, cut + TableMarks.Cells.length, from + cut)
-
-    next(start, 0, before)
-
-  /** Begins a cell whose mark stands at `mark` and whose text `written`, that of its first line, at
-    * `at`.
-    */
-  private def begin(table: OpenTable, kind: Kind, mark: Int, at: Int, written: String): Unit =
-    if kind != Kind.Caption && table.row.isEmpty then
-      table.row = Some(OpenRow(mark, Span(lines.place(mark), lines.place(mark))))
-    val bar = written.indexOf('|')
-    val hasAttributes = bar >= 0 && !TableMarks.isText(written.take(bar))
-    val content = if hasAttributes then at + bar + 1 else at
-    table.piece = Some(
-      OpenPiece(
-        kind,
-        isLoose = kind == Kind.Caption && table.caption.isDefined,
-        mark,
-        attributes = Option.when(hasAttributes)(lines.trimmed(at, at + bar)),
-        content,
-        if hasAttributes then Covered.of(written.take(bar)) else Covered.One
-      )
-    )
+  /** A table in no cell of another one ends that, and stands beside it. */
+  private def beginTable(tag: TableTag.Begin): Unit =
+    while open.headOption.exists(_.piece.isEmpty) do close(tag.before, lines.place(tag.before))
+    open.push(OpenTable(tag)): Unit
 
   /** Ends the innermost table, whose last cell ends at `before`, at `end` of the source. */
   private def close(before: Int, end: Int): Unit =
@@ -127,100 +77,128 @@ private final class TableReader(
     val table = closed.made(end)
     done += table
     open.headOption.foreach: outer =>
-      outer.piece match
-        case Some(piece) => piece.tables += table
-        case None        => outer.loose += table.span
+      outer.piece.foreach(_.tables += table)
+      outer.read = closed.read
 
   // scalafix:off DisableSyntax.var
-  /** A table that is not closed yet: its `{|` stands at `start`, and its line begins at `line` and
-    * ends at `lineEnd`.
-    */
-  private final class OpenTable(line: Int, start: Int, lineEnd: Int):
-    var caption: Option[TableCell] = None
-    var row: Option[OpenRow] = None
+  /** A table that is not closed yet, begun by `tag`. */
+  private final class OpenTable(tag: TableTag.Begin):
+    /** As far as its text has been looked at. */
+    var read: Int = tag.until
     var piece: Option[OpenPiece] = None
-    val rows: mutable.Builder[TableRow, Vector[TableRow]] = Vector.newBuilder
-    val loose: mutable.Builder[Span, Vector[Span]] = Vector.newBuilder
+    private var caption: Option[TableCell] = None
+    private var row: Option[OpenRow] = None
 
-    private val attributes = lines.trimmed(start + TableMarks.Start.length, lineEnd)
-    private val from = lines.place(start)
+    /** The `|-` with which the next cell of the `{|` begins its row, if nothing stands between. */
+    private var rowMark: Option[TableTag.RowMark] = None
+    private val rows = Vector.newBuilder[TableRow]
+    private val loose = Vector.newBuilder[Span]
+    private val from = lines.place(tag.start)
 
-    /** The `<table>`s that have not ended yet in the open cell, and the tags that are of none that
-      * ends in its cell.
+    def isHtml: Boolean = tag.isHtml
+
+    /** The text before `until` that no tag has taken; what is in no piece of it is loose. */
+    def textUntil(until: Int): Unit =
+      if piece.isEmpty && read < until then
+        lines.linesIn(read, until): (start, end) =>
+          val first = lines.afterBlanks(start, end)
+          val last = lines.beforeBlanks(first, end)
+          if first < last then loose += lines.span(first, last)
+
+    /** The call may give rows, or more of the text that is there. */
+    def addCall(line: TableLines.CallLine): Unit =
+      if piece.exists(!_.isLoose) then loose += lines.span(line.start, line.end)
+
+    def mark(tag: TableTag.RowMark): Unit =
+      if piece.exists(one => tag.ends.contains(one.kind)) then endPiece(tag.before)
+      if tag.endsRow then endRow(tag.before)
+      rowMark = Option.when(row.isEmpty && piece.isEmpty)(tag)
+
+    def begin(tag: TableTag.Begin): Unit = tag.kind match
+      case Kind.Row =>
+        endRow(tag.before)
+        row = Some(OpenRow(tag.start, tag.attributes))
+        rowMark = None
+      case Kind.Caption =>
+        endRow(tag.before)
+        piece = Some(OpenPiece(tag, isLoose = caption.isDefined))
+        rowMark = None
+      case _ =>
+        if tag.isFirst then endRow(tag.before) else endPiece(tag.before)
+        if row.isEmpty then
+          val nowhere = Span(lines.place(tag.start), lines.place(tag.start))
+          row = Some(
+            rowMark
+              .filter(_ => tag.isFirst)
+              .fold(OpenRow(tag.start, nowhere))(mark => OpenRow(mark.start, mark.attributes))
+          )
+        rowMark = None
+        piece = Some(OpenPiece(tag, isLoose = false))
+
+    /** An end without its beginning in this table does nothing. */
+    def end(tag: TableTag.End): Unit =
+      val end = lines.after(tag.until - 1)
+      if tag.kind == Kind.Row then
+        if !piece.exists(_.kind == Kind.Caption) then endRow(tag.before, Some(end))
+      else if piece.exists(_.kind == tag.kind) then endPiece(tag.before, Some(end))
+
+    /** Ends the cell or the caption that is open, if any: its text at `before`, and it itself at
+      * `end` of the source, where it has an end of its own.
       */
-    private val inside = mutable.Stack.empty[SourceLines.Tag]
-    private val own = Vector.newBuilder[SourceLines.Tag]
-
-    /** Takes a tag of HTML that stands in this table and in none in it. */
-    def add(tag: SourceLines.Tag): Unit =
-      if tag.name == SourceLines.TableName && !tag.isEnd then inside.push(tag): Unit
-      else if inside.isEmpty then own += tag
-      else if tag.isEnd && tag.name == SourceLines.TableName then inside.pop(): Unit
-
-    /** Ends the cell or the caption that is open, if any, at `before`. A `<table>` that goes on
-      * behind it takes the next cells into its own.
-      */
-    def endPiece(before: Int): Unit =
-      own ++= inside
-      inside.clear()
+    private def endPiece(before: Int, end: Option[Int] = None): Unit =
       piece.foreach: one =>
-        val cell = one.made(before)
+        val cell = one.made(before, end)
         if one.isLoose then loose += cell.span
         else if one.kind == Kind.Caption then caption = Some(cell)
         else row.foreach(_.cells += cell)
       piece = None
 
     /** A row without a cell is none, as in MediaWiki. */
-    def endRow(before: Int): Unit =
+    def endRow(before: Int, end: Option[Int] = None): Unit =
       endPiece(before)
-      row.foreach(one => rows ++= one.made)
+      row.foreach(one => rows ++= one.made(end))
       row = None
 
     def made(end: Int): Table =
       val before = NodeRow.lastUpTo(headingEnds, from)
-      val tags = own.result().map(tag => Span(lines.place(tag.start), lines.after(tag.end)))
       Table(
         document,
         Span(from, end),
-        attributes,
+        tag.attributes,
         caption,
         rows.result(),
-        apart(loose.result() ++ tags),
+        apart(loose.result()),
         headings.lift(before),
-        Span(lines.place(line), end),
-        isKnown = tags.isEmpty
+        Span(lines.place(tag.line), end),
+        tag.isHtml
       )
   // scalafix:on DisableSyntax.var
 
   private final class OpenRow(start: Int, attributes: Span):
     val cells: mutable.ArrayBuffer[TableCell] = mutable.ArrayBuffer.empty
 
-    def made: Option[TableRow] =
+    def made(end: Option[Int]): Option[TableRow] =
       cells.lastOption.map: last =>
-        TableRow(Span(lines.place(start), last.span.end), attributes, cells.toVector)
+        val span = Span(lines.place(start), end.getOrElse(last.span.end))
+        TableRow(span, attributes, cells.toVector)
 
-  /** A cell or a caption that is not closed yet, its mark at `mark` and its text from `content`. It
-    * `isLoose` when the table has a caption already.
+  /** A cell or a caption that is not closed yet, begun by `tag`. It `isLoose` when the table has a
+    * caption already.
     */
-  private final class OpenPiece(
-      val kind: Kind,
-      val isLoose: Boolean,
-      mark: Int,
-      attributes: Option[Span],
-      content: Int,
-      covered: Covered
-  ):
+  private final class OpenPiece(tag: TableTag.Begin, val isLoose: Boolean):
     val tables: mutable.ArrayBuffer[Table] = mutable.ArrayBuffer.empty
 
-    def made(before: Int): TableCell =
-      val inside = lines.between(content, before)
+    def kind: Kind = tag.kind
+
+    def made(before: Int, end: Option[Int]): TableCell =
+      val inside = lines.between(tag.until, before)
       TableCell(
         source,
-        Span(lines.place(mark), inside.end),
+        Span(lines.place(tag.start), end.getOrElse(inside.end)),
         inside,
-        attributes.getOrElse(Span(inside.start, inside.start)),
+        tag.attributes,
         kind == Kind.Header,
-        covered,
+        tag.covered,
         tables.toVector
       )
 
@@ -231,9 +209,6 @@ private[wikitext] object TableReader:
     val sorted = spans.sortBy(span => (span.start, -span.end))
     val ends = sorted.scanLeft(0)((end, span) => end.max(span.end))
     sorted.zip(ends).collect { case (span, end) if span.end > end => span }
-
-  private enum Kind:
-    case Caption, Header, Data
 
   /** The tables of `document` in the order in which they begin, also those in tags that hold
     * wikitext. A table in an argument of a call is none of them: only the call knows what it does
@@ -259,10 +234,15 @@ private[wikitext] object TableReader:
           case _ => ()
       found.result().sortBy(_.span.start)
 
-  /** Whether a `{` of `source` may be the first half of a `{|`. Nearly every page without a table
-    * is known by that at once.
+  /** Whether there is a `<table` in `source` or a `{` that may be the first half of a `{|`. Nearly
+    * every page without a table is known by that at once.
     */
   private def mayHoldTables(source: String): Boolean =
+    HtmlTable.findFirstIn(source).isDefined || mayHoldMarks(source)
+
+  private val HtmlTable = "(?i)<table".r
+
+  private def mayHoldMarks(source: String): Boolean =
     @tailrec def from(at: Int): Boolean =
       val open = source.indexOf('{', at)
       open >= 0 && (isHalf(source, open + 1) || from(open + 1))

@@ -2,22 +2,22 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import scala.collection.immutable.VectorMap
 
-/** A table of a page, `{| … |}`, as the page writes it; [[Document.tables]] gives them. Each part
-  * is known by its place in the source. Two tables are equal only when they are the same one.
+/** A table of a page, written as `{| … |}` or, when it `isHtml`, as `<table>`; [[Document.tables]]
+  * gives them. Rows and cells may be written either way in both, and are those that MediaWiki makes
+  * of them. Each part is known by its place in the source. Two tables are equal only when they are
+  * the same one.
   *
-  * `rows` are those with a cell, for one without any is none in MediaWiki either, and `caption` is
-  * the first. `attributes` is what stands behind the `{|`, an empty span when that is nothing. A
+  * `rows` are those with a cell, for one without any shows nothing, and `caption` is the first.
+  * `attributes` is what stands behind the `{|` or in the tag, an empty span when that is nothing. A
   * table that is not closed ends with the page. `withIndent` is the `span` from the `:` before it
   * on.
   *
-  * What stands in no cell is in `loose`, by its places: a text before a row's first cell, a table
-  * there, a second caption, and above all a call where a row is expected. Two things are in it that
-  * are also a part of the cell before them. One is a line that begins with a call: only the wiki
-  * knows whether it gives rows. The other is a tag of HTML that begins or ends a row, a cell or the
-  * caption, or a whole `<table>` that has no other end here: these make the page's rows other than
-  * the ones here, so [[grid]] is not whole then. So where `loose` is not empty the table may have
-  * more rows than these. Those of calls are in the text of the page with its templates expanded. A
-  * call elsewhere in a cell may give cells too, and nothing tells of that.
+  * What stands in no cell is in `loose`, by its places: a text before a row's first cell, a second
+  * caption, and above all a call where a row is expected. A line of a `{|` that begins with a call
+  * is in it too, though it is a part of the cell before it: only the wiki knows whether it gives
+  * rows. So where `loose` is not empty the table may have more rows than these. Those of calls are
+  * in the text of the page with its templates expanded. A call elsewhere in a cell may give cells
+  * too, and nothing tells of that.
   */
 final class Table private[wikitext] (
     document: Document,
@@ -28,14 +28,14 @@ final class Table private[wikitext] (
     val loose: Vector[Span],
     heading: Option[Node.Heading],
     private[wikitext] val withIndent: Span,
-    isKnown: Boolean
+    val isHtml: Boolean
 ):
 
   /** The heading of the section in which the table begins. */
   lazy val section: Option[Node.Heading] = heading.map(document.withLinks)
 
   /** The table laid out: each merged cell in all the places that it covers. */
-  lazy val grid: TableGrid = TableGrid.of(rows, isKnown)
+  lazy val grid: TableGrid = TableGrid.of(rows)
 
   /** The cells under the one header of the first row whose [[TableCell.words]] are `heading`, from
     * the top, a merged one once for each row that it covers. A row that ends before the column has
@@ -79,8 +79,8 @@ final class Table private[wikitext] (
     val isTold = grid.isWhole && !grid.rows.lift(1).exists(_.forall(_.cell.isHeader))
     if isTold then grid.rows.headOption.getOrElse(Vector.empty) else Vector.empty
 
-/** A row of a [[Table]], from its `|-`, or from its first cell without one, until the end of its
-  * last cell. `attributes` is what stands behind the `|-`.
+/** A row of a [[Table]], from its `|-` or `<tr>`, or from its first cell without one, until the end
+  * of its last cell or its `</tr>`. `attributes` is what stands behind the `|-` or in the `<tr>`.
   */
 final class TableRow private[wikitext] (
     val span: Span,
@@ -88,9 +88,10 @@ final class TableRow private[wikitext] (
     val cells: Vector[TableCell]
 )
 
-/** A cell of a [[Table]], or its caption. `span` has all of it from its mark on, and `content` only
-  * what stands behind its `attributes`, with the blanks around that. `isHeader` is one with a `!`.
-  * `tables` are those that begin in it, without the ones in these.
+/** A cell of a [[Table]], or its caption. `span` has all of it from its mark or tag on, with its
+  * end tag if it has one, and `content` only what stands behind its `attributes`, with the blanks
+  * around that. `isHeader` is one with a `!` or a `<th>`. `tables` are those that begin in it,
+  * without the ones in these.
   *
   * The links and calls in it are those of the page that it [[contains]]: `page.links.filter(
   * cell.contains)`. MediaWiki cuts a table before it reads links, so a link of the page may reach

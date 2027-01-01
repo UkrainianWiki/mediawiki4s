@@ -90,10 +90,8 @@ public final class TableGrid {
     GAP,
 
     /**
-     * The source does not tell the columns: rows or cells of the table are written in HTML, {@code
-     * <tr>} or {@code <td>}, or an HTML table begins or ends in it (the tags are in {@link
-     * Table#loose()}), or a call stands among a cell's attributes, where it may say how much the cell
-     * covers.
+     * The source does not tell the columns: a call stands among a cell's attributes, where it may say
+     * how much the cell covers.
      */
     UNKNOWN,
 

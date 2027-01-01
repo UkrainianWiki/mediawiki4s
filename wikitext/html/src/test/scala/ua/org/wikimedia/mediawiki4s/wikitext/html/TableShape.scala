@@ -91,9 +91,7 @@ object TableShape:
 
 /** `CompareTables {pages} {differences}`: compares the tables of texts whose templates are expanded
   * with those of their HTML. The first line of the pages tells of the wiki, the others are
-  * `{"id","text","html"}`. The tables that a text writes as HTML stand among MediaWiki's, so each
-  * of ours has to be one of MediaWiki's, in their order, and as many as the text has `<table>`s may
-  * be over.
+  * `{"id","text","html"}`. Each of ours has to be one of MediaWiki's, in their order.
   */
 object CompareTables:
 
@@ -143,7 +141,7 @@ private final class ComparedPage(id: String, page: Document, theirs: Vector[Tabl
 
   def told: Vector[String] =
     val lost = ours.indices.toSet -- sameCells.map((one, _) => one)
-    val over = Option.when(theirs.size - ours.size != written)(
+    val over = Option.when(theirs.size != ours.size)(
       s"$id\ttables\t${ours.size} ours\t${theirs.size} MediaWiki's\t$written of HTML"
     )
     val cells =
