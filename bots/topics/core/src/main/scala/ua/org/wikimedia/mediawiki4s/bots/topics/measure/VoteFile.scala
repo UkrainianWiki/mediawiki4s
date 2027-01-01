@@ -55,7 +55,7 @@ private[measure] object VoteFile:
   )
 
   /** Raised when the layout changes, or how the vote is counted. */
-  private val Format = "mediawiki4s topics vote 7"
+  private val Format = "mediawiki4s topics vote 8"
 
   /** `mw4sVote` in ASCII. */
   private val EndMark = 0x6d773473566f7465L
