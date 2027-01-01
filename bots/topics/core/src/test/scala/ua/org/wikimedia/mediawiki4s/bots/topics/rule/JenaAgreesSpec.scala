@@ -34,7 +34,7 @@ class JenaAgreesSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
       rules.foreach { asked =>
         val topics = if asked.rule.usesTopic then Vector(None, topic) else Vector(None)
         topics.foreach { topic =>
-          val here = ours(engine, facts.graph, asked.rule, topic)
+          val here = ours(engine, facts, asked.rule, topic)
           if !jena(graph, asked, topic, Enough).contains(here) then differs(wiki, asked, topic)
           selected(asked.rule.name) += here.size
           left(asked.rule.name) += wiki.links.length - here.size
@@ -130,6 +130,11 @@ class JenaAgreesSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
     "topic-not-exists" -> """FILTER NOT EXISTS { ?topic mediawiki:pages ?n
                             |  FILTER NOT EXISTS { ?child mediawiki:pages ?n } }""".stripMargin,
     "topic-filter" -> "FILTER EXISTS { ?child mediawiki:isInCategory ?x FILTER(?x = ?topic) }",
+    "topic-alone" -> """?topic schema:about ?i . ?i wdt:P971 ?t . ?child mediawiki:pages ?n .
+                       |FILTER(?n > 0) FILTER(?t != wd:Q10)""".stripMargin,
+    "topic-alone-and-not" -> """FILTER EXISTS { ?topic schema:about ?x }
+                               |FILTER EXISTS { ?child schema:about ?x }
+                               |FILTER(?topic != ?parent)""".stripMargin,
     "topic-name" -> s"""$Labels FILTER NOT EXISTS { ?topic rdfs:label ?t
                        |  FILTER(!CONTAINS(LCASE(?c), LCASE(SUBSTR(?t, 1, 2)))) }""".stripMargin,
     "topic-back" -> "?topic schema:about ?i . ?x schema:about ?i ; mediawiki:isInCategory ?parent ."

@@ -9,7 +9,7 @@ import org.apache.jena.sys.JenaSystem
   * second thread: it returns while the first is still at it. This object is made by one thread, and
   * the others wait until it is.
   */
-private[rule] object JenaStart:
+private[topics] object JenaStart:
 
   JenaSystem.init()
 

@@ -31,6 +31,27 @@ object Property:
   /** P4224, what a category contains. */
   val Contains: Property = 4224
 
+  /** P1269. */
+  val FacetOf: Property = 1269
+
+  /** P2579, the field that studies a thing. */
+  val StudiedBy: Property = 2579
+
+  /** P106. */
+  val Occupation: Property = 106
+
+  /** P101. */
+  val FieldOfWork: Property = 101
+
+  /** P136. */
+  val Genre: Property = 136
+
+  /** P921, what a work is about. */
+  val MainSubject: Property = 921
+
+  /** P641. */
+  val Sport: Property = 641
+
   /** What is always there for the rules. */
   val Rules: Set[Property] =
     Set(InstanceOf, SubclassOf, MainTopic, FieldOfOccupation, CombinesTopics, Contains)

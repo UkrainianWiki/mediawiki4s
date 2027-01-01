@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
+import scala.collection.mutable
 import scala.concurrent.duration.*
 import scala.util.Random
 
@@ -37,8 +38,9 @@ class RandomRulesSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
     val written = RandomRule(random)
     val wikis = Vector.fill(Wikis)(made(random, Vector.empty)).map { wiki =>
       val facts = wiki.facts
-      (wiki, facts.graph, RuleEngine(facts), jenaGraph(wiki))
+      (wiki, facts, RuleEngine(facts), jenaGraph(wiki))
     }
+    val apart = mutable.Set.empty[String]
     // What the parser refuses, such as a filter on a variable of no triple, is no rule.
     val outcomes = Iterator
       .from(1)
@@ -47,11 +49,14 @@ class RandomRulesSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
       .take(rules)
       .map((name, text) => compared(name, text))
       .flatMap { asked =>
-        random.shuffle(wikis).take(WikisForRule).map { (wiki, graph, engine, inJena) =>
+        val parts = Parts(asked.rule)
+        if parts.topic.nonEmpty && !Clause.variables(parts.link).contains(RuleVocabulary.Topic) then
+          apart += asked.rule.name
+        random.shuffle(wikis).take(WikisForRule).map { (wiki, facts, engine, inJena) =>
           val topic =
             Option.when(asked.rule.usesTopic && random.nextInt(4) > 0)(random.nextInt(Categories))
           jena(inJena, asked, topic, Patience).fold(Outcome.TooSlow) { there =>
-            if ours(engine, graph, asked.rule, topic) != there then
+            if ours(engine, facts, asked.rule, topic) != there then
               withClue(s"seed ${seed.toString}\n")(differs(wiki, asked, topic))
             else if there.isEmpty || there.size == wiki.links.length then Outcome.Plain
             else Outcome.Telling
@@ -60,7 +65,8 @@ class RandomRulesSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
       }
       .toVector
     val counts = outcomes.groupMapReduce(identity)(_ => 1)(_ + _).withDefaultValue(0)
-    info(s"seed ${seed.toString}: ${counts.toString}")
+    info(s"seed ${seed.toString}: ${counts.toString}, in two parts: ${apart.size.toString}")
+    apart.size should be > rules / 50
     outcomes should have size rules.toLong * WikisForRule
     counts(Outcome.TooSlow) should be < outcomes.size / 10
     counts(Outcome.Telling) should be > outcomes.size / 10
