@@ -16,8 +16,9 @@ enum EditRefusal:
   /** The name or the value does not fit there: another one may. */
   case Value
 
-  /** What the page has in the call or around it stands in the way, such as a `<noinclude>`: no
-    * change of this parameter may be possible, and a person has to look at the page.
+  /** What the page has in the call or around it stands in the way, such as a `<noinclude>`. A value
+    * without markup and `=` may still go in; if that is refused too, a person has to look at the
+    * page.
     */
   case Page
 
