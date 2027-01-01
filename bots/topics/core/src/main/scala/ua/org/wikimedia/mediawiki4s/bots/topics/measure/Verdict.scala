@@ -124,8 +124,9 @@ object Verdict:
         weighed(numbers, spoils) {
           if falls then Left("certain reach rises from one side and falls from the other")
           else if rightFalls then Left("right falls")
-          else if rises then Right(Gain("certain reach rises and right does not fall", None))
-          else settles(true, "certain reach does not rise")
+          else if rises then
+            Right(Gain("certain reach rises and right does not clearly fall", None))
+          else settles(true, "certain reach does not rise by over 0.01 points")
         }
 
     def stop: Verdict =
@@ -139,7 +140,7 @@ object Verdict:
           if !Limit.isOver(gained, Comparison.Step) then
             val harmless = !Limit.isOver(compared.reachLost, 0) &&
               !Limit.isOver(compared.keptLost, 0) && !rightFalls
-            settles(harmless, "possible overlap does not fall")
+            settles(harmless, "possible overlap does not fall by over 0.01 points")
           else if Limit.isReached(compared.reachLost, most) then
             Left("possible reach loses a tenth or more of what the overlap loses")
           else if Limit.isReached(compared.keptLost, most) then
