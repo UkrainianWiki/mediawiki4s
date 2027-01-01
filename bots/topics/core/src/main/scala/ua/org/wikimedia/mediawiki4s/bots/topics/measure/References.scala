@@ -69,6 +69,8 @@ object References:
     *
     * @param local
     *   those of `topics` that are local
+    * @param wikis
+    *   more kept ones than a vote takes ([[Vote.of]]) are an `IllegalArgumentException`
     */
   def vote(
       main: CategoryGraph,
@@ -83,6 +85,8 @@ object References:
         "and two are needed"
       (None, notes :+ Note("vote", None, why))
     else
+      // Before the graphs are read, which takes long.
+      Vote.holds(runs.size)
       val file = kept.voteFile(main.wiki, main.date)
       val header = VoteFile.Header(
         runs.map(identified(_, kept)),

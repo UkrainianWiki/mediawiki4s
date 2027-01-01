@@ -261,6 +261,15 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  "More references than a vote counts" should "be refused before a graph is read" in fixture { fx =>
+    val many = Vector.tabulate(128)(at => s"w${at.toString}.example")
+    many.foreach(fx.keep(_, Day))
+    many.foreach(fx.spoil(_, Day))
+    val refused = the[IllegalArgumentException] thrownBy
+      References.vote(wiki.graph, topics, Set.empty, many, fx.kept)
+    refused.getMessage should include("more than 127 references")
+  }
+
   "A vote" should "be given though it cannot be kept" in fixture { fx =>
     Wikis.foreach(fx.keep(_, Day))
     // A folder with something in it is not replaced.

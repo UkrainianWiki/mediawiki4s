@@ -85,6 +85,10 @@ object Vote:
   /** How many references a vote takes, for the counts of [[CategoryCounts]] are bytes. */
   private val Most = Byte.MaxValue.toInt
 
+  /** Refuses a vote of `references` references when they are more than it takes. */
+  private[measure] def holds(references: Int): Unit =
+    require(references <= Most, s"a vote cannot be made of more than ${Most.toString} references")
+
   /** A reference: the wiki's articles that it has, and the topics, by their numbers, for which it
     * has a voice.
     */
@@ -171,7 +175,7 @@ object Vote:
     val first = firstByItem(main)
     val categoryItems = itemsOfCategories(main)
     val polls = references.zipWithIndex.map { (reference, at) =>
-      require(at < Most, s"a vote cannot be made of more than ${Most.toString} references")
+      holds(at + 1)
       poll(reference, items, first, categoryItems, main.articles)
     }.toVector
     val counted = AtOnce(topics.zipWithIndex) { (topic, at) =>
