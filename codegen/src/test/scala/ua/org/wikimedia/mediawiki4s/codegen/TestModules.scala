@@ -104,7 +104,10 @@ object TestModules:
         "sampleold\toldid\tPageId",
         "samplepage\tpageid\tPageId",
         "samplequery\tpageids\tPageId",
-        "samplequery\trevids\tRevisionId"
+        "samplequery\trevids\tRevisionId",
+        "sampletwo\tpageid\tPageId",
+        "sampletwo\tpageids\tPageId",
+        "sampletwo\trevids\tRevisionId"
       ).mkString("", "\n", "\n")
     )
 
@@ -117,7 +120,9 @@ object TestModules:
         "samplenotify\ttitle\tpage",
         "sampleold\toldtitle\tpage",
         "samplepage\ttitle\tpage",
-        "samplequery\ttitles\tpage"
+        "samplequery\ttitles\tpage",
+        "sampletwo\ttitle\tpage",
+        "sampletwo\ttitles\tpage"
       ).mkString("", "\n", "\n")
     )
 
@@ -192,6 +197,24 @@ object TestModules:
       param(2, "revids", "integer").copy(multi = true)
     )
 
+    /** A case that holds two shared sums, the second with more cases than the first; not in the
+      * table, whose lines for it are [[twoTable]].
+      */
+    val two: SnapshotModule = action(
+      "sampletwo",
+      param(0, "title"),
+      param(1, "pageid", "integer"),
+      param(2, "titles").copy(multi = true),
+      param(3, "pageids", "integer").copy(multi = true),
+      param(4, "revids", "integer").copy(multi = true)
+    )
+
+    /** The table's lines of [[two]]. */
+    val twoTable: String = Vector(
+      "sampletwo\ttarget\tcase\tBoth PageRef(title,pageid) PageSelection(titles,pageids,revids)\t-",
+      "sampletwo\ttarget\tgroup\town title,pageid,titles,pageids,revids\t-"
+    ).mkString("", "\n", "\n")
+
     /** The users a list keeps or leaves out, a `UserFilter`. */
     val users: SnapshotModule = action(
       "sampleusers",
@@ -224,7 +247,11 @@ object TestModules:
       "samplequery" -> Vector(
         RecordedGroup(GroupCheck.Max, Vector("pageids", "revids", "titles"), None)
       ),
-      "sampleusers" -> Vector(RecordedGroup(GroupCheck.Max, Vector("excludeuser", "user"), None))
+      "sampleusers" -> Vector(RecordedGroup(GroupCheck.Max, Vector("excludeuser", "user"), None)),
+      "sampletwo" -> Vector(
+        RecordedGroup(GroupCheck.Max, Vector("pageid", "title"), None),
+        RecordedGroup(GroupCheck.Max, Vector("pageids", "revids", "titles"), None)
+      )
     )
 
     /** The table's lines of the sample, as `sum-params.tsv` holds them. */

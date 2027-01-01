@@ -120,7 +120,14 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   def section(value: String): DeletedRevisionsParams =
     withParam("drvsection", ParamValue.Single(value))
 
-  /** Sets `drvdiffto`: the case given sends its own, and the others are taken out. */
+  /** Sets `drvdiffto`: the case given sends its own, and the others are taken out.
+    *
+    * Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
+    * performance reasons, if this option is used, `drvlimit` is enforced to 50.
+    *
+    * `drvdiffto`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def diffto(value: DiffTo): DeletedRevisionsParams =
     new DeletedRevisionsParams(
@@ -189,6 +196,14 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   def tag(value: String): DeletedRevisionsParams = withParam("drvtag", ParamValue.Single(value))
 
   /** Sets `drvuser`, `drvexcludeuser`: the case given sends its own, and the others are taken out.
+    *
+    * Only list revisions by this user.
+    *
+    * `drvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    *
+    * Don't list revisions by this user.
+    *
+    * `drvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
   def users(
       value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]

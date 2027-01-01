@@ -47,6 +47,31 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
 
   /** Sets `page`, `pageid`, `oldid`, `text`, `title`, `revid`: the case given sends its own, and
     * the others are taken out.
+    *
+    * Parse the content of this page. Cannot be used together with `text` and `title`.
+    *
+    * `page`: string; title form `page`.
+    *
+    * Parse the content of this page. Overrides `page`.
+    *
+    * `pageid`: integer; a `PageId`.
+    *
+    * Parse the content of this revision. Overrides `page` and `pageid`.
+    *
+    * `oldid`: integer; a `RevisionId`.
+    *
+    * Text to parse. Use `title` or `contentmodel` to control the content model.
+    *
+    * `text`: text.
+    *
+    * Title of page the text belongs to. If omitted, `contentmodel` must be specified, and `API`
+    * will be used as the title.
+    *
+    * `title`: string; title form `page`.
+    *
+    * Revision ID, for `{{REVISIONID}}` and similar variables.
+    *
+    * `revid`: integer; a `RevisionId`.
     */
   def source(value: ParseParams.Source): ParseParams =
     new ParseParams(
@@ -703,13 +728,13 @@ object ParseParams:
 
   /** What `source` takes: each case sends its parameters. */
   enum Source:
-    /** Sends `page`, `pageid`. */
+    /** Sends one of `page`, `pageid`. */
     case Page(page: PageRef[PageTitle])
 
     /** Sends `oldid`. */
     case Revision(oldid: RevisionId)
 
-    /** Sends `text`, `title`, `revid`. */
+    /** Sends `text`, `title` if given, `revid` if given. */
     case Text(text: String, title: Option[PageTitle], revid: Option[RevisionId])
 
   /** The parameters each case of `ParseParams.Source` sends. */

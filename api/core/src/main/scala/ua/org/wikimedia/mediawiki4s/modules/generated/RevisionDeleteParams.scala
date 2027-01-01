@@ -96,6 +96,18 @@ object RevisionDeleteParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * Type of revision deletion being performed.
+    *
+    * `type`: enum.
+    *
+    * Identifiers for the revisions to be deleted.
+    *
+    * `ids`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    *
+    * Page title for the revision deletion, if required for the type.
+    *
+    * `target`: string; title form `page`.
+    *
     * @param items
     *   sets `type`, `ids`, `target`: the case given sends its own.
     */
@@ -226,7 +238,7 @@ object RevisionDeleteParams:
       */
     case OldFiles(target: PageTitle, ids: Seq[Instant])
 
-    /** Sends `type`, `ids`, `target`. */
+    /** Sends `type`, `ids`, `target` if given. */
     case Revisions(ids: Seq[RevisionId], target: Option[PageTitle])
 
   /** The parameters each case of `RevisionDeleteParams.Items` sends. */
