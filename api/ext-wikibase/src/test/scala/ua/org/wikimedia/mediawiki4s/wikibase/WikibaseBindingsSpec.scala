@@ -498,12 +498,6 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     IdKeyCheck.staleLeftOut(fields, IdKeyCheck.LeftOut, modules) shouldBe empty
   }
 
-  it should "read no key that it does not declare, the pack's models too" in {
-    DeclaredKeyUses.problems(
-      Seq(
-        BindingStyle
-          .sourceDir("api/ext-wikibase", "src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase")
-      ),
-      objects
-    ) shouldBe empty
+  it should "declare the keys it reads, as the pack's models do" in {
+    DeclaredKeyUses.problems("api/ext-wikibase", "wikibase") shouldBe empty
   }

@@ -35,7 +35,8 @@ export generated.BacklinksParams
 object Backlinks:
 
   /** Of both rows: the one with `via` has the keys of the other and more. */
-  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = BacklinkWithVia.keys
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =
+    Backlink.keys ++ BacklinkWithVia.keys
 
   private val meta = BacklinksParams.meta
 

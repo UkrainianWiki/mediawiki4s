@@ -294,9 +294,6 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
     IdKeyCheck.lines.map(_.module).filterNot(known) shouldBe empty
   }
 
-  "The sources of core" should "read no key that they do not declare, the models' too" in {
-    DeclaredKeyUses.problems(
-      Seq(BindingStyle.sourceDir("api/core", "src/main/scala/ua/org/wikimedia/mediawiki4s")),
-      objects :+ SessionUserInfo.getClass
-    ) shouldBe empty
+  "The core bindings and models" should "declare the keys they read" in {
+    DeclaredKeyUses.problems("api/core", "modules") shouldBe empty
   }

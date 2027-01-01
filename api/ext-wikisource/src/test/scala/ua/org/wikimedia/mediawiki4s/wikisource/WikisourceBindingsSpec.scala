@@ -333,12 +333,6 @@ class WikisourceBindingsSpec extends AnyFlatSpec with Matchers:
     IdKeyCheck.staleLeftOut(fields, IdKeyCheck.LeftOut, modules) shouldBe empty
   }
 
-  it should "read no key that it does not declare, the pack's models too" in {
-    DeclaredKeyUses.problems(
-      Seq(
-        BindingStyle
-          .sourceDir("api/ext-wikisource", "src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource")
-      ),
-      objects
-    ) shouldBe empty
+  it should "declare the keys it reads, as the pack's models do" in {
+    DeclaredKeyUses.problems("api/ext-wikisource", "wikisource") shouldBe empty
   }
