@@ -44,7 +44,7 @@ class ProgramTest {
   /** What a node is; the switch stops compiling when a kind is added. */
   private static String kind(Page page, Node node) {
     return switch (node) {
-      case Node.Text text -> "text " + page.text(text.span());
+      case Node.Text text -> "text " + page.text(text);
       case Node.Comment comment -> "comment";
       case Node.Ignored ignored -> "ignored";
       case Node.Call call -> "call of " + call.arguments().size();
