@@ -52,6 +52,7 @@ private[mediawiki4s] object Complete:
       case Some(WikiFlag)                 => aliases.keys.toVector.sorted
       case Some(ShortOutput | OutputFlag) => Output.values.toVector.map(_.name)
       case Some(_)                        => Vector.empty
+      case None if current.startsWith(OptionMark) && line.chained => Vector(CommandLine.ThenWord)
       case None if current.startsWith(OptionMark) && line.optionsOpen => optionNames
       case None                                                       =>
         byCommand(line.positional, current, facts)
@@ -100,11 +101,14 @@ private[mediawiki4s] object Complete:
     *   a value), before any `--`
     * @param optionsOpen
     *   whether no `--` has ended the options
+    * @param chained
+    *   whether a `--then` was typed, after which a step takes no option but `--then`
     */
   private final case class Scanned(
       positional: Vector[String],
       awaiting: Option[String],
-      optionsOpen: Boolean
+      optionsOpen: Boolean,
+      chained: Boolean
   )
 
   /** Reads `typed` as [[CommandLine]] does: a word starting with `-` (not `-` alone) is an option
@@ -115,16 +119,22 @@ private[mediawiki4s] object Complete:
     def valued(word: String): Boolean =
       !word.contains(ValueMark) && (word == ShortOutput ||
         Options.Tool.exists(o => o.value.isDefined && word == o.flag))
+    // CommandLine splits the line at every --then, after a -- too.
+    def ended(after: List[String], positional: Vector[String], chained: Boolean): Scanned =
+      after.lastIndexOf(CommandLine.ThenWord) match
+        case -1   => Scanned(positional ++ after, None, optionsOpen = false, chained)
+        case last => Scanned(after.drop(last + 1).toVector, None, optionsOpen = false, true)
     @tailrec
-    def go(rest: List[String], positional: Vector[String]): Scanned = rest match
-      case Nil                                => Scanned(positional, None, optionsOpen = true)
-      case CommandLine.EndOfOptions :: after  => Scanned(positional ++ after, None, false)
-      case CommandLine.ThenWord :: after      => go(after, Vector.empty)
-      case word :: Nil if valued(word)        => Scanned(positional, Some(word), true)
-      case word :: _ :: after if valued(word) => go(after, positional)
-      case word :: after if option(word)      => go(after, positional)
-      case word :: after                      => go(after, positional :+ word)
-    go(typed.toList, Vector.empty)
+    def go(rest: List[String], positional: Vector[String], chained: Boolean): Scanned =
+      rest match
+        case Nil                                => Scanned(positional, None, true, chained)
+        case CommandLine.EndOfOptions :: after  => ended(after, positional, chained)
+        case CommandLine.ThenWord :: after      => go(after, Vector.empty, chained = true)
+        case word :: Nil if valued(word)        => Scanned(positional, Some(word), true, chained)
+        case word :: _ :: after if valued(word) => go(after, positional, chained)
+        case word :: after if option(word)      => go(after, positional, chained)
+        case word :: after                      => go(after, positional :+ word, chained)
+    go(typed.toList, Vector.empty, chained = false)
 
   private def option(word: String): Boolean = word.startsWith(OptionMark) && word.length > 1
 

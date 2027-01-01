@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit
 
 import scala.annotation.tailrec
 import scala.concurrent.duration.FiniteDuration
+import scala.util.Try
 
 import cats.syntax.all.*
 import com.monovore.decline.{Command as DeclineCommand, Opts}
@@ -143,6 +144,14 @@ private[mediawiki4s] object CommandLine:
       case all                  =>
         val parts = steps(all)
         for
+          _ <- all
+            .find(_.startsWith(s"$ThenWord$ValueMark"))
+            .map(_ =>
+              UsageError(
+                s"$ThenWord takes no value: $Program {action} ... $ThenWord {action} ..."
+              )
+            )
+            .toLeft(())
           _ <- unknownOption(parts.head.toList)
           read <- parser
             .parse(rewrite(parts.head), env)
@@ -306,7 +315,8 @@ private[mediawiki4s] object CommandLine:
         val unit = age.lastOption.flatMap(AgeUnits.get)
         amount
           .zip(unit)
-          .map((n, u) => (Some(folder), Some(FiniteDuration(n, u))))
+          .flatMap((n, u) => Try(FiniteDuration(n, u)).toOption)
+          .map(age => (Some(folder), Some(age)))
           .toRight(
             UsageError(
               s"${Options.CacheAge.flag} takes a whole number and d, h or m (1d, 12h, 30m), " +
