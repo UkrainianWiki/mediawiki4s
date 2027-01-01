@@ -2,6 +2,7 @@
  "mediawiki": "1.48.0-wmf.9",
  "modules": [
   {
+   "answerKeys": [],
    "className": "PageAssessmentsParams",
    "description": [
     {
@@ -221,6 +222,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ProjectPagesParams",
    "description": [
     {
@@ -481,6 +483,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ProjectsParams",
    "description": [
     {
@@ -576,5 +579,35 @@
   }
  ],
  "package": "ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated",
- "set": "assessments"
+ "set": "assessments",
+ "sharedAnswerKeys": [
+  {
+   "kind": "RevisionId",
+   "path": "lastrevid"
+  },
+  {
+   "kind": "LogId",
+   "path": "logid"
+  },
+  {
+   "kind": "Namespace",
+   "path": "ns"
+  },
+  {
+   "kind": "PageId",
+   "path": "pageid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "parentid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "revid"
+  },
+  {
+   "kind": "UserId",
+   "path": "userid"
+  }
+ ]
 }

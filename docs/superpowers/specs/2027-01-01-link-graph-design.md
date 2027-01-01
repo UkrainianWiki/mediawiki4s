@@ -59,10 +59,12 @@ shows them.
 
 ### The answer side in the resource
 
-- The generator already reads `id-keys.tsv` (`IdKeys`). Each set's `docs.json` gets, on each
-  module that has lines, `answerKeys`: its lines as `{path, kind}`, in the table's order; and at its
+- codegen's `IdKeys` loads `id-keys.tsv`; until now only core's `IdKeyCheck` read it, and the
+  generator starts reading it here. Each set's `docs.json` gets, on each module, `answerKeys`: its
+  lines as `{path, kind}`, in the table's order, none for a module without lines; and at its
   top `sharedAnswerKeys`, the `*` lines, in every set.
-- A line whose module path is in no set fails the generation with its line number.
+- A line whose module path is in no set fails codegen's tests (`NameFilesSpec`), naming the line, as a
+  stale line of `sum-params.tsv` fails `SumParamsSpec`.
 - `apidocs`' reader takes an absent section as none, as it does `groups` and `sums`, and an unknown
   kind fails the read.
 

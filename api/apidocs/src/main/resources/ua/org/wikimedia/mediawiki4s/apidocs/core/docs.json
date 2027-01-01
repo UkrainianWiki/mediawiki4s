@@ -2,6 +2,7 @@
  "mediawiki": "1.47.1",
  "modules": [
   {
+   "answerKeys": [],
    "className": "AcquireTempUserNameParams",
    "description": [
     {
@@ -34,6 +35,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "BlockParams",
    "description": [
     {
@@ -1233,6 +1235,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "ChangeAuthenticationDataParams",
    "description": [
     {
@@ -1384,6 +1387,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ChangeContentModelParams",
    "description": [
     {
@@ -1828,6 +1832,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "CheckTokenParams",
    "description": [
     {
@@ -2052,6 +2057,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ClearHasMsgParams",
    "description": [
     {
@@ -2104,6 +2110,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ClientLoginParams",
    "description": [
     {
@@ -2814,6 +2821,56 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageId",
+     "path": "fromid"
+    },
+    {
+     "kind": "Namespace",
+     "path": "fromns"
+    },
+    {
+     "kind": "RevisionId",
+     "path": "fromrevid"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "fromtitle"
+    },
+    {
+     "kind": "UserId",
+     "path": "fromuserid"
+    },
+    {
+     "kind": "RevisionId",
+     "path": "next"
+    },
+    {
+     "kind": "RevisionId",
+     "path": "prev"
+    },
+    {
+     "kind": "PageId",
+     "path": "toid"
+    },
+    {
+     "kind": "Namespace",
+     "path": "tons"
+    },
+    {
+     "kind": "RevisionId",
+     "path": "torevid"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "totitle"
+    },
+    {
+     "kind": "UserId",
+     "path": "touserid"
+    }
+   ],
    "className": "CompareParams",
    "description": [
     {
@@ -5312,6 +5369,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "CreateAccountParams",
    "description": [
     {
@@ -5970,6 +6028,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "DeleteParams",
    "description": [
     {
@@ -6544,6 +6603,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "EditParams",
    "description": [
     {
@@ -8221,6 +8281,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "EmailUserParams",
    "description": [
     {
@@ -8483,6 +8544,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ExpandTemplatesParams",
    "description": [
     {
@@ -8995,6 +9057,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "FeedContributionsParams",
    "description": [
     {
@@ -9620,6 +9683,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "FeedRecentChangesParams",
    "description": [
     {
@@ -10435,6 +10499,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "FeedWatchlistParams",
    "description": [
     {
@@ -11043,6 +11108,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "FileRevertParams",
    "description": [
     {
@@ -11264,6 +11330,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "HelpParams",
    "description": [
     {
@@ -11590,6 +11657,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ImageRotateParams",
    "description": [
     {
@@ -12436,6 +12504,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "ImportParams",
    "description": [
     {
@@ -13061,6 +13130,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "LanguageSearchParams",
    "description": [
     {
@@ -13208,6 +13278,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "LinkAccountParams",
    "description": [
     {
@@ -13767,6 +13838,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "LoginParams",
    "description": [
     {
@@ -13989,6 +14061,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "LogoutParams",
    "description": [
     {
@@ -14116,6 +14189,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "MainParams",
    "description": [
     {
@@ -15565,6 +15639,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ManageTagsParams",
    "description": [
     {
@@ -15995,6 +16070,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "MergeHistoryParams",
    "description": [
     {
@@ -16526,6 +16602,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "MoveParams",
    "description": [
     {
@@ -17128,6 +17205,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "OpenSearchParams",
    "description": [
     {
@@ -17549,6 +17627,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "OptionsParams",
    "description": [
     {
@@ -18085,6 +18164,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ParamInfoParams",
    "description": [
     {
@@ -18960,6 +19040,12 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "ParseParams",
    "description": [
     {
@@ -21430,6 +21516,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "PatrolParams",
    "description": [
     {
@@ -21703,6 +21790,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "ProtectParams",
    "description": [
     {
@@ -22319,6 +22407,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "PurgeParams",
    "description": [
     {
@@ -23085,6 +23174,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "QueryParams",
    "description": [
     {
@@ -24558,6 +24648,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "AllCategoriesParams",
    "description": [
     {
@@ -25051,6 +25142,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AllDeletedRevisionsParams",
    "description": [
     {
@@ -26984,6 +27076,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "AllFileUsagesParams",
    "description": [
     {
@@ -27454,6 +27547,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AllImagesParams",
    "description": [
     {
@@ -28689,6 +28783,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AllLinksParams",
    "description": [
     {
@@ -29212,6 +29307,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AllMessagesParams",
    "description": [
     {
@@ -29858,6 +29954,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AllPagesParams",
    "description": [
     {
@@ -30749,6 +30846,16 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageId",
+     "path": "fromid"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "AllRedirectsParams",
    "description": [
     {
@@ -31306,6 +31413,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AllRevisionsParams",
    "description": [
     {
@@ -32986,6 +33094,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "AllTransclusionsParams",
    "description": [
     {
@@ -33497,6 +33606,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AllUsersParams",
    "description": [
     {
@@ -34973,6 +35083,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "AuthManagerInfoParams",
    "description": [
     {
@@ -35351,6 +35462,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "BacklinksParams",
    "description": [
     {
@@ -35864,6 +35976,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "BlocksParams",
    "description": [
     {
@@ -36672,6 +36785,12 @@
    ]
   },
   {
+   "answerKeys": [
+    {
+     "kind": "CategoryTitle",
+     "path": "title"
+    }
+   ],
    "className": "CategoriesParams",
    "description": [
     {
@@ -37080,6 +37199,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "CategoryInfoParams",
    "description": [
     {
@@ -37181,6 +37301,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "CategoryMembersParams",
    "description": [
     {
@@ -38285,6 +38406,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "CodexIconsParams",
    "description": [
     {
@@ -40131,6 +40253,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ContributorsParams",
    "description": [
     {
@@ -41654,6 +41777,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "DeletedRevisionsParams",
    "description": [
     {
@@ -43314,6 +43438,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "DeletedRevsParams",
    "description": [
     {
@@ -44355,6 +44480,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "DuplicateFilesParams",
    "description": [
     {
@@ -44597,6 +44723,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "EmbeddedInParams",
    "description": [
     {
@@ -45045,6 +45172,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "ExtLinksParams",
    "description": [
     {
@@ -45508,6 +45636,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ExtUrlUsageParams",
    "description": [
     {
@@ -46107,6 +46236,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "FileArchiveParams",
    "description": [
     {
@@ -46716,6 +46846,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "FileRepoInfoParams",
    "description": [
     {
@@ -46963,6 +47094,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "FileUsageParams",
    "description": [
     {
@@ -47310,6 +47442,12 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "FileTitle",
+     "path": "canonicaltitle"
+    }
+   ],
    "className": "ImageInfoParams",
    "description": [
     {
@@ -48383,6 +48521,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ImagesParams",
    "description": [
     {
@@ -48625,6 +48764,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ImageUsageParams",
    "description": [
     {
@@ -49114,6 +49254,12 @@
    ]
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageId",
+     "path": "talkid"
+    }
+   ],
    "className": "InfoParams",
    "description": [
     {
@@ -50253,6 +50399,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "IwBacklinksParams",
    "description": [
     {
@@ -50624,6 +50771,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "IwLinksParams",
    "description": [
     {
@@ -51018,6 +51166,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "LangBacklinksParams",
    "description": [
     {
@@ -51390,6 +51539,12 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "LangLinksParams",
    "description": [
     {
@@ -51865,6 +52020,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "LanguageInfoParams",
    "description": [
     {
@@ -52293,6 +52449,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "LinksParams",
    "description": [
     {
@@ -52588,6 +52745,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "LinksHereParams",
    "description": [
     {
@@ -52935,6 +53093,16 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageId",
+     "path": "logpage"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "LogEventsParams",
    "description": [
     {
@@ -54255,6 +54423,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "MyStashedFilesParams",
    "description": [
     {
@@ -54460,6 +54629,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "PagePropNamesParams",
    "description": [
     {
@@ -54590,6 +54760,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "PagePropsParams",
    "description": [
     {
@@ -54738,6 +54909,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "PagesWithPropParams",
    "description": [
     {
@@ -55087,6 +55259,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "PrefixSearchParams",
    "description": [
     {
@@ -55336,6 +55509,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ProtectedTitlesParams",
    "description": [
     {
@@ -55880,6 +56054,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "QueryPageParams",
    "description": [
     {
@@ -56243,6 +56418,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "RandomParams",
    "description": [
     {
@@ -56761,6 +56937,20 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "RevisionId",
+     "path": "old_revid"
+    },
+    {
+     "kind": "RecentChangeId",
+     "path": "rcid"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "RecentChangesParams",
    "description": [
     {
@@ -57934,6 +58124,12 @@
    ]
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "RedirectsParams",
    "description": [
     {
@@ -58281,6 +58477,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "RevisionsParams",
    "description": [
     {
@@ -60248,6 +60445,16 @@
    ]
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "redirecttitle"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "SearchParams",
    "description": [
     {
@@ -61010,6 +61217,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "SiteInfoParams",
    "description": [
     {
@@ -61804,6 +62012,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "StashImageInfoParams",
    "description": [
     {
@@ -62405,6 +62614,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "TagsParams",
    "description": [
     {
@@ -62684,6 +62894,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "TemplatesParams",
    "description": [
     {
@@ -62979,6 +63190,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "TokensParams",
    "description": [
     {
@@ -63121,6 +63333,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "TrackingCategoriesParams",
    "description": [
     {
@@ -63467,6 +63680,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "TranscludedInParams",
    "description": [
     {
@@ -63814,6 +64028,12 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "UserContribsParams",
    "description": [
     {
@@ -64903,6 +65123,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "UserInfoParams",
    "description": [
     {
@@ -65355,6 +65576,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "UsersParams",
    "description": [
     {
@@ -65800,6 +66022,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "WatchlistParams",
    "description": [
     {
@@ -67030,6 +67253,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "WatchlistRawParams",
    "description": [
     {
@@ -67558,6 +67782,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "RemoveAuthenticationDataParams",
    "description": [
     {
@@ -67709,6 +67934,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ResetPasswordParams",
    "description": [
     {
@@ -67885,6 +68111,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "RevisionDeleteParams",
    "description": [
     {
@@ -68576,6 +68803,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "RollbackParams",
    "description": [
     {
@@ -69093,6 +69321,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "RsdParams",
    "description": [
     {
@@ -69133,6 +69362,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "SetNotificationTimestampParams",
    "description": [
     {
@@ -70116,6 +70346,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "SetPageLanguageParams",
    "description": [
     {
@@ -73809,6 +74040,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "TagParams",
    "description": [
     {
@@ -74237,6 +74469,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "UnblockParams",
    "description": [
     {
@@ -74684,6 +74917,7 @@
    ]
   },
   {
+   "answerKeys": [],
    "className": "UndeleteParams",
    "description": [
     {
@@ -75149,6 +75383,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "UnlinkAccountParams",
    "description": [
     {
@@ -75300,6 +75535,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "UploadParams",
    "description": [
     {
@@ -76416,6 +76652,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "UserRightsParams",
    "description": [
     {
@@ -77046,6 +77283,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ValidatePasswordParams",
    "description": [
     {
@@ -77309,6 +77547,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WatchParams",
    "description": [
     {
@@ -78234,5 +78473,35 @@
   }
  ],
  "package": "ua.org.wikimedia.mediawiki4s.modules.generated",
- "set": "core"
+ "set": "core",
+ "sharedAnswerKeys": [
+  {
+   "kind": "RevisionId",
+   "path": "lastrevid"
+  },
+  {
+   "kind": "LogId",
+   "path": "logid"
+  },
+  {
+   "kind": "Namespace",
+   "path": "ns"
+  },
+  {
+   "kind": "PageId",
+   "path": "pageid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "parentid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "revid"
+  },
+  {
+   "kind": "UserId",
+   "path": "userid"
+  }
+ ]
 }

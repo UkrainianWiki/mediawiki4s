@@ -74,6 +74,21 @@ object Generator:
       sums: SumParams,
       linked: Map[String, String]
   ): Generated =
+    generate(set, names, open, ids, titles, sums, IdKeys.Empty, linked)
+
+  /** File name to content for one set, as the overload with `sums`; the docs resource carries the
+    * answer keys of `answerKeys`: each module its own lines, and the set the `*` lines.
+    */
+  def generate(
+      set: SnapshotSet,
+      names: ModuleNames,
+      open: OpenEnums,
+      ids: IdParams,
+      titles: TitleParams,
+      sums: SumParams,
+      answerKeys: IdKeys,
+      linked: Map[String, String]
+  ): Generated =
     val config = set.config
     val models =
       set.modules
@@ -129,7 +144,9 @@ object Generator:
         r.output.warnings.map(w => if w.startsWith(path) then w else s"$path: $w")
       }
       val docs =
-        config.docsOutput.map(_ => DocsResource.render(set, models, rendered.map(_.output), sums))
+        config.docsOutput.map(_ =>
+          DocsResource.render(set, models, rendered.map(_.output), sums, answerKeys)
+        )
       Generated(main, test, warnings, docs)
 
   /** The qualified class (`{package}.{Class}`) of each generated module of a set, by path: what a

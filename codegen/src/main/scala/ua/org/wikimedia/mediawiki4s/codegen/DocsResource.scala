@@ -87,6 +87,18 @@ object DocsResource:
       rendered: Vector[Rendered],
       table: SumParams
   ): String =
+    render(set, models, rendered, table, IdKeys.Empty)
+
+  /** The resource of a set whose `php` lines are in `table`, with the answer keys of `answerKeys`:
+    * each module's own lines as its `answerKeys`, the `*` lines as the set's `sharedAnswerKeys`.
+    */
+  def render(
+      set: SnapshotSet,
+      models: Vector[ApiModule],
+      rendered: Vector[Rendered],
+      table: SumParams,
+      answerKeys: IdKeys
+  ): String =
     val config = set.config
     if models.size != rendered.size then
       throw GenerationError(
@@ -96,20 +108,37 @@ object DocsResource:
       "generatedBy" -> s"sbt generateModules from snapshots/${config.name}/manifest.json",
       "mediawiki" -> set.manifest.mediawiki,
       "modules" -> ujson.Arr.from(
-        models.zip(rendered).map((model, output) => module(model, output, Sums.php(model, table)))
+        models.zip(rendered).map { (model, output) =>
+          module(
+            model,
+            output,
+            Sums.php(model, table),
+            answerKeys.rules.filter(_.module == model.path)
+          )
+        }
       ),
       "package" -> config.pkg,
-      "set" -> config.name
+      "set" -> config.name,
+      "sharedAnswerKeys" -> keys(answerKeys.rules.filter(_.module == IdKeys.AnyModule))
     )
     val text = ujson.write(json, indent = Indent, escapeUnicode = false, sortKeys = true)
     // The writer opens the object on a line of its own; the first key goes beside the brace, so
     // that the file starts with the mark.
     "{" + text.stripPrefix("{\n" + " " * Indent) + "\n"
 
+  /** Answer keys as the resource writes them: each its path and its kind, in the table's order. */
+  private def keys(rules: Vector[IdKeys.Rule]): ujson.Value =
+    ujson.Arr.from(rules.map(r => ujson.Obj("kind" -> r.kind, "path" -> r.path)))
+
   /** A group of the resource: what it is, whether it is recorded, and its sum's index. */
   private final case class DocGroup(group: RecordedGroup, recorded: Boolean, sum: Option[Int])
 
-  private def module(model: ApiModule, output: Rendered, php: Vector[RecordedGroup]): ujson.Value =
+  private def module(
+      model: ApiModule,
+      output: Rendered,
+      php: Vector[RecordedGroup],
+      answerKeys: Vector[IdKeys.Rule]
+  ): ujson.Value =
     val sums = output.sums
     val params = output.params
     // The arguments of `apply` in order: each argument, and an `only` sum where its first member is.
@@ -132,6 +161,7 @@ object DocsResource:
     val wireOf = model.allParameters.map(p => p.name -> p.wireName).toMap
     def wire(name: String) = ujson.Str(wireOf.getOrElse(name, name))
     ujson.Obj(
+      "answerKeys" -> keys(answerKeys),
       "groups" -> ujson.Arr.from(groups.map { g =>
         ujson.Obj(
           "check" -> g.group.check.wire,
