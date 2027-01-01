@@ -170,7 +170,7 @@
       "rows": [
         "tags of HTML"
       ],
-      "note": "an extension of ours with the names of the tags, as its own of `<poem>`. It is called when a tag ends, so one inside another comes first, and not for `<br>`"
+      "note": "an extension that a program adds with the names of the tags, as its own of `<poem>`. It is called when a tag ends, so one inside another comes first, and not for `<br>`"
     },
     {
       "rows": [

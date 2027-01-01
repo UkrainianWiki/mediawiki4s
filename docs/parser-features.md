@@ -195,7 +195,7 @@ A half is left only where nobody counted: wikitextprocessor (plain text); Sweble
 - **rWikiText**, tree: it gives the converted text, the categories and the like, and what was lost.
 - **wikitext2html**, tree: it takes a text and gives HTML, nothing else.
 - **wikiapi**, tags of HTML: without the attribute `/` that it has for `<br />`.
-- **WikiCloth**, tags of HTML: an extension of ours with the names of the tags, as its own of `<poem>`. It is called when a tag ends, so one inside another comes first, and not for `<br>`.
+- **WikiCloth**, tags of HTML: an extension that a program adds with the names of the tags, as its own of `<poem>`. It is called when a tag ends, so one inside another comes first, and not for `<br>`.
 - **Classic**, links to the web: its hook `LinkerMakeExternalLink`, which has a label as HTML.
 - **WikiCloth**, links to the web: its `external_link`, which is called for links in brackets and not for bare addresses, though its HTML links them.
 - **Bliki**, read a value of a template call: it gives the values of each call to a program that extends its model, with the calls in them expanded.
