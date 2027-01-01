@@ -11,10 +11,9 @@ object MadeJudges:
   def of(articles: Int, topics: Vector[(CategoryNode, MadeJudgement)]): Judges =
     def set(numbers: Set[Int]): ArticleSet =
       ArticleSet.where(articles)(article => numbers(article.value))
-    val counts = Vote.CategoryCounts(IArray.empty[Byte], IArray.empty[Byte])
     val votes = topics.map { (_, says) =>
       val judged = set(says.belong ++ says.differ ++ says.wrong)
-      Vote.OfTopic(2, judged, set(says.belong), set(says.wrong), counts, Vector.empty)
+      Vote.OfTopic(2, judged, set(says.belong), set(says.wrong), Vector.empty)
     }
     val references = Vector("de.example", "fr.example")
       .map(Vote.Reference(_, ArticleSet.all(articles), topics.indices.toSet))

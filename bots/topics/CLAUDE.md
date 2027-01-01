@@ -16,14 +16,14 @@ The topics tool: which articles of a wiki belong to a topic ([README](README.md)
 - `decide`: from the rulebook to the links.
 - `list`: from the links to a topic's articles.
 - `prepare`: what a run needs, made and kept.
-- `measure`: how good a rulebook is: the judges, the scores, the verdict on an entry. No command uses the scores and the verdict yet.
-- `cycle`: how a rulebook gets better: the finders, and the links that move articles between two rulebooks (`Blame`, which no command uses yet).
+- `measure`: how good a rulebook is: the judges, the scores, the verdict on an entry.
+- `cycle`: how a rulebook gets better: the finders, the trials of an entry, the difference of two rulebooks, the links behind a change (`Blame`), the log.
 
 A new file goes in the package of its job, never in `topics` itself, where only the fixtures of specs are. No two packages refer to each other: each uses only those above it in this list, `prepare` all but `list`.
 
 ## Deciding the links
 
-- **The rulebook** (`rules/{wiki}/`, package `book`) decides every link of the category graph. `Rulebook.read` gives every error of every file; `resolve` puts the graph's nodes in the place of titles and notes what is gone. `Mark.read` reads one line of `marks.tsv` as the reader of the files does.
+- **The rulebook** (`rules/{wiki}/`, package `book`) decides every link of the category graph. `Rulebook.read` gives every error of every file; `resolve` puts the graph's nodes in the place of titles and notes what is gone. `Mark.read` reads one line of `marks.tsv`, and `Rulebook.refusals` tells what an `avoid` line refuses of an entry, both as the reader of the files does.
 - **A category is a `CategoryName`, an article a `PageTitle`:** `WikiFile.category` and `article` make them of what a person wrote, in NFC and without the prefix. A label in a rule that has an underscore names no category (`Facts.labelled`), though `CategoryName` would read it as a space.
 - **A rule** (package `rule`) is a closed part of SPARQL 1.1. `RuleParser` refuses the rest with its line. `RuleEngine` runs it link by link, 30 s at most; `Repetitions` refuses a pattern that would escape that limit. Our engine must answer as Jena does: `JenaAgreesSpec` and `RandomRulesSpec` compare the two, so a new form of a rule goes there too.
 - **What a rule says of the topic alone** (`Parts`: the clauses that shared variables join to `?topic` and to neither end of the link) is judged once for a topic, and the rest run once for all topics. Both are kept in `Selections`, which deciders made of one another share, and between commands in `KeptSelections`: a file for each rule, named by its text, the topic, the files of the graph and the statements, and `RuleEngine.Format`. **Raise that number whenever a rule may select other links.** A rule that joins `?topic` to the link runs whole for each topic.
@@ -37,10 +37,11 @@ A new file goes in the package of its job, never in `topics` itself, where only 
 
 - **The judges are other data, not people.** `Judges` say of an article whether it belongs to a subject, by Wikidata's statements (`Typed`, `Concepts`, where `concepts.tsv` says which of them mislead) and by the wikis of `references` whose graph is kept (`References`, `Vote`). What neither judges is counted as not judged, never as wrong.
 - **What a judge lacks is a note, not an error:** `Typed.of` gives no judge and a note for each set of statements that was not fetched, `References.vote` no vote and a note when fewer than two graphs are kept. A reference's graph that is kept and cannot be read is an error, `PrepareError.NoGraph`; while the kept vote (`VoteFile`) can be used, no such graph is read. A kept vote that cannot be read, or whose checksum is wrong, is made again; a change of its form raises the format in its `Header`.
-- **The finders** (`wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `discuss`) change no file of the rulebook and propose lines for it, only by numbers that hold for the line taken alone (`alone` of `CutLink`, `Wrong` and `SharedLink`; `NoLine` says why there is none), and name the line that stands there (`Standing`). A topic that nobody judges is told as such, never as one without mistakes. `leaks` and `overlaps` open no judge.
+- **The finders** (`wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `discuss`) change no file of the rulebook and propose lines for it, only by numbers that hold for the line taken alone (`alone` of `CutLink`, `Wrong` and `SharedLink`; `NoLine` says why there is none), and name the line that stands there (`Standing`). A topic that nobody judges is told as such, never as one without mistakes. `leaks` and `overlaps` open no judge. `rules` (`RulePairs`) tells which rules nothing needs.
 - **Whether a property was fetched is asked by its set** (`Statements.isFetched` of a `Wanted`), never by the property alone: a file may have it of the wiki's pages only.
 - **What is behind a link to discuss** (`Behind`) is judged on neither side, in every command.
-- **A verdict** (`Verdict`, made by `Trial`) compares the `Scores` of today's rulebook without an entry and with it, by the same judges.
+- **A verdict** (`Verdict`, made by `Trial`) compares the `Scores` of today's rulebook without an entry and with it, by the same judges. `test` tries several each alone (`Trials`): what they share is made once and never changed, and the answers are the same however many run at once. `Tested.weighed` says how many of the articles that move a judge speaks of.
+- **`accept` and `reject` are the only commands that write the rulebook:** the entry, then its line of `log.tsv`, under `.lock` and not when a file has changed since the entry was tried; what fails is taken back. A line of the log is never changed, and it names nobody.
 - **`measure.Comparison`** is of two measurings; `list.Comparison`, of a topic with a project of another wiki, is another thing, and so is the `Comparison` of a rule's `FILTER`.
 
 ## Preparing

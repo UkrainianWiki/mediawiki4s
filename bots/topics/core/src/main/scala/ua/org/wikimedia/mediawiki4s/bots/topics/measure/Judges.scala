@@ -29,15 +29,6 @@ final case class Judgement(judged: ArticleSet, belonging: ArticleSet, wrong: Art
   private[topics] def without(out: ArticleSet): Judgement =
     if out.size == 0 then this else Judgement(judged - out, belonging - out, wrong - out)
 
-/** What the reference wikis say of an article where Wikidata says the opposite. */
-enum WikisSay(val text: String):
-  case Belongs extends WikisSay("most of the reference wikis that have it have it there")
-  case Wrong extends WikisSay("none of the reference wikis that have it has it there")
-
-/** An article of which the two judges say the opposite: in and clearly wrong, or out and belonging.
-  */
-final case class Contradiction(article: ArticleNode, wikidata: Said, wikis: WikisSay)
-
 /** Why an article is clearly wrong for a topic. */
 enum WhyWrong:
 
@@ -49,8 +40,7 @@ enum WhyWrong:
 
 /** The two judges of what belongs to the topics: Wikidata first, whose statements are typed and
   * give their reasons, and the vote of the other wikis where Wikidata is silent. Where the two
-  * contradict each other Wikidata's word counts, and the article is a find for whoever edits
-  * either.
+  * contradict each other Wikidata's word counts.
   *
   * A judge judges a topic when it judges [[Judges.Fewest]] articles or more for it, of which one at
   * least belongs. That does not depend on the rulebook that is measured, so two rulebooks are
@@ -63,29 +53,12 @@ final class Judges private (
     val subjects: Vector[CategoryNode],
     typed: Option[Typed],
     vote: Option[Vote],
-    judgements: Map[Judge, Vector[Option[Judgement]]],
-    opposite: Vector[Option[ArticleSet]]
+    judgements: Map[Judge, Vector[Option[Judgement]]]
 ):
 
   /** What `judge` says of `topic`, `None` when it does not judge it. */
   def of(judge: Judge, topic: Int): Option[Judgement] =
     judgements.get(judge).flatMap(_.lift(topic)).flatten
-
-  /** How many articles the two judges contradict each other in, for `topic`. */
-  def contradicted(topic: Int): Int = contradictedOf(topic).fold(0)(_.size)
-
-  /** Those articles, `None` when there are not two judges. */
-  def contradictedOf(topic: Int): Option[ArticleSet] = opposite.lift(topic).flatten
-
-  /** What each judge says of `article`, when they contradict each other for `topic`. */
-  def contradiction(topic: Int, article: ArticleNode): Option[Contradiction] =
-    for
-      wikidata <- typed
-      wikis <- vote
-      _ <- contradictedOf(topic).filter(_.contains(article))
-    yield
-      val say = if wikis.belongs(topic, article) then WikisSay.Belongs else WikisSay.Wrong
-      Contradiction(article, wikidata.said(topic, article), say)
 
   /** Why `article` is clearly wrong for `topic` by the joined judges, `None` when it is not. */
   def whyWrong(topic: Int, article: ArticleNode): Option[WhyWrong] =
@@ -128,8 +101,7 @@ object Judges:
         Judge.Joined -> judging(joined),
         Judge.Wikidata -> judging(wikidata),
         Judge.Wikis -> judging(wikis)
-      ),
-      both.fold(Vector.empty)(_.map((first, second) => Some(contradictions(first, second))))
+      )
     )
 
   private def spoken(in: ArticleSet, out: ArticleSet): Judgement = Judgement(in | out, in, out)
@@ -140,6 +112,3 @@ object Judges:
       wikidata.belonging | (wikis.belonging - wikidata.wrong),
       wikidata.wrong | (wikis.wrong - wikidata.belonging)
     )
-
-  private def contradictions(wikidata: Judgement, wikis: Judgement): ArticleSet =
-    (wikidata.belonging & wikis.wrong) | (wikidata.wrong & wikis.belonging)

@@ -96,7 +96,10 @@ enum Mark(val reason: String):
   /** The line of `marks.tsv` that reads back as the same mark, without a line break. A tab or a
     * line break in the reason, which no reason read from a file has, becomes a space.
     */
-  def line: String =
+  def line: String = s"$claim\t${reason.replaceAll("[\t\r\n]", " ")}"
+
+  /** The same line without its reason: what the mark says. */
+  def claim: String =
     val cells = this match
       case Lock(category, _)                 => Vector(Word.Lock, Mark.cell(category))
       case Link(direction, parent, child, _) =>
@@ -107,7 +110,13 @@ enum Mark(val reason: String):
         Vector(Word.Share, Mark.cell(a), Mark.cell(b), ceiling.text)
       case Nested(inner, outer, _) => Vector(Word.Nested, Mark.cell(inner), Mark.cell(outer))
       case Avoid(property, _)      => Vector(Word.Avoid, property)
-    (cells :+ reason.replaceAll("[\t\r\n]", " ")).mkString("\t")
+    cells.mkString("\t")
+
+  /** The same mark, a `share` with its pair in one order, since it says the same of both. */
+  def ordered: Mark = this match
+    case Share(a, b, ceiling, reason) if Ordering[CategoryName].lt(b, a) =>
+      Share(b, a, ceiling, reason)
+    case other => other
 
 object Mark:
 
@@ -117,7 +126,7 @@ object Mark:
   /** The mark that `line`, a line of `marks.tsv` without its break, writes in the rulebook of
     * `wiki`, or the error that the reader of the file has for it, without a line's number. What
     * other lines say is not looked at: [[Rulebook.withEntry]] puts the mark in the place of one
-    * that speaks of the same.
+    * that speaks of the same, and [[Rulebook.refusals]] tells what an `avoid` line refuses.
     */
   def read(line: String, wiki: WikiFile): Either[ReadError, Mark] =
     MarkLines.alone(wiki, line)

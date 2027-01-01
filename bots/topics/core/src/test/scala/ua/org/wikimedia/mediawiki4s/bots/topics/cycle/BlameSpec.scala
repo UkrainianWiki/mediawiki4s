@@ -37,7 +37,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
 
   private def blame(before: Links, after: Links): Blame =
     val subjects = Vector("Physics", "Medicine")
-    Blame.of(
+    MadeBlame.of(
       MadeTopic.decider(made, subjects, before, Vector.empty),
       MadeTopic.decider(made, subjects, after, Vector.empty)
     )
@@ -95,9 +95,9 @@ class BlameSpec extends AnyFlatSpec with Matchers:
       Vector("Left" -> "Goal", "Right" -> "Goal"),
       Vector.empty
     )
-    Blame.of(open, shut).possible.closed shouldBe Shift(40, Vector.empty, 40, 0)
+    MadeBlame.of(open, shut).possible.closed shouldBe Shift(40, Vector.empty, 40, 0)
     // Opening is enough by one of them.
-    val opened = Blame.of(shut, open).possible.opened
+    val opened = MadeBlame.of(shut, open).possible.opened
     (opened.whole, opened.causes.map(_.articles), opened.remainder) shouldBe
       ((40, Vector(40), 0))
     // Two links in a row, the first of which leads to nothing by itself.
@@ -108,7 +108,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
     )
     val rowShut = MadeTopic.decider(row, Vector("Topic"), row.links, Vector.empty)
     val rowOpen = MadeTopic.decider(row, Vector("Topic"), Vector.empty, Vector.empty)
-    Blame.of(rowShut, rowOpen).possible.opened shouldBe Shift(40, Vector.empty, 40, 0)
+    MadeBlame.of(rowShut, rowOpen).possible.opened shouldBe Shift(40, Vector.empty, 40, 0)
   }
 
   it should "leave a link open for a topic whose own file follows it" in {
@@ -131,7 +131,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
     val stops = Vector("Keep" -> "A", "Keep" -> "B")
     val after = MadeTopic.decider(kept, subjects, stops, Vector.empty, Vector(own))
     // Keep still has A, and B by it; only the other topic loses both.
-    val closed = Blame.of(before, after).possible.closed
+    val closed = MadeBlame.of(before, after).possible.closed
     closed.whole shouldBe 70
     closed.causes.map(c => (MadeTopic.name(kept, c.link), c.categories, c.articles)) shouldBe
       Vector(("Keep > A", 1, 40), ("Keep > B", 1, 30))
@@ -148,10 +148,10 @@ class BlameSpec extends AnyFlatSpec with Matchers:
     )
     def stopping(links: (String, String)*): Decider =
       MadeTopic.decider(twoWays, Vector("Topic"), links.toVector, Vector.empty)
-    val swapped = Blame.of(stopping("Left" -> "Goal"), stopping("Right" -> "Goal")).possible
+    val swapped = MadeBlame.of(stopping("Left" -> "Goal"), stopping("Right" -> "Goal")).possible
     (swapped.opened.whole, swapped.closed.whole) shouldBe ((40, 40))
     (swapped.gained, swapped.lost) shouldBe ((0, 0))
-    val other = Blame.of(
+    val other = MadeBlame.of(
       stopping("Left" -> "Goal", "Topic" -> "Left"),
       stopping("Right" -> "Goal", "Topic" -> "Right")
     )
@@ -164,7 +164,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
       val subjects = Vector("Physics", "Medicine")
       val open = MadeTopic.decider(of, subjects, Vector.empty, Vector.empty)
       val shut = MadeTopic.decider(of, subjects, stopped, Vector.empty)
-      Vector(Blame.of(open, shut), Blame.of(shut, open)).map(_.possible).map { moved =>
+      Vector(MadeBlame.of(open, shut), MadeBlame.of(shut, open)).map(_.possible).map { moved =>
         Vector(moved.opened, moved.closed).map { shift =>
           val causes = shift.causes.map { cause =>
             val parts = cause.parts.map(p => (of.graph.name(p.topic).value, p.articles)).toSet
@@ -180,7 +180,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
   it should "tell the certain lists apart from the possible ones" in {
     val subjects = Vector("Physics")
     val follow = Vector("Physics" -> "Sight")
-    val found = Blame.of(
+    val found = MadeBlame.of(
       MadeTopic.decider(made, subjects, Vector.empty, Vector.empty),
       MadeTopic.decider(made, subjects, Vector.empty, follow)
     )
@@ -199,13 +199,13 @@ class BlameSpec extends AnyFlatSpec with Matchers:
     )
     val shut = MadeTopic.decider(star, Vector("Topic"), star.links, Vector.empty)
     val open = MadeTopic.decider(star, Vector("Topic"), Vector.empty, Vector.empty)
-    val found = Blame.of(shut, open).possible.opened
+    val found = MadeBlame.of(shut, open).possible.opened
     (found.causes.size, found.remainder) shouldBe ((Blame.Most, 10))
   }
 
   it should "refuse rulebooks of two graphs" in {
     val other = MadeGraph(Vector("Topic"), Vector.empty, Vector.empty)
-    an[IllegalArgumentException] should be thrownBy Blame.of(
+    an[IllegalArgumentException] should be thrownBy MadeBlame.of(
       MadeTopic.decider(made, Vector.empty, Vector.empty, Vector.empty),
       MadeTopic.decider(other, Vector.empty, Vector.empty, Vector.empty)
     )

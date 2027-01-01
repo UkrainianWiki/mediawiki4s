@@ -100,7 +100,7 @@ private[cli] object GapsText:
         case Right(mark) =>
           // A link with a topic that no judge speaks of has no line.
           val where = s"to follow it for every topic, in ${OfferText.Marks}:"
-          Findings.indented(OfferText.line(mark, offers.thin(link.settled).toVector :+ where))
+          Findings.indented(OfferText.line(mark, OfferText.thin(link.settled).toVector :+ where))
       val says = said(link.judged, link.toDiscuss, link.unjudged)
       s"  ${Words.number(link.articles)}  ${names.link(link.link)}: $says" +: (opened(
         names,

@@ -125,13 +125,9 @@ object Blame:
     }
     changed(before.wiki, after.wiki, compared)
 
-  /** What is behind the change from `before` to `after`, two rulebooks of the same facts, for the
-    * subjects of `after`.
+  /** What is behind the change from `was` to `is`, the lists of two rulebooks of the same facts,
+    * for the same topics.
     */
-  def of(before: Decider, after: Decider): Blame =
-    of(Subjects(before, after.book.subjects), Subjects(after))
-
-  /** The same of the topics of `is`, which are those of `was`. */
   private[topics] def of(was: Subjects, is: Subjects): Blame =
     val graph = is.decider.facts.graph
     require(was.decider.facts.graph eq graph, "the rulebooks are not of one graph")

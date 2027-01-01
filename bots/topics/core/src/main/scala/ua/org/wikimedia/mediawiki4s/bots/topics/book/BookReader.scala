@@ -19,6 +19,7 @@ private[book] object BookReader:
   private val RatingsName = "ratings.tsv"
   val RulesFolder: String = "rules"
   val TopicsFolder: String = "topics"
+  private val RejectedFolder = "rejected"
   private val RuleEnding = ".rq"
   private val TableEnding = ".tsv"
 
@@ -201,6 +202,8 @@ private[book] object BookReader:
   /** The file of the rule `name`, as a path inside the folder. */
   def ruleFile(name: String): String = s"$RulesFolder/$name$RuleEnding"
 
+  def rejectedFile(name: String): String = s"$RejectedFolder/$name$RuleEnding"
+
   private def ruleName(path: String): String =
     path.substring(path.lastIndexOf('/') + 1).stripSuffix(RuleEnding)
 
@@ -211,6 +214,19 @@ private[book] object BookReader:
         .left
         .map(e => BookFiles.error(file.path, e.line.map(_.toLong), e.message))
     }
+
+  /** The rule in `file`, which need not stand in a rulebook. */
+  def rule(file: Path): Either[ReadError, Rule] =
+    val whole = file.toAbsolutePath
+    val name = whole.getFileName.toString
+    // The reader of a rulebook passes over the first, and no line could name the second.
+    if name.startsWith(".") || name.exists(c => c.isControl || c.isWhitespace) then
+      Left(BookFiles.error(name, None, "a rule's name has no spaces and starts with no dot"))
+    else
+      BookFiles
+        .file(whole.getParent, name)
+        .flatMap(_.toRight(BookFiles.error(name, None, "is not there")))
+        .flatMap(parsed)
 
   private def ruleFiles(folder: Path): Rules =
     val found = BookFiles.all(folder, RulesFolder, RuleEnding)

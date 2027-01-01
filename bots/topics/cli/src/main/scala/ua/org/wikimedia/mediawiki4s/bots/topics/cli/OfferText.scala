@@ -42,14 +42,6 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
             s"wins, or put it in the place of that one $everywhere:"
       OfferText.line(mark, thin(moves).toVector :+ where)
 
-  /** What to know before the line of a link that moves the articles `moves`: that the judges speak
-    * of few of them.
-    */
-  def thin(moves: Judged): Option[String] = Option.when(moves.isThin) {
-    s"only ${Words.number(moves.judged)} of ${Words.number(moves.articles)} " +
-      s"${if moves.judged == 1 then "is" else "are"} judged: the numbers say little"
-  }
-
   /** Where a person's line for a link stands. */
   def held(standing: Standing): String =
     s"a person's line stands in ${place(standing)}: ${Shown.line(standing.mark.name)}"
@@ -86,26 +78,44 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
 
 private[cli] object OfferText:
 
+  /** What to know of numbers about the articles `moves`, which come or leave: that the judges speak
+    * of few of them.
+    */
+  def thin(moves: Judged): Option[String] = Option.when(moves.isThin) {
+    s"only ${Words.number(moves.judged)} of ${Words.number(moves.articles)} " +
+      s"${if moves.judged == 1 then "is" else "are"} judged: the numbers say little"
+  }
+
   val Marks: String = "marks.tsv"
 
-  /** The line of `mark` after what is said `before` it, or in the place of both why there is none:
-    * what is printed has a character that nobody sees as an escape, which the rulebook's reader
-    * does not read back.
+  /** The line of `mark` after what is said `before` it. What is printed has a character that nobody
+    * sees as an escape, which the rulebook's reader does not read back: then why there is no line
+    * stands in the line's place.
     */
   def line(mark: Mark, before: Vector[String]): Vector[String] =
-    val cells = mark.line.split('\t').toVector
-    val hidden = cells
-      .flatMap(_.codePoints().toArray)
-      .map(Character.toString(_))
-      .filter(one => Shown.line(one) != one)
+    val category = escapes(mark.claim)
+    val printed =
+      if category.nonEmpty then withheld("a category in it has", category, "name another category")
+      else
+        val reason = escapes(mark.line.stripPrefix(mark.claim))
+        if reason.nonEmpty then withheld("its reason has", reason, "have another reason")
+        else mark.line
+    before :+ printed
+
+  /** The characters of a line's cells that are printed as escapes, as those. */
+  private def escapes(cells: String): Vector[String] =
+    cells
+      .filter(_ != '\t')
+      .codePoints()
+      .toArray
+      .toVector
       .distinct
-    if hidden.isEmpty then before :+ mark.line
-    else
-      Vector(
-        "no line is offered: a name in it has a character that is not seen, shown here as " +
-          s"${hidden.map(Shown.line).mkString(", ")}, so a copy of the line would name another " +
-          "category; write it by hand"
-      )
+      .map(Character.toString(_))
+      .collect { case one if Shown.line(one) != one => Shown.line(one) }
+
+  private def withheld(who: String, shown: Vector[String], other: String): String =
+    s"the line is not printed: $who a character that is not seen, shown here as " +
+      s"${shown.mkString(", ")}, so a copy of the line would $other; write it by hand"
 
   /** How many topics without a judge are named. */
   private val Named = 3

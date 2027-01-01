@@ -74,6 +74,37 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     refusal("gaps" +: (Wiki ++ Vector("--most", "0"))*) should include("--most is at least 1")
   }
 
+  it should "read the commands that try an entry" in {
+    val mark = "lock | Час | vague"
+    read("test" +: mark +: Wiki*) shouldBe
+      Right(Invocation.Test(bare, None, Entries.Typed(Vector(mark))))
+    read("test" +: mark +: "my.rq" +: mark +: Wiki*) shouldBe
+      Right(Invocation.Test(bare, None, Entries.Typed(Vector(mark, "my.rq", mark))))
+    read("test" +: "--all" +: Wiki*) shouldBe
+      Right(Invocation.Test(bare, None, Entries.OfRulebook))
+    refusal("test" +: "--all" +: mark +: Wiki*) should not be empty
+    read("accept" +: "my.rq" +: Wiki*) shouldBe Right(Invocation.Accept(bare, None, "my.rq", None))
+    val reason = Vector("--reason", " it is vague ")
+    read("accept" +: mark +: (Wiki ++ reason)*) shouldBe
+      Right(Invocation.Accept(bare, None, mark, Some("it is vague")))
+    read("reject" +: mark +: (Wiki ++ reason)*) shouldBe
+      Right(Invocation.Reject(bare, None, mark, "it is vague"))
+    refusal("reject" +: mark +: Wiki*) should include("--reason")
+    refusal("test" +: Wiki*) should include("entry")
+    Vector(" ", "a\tb", "a\nb", "a\u2028b").foreach { text =>
+      refusal("reject" +: mark +: (Wiki ++ Vector("--reason", text))*) should
+        include("--reason is one line without tabs")
+    }
+  }
+
+  it should "read diff" in {
+    read("diff" +: "a.rq" +: "now" +: Wiki*) shouldBe
+      Right(Invocation.Diff(bare, None, "a.rq", "now", false, 20))
+    read("diff" +: "a" +: "b" +: "--blame" +: "--most" +: "3" +: Wiki*) shouldBe
+      Right(Invocation.Diff(bare, None, "a", "b", true, 3))
+    refusal("diff" +: "a.rq" +: Wiki*) should include("B")
+  }
+
   it should "refuse what it does not know or cannot read" in {
     refusal() should include("Usage:")
     refusal("remove") should include("remove")
