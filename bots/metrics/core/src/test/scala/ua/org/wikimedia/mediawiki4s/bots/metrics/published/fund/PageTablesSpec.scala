@@ -129,7 +129,7 @@ class PageTablesSpec extends AnyFlatSpec with Matchers:
     val unknown = Vector(Some(Reason.UnknownCells))
     reasons("| rowspan={{Two}} | a\n|-\n| b") shouldBe unknown
     reasons("| {{Span}} | a\n|-\n| b") shouldBe unknown
-    reasons("| a<td>b</td>\n|-\n| c") shouldBe unknown
+    reasons("| a<td>b</td>\n|-\n| c") shouldBe Vector(None)
     // The rows that lack a cell are told one by one.
     reasons("| a || b || rowspan=2 | c\n|-\n| d\n|-\n| e") shouldBe Vector(None)
   }
