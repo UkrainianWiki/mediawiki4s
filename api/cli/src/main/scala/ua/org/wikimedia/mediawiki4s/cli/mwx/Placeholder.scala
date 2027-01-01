@@ -138,31 +138,43 @@ private[mediawiki4s] object Template:
 
   /** The value's parts, the literal text between placeholders joined into one part. */
   def parse(value: String): Template =
+    // The literal text is built in one builder, not by joining strings (quadratic in a long value).
+    val literal = StringBuilder()
+    def flushed(parts: Vector[Part]): Vector[Part] =
+      if literal.isEmpty then parts
+      else
+        val text = literal.result()
+        literal.clear()
+        parts :+ Part.Literal(text)
     @tailrec
-    def scan(at: Int, literal: String, parts: Vector[Part]): Vector[Part] =
-      def flushed = if literal.isEmpty then parts else parts :+ Part.Literal(literal)
-      if at >= value.length then flushed
+    def scan(at: Int, parts: Vector[Part]): Vector[Part] =
+      if at >= value.length then flushed(parts)
       else
         val c = value(at)
         if c == Escape && value.lift(at + 1).contains(Open) then
-          scan(at + EscapedLength, literal + Open, parts)
-        else if c != Open then scan(at + 1, literal + c, parts)
+          literal += Open
+          scan(at + EscapedLength, parts)
+        else if c != Open then
+          literal += c
+          scan(at + 1, parts)
         else
           val end = value.indexWhere(_ != Open, at) match
             case -1   => value.length
             case next => next
-          if end - at > 1 then scan(end, literal + value.substring(at, end), parts)
+          if end - at > 1 then
+            literal ++= value.substring(at, end)
+            scan(end, parts)
           else
             val close = value.indexOf(Close, at + 1)
             // A closing brace in a run of two or more is literal too (`{name}}`).
             val inner =
               if close < 0 || value.lift(close + 1).contains(Close) then None
               else Some(value.substring(at + 1, close))
-            inner match
-              case Some("")   => scan(close + 1, "", flushed :+ Part.Whole)
-              case Some(text) =>
-                FieldPath.parse(text) match
-                  case Some(path) => scan(close + 1, "", flushed :+ Part.Field(path))
-                  case None       => scan(at + 1, literal + c, parts)
-              case None => scan(at + 1, literal + c, parts)
-    Template(scan(0, "", Vector.empty))
+            inner.flatMap(text =>
+              if text.isEmpty then Some(Part.Whole) else FieldPath.parse(text).map(Part.Field(_))
+            ) match
+              case Some(part) => scan(close + 1, flushed(parts) :+ part)
+              case None       =>
+                literal += c
+                scan(at + 1, parts)
+    Template(scan(0, Vector.empty))

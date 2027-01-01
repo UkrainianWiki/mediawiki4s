@@ -22,4 +22,27 @@ val wikidata = Wiki("www.wikidata.org")
 println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
 ```
 
-`wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata, Commons, English Wikisource or, for PageAssessments, the English Wikipedia on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
+`wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata, Commons, English Wikisource or, for PageAssessments, the English Wikipedia on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a full Wikibase datamodel are not provided.
+
+The statements of an item are read from its `claims` by `Statements.read`: values, ranks and qualifiers. Here, the years of death (`P570`) that the item holds best:
+
+```scala
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
+import ua.org.wikimedia.mediawiki4s.wikibase.model.{EntityLookup, StatementValue, Statements}
+
+val wikidata = Wiki("www.wikidata.org")
+val years =
+  for
+    case EntityLookup.Found(entity) <- wikidata.call(WbGetEntities.byIds(Seq("Q101")))
+    claims <- entity.claims.toVector
+    statements <- Statements.read(claims).toOption.toVector
+    died <- EntityId.parse("P570").toVector
+    statement <- Statements.best(statements.getOrElse(died, Vector.empty))
+    year <- statement.value match
+      case StatementValue.Time(date) if date.yearKnown => Some(date.year)
+      case _                                           => None
+  yield year
+println(years)
+```

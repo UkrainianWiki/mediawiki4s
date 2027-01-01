@@ -115,6 +115,62 @@ class ChainSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "end complete when the input ends at a full batch" in {
+    val all = numbered(Limit)
+    val backend = ScriptedBackend.sync(info(all))
+    run(backend, lines(all), Extent.FirstAnswer).result.end shouldBe ChainEnd.Complete
+    backend.assertExhausted()
+  }
+
+  it should "say cut when a line follows a full batch, without sending it" in {
+    val all = numbered(Limit + 1)
+    val backend = ScriptedBackend.sync(info(all.take(Limit)))
+    run(backend, lines(all), Extent.FirstAnswer).result.end shouldBe ChainEnd.Cut
+    backend.assertExhausted()
+  }
+
+  it should "say cut when the bound comes inside a row's values" in {
+    val all = numbered(Lines)
+    val inArray = StepTemplate
+      .of(
+        "query",
+        Vector(Word.of("prop=info"), Word.of("titles={t[]}")),
+        Facts.default,
+        Map.empty,
+        false
+      )
+      .fold(error => fail(error.toString), identity)
+    val row = Row.Json(ujson.Obj("t" -> ujson.Arr.from(all.map(ujson.Str(_)))), 1)
+    val backend = ScriptedBackend.sync(info(all.take(Limit)))
+    run(backend, Iterator(row), Extent.FirstAnswer, step = inArray).result.end shouldBe ChainEnd.Cut
+    backend.assertExhausted()
+  }
+
+  it should "not look ahead in stdin when the answer has more" in {
+    val all = numbered(Limit)
+    val source = lines(all)
+    val guarded = new Iterator[Row]:
+      def hasNext: Boolean = source.hasNext || fail("stdin was looked at past the batch")
+      def next(): Row = source.next()
+    val more = Step.api("action" -> "query", "prop" -> "info", "titles" -> all.mkString("|"))(
+      Reply.json(
+        """{"batchcomplete":true,"continue":{"incontinue":"x","continue":"||"},""" +
+          """"query":{"pages":[{"pageid":1,"ns":0,"title":"A"}]}}"""
+      )
+    )
+    val backend = ScriptedBackend.sync(more)
+    run(backend, guarded, Extent.FirstAnswer).result.end shouldBe ChainEnd.Cut
+    backend.assertExhausted()
+  }
+
+  it should "take blank lines after a full batch as no more" in {
+    val all = numbered(Limit)
+    val backend = ScriptedBackend.sync(info(all))
+    val input = Run.stdinRows((all ++ Vector(" ", "")).iterator, whole = true)
+    run(backend, input, Extent.FirstAnswer).result.end shouldBe ChainEnd.Complete
+    backend.assertExhausted()
+  }
+
   it should "read stdin only as far as the batch it fills" in {
     val all = numbered(Plenty)
     var taken = 0 // scalafix:ok DisableSyntax.var

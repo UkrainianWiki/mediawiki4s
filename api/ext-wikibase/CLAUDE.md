@@ -10,7 +10,7 @@ The bindings of Wikibase's modules, package `wikibase`. What holds for every pac
 
 On a wiki without the module each fails with `ModuleUnavailable`.
 
-- Terms, statements and sitelinks are JSON as Wikibase sends them: this pack has no model of Wikibase's data.
+- Terms, statements and sitelinks are JSON as Wikibase sends them, and the pack has no datamodel of them: `model.Statements.read` alone types the statements of `claims` (values, ranks and qualifiers, not references); a date is `model`'s `item.TimeValue`.
 - `byIds` refuses no id and more than 500 inside `F`. It does not split: the caller splits a longer list by its session's `multiValueLimit`, 50 or 500.
 - `WbSearchEntities` is no `PagedCall`, since Wikibase continues it by a key of its own (`search-continue`): `next` is the value for the next page's `continue`.
 - A caller's `props` is never sent: `WbGetEntities` takes it from the selection, and `WbSearchEntities` leaves the server's default.

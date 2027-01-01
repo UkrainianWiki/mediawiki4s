@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 
+import ua.org.wikimedia.mediawiki4s.item.Calendar
+
 import MadeItems.item
 
 /** Made-up statements as Wikidata's dump writes them, for the claims of an item of [[MadeItems]].
@@ -34,8 +36,30 @@ object MadeClaims:
       """"type":"wikibase-entityid"},"datatype":"wikibase-item"}"""
 
   /** "Unknown value" (`somevalue`) or "no value" (`novalue`). */
-  def without(kind: String): String =
-    s"""{"snaktype":"$kind","property":"P1","datatype":"wikibase-item"}"""
+  def without(kind: String, datatype: String = "wikibase-item"): String =
+    s"""{"snaktype":"$kind","property":"P1","datatype":"$datatype"}"""
+
+  /** The value that is a date, its slashes escaped as in the dump, with `more` fields of its value.
+    */
+  def time(
+      written: String,
+      precision: Int,
+      calendar: Calendar = Calendar.Gregorian,
+      more: String = ""
+  ): String =
+    timeOf(
+      s"""{"time":"$written","timezone":0,"before":0,"after":0,"precision":$precision,""" +
+        s""""calendarmodel":"${calendar.model.replace("/", "\\/")}"$more}"""
+    )
+
+  /** A snak for a date with `value` as what it says. */
+  def timeOf(value: String): String =
+    s"""{"snaktype":"value","property":"P1","datavalue":{"value":$value,"type":"time"},""" +
+      """"datatype":"time"}"""
+
+  /** What stands after the rank of a statement whose circumstances (P1480) are told. */
+  val Uncertain: String =
+    s""","qualifiers":{"P1":[${text("x")}],"P1480":[${entity(""""id":"Q5727902"""")}]}"""
 
   def text(value: String): String =
     s"""{"snaktype":"value","property":"P1","datavalue":{"value":${ujson.write(value)},""" +

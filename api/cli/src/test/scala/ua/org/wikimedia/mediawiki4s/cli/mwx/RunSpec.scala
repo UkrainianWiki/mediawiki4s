@@ -7,6 +7,7 @@ import java.io.PrintStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.logging.Logger
@@ -14,8 +15,13 @@ import java.util.logging.Logger
 import scala.jdk.CollectionConverters.*
 
 import org.scalatest.BeforeAndAfterAll
+import org.scalatest.concurrent.Signaler
+import org.scalatest.concurrent.ThreadSignaler
+import org.scalatest.concurrent.TimeLimits
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.time.Seconds
+import org.scalatest.time.Span
 import sttp.capabilities.Effect
 import sttp.client4.Backend
 import sttp.client4.GenericRequest
@@ -424,7 +430,29 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       "pageids={pageid}"
     )
     ran.status shouldBe ExitStatus.Failed
-    ran.io.errText.mkString should include("line 2 of stdin is not JSON")
+    ran.io.errText.mkString should include("line 2 of stdin is not a JSON object")
+  }
+
+  it should "take a stdin line that is JSON but not an object as a line" in {
+    val ran = runWith(
+      anonymous,
+      ScriptedBackend.sync(),
+      StopSignal(),
+      Vector("""{"title":"A"}""", "7"),
+      "query",
+      "prop=info",
+      "titles={title}"
+    )
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText.mkString should include("line 2 of stdin is not a JSON object")
+  }
+
+  it should "trim the spaces around a stdin line" in {
+    val backend = ScriptedBackend.sync(infoStep("A")(Reply.json(twoPages)))
+    val ran =
+      runWith(anonymous, backend, StopSignal(), Vector("  A  "), "query", "prop=info", "titles={}")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
   }
 
   it should "refuse stdin with more than one query string" in {
@@ -1789,7 +1817,50 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       Io.DefaultWidth
     )
 
+  /** The bound of a test that would wait on stdin for ever without the fix. */
+  private val StdinWaitSeconds = 30
+
   private val chainArgs = Vector("query", "prop=info", "titles={}", "--all")
+
+  it should "end a chain with the signal's status when a stop comes while stdin waits" in {
+    val stop = StopSignal()
+    val release = CountDownLatch(1)
+    val blocking = new Iterator[String]:
+      private val handed = AtomicBoolean(false)
+      def hasNext: Boolean =
+        if !handed.get then true
+        else
+          stop.stopIfWriting(ExitStatus.Interrupted) shouldBe true
+          release.await()
+          false
+      def next(): String =
+        handed.set(true)
+        "A"
+    val err = ByteArrayOutputStream()
+    val io = Io.streams(
+      PrintStream(ByteArrayOutputStream(), true, StandardCharsets.UTF_8),
+      PrintStream(err, true, StandardCharsets.UTF_8),
+      blocking,
+      false,
+      Io.DefaultWidth
+    )
+    val backend = ScriptedBackend.sync()
+    given Signaler = ThreadSignaler
+    try
+      val status = TimeLimits.failAfter(Span(StdinWaitSeconds, Seconds)) {
+        Run.line(
+          Vector("query", "prop=info", "titles={}"),
+          anonymous,
+          io,
+          backend,
+          Facts.default,
+          stop
+        )
+      }
+      backend.assertExhausted()
+      status shouldBe ExitStatus.Interrupted
+    finally release.countDown()
+  }
 
   it should "exit a chain with the signal's status when a stop and a failed stdout come together" in {
     for signal <- Vector(ExitStatus.Interrupted, ExitStatus.Terminated) do

@@ -97,6 +97,17 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
       include("--cache-age takes a whole number and d, h or m")
   }
 
+  it should "refuse a cache age too long for a duration" in {
+    error("--cache=answers", "--cache-age=99999999999999d", "query").render shouldBe
+      "--cache-age takes a whole number and d, h or m (1d, 12h, 30m), not 99999999999999d"
+  }
+
+  it should "refuse --then with a value" in {
+    error("query", "list=allpages", "--then=x").render shouldBe
+      s"${CommandLine.ThenWord} takes no value: ${CommandLine.Program} {action} ... " +
+      s"${CommandLine.ThenWord} {action} ..."
+  }
+
   it should "give no option for none" in {
     parsed("query").options shouldBe Options.Default
   }
