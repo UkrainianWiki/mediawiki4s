@@ -275,7 +275,7 @@ in `rejected/`, which no reader takes as rules, and in the log, which `test` loo
 the first three links behind the change, that few of the articles that move are judged when it is so, and the old reason of a mark that was replaced or taken out. What the numbers would leave
 out, and what takes the place of another entry, needs a person's reason as a rejected entry does. `accept` and `reject` write the entry's file and then the log; when one fails the other is taken back. Only a program killed between the two
 leaves an entry without its line. `accept` again writes it, without what the entry replaced and with numbers against no entry; a rule that
-`reject` had moved is given by its file in `rejected/`. They write neither when the
+`reject` had moved is given by its file in `rejected/`, and when a topic's `except` line names it, the rulebook can be read again only once the file is moved back or the line is out. They write neither when the
 rulebook could not be read with the change, nor when somebody changed it since the entry was tried; a line added to the log
 since then is kept. A lock of the operating system keeps two of them from writing at once.
 

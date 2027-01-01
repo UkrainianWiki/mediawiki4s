@@ -575,9 +575,9 @@ of 141 are judged: the numbers say little`. It bars nothing: look at the links y
 number there, in double quotes, which keep its tabs and an apostrophe:
 
 ```bash
-java -Xmx4g -jar "$JAR" cuts Філософія --wiki uk.wikipedia > cuts.txt
+java -Xmx4g -jar "$JAR" cuts --wiki uk.wikipedia > cuts.txt
 grep -nP '^(link|lock|share)\t' cuts.txt
-java -Xmx4g -jar "$JAR" test --wiki uk.wikipedia "$(sed -n 12p cuts.txt)"
+java -Xmx4g -jar "$JAR" test --wiki uk.wikipedia "$(sed -n 79p cuts.txt)"  # 79 is one of the numbers that grep gave
 ```
 
 `test` and `accept` put it into `marks.tsv`, where it holds for every topic, while `cuts`, `wrongs` and `overlaps` counted one topic or two. So `test` may say something
@@ -629,7 +629,7 @@ rulebook's log, `log.tsv`. When one cannot be written, as on a full disk, neithe
 line in the log, and both files whole: the same `accept` again writes the line ([what it then lacks](#a-killed-command)). An entry that is there already gets only the line in the log, and keeps the reason it has.
 The old text of a rule that it replaces is kept in `rejected/`, as by `reject`, and the answer and the log say under which name.
 When it does not accept, it says why, writes nothing and ends with status 2. Whatever keeps it from writing is told
-after `nothing is written:`, such as a file that is read-only or that somebody changed while the entry was tried.
+after `nothing is written:`, such as a file that is read-only or that somebody changed while the entry was tried, or a rule's file that is a link to another one.
 
 `reject ENTRY --reason TEXT` takes the entry out of the rulebook when it is there, and writes the line into the log. A
 rule's file is not deleted but moved to `rejected/` in the rulebook's folder, where no command looks for rules, with the day in its
@@ -639,13 +639,14 @@ says the same, whatever its reason and the order of a `share`'s pair.
 
 ##### A killed command
 
-`accept` and `reject` change the rulebook first and write the line of the log last. After a kill between the two the rulebook can be read, and only the line is missing:
+`accept` and `reject` change the rulebook first and write the line of the log last. After a kill between the two only the line is missing, and the rulebook can be read, but for one case, the last below:
 
 - **`accept`:** run it again, and it writes the line. When the entry had taken the place of another, the line lacks `replaced: … with the reason: …`, and for a line of `marks.tsv` its numbers are against no entry and not against the old one. So write in `--reason` what it replaced; `git diff` shows it, and the old text of a rule is in `rejected/`.
 - **`reject` of a line of `marks.tsv`:** run it again. The line of the log lacks the reason that the line had.
 - **`reject` of a rule:** its file is in `rejected/` already, so the same command finds none. Give it the file there: `reject …/rejected/{name}.rq --reason TEXT`. When it has a day in its name there, copy it elsewhere as `{name}.rq` and give that, since the log names a rule by its file.
+- **`reject` of a rule that an `except` line of a topic's file names:** it is refused, but a kill may come before the rule's file is put back. Then every command that reads the rulebook ends with `topics/{topic}.tsv:{line}: {name} names no rule and no lock`. Move the file from `rejected/` back to `rules/`, and all is as it was; or take out the `except` line and go on as above.
 
-When the disk refuses more writes in the middle, so that the first file cannot be put back either, the command says so: what failed first, which file still has the change, and where its old text is.
+When the disk refuses more writes in the middle, so that the first file cannot be put back either, the command says so: what failed first, which file still has the change, and where its old text is. A file that somebody changed in the meantime is not put back either: it is left as it is, and named in the same way.
 
 Two commands never write to one rulebook at a time: one waits, up to 30 seconds, until the other is done. The file
 `.lock` that is left in the folder means nothing by itself and is not in the repository. A killed command may leave files `.mediawiki4s-….part` there too, which nothing reads and which can be deleted.
@@ -721,7 +722,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 |---|---|
 | `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below), `references` (other wikis, whose vote [judges](#what-the-judges-need)) and, if the wiki has one, `split`: the word of a split's title, "за" in "X за країною", which no command uses yet |
 | `rules/{name}.rq` | one rule in each file |
-| `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `link`, `discuss`, parent, child, question: it stops until the wiki has decided ([links to discuss](#links-to-discuss)). `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: what two subjects may have in common, for `overlaps` and the judges. `avoid`, property, reason: no rule may use it |
+| `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `link`, `discuss`, parent, child, question: it stops until the wiki has decided ([links to discuss](#links-to-discuss)). `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: what two subjects may have in common, for `overlaps` and the judges. `avoid`, property, reason: no rule may use it. A second line of the same is a mistake |
 | `subjects.tsv` | `general` or `local`, category: the topics that the [finders](#wrongs-leaks-gaps-overlaps-and-cuts) look at; `overlaps` compares the `general` ones alone. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
 | `log.tsv` | what was accepted and rejected; written by the tool alone |
