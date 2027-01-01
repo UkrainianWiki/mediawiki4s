@@ -50,11 +50,7 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
     group <- (byGroup.keySet - NotYet - Accounts - Modules).toVector.sorted
   do
     s"The $wiki pages $group" should "be as MediaWiki has them" in {
-      // Those with `#lsth`, which the next step brings.
-      val now = byGroup(group).filterNot: one =>
-        (one.page.text +: one.page.pages.values.toVector)
-          .exists(text => text.contains("#lsth") || text.contains("-h:"))
-      val compared = now.map(Compared.of(_, answers))
+      val compared = byGroup(group).map(Compared.of(_, answers))
       compared.filter(_.waits).map(_.answer.page.id) shouldBe empty
       val wrong = compared.flatMap(_.difference)
       withClue(wrong.take(5).mkString("\n", "\n", "\n"))(wrong.size shouldBe 0)

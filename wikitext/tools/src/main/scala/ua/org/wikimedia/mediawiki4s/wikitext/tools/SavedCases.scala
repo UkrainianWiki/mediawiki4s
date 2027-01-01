@@ -117,6 +117,7 @@ object SavedCases:
       of("last revisions", Answers.savedRevisions),
       of("numbers of the wiki", Answers.savedNumbers),
       of("sizes of categories", Answers.savedCategories),
+      of("parts of pages", Answers.savedSections),
       withModules("modules", SavedModules.answers),
       withModules("messages of modules", Answers.savedIn("/modules/messages.jsonl")),
       withModules("pages of data", Answers.savedIn("/modules/json.jsonl")),
@@ -138,7 +139,8 @@ object SavedCases:
       "maps in groups" -> HtmlCases.groupedMaps,
       "maps without groups" -> HtmlCases.ungroupedMaps,
       "indicators" -> HtmlCases.indicators,
-      "silent functions and switches" -> HtmlCases.silent
+      "silent functions and switches" -> HtmlCases.silent,
+      "parts of pages and their tags" -> HtmlCases.sections
     ).map(of(_, _))
 
   /** Those among the pages of `wiki`, which the name `from` stands for. */

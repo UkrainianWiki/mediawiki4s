@@ -12,7 +12,14 @@ class LabeledSectionsSpec extends AnyFlatSpec with Matchers:
   import LabeledSectionsSpec.*
 
   "A page that gives a part of it" should "be one of the templates of the page" in {
-    for call <- Vector("{{#lst:Твір|а}}", "{{#lst:Твір}}", "{{#lstx:Твір|а}}", "{{#lst:Твір|ні}}")
+    for call <- Vector(
+        "{{#lst:Твір|а}}",
+        "{{#lst:Твір}}",
+        "{{#lstx:Твір|а}}",
+        "{{#lst:Твір|ні}}",
+        "{{#lsth:Твір|Один}}",
+        "{{#lsth:Твір|ні}}"
+      )
     do
       withClue(call):
         val page = expand(call)
@@ -26,7 +33,7 @@ class LabeledSectionsSpec extends AnyFlatSpec with Matchers:
   }
 
   "A page that is not there" should "be one of the missing ones" in {
-    for call <- Vector("{{#lst:Немає|а}}", "{{#lstx:Немає|а}}") do
+    for call <- Vector("{{#lst:Немає|а}}", "{{#lstx:Немає|а}}", "{{#lsth:Немає|а}}") do
       withClue(call):
         val page = expand(call)
         page.text shouldBe "[[Немає]]"
@@ -34,7 +41,8 @@ class LabeledSectionsSpec extends AnyFlatSpec with Matchers:
   }
 
   "A name that is no page's" should "be asked of nobody" in {
-    for call <- Vector("{{#lst:|а}}", "{{#lst:de:Твір|а}}", "{{#lst:#місце|а}}") do
+    for call <- Vector("{{#lst:|а}}", "{{#lst:de:Твір|а}}", "{{#lst:#місце|а}}", "{{#lsth:#місце}}")
+    do
       withClue(call):
         val page = expand(call)
         page.used.pages shouldBe empty

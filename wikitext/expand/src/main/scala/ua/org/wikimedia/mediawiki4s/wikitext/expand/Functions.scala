@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Part}
 
 /** What a parser function gives. */
@@ -10,6 +11,9 @@ private[expand] enum Result:
 
   /** A text that is read as a page's, with the arguments of the call. */
   case Wikitext(text: String)
+
+  /** The same of a part of `page`, whose sections its headings begin. */
+  case PartOf(page: PageTitle, text: String)
 
   /** The same of a message, with `values` in its places. */
   case Message(text: MessageText, values: Vector[String])
@@ -120,7 +124,8 @@ private[expand] object Functions:
         Protection.ById,
         RevisionFacts.ById,
         NumberFunctions.ById,
-        Silent.ById
+        Silent.ById,
+        LabeledSections.UnderHeading
       )
         .reduce(_ ++ _)
         .map((id, function) => id -> withAllExpanded(function))

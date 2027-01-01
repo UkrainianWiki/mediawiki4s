@@ -8,8 +8,9 @@ import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Stretch, Wikitext}
 
 /** The functions of the extension LabeledSectionTransclusion, which put in a part of a page:
-  * `{{#lst:page|name}}` what stands between `<section begin=name/>` and `<section end=name/>`, and
-  * `{{#lstx:page|name|other}}` all but that.
+  * `{{#lst:page|name}}` what stands between `<section begin=name/>` and `<section end=name/>`,
+  * `{{#lstx:page|name|other}}` all but that, and `{{#lsth:page|heading|next}}` what stands under a
+  * heading.
   */
 private[wikitext] object LabeledSections:
 
@@ -34,7 +35,9 @@ private[wikitext] object LabeledSections:
   /** What `\s` is in a pattern of PHP. */
   private val Space = " \t\n\u000b\f\r"
 
-  /** The arguments of `#lst` and of `#lstx`. */
+  private val LowestLevel = 6
+
+  /** The arguments of `#lst` and `#lsth`, and of `#lstx`. */
   private val Begin = 1
   private val EndOfPart = 2
   private val Other = 2
@@ -47,6 +50,9 @@ private[wikitext] object LabeledSections:
     "lst" -> (call => Result.Text(ofPage(call)(part))),
     "lstx" -> (call => Result.Text(ofPage(call)(allBut)))
   )
+
+  /** `#lsth`, whose arguments MediaWiki gives ready. */
+  private[expand] val UnderHeading: Map[String, PlainCall => Result] = Map("lsth" -> underHeading)
 
   /** What `made` gives of the page that `call` names, or the whole page when it names nothing else
     * (`LabeledSectionTransclusion::setupPfunc12`).
@@ -130,6 +136,44 @@ private[wikitext] object LabeledSections:
       make(page.boundary(_.begin, begin), page.boundary(_.end, end))
     page.text
 
+  /** What stands under the heading that `call` names, or before all of them, up to the next one or
+    * the one that it names as the end (`pfuncIncludeHeading`). MediaWiki reads it twice: first by
+    * itself, and then as the text that a template gives to the call.
+    */
+  private def underHeading(call: PlainCall): Result =
+    val run = call.run
+    titleOf(run, call.first).fold(Result.Text("")): title =>
+      reached(run, title, run.titles.pageTitle(title)) match
+        case Left(link)              => Result.Text(link)
+        case Right((page, document)) =>
+          val name = call(Begin)
+          val headings = run.headings(page, document.source)
+          val heading =
+            if name.isEmpty then Some(HeadingLines.Found(0, LowestLevel, 0))
+            else headings.named(name, 0)
+          heading.fold(Result.Text("")): found =>
+            val next = Some(call(EndOfPart))
+              .filter(_.nonEmpty)
+              .flatMap(headings.named(_, found.end))
+              .map(_.start)
+              .orElse(headings.ofLevel(found.level, found.end))
+            val text = document.source.substring(found.end, endBefore(document.source, next))
+            Result.PartOf(page, Php.trimmed(read(run, text)).replace("</section>", ""))
+
+  /** The end of what stands in `text` before the line that begins at `next`. For MediaWiki that is
+    * one place before it, and when there is none the last one of the text.
+    */
+  private def endBefore(text: String, next: Option[Int]): Int = next match
+    case None     => text.length
+    case Some(0)  => text.offsetByCodePoints(text.length, -1)
+    case Some(at) => at - 1
+
+  /** `text`, a part of a page, as it is when the page is put in another by itself. */
+  private def read(run: Run, text: String): String =
+    run.goesThrough(text.length)
+    val document = Wikitext.parseTranscluded(text, run.site.syntax)
+    Frame.root(run, document.source).called(document.nodesWithoutLinks.iterator)
+
   private def isTooLong(name: String): Boolean = Escaping.bytes(name) > LongestName
 
   /** A page that is open in `frame`, and the text that is made of it. MediaWiki sees only the tags
@@ -156,7 +200,7 @@ private[wikitext] object LabeledSections:
       Iterator
         .range(at, nodes.size)
         .find: place =>
-          run.goesThrough(1)
+          run.goesThrough(Run.Step)
           sectionAt(place).exists(isAt(boundary, _))
 
     /** Puts in the nodes from `at` to the first tag that is `boundary`, and gives the place of that
@@ -166,7 +210,7 @@ private[wikitext] object LabeledSections:
       Iterator
         .range(at, nodes.size)
         .find: place =>
-          run.goesThrough(1)
+          run.goesThrough(Run.Step)
           sectionAt(place) match
             case Some(tag) =>
               val isHere = isAt(boundary, tag)

@@ -280,6 +280,43 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     limitsOf(withParts(calls("#lstx", 20_000), inside)) should contain("includeBytes")
   }
 
+  "A long page with very many headings" should "be gone through once for each" in {
+    def headings(line: String) = (line + "x" * (98 - line.length) + "\n") * 20_000
+    for line <- Vector("=", "======", "== a ", "= = = = ", "=======") do
+      withClue(line):
+        val page = headings(line)
+        withParts("{{#lsth:Шаблон:П|a}}", page).text shouldBe ""
+        withParts("{{#lsth:Шаблон:П||=}}", page).problems should not be null
+        withParts(calls("#lsth", 20_000), page).text should not be null
+    val signs = "=\n" * 1_000_000
+    withParts(s"{{#lsth:Шаблон:П|${"=\n" * 5_000}a}}", signs).text should not be null
+    withParts(calls("#lsth", 20_000), signs).problems should not be empty
+    withParts(calls("#lsth", 20_000), "=" * 2_000_000).problems shouldBe empty
+  }
+
+  "Blanks in a heading" should "be read once" in {
+    val blanks = " \n" * 1_000_000
+    for text <- Vector(
+        s"=$blanks",
+        s"= a$blanks",
+        s"= n1 =${blanks}x",
+        s"= n1$blanks=$blanks",
+        s"= n1${blanks}x"
+      )
+    do
+      withClue(text.take(8)):
+        withParts(calls("#lsth", 20_000), text).text should not be null
+        withParts("{{#lsth:Шаблон:П|n1}}" * 20_000, text).text should not be null
+  }
+
+  "A long part under a heading" should "not be read again and again" in {
+    val comment = s"= n =\n<!--${"a" * 1_000_000}-->"
+    val many = withParts("{{#lsth:Шаблон:П|n}}" * 20_000, comment)
+    limitsOf(many) should contain("includeBytes")
+    val twice = withParts("{{#lsth:Шаблон:П|n}}", "= n =\n" + "{{#lsth:Шаблон:П|n}}" * 2)
+    limitsOf(twice) should not be empty
+  }
+
   "A title of its own" should "not take long with many tags, closed badly or not at all" in {
     val formats = (1 to 5_000).map(n => s"<b id=$n>").mkString
     for title <- Vector(

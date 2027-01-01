@@ -92,6 +92,7 @@ private[expand] final class Run(
 
   /** What `{{PAGESINCATEGORY:…}}` was told of categories, `None` past the limit. */
   private val categories = mutable.HashMap.empty[PageTitle, Option[Option[CategorySize]]]
+  private val headingsOf = mutable.HashMap.empty[PageTitle, HeadingLines]
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
 
@@ -373,8 +374,13 @@ private[expand] final class Run(
     if held + messages.held > limits.mostText then throw Unsupported.TooLong
     facts = facts.copy(besidePage = held)
 
-  /** Tells that a call goes through `length` characters or nodes of a page, which MediaWiki bounds
-    * by the time alone: each of many calls may look for another part of one long page.
+  /** The headings of `page`, which has `text`. */
+  def headings(page: PageTitle, text: String): HeadingLines =
+    headingsOf.getOrElseUpdate(page, HeadingLines(text, goesThrough))
+
+  /** Tells that a call goes through `length` characters of a page, or to the next of its nodes or
+    * lines, which takes as long as [[Run.Step]] of them. This MediaWiki bounds by the time alone:
+    * each of many calls may look for another part of one long page.
     */
   def goesThrough(length: Long): Unit =
     gone += length
@@ -425,6 +431,9 @@ private[expand] final class Run(
           bytes
 
 private[expand] object Run:
+
+  /** See `goesThrough`. */
+  val Step: Long = 10
 
   /** Texts from this length are worth keeping the number of their bytes, for so many of them. */
   private val LongText = 10_000
