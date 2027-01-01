@@ -46,16 +46,19 @@ object SubjectChange:
     val both = before.shared(after)
     ListChange(before.size, after.size, after.size - both, before.size - both)
 
-/** What the joined judges say of the articles that come into the lists by which an entry is judged,
-  * and of those that go, each counted for every subject whose list it enters or leaves.
-  *
-  * @param certain
-  *   whether the lists are the certain ones, by which an entry that follows is judged, else those
-  *   with the undecided
+/** What the joined judges say of the articles that come into some lists and of those that go, each
+  * counted for every subject whose list it enters or leaves.
   */
-final case class Weighed(certain: Boolean, come: Judged, go: Judged):
+final case class Moves(come: Judged, go: Judged):
 
   def both: Judged = come + go
+
+  def +(other: Moves): Moves = Moves(come + other.come, go + other.go)
+
+/** The same of the `certain` lists and of the `possible` ones, those with the undecided: an entry
+  * that stops may take from the certain what stays undecided.
+  */
+final case class Weighed(certain: Moves, possible: Moves)
 
 /** A link that the entry selects, with what the rulebook that has the entry says of it. */
 final case class ShownLink(link: LinkId, now: Decided)
@@ -127,10 +130,10 @@ object Tested:
   def of(decider: Decider, entry: Entry, judges: => Judges, run: LocalDate, shown: Int): Tested =
     Trials(decider, judges, run, shown)(entry)
 
-  /** The direction that the numbers judge an entry by, `None` for one that they do not judge. */
-  private[cycle] def judging(entry: Entry): Option[Direction] = entry match
-    case Entry.OfMark(Mark.Discuss(_, _, _)) => None
-    case other                               => direction(other)
+  /** Whether the numbers judge the entry. */
+  private[cycle] def isJudged(entry: Entry): Boolean = entry match
+    case Entry.OfMark(Mark.Discuss(_, _, _)) => false
+    case other                               => direction(other).isDefined
 
   /** Whether an entry follows links or stops them, `None` when it decides none. */
   private[cycle] def direction(entry: Entry): Option[Direction] = entry match

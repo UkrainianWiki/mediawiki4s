@@ -7,7 +7,6 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, Rulebook}
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, State}
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
 
 /** Tries entries on the rulebook of `decider`, each alone. What they all need, the lists and the
@@ -98,21 +97,19 @@ final class Trials(decider: Decider, judges: => Judges, run: LocalDate, shown: I
       after: Subjects,
       entry: Entry,
       judges: Judges
-  ): Option[Weighed] = Tested.judging(entry).map { direction =>
-    val certain = direction == Direction.Follow
-    def articles(list: SubjectList): ArticleSet = if certain then list.certain else list.possible
+  ): Option[Weighed] = Option.when(Tested.isJudged(entry)) {
     val each = before.all.zip(after.all).zipWithIndex.map { case ((was, is), at) =>
       val judgement =
         judges.of(Judge.Joined, at).map(_.without(SubjectList.behind(was, is)))
       def told(moved: ArticleSet): Judged =
         judgement.fold(Judged.none.copy(articles = moved.size))(Judged.in(moved, _))
-      Weighed(certain, told(articles(is) - articles(was)), told(articles(was) - articles(is)))
+      def moves(of: SubjectList => ArticleSet): Moves =
+        Moves(told(of(is) - of(was)), told(of(was) - of(is)))
+      Weighed(moves(_.certain), moves(_.possible))
     }
-    Weighed(
-      certain,
-      each.map(_.come).foldLeft(Judged.none)(_ + _),
-      each.map(_.go).foldLeft(Judged.none)(_ + _)
-    )
+    def sum(of: Weighed => Moves): Moves =
+      each.map(of).foldLeft(Moves(Judged.none, Judged.none))(_ + _)
+    Weighed(sum(_.certain), sum(_.possible))
   }
 
   /** The links that `entry` speaks of, one of the decider's rulebook. */

@@ -83,16 +83,27 @@ class TestedSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "tell what the judges say of the articles that come or go" in {
-    // By the lists that judge its direction: those with the undecided for one that stops.
+    val none = Moves(Judged.none, Judged.none)
     tested(lock).weighed shouldBe
-      Some(Weighed(false, Judged.none, Judged(Many + 9, Many, 0, 9)))
+      Some(Weighed(none, Moves(Judged.none, Judged(Many + 9, Many, 0, 9))))
     Tested
       .of(made.decider(Vector.empty[Mark]), Entry.OfMark(follow), made.judges, Run, Shown)
-      .weighed shouldBe Some(Weighed(true, Judged(40, 40, 0, 0), Judged.none))
+      .weighed shouldBe Some(Weighed(Moves(Judged(40, 40, 0, 0), Judged.none), none))
     // Without a judge nothing is said of any of them.
     val silent = MadeJudges.of(decider.facts.graph.articles, Vector.empty)
-    Tested.of(decider, lock, silent, Run, Shown).weighed.map(_.both) shouldBe
+    Tested.of(decider, lock, silent, Run, Shown).weighed.map(_.possible.both) shouldBe
       Some(Judged(Many + 9, 0, 0, 0))
+  }
+
+  it should "tell of what a stop makes undecided, though no list with the undecided loses it" in {
+    val followed = songs.decider(MadeTopic.marks(Direction.Follow, Vector("Topic" -> "Songs")))
+    val mark = Mark.Link(Direction.Stop, CategoryName("Topic"), CategoryName("Songs"), "made up")
+    Tested.of(followed, Entry.OfMark(mark), songs.judges, Run, Shown).weighed shouldBe Some(
+      Weighed(
+        Moves(Judged.none, Judged(9, 0, 0, 9)),
+        Moves(Judged.none, Judged.none)
+      )
+    )
   }
 
   it should "tell no such thing of an entry that no number judges" in {
@@ -160,7 +171,7 @@ class TestedSpec extends AnyFlatSpec with Matchers:
       val of = tried(direction)
       of.topics.map(_.toDiscuss) shouldBe Vector(9)
       of.trial.unjudged shouldBe 9
-      of.weighed.map(_.both) shouldBe Some(Judged(14, 5, 0, 0))
+      of.weighed.map(of => of.certain.both + of.possible.both).map(_.silent) shouldBe Some(9)
       of.trial.verdict.note.get should startWith(
         "warning: 9 of the articles that come or go are behind links to discuss, so nobody judges " +
           "them here"

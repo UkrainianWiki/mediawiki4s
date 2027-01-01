@@ -51,14 +51,17 @@ private[cli] object TestText:
       .map(note => if note.startsWith("warning") then note else s"note: $note")
       .toVector ++ thin(tested)
 
-  private def thin(tested: Tested): Option[String] =
+  private def thin(tested: Tested): Vector[String] =
     for
-      weighed <- tested.weighed
-      few <- OfferText.thin(weighed.both)
-    yield s"of the ${lists(weighed)} articles that come or go $few"
+      (lists, moves) <- weighed(tested)
+      few <- OfferText.thin(moves.both)
+    yield s"of the $lists articles that come or go $few"
 
-  private def lists(weighed: Weighed): String =
-    if weighed.certain then "certain" else "certain and undecided"
+  /** What the judges say of what moves, by the lists that it comes into or leaves. */
+  private def weighed(tested: Tested): Vector[(String, Moves)] =
+    tested.weighed.toVector.flatMap { of =>
+      Vector("certain" -> of.certain, "certain and undecided" -> of.possible)
+    }
 
   /** What stands between the parts of a reason in the log. */
   val Between: String = " | "
@@ -71,7 +74,7 @@ private[cli] object TestText:
     val by = verdict match
       case Verdict.Unjudged(_) | Verdict.ToDiscuss => would(verdict)
       case _                                       => s"by the numbers it ${would(verdict)}"
-    val numbers = (by +: (verdict.note ++ thin(tested)).toVector).mkString("; ")
+    val numbers = (by +: (verdict.note.toVector ++ thin(tested))).mkString("; ")
     val links = tested.leading.take(Logged).map { led =>
       val sign = if led.opened then "+" else "-"
       s"${names.link(led.cause.link)} $sign${Words.number(led.cause.articles)}"
@@ -143,15 +146,18 @@ private[cli] object TestText:
     else ("" +: ListsText(names, changed)) :+ rest
 
   private def judged(tested: Tested): Vector[String] =
-    tested.weighed.filter(_.both.articles > 0).toVector.flatMap { weighed =>
-      val moves = Vector("come" -> weighed.come, "go" -> weighed.go)
-      val head =
-        s"what the judges say of the ${lists(weighed)} articles that come or go, all subjects together:"
-      Vector("", head) ++ moves.collect {
-        case (word, of) if of.articles > 0 =>
-          s"  $word, ${Words.number(of.articles)}: ${Findings.judged(of)}"
-      }
-    }
+    val lines =
+      for
+        (lists, moves) <- weighed(tested)
+        (word, of) <- Vector("come" -> moves.come, "go" -> moves.go)
+        if of.articles > 0
+      yield s"  $lists, ${Words.number(of.articles)} $word: ${Findings.judged(of)}"
+    if lines.isEmpty then lines
+    else
+      Vector(
+        "",
+        "what the judges say of the articles that come or go, all subjects together:"
+      ) ++ lines
 
   private def shown(names: Names, tested: Tested): Vector[String] =
     if tested.shown.isEmpty then Vector.empty

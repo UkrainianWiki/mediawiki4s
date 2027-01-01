@@ -2212,8 +2212,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val lines = answered(fx, ExitStatus.Ok, "test", Follow)
     lines should contain(FewJudged)
     lines should contain inOrder (
-      "what the judges say of the certain articles that come or go, all subjects together:",
-      "  come, 3: 0 belong, 0 differ between the wikis, 0 clearly wrong, 3 not judged"
+      "what the judges say of the articles that come or go, all subjects together:",
+      "  certain, 3 come: 0 belong, 0 differ between the wikis, 0 clearly wrong, 3 not judged"
     )
     answered(fx, ExitStatus.Ok, "test", Follow, Idle) should
       contain(s"  link follow Science > Physics: $FewJudged")
