@@ -51,14 +51,15 @@
 
   private[mediawiki4s] final class WikiMark(endpoint: Uri):
     def marked(continuation: Continuation): Continuation
-    /** Without the key; `None` when nothing else is in it. */
-    def opened(continuation: Continuation): Either[IllegalArgumentException, Option[Continuation]]
+    /** Without the key; empty when nothing else is in it, so that a server's empty `continue` still
+      * fails as one that does not advance. */
+    def opened(continuation: Continuation): Either[IllegalArgumentException, Continuation]
 
   // Wiki
   private[mediawiki4s] def ownPager[A](step: Option[Continuation] => F[Batch[A]]): Pager[F, A]
   ```
 
-- [ ] **Step 1: Write the failing `WikiMarkSpec`**
+- [x] **Step 1: Write the failing `WikiMarkSpec`**
 
 ```scala
 "canonical" should "give the spellings of one address as one" in {
@@ -75,9 +76,9 @@ it should "keep other addresses apart" in {
   // http, port 8443, /api.php and de.example.org: four different results, none of them `one`
 }
 "opened" should "take its own mark off" in {
-  mark.opened(mark.marked(c)) shouldBe Right(Some(c)) // c: continue and apcontinue
+  mark.opened(mark.marked(c)) shouldBe Right(c) // c: continue and apcontinue
 }
-it should "take a continuation without a mark as it is" in { mark.opened(c) shouldBe Right(Some(c)) }
+it should "take a continuation without a mark as it is" in { mark.opened(c) shouldBe Right(c) }
 it should "refuse another wiki's, naming the key and both addresses" in {
   // the message includes "mediawiki4s-wiki", "https://example.org/w/api.php" and "https://de.example.org/w/api.php"
 }
@@ -86,7 +87,7 @@ it should "show no user name or password of an endpoint" in {
 }
 ```
 
-- [ ] **Step 2: Write the failing `ForeignTokenSpec`**, with `ScriptedBackend` and two configs, `TestWiki.config` and its copy with the endpoint `https://de.example.org/w/api.php`. Each pager takes one step that leaves a `next`:
+- [x] **Step 2: Write the failing `ForeignTokenSpec`**, with `ScriptedBackend` and two configs, `TestWiki.config` and its copy with the endpoint `https://de.example.org/w/api.php`. Each pager takes one step that leaves a `next`:
 
 ```scala
 // pagers: wiki.query…batches, .pages, .fragments (51 titles); wiki.pager(AllPages()); wiki.pager(ApiRequest(…list=allpages…)); wiki.pages.texts(51 titles); wiki.pager(AllPages()).map(identity)
@@ -114,31 +115,31 @@ it should "fail with DecodeError when the answer does not advance" in {
 }
 ```
 
-- [ ] **Step 3: Run them to see them fail**
+- [x] **Step 3: Run them to see them fail**
 
 Run: `sbt "core/testOnly *WikiMarkSpec *ForeignTokenSpec"`
 Expected: does not compile, `WikiMark` not found.
 
-- [ ] **Step 4: Implement `WikiMark`.** `canonical` and its `DefaultPorts` are `ResumeToken`'s, copied here; Task 2 removes them there.
+- [x] **Step 4: Implement `WikiMark`.** `canonical` and its `DefaultPorts` are `ResumeToken`'s, copied here; Task 2 removes them there.
 
-- [ ] **Step 5: Implement `Wiki.ownPager` and use it**
+- [x] **Step 5: Implement `Wiki.ownPager` and use it**
 
 `ownPager` runs `opened`, then a step of an inner `Pager.fromStep(monad, runtime)(step)` with what is left, then marks `next`. The inner pager compares two unmarked continuations, which is what keeps the check of one that does not advance right for a token without the key. A `Left` goes through `monad.error`. Both `Wiki.pager` forms, and `batches`, `collect` and `fragments` of `QueryRun`, call it in place of `Pager.fromStep`. `PageOps.mapped` stays on `Pager.fromStep`: its source has marked the token.
 
-- [ ] **Step 6: Bring the existing specs to the new contract.** In `QueryRunSpec` and `QueryResumeSpec` each exact comparison of a handed-out `next` or `saved` gains `WikiMark.Key -> "https://example.org/w/api.php"`. Continuations written by hand as input stay as they are. `QueryRunSpec`'s "resume a page-id set from its offset, on another wiki" means another `Wiki` of the same address: rename it "on another Wiki of the same address".
+- [x] **Step 6: Bring the existing specs to the new contract.** In `QueryRunSpec` and `QueryResumeSpec` each exact comparison of a handed-out `next` or `saved` gains `WikiMark.Key -> "https://example.org/w/api.php"`. Continuations written by hand as input stay as they are. `QueryRunSpec`'s "resume a page-id set from its offset, on another wiki" means another `Wiki` of the same address: rename it "on another Wiki of the same address".
 
-- [ ] **Step 7: Run core's tests and those of what stands on it**
+- [x] **Step 7: Run core's tests and those of what stands on it**
 
 Run: `sbt core/test apidocs/test cache/test wikimedia/test wikibase/test wikisource/test cats/test zio/test pekko/test ox/test` (take the project names from `sbt projects`)
 Expected: PASS. `cli`'s specs may fail until Task 2.
 
-- [ ] **Step 8: Write the documents**
+- [x] **Step 8: Write the documents**
 
 - `Continuation`'s and `Pager`'s scaladoc: one that a `Wiki`'s pager hands out holds the address of its wiki, resumes on any `Wiki` of that address and is refused by another; the server's own object, without the key, is taken unchecked.
 - `api/core/CLAUDE.md`: in "Query engine", "also on another `Wiki`" becomes "also on another `Wiki` of the same address"; in "Pager", the key, that it is never sent, and that a new pager of a `Wiki` is made by `ownPager`.
 - `api/core/DECISIONS.md`, known gaps: "A continuation names its wiki by its API address: one wiki under two (`http` and `https`, a mobile host) counts as two, and its token is refused. One without the key `mediawiki4s-wiki`, the server's own `continue` object, is not checked."
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add api/core && git commit -m "feat(core): a continuation names its wiki, and another wiki refuses it"
