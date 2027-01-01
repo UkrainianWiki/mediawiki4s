@@ -240,6 +240,18 @@ object IdKeyCheck:
     * of modules that have no binding yet (`mwx`'s chains): (module, path, where).
     */
   val ReadOutside: Vector[(String, String, String)] = Vector(
+    ("block", "id", "Block's decoder"),
+    ("block", "userID", "Block's decoder"),
+    ("delete", "title", "Delete's decoder"),
+    ("edit", "newrevid", "Edit's decoder"),
+    ("edit", "oldrevid", "Edit's decoder"),
+    ("edit", "title", "Edit's decoder"),
+    ("move", "from", "Move's decoder"),
+    ("move", "talkfrom", "Move's decoder"),
+    ("move", "talkto", "Move's decoder"),
+    ("move", "to", "Move's decoder"),
+    ("protect", "title", "Protect's decoder"),
+    ("purge", "title", "Purge's decoder"),
     ("query+allcategories", "category", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+alldeletedrevisions", "title", "AllDeletedRevisions' page reader"),
     ("query+allfileusages", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
@@ -249,6 +261,7 @@ object IdKeyCheck:
     ("query+allpages", "title", "model.PageEntry's reader"),
     ("query+allrevisions", "title", "AllRevisions' page reader"),
     ("query+alltransclusions", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+allusers", "blockid", "Users' block reader"),
     ("query+backlinks", "title", "model.Backlink's reader"),
     ("query+categorymembers", "title", "model.CategoryMember's reader"),
     ("query+deletedrevs", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
@@ -257,17 +270,24 @@ object IdKeyCheck:
     ("query+filearchive", "name", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+filearchive", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+geosearch", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+images", "title", "Images' row reader"),
     ("query+imageusage", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+iwbacklinks", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+langbacklinks", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+links", "title", "model.PageLink's reader"),
     ("query+mostviewed", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+pageswithprop", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+prefixsearch", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+projectpages", "title", "wikimedia.assessments.ProjectPages' page reader"),
     ("query+protectedtitles", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+random", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+templates", "title", "model.PageLink's reader"),
+    ("query+userinfo", "id", "session.UserInfo's decoder"),
+    ("query+users", "blockid", "Users' block reader"),
     ("query+watchlist", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
-    ("query+watchlistraw", "title", "no binding yet: apidocs' link graph (mwx's chains)")
+    ("query+watchlistraw", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("undelete", "title", "Undelete's decoder"),
+    ("upload", "filename", "Upload's decoder")
   )
 
   /** The nested key paths of id-keys.tsv, each read by a model's own reader inside one selection,
@@ -275,6 +295,37 @@ object IdKeyCheck:
     * reader or why there is none).
     */
   val Nested: Vector[(String, String, String)] = Vector(
+    ("move", "subpages-talk[].from", "Move's decoder"),
+    ("move", "subpages-talk[].to", "Move's decoder"),
+    ("move", "subpages[].from", "Move's decoder"),
+    ("move", "subpages[].to", "Move's decoder"),
+    ("parse", "categories[].category", "model.ParsedCategory's reader"),
+    ("parse", "iwlinks[].title", "model.ParsedWikiLink's reader"),
+    ("parse", "langlinks[].title", "model.ParsedLanguageLink's reader"),
+    ("parse", "links[].ns", "model.ParsedLink's reader"),
+    ("parse", "links[].title", "model.ParsedLink's reader"),
+    ("parse", "sections[].fromtitle", "model.ParsedSection.ofSections"),
+    ("parse", "templates[].ns", "model.ParsedLink's reader"),
+    ("parse", "templates[].title", "model.ParsedLink's reader"),
+    ("parse", "tocdata.sections[].fromTitle", "model.ParsedSection.ofContents"),
+    ("query+backlinks", "redirlinks[].ns", "model.Backlink's reader"),
+    ("query+backlinks", "redirlinks[].pageid", "model.Backlink's reader"),
+    ("query+backlinks", "redirlinks[].title", "model.Backlink's reader"),
     ("query+globaluserinfo", "merged[].id", "wikimedia.model.MergedAccount's reader"),
-    ("query+querypage", "results[].title", "no binding yet: apidocs' link graph (mwx's chains)")
+    ("query+info", "protection[].source", "model.Protection's reader"),
+    ("query+proofread", "proofread.quality_text", "wikisource.Proofread's decoder"),
+    ("query+proofreadinfo", "proofreadnamespaces.index.id", "wikisource.ProofreadInfo's decoder"),
+    ("query+proofreadinfo", "proofreadnamespaces.page.id", "wikisource.ProofreadInfo's decoder"),
+    (
+      "query+proofreadinfo",
+      "proofreadqualitylevels[].category",
+      "wikisource.ProofreadInfo's decoder"
+    ),
+    ("query+querypage", "results[].title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+siteinfo", "general.mainpage", "SiteInfo's decoder"),
+    ("query+siteinfo", "general.nofollownsexceptions[]", "SiteInfo.linkRules' decoder"),
+    ("query+siteinfo", "namespacealiases[].id", "SiteInfo's decoder"),
+    ("query+siteinfo", "namespaces.*.id", "SiteInfo's decoder"),
+    ("wbsearchentities", "search[].pageid", "wikibase.WbSearchEntities' decoder"),
+    ("wbsearchentities", "search[].title", "wikibase.WbSearchEntities' decoder")
   )

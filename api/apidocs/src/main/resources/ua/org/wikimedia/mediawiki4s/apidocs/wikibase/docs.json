@@ -6210,7 +6210,16 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "PageId",
+     "path": "search[].pageid"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "search[].title"
+    }
+   ],
    "className": "WbSearchEntitiesParams",
    "description": null,
    "dynamicParameters": false,
