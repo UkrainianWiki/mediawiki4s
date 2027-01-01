@@ -33,7 +33,7 @@ final class Json {
     this.source = source;
   }
 
-  /** The value of {@code source}, all of it; an {@link IllegalArgumentException} if it is none. */
+  /** The value of {@code source}, all of it; a {@link SiteInfoException} if it is none. */
   static Object read(String source) {
     Json json = new Json(source);
     Object value = json.value(0);
@@ -227,7 +227,7 @@ final class Json {
     return source.charAt(at);
   }
 
-  private IllegalArgumentException broken(String what) {
-    return new IllegalArgumentException("this is no JSON at character " + at + ": " + what);
+  private SiteInfoException broken(String what) {
+    return new SiteInfoException("this is no JSON at character " + at + ": " + what);
   }
 }
