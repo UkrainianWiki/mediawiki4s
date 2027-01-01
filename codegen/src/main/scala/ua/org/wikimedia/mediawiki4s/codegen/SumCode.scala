@@ -101,11 +101,15 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
     s"$names, with no case, can be set by `param`."
   }
 
+  /** Each member's help, as its own setter had it: its description, its type line, its notes. */
+  private def memberHelp: Vector[String] = sum.members.map(of(_).describe)
+
   /** The setter of a sum that is no argument. */
   def setter(rebuild: String => String): String =
-    val doc = (Vector(
+    val head = (Vector(
       s"Sets $members: the case given sends its own, and the others are taken out."
     ) ++ uncasedText).mkString(" ")
+    val doc = (head +: memberHelp).mkString("\n\n")
     val wires = sum.members.map(m => Naming.stringLiteral(m.wireName)).mkString(", ")
     (Vector(ScalaText.doc("  ", doc)) ++
       Option.when(sum.deprecated)(s"  ${ScalaText.Deprecated}") :+
@@ -123,7 +127,8 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
       s"$pairs($argumentIdent)",
       Some(s"@param ${argumentIdent.stripPrefix("`").stripSuffix("`")} $doc"),
       None,
-      spread = true
+      spread = true,
+      help = memberHelp
     )
 
   /** The own enum and the private functions of the companion. */
@@ -170,7 +175,15 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
     val head = s"  /** What ${code(name)} takes: each case sends its parameters. */\n" +
       s"  enum ${sum.typeName}:"
     val cases = sum.cases.map { c =>
-      val sent = c.sends.flatMap(_.sent).map(m => code(m.wireName)).mkString(", ")
+      // A nested sum sends one of its members, and an optional field its member only if given.
+      val sent = c.sends
+        .map {
+          case ScalaSend.Nested(_, ps) =>
+            ps.map(m => code(m.wireName)).mkString("one of ", ", ", "")
+          case ScalaSend.Field(p, _, true, _) => s"${code(p.wireName)} if given"
+          case send                           => send.sent.map(m => code(m.wireName)).mkString(", ")
+        }
+        .mkString(", ")
       val fs = fields(c)
       val declaration =
         if fs.isEmpty then c.name
@@ -265,13 +278,16 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
     */
   private def sent(p: ApiParam, wire: String): String = SumCode.literal(p, wire)
 
-  /** The samples of an own case: one, or one for each case of the shared sum it holds. */
+  /** The samples of an own case: one, or one for each case of the largest shared sum it holds. */
   private def ownSamples(c: ScalaCase): Vector[CaseSample] =
-    val nestedCases = c.sends.collectFirst { case ScalaSend.Nested(shared, ps) =>
+    val nestedCases = c.sends.collect { case ScalaSend.Nested(shared, ps) =>
       Sums.sharedCases(shared, ps, fail).size
     }
-    (0 until nestedCases.getOrElse(1)).toVector.map(ownSample(c, _))
+    (0 until nestedCases.maxOption.getOrElse(1)).toVector.map(ownSample(c, _))
 
+  /** The sample of an own case whose nested sums take their `nestedCase`th case, or their last when
+    * they have fewer.
+    */
   private def ownSample(c: ScalaCase, nestedCase: Int): CaseSample =
     val parts = c.sends.map {
       case ScalaSend.Field(p, _, optional, kind) =>
@@ -280,7 +296,8 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
         Some(if optional then s"Some($many)" else many) ->
           Vector(p.wireName -> sent(p, one.wire))
       case ScalaSend.Nested(shared, ps) =>
-        val inner = sharedSample(shared, Sums.sharedCases(shared, ps, fail)(nestedCase))
+        val cases = Sums.sharedCases(shared, ps, fail)
+        val inner = sharedSample(shared, cases(nestedCase.min(cases.size - 1)))
         Some(inner.code) -> inner.sends
       case ScalaSend.Fixed(p, fixed) => None -> Vector(p.wireName -> SumCode.literal(p, fixed))
       case ScalaSend.Flag(p)         => None -> Vector(p.wireName -> "ParamValue.Flag")

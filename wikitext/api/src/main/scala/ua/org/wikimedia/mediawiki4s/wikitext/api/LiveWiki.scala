@@ -226,6 +226,8 @@ final class LiveWiki private (
     pages
       .grouped(wiki.multiValueLimit)
       .foreach(some =>
+        // The query module `modules.Templates`, which the import names: `wikitext.expand` has a
+        // `Templates` too, and both come in by a wildcard.
         texts.keep(savedPages(wiki.query.generator(OfPages(Templates.generator(), some))).toMap)
       )
 

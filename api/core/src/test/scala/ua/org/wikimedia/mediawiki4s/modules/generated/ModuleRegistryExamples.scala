@@ -4654,7 +4654,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "unblock",
       () =>
-        (UnblockParams(UnblockParams.Target.Change(BlockId(7)))
+        (UnblockParams(UnblockParams.Target.Block(BlockId(7)))
           .reason("x")
           .watchuser()
           .token("x"))
@@ -4663,7 +4663,7 @@ object ModuleRegistryExamples:
       () => Vector("tags" -> UnblockParams.Tags.known.map(_.wire)),
       () =>
         Some(
-          (UnblockParams(UnblockParams.Target.Change(BlockId(7)))
+          (UnblockParams(UnblockParams.Target.Block(BlockId(7)))
             .reason("x")
             .watchuser()
             .token("x"))

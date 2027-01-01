@@ -57,6 +57,23 @@ final class PurgeParams private (private val underlying: Vector[(String, ParamVa
 
   /** Sets `titles`, `pageids`, `revids`: the case given sends its own, and the others are taken
     * out.
+    *
+    * A list of titles to work on.
+    *
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`); title form
+    * `page`.
+    *
+    * A list of page IDs to work on.
+    *
+    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `PageId`.
+    *
+    * A list of revision IDs to work on. Note that almost all query modules will convert revision
+    * IDs to the corresponding page ID and work on the latest revision instead. Only
+    * `prop=revisions` uses exact revisions for its response.
+    *
+    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `RevisionId`.
     */
   def pages(value: PageSelection): PurgeParams =
     new PurgeParams(

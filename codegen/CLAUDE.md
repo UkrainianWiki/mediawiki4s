@@ -25,7 +25,7 @@ What the hand-kept files leave open stops the generation with a `GenerationError
 - Text of a wiki goes into a message only through `Shown`.
 - The version scan writes under `target/version-scan/` and `docs/version-scan/`, never under `snapshots/`.
 - Generate on the JDK major that CI uses ([DECISIONS.md](DECISIONS.md)).
-- **The tagged sums' pull requests 3 and 4** ([the design](../docs/superpowers/specs/2026-12-31-tagged-sums-design.md)) are an exception the owner made on 2026-12-31 to the root `CLAUDE.md`'s "generated code in a pull request of its own": each holds the table's lines, the generator, the regenerated files and the hand-written call sites together, since a removed setter breaks the build between two halves. Pull request 3 also holds `apidocs`' reading of the groups and sums, and `RevisionDelete`'s items by their kind.
+- **The tagged sums' pull requests 3 and 4** ([the design](../docs/superpowers/specs/2026-12-31-tagged-sums-design.md)) are an exception the owner made on 2026-12-31 to the root `CLAUDE.md`'s "generated code in a pull request of its own": each holds the table's lines, the generator, the regenerated files and the hand-written call sites together, since a removed setter breaks the build between two halves. Pull request 3 also holds `apidocs`' reading of the groups and sums, and `RevisionDelete`'s items by their kind. Their follow-up of pull request 4's review points is one too (the owner, 2027-01-01), since renaming `UnblockParams.Target`'s case breaks a call site.
 
 ## What is kept by hand
 

@@ -70,7 +70,16 @@ final class WatchlistParams private (private val underlying: Vector[(String, Par
   /** `wlnamespace` = `*`: every value. */
   def namespaceAll(): WatchlistParams = withParam("wlnamespace", ParamValue.Single("*"))
 
-  /** Sets `wluser`, `wlexcludeuser`: the case given sends its own, and the others are taken out. */
+  /** Sets `wluser`, `wlexcludeuser`: the case given sends its own, and the others are taken out.
+    *
+    * Only list changes by this user.
+    *
+    * `wluser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    *
+    * Don't list changes by this user.
+    *
+    * `wlexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def users(value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]): WatchlistParams =
     new WatchlistParams(
       ParamsSupport.dropAll(underlying, Vector("wluser", "wlexcludeuser")) ++ WatchlistParams

@@ -96,6 +96,18 @@ final class LogEventsParams private (private val underlying: Vector[(String, Par
 
   /** Sets `letitle`, `leprefix`, `lenamespace`: the case given sends its own, and the others are
     * taken out.
+    *
+    * Filter entries to those related to a page.
+    *
+    * `letitle`: string; title form `page`.
+    *
+    * Filter entries that start with this prefix.
+    *
+    * `leprefix`: string.
+    *
+    * Filter entries to those in the given namespace.
+    *
+    * `lenamespace`: namespace.
     */
   def page(value: LogEventsParams.Page): LogEventsParams =
     new LogEventsParams(

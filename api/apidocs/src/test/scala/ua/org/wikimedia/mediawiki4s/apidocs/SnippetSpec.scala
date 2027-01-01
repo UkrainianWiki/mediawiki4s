@@ -318,6 +318,17 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     importsOf(revisions, "// import ua.org.wikimedia.mediawiki4s.modules.UserFilter") shouldBe 1
   }
 
+  it should "write a nested page selection of page ids or of revision ids as its case" in {
+    query("action=setnotificationtimestamp&pageids=7|8") should include(
+      ".pages(SetNotificationTimestampParams.Pages.Selected(" +
+        "PageSelection.Ids(Seq(PageId(7), PageId(8)))))"
+    )
+    query("action=setnotificationtimestamp&revids=9") should include(
+      ".pages(SetNotificationTimestampParams.Pages.Selected(" +
+        "PageSelection.Revisions(Seq(RevisionId(9)))))"
+    )
+  }
+
   it should "write MediaWiki's revisiondelete example as one Items call" in {
     val example = docs.modules.find(_.path == "revisiondelete").get.examples.head.query
     example should include("type=revision")
