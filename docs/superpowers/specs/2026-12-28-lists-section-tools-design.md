@@ -59,7 +59,7 @@ The owner chose the tools, and the grouping as a possible bot job.
 
 | | For | Against |
 |---|---|---|
-| **New kinds of change, each of a whole section** (chosen) | One step is one change: made whole or not at all. A section is found again by the rules there are. A moved section takes along a row that somebody has just added to it | Every part that knows the kinds of change learns the new ones |
+| **New kinds of step, each of a whole section** (chosen) | One step is one change: made whole or not at all. A section is found again by the rules there are. A moved section takes along a row that somebody has just added to it | Every part that knows the kinds of change learns the new ones |
 | Headings as mends (`wikitext/mend.ts`), rows as the moves there are | Fewer new kinds | A step falls into pieces, of which a newer revision may take some and not others: a heading twice, or rows under the wrong one. A mend finds a text that stands twice only at its exact old place, and a third of the headings do |
 | A section cut and put elsewhere as one stretch | Simple to write | Anybody's edit of one of its rows meanwhile makes the whole step fail |
 
@@ -115,13 +115,14 @@ down" are the same step for one section. A section keeps its rows and stays in i
 - **The reader gives a section without rows too**, with the place where its first row goes, its level, and which table of the wikitext it is in. It does so only for a heading row inside a table
   that is open there; a heading outside a table with no rows stays plain text. A page without such a section reads as before. What today takes every table without rows to have a header
   (`change.ts`, `damage.ts`, `mending.ts`) is changed with it.
-- **Four new kinds of change:** a section added (its name, the section it goes after, and a key by which rows are put into it before it is on the page), renamed (from, to), moved (the
-  section it goes after, or first in its table) and removed. They name a section of the page as read, as the changes of rows do.
-- **They are applied in one order**, whatever order the person made them in: new sections, rows, names, the order of sections, removals. A moved section is the heading row with everything up to
-  the next one, as it is by then, so its rows go with it whoever put them there. A section is removed only if it has no rows by then.
+- **Three kinds of step on a section:** added, renamed, and the order of a table's sections. Each is made whole and gives a page with every row and section followed to its new place. They stand in one
+  list with the mends, before the changes of rows, so the changes of rows and their conflicts stay as they are today. On a newer revision each is made anew there.
+- **Removals come last,** after the rows: a section is taken off only if it has no rows by then.
+- **A section moves with everything in it**, whoever put it there. The `|-` lines between sections stay in their places, so moving one back gives the same text to the byte.
 - **How a heading row is written** comes from the page, by copying. For a page without any, the country's file says it (`sectionRow` in `config/more/`); without that key no section
   can be added there. The shared code names no country's markup.
-- **The kept record** gets a new version number, since an older editor cannot read the new kinds; that one tells of a newer record already. The older record is read as it is.
+- **The kept record** gets a new version number, since an older editor cannot read the new kinds; that one tells of a newer record already. The older record is read, its
+  sections numbered as that editor saw them, without the empty ones.
 - **The guard before a save** (`damage.ts`) finds the headings by code of its own, not the reader's: they are those meant, in that order; each row that was not moved is under the heading it was
   under; no text between rows is gone.
 
@@ -189,6 +190,6 @@ If the bot runs first, the tools serve what it leaves and all later changes; nei
 
 ## Left to the builder
 
-- The shapes of the new changes, and how much of applying them is one pass over the text or several.
+- The shapes of the new steps.
 - The look of the menu and windows, by Codex and the editor's own ones; on a phone the same menu in the short list.
 - The keys for the menu of a section, after those of a row.
