@@ -170,8 +170,8 @@ for instanceOf <- EntityId.parse("P31") do
 - **Which values:** the best ones, as the query service gives them for `wdt:P31`: the preferred ones, or the normal ones where none is preferred. `others = true` gives the
   normal ones beside a preferred one instead, of which there are few. Deprecated ones, "unknown value" and "no value" are left out, and `links.about.leftOut` counts them: the query service gives a node of its own for an unknown value.
 - **In which order:** by the item, then by the value, each link once.
-- **What it takes:** the whole dump of 21 December 2026, packed in blocks, took 31 minutes on 3 threads with `-Xmx4g` (the process had 2.4 GB at most). Its folder has 2.1 GB for 888 million links of
-  1,718 properties and the items of 960 wikis; until the end the links wait beside it in runs, which take about twice as much as the folder, by a small part of the dump, so there must be room for some three times the folder. All 126 million values of P31 are then read in 2.5 seconds, the 5 million of P279 in 0.1.
+- **What it takes:** the whole dump of 21 December 2026, packed in blocks, took 32 minutes on 3 threads with `-Xmx4g` (the process had 2.7 GB at most), with [the dates](#when-who-died-in-a-year). Its folder has 2.1 GB for 888 million links of
+  1,718 properties and the items of 960 wikis, and 0.12 GB for the dates; until the end the links wait beside it in runs, which take about twice as much as the folder, by a small part of the dump, so there must be room for some three times the folder. All 126 million values of P31 are then read in 2.5 seconds, the 5 million of P279 in 0.1.
 - `links.properties`, `links.count(property)` and `links.sites` tell what there is, and `links.check()` compares every file with its checksum.
 
 ## When: who died in a year
@@ -201,6 +201,6 @@ for died <- EntityId.parse("P570") do
   day mean anything: a year alone is often written as 1 January.
 - **What is not there is not "no date".** `dates.leftOut(property)` counts the statements that gave none: deprecated ones, "unknown value", "no value", other calendars than the
   Gregorian and the Julian, and what is no date.
-- **What it takes:** a year is found by reading only the blocks that have it; `vague` and `of` read all dates of the property. 2.3 bytes a date in a folder of 214,715 items; for the whole dump some
-  200 to 300 MB beside the links' 2.1 GB are expected, which was not measured yet.
+- **What it takes:** a year is found by reading only the blocks that have it; `vague` and `of` read all dates of the property. The whole dump has 77 million dates of 69 properties in 122 MB. Of the 4.2 million of P570, those
+  of 1956 are read in 5 to 90 ms, and the 121,000 vague ones in 0.3 to 0.4 seconds.
 - **A folder made before there were dates is refused**: make it again.
