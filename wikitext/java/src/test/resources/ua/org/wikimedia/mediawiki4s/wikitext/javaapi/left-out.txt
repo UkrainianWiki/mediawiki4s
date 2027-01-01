@@ -1,14 +1,23 @@
 Public members of the Scala classes that the face for Java lacks: {class}.{member}({types of its parameters}), a tab, the reason. FacesSpec reads it.
-Document.tables()	tables come to Java later, with lists and named fields
-Document.lists()	lists come to Java later, with tables
 Document.markupUsed(Set)	it is for our own counts of what wikis use
 Document.syntax()	the caller has the Wiki that gave the page
-TemplateCall.as()	named fields come to Java later, with tables
-TemplateCall.as(FieldNames)	named fields come to Java later, with tables
-TemplateCall.to(ProductOf)	named fields come to Java later, with tables
-TemplateCall.to(FieldNames,ProductOf)	named fields come to Java later, with tables
-TemplateCall.over(A,FieldNames,ProductOf)	named fields come to Java later, with tables
-TemplateCall.others(FieldNames)	named fields come to Java later, with tables
+TemplateCall.as()	named fields come to Java later, with the rows of tables
+TemplateCall.as(FieldNames)	named fields come to Java later, with the rows of tables
+TemplateCall.to(ProductOf)	named fields come to Java later, with the rows of tables
+TemplateCall.to(FieldNames,ProductOf)	named fields come to Java later, with the rows of tables
+TemplateCall.over(A,FieldNames,ProductOf)	named fields come to Java later, with the rows of tables
+TemplateCall.others(FieldNames)	named fields come to Java later, with the rows of tables
 Edit.changes()	an edit is opaque here: Page.edited is what it is for
 CategoryLink.node()	it is Category.link
 Span.in(String)	Page.text gives the text of a span, and only of its own page
+TableRecord.as()	named fields come to Java later, with those of calls
+TableRecord.as(FieldNames)	named fields come to Java later, with those of calls
+TableRecord.to(ProductOf)	named fields come to Java later, with those of calls
+TableRecord.to(FieldNames,ProductOf)	named fields come to Java later, with those of calls
+TableRecord.over(A,FieldNames,ProductOf)	named fields come to Java later, with those of calls
+TableRecord.others(FieldNames)	named fields come to Java later, with those of calls
+TableRecord.get(String)	it is TableRecord.cell, for Java has no map of Scala
+TableRecord.iterator()	it is TableRecord.cells, for Java has no map of Scala
+TableRecord.removed(String)	it is TableRecord.cells, for Java has no map of Scala
+TableRecord.updated(String,V)	it is TableRecord.cells, for Java has no map of Scala
+TableRecord.knownSize()	it is TableRecord.cells, for Java has no map of Scala

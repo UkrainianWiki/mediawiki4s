@@ -6,8 +6,12 @@ import java.nio.file.Path;
 import java.util.List;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Category;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Edit;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.ListItem;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Node;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Page;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Table;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.TableCell;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.TableRecord;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Template;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki;
 
@@ -57,6 +61,31 @@ final class WikitextFromJava {
             .build();
     System.out.println(byHand.title("ш:приклад")); // Optional[Шаблон:Приклад]
     System.out.println(saved.title("a[b")); // Optional.empty
+  }
+
+  static void readTables(Wiki wiki) {
+    Page results =
+        wiki.parse(
+            """
+            {| class="wikitable"
+            ! Name !! Place !! Photos
+            |-
+            | [[User:ExampleUser|Example]] || rowspan="2" | 1 || 12
+            |-
+            | Another || 7
+            |}""");
+    Table table = results.tables().get(0);
+    for (TableRecord row : table.records().orElse(List.of())) {
+      String name = row.cell("Name").map(TableCell::words).orElse("");
+      System.out.println(name + ": " + row.cell("Place").map(TableCell::words).orElse("none"));
+      // Example: 1, Another: 1
+    }
+    System.out.println(table.rows().get(1).cells().get(0).text()); // [[User:ExampleUser|Example]]
+
+    Page cities = wiki.parse("* [[Kyiv]]\n** [[Podil]]\n* [[Lviv]]");
+    for (ListItem item : cities.lists().get(0).items()) {
+      System.out.println(item.words() + ", under it " + item.lists().size()); // Kyiv 1, Lviv 0
+    }
   }
 
   static String outline(Page page) {

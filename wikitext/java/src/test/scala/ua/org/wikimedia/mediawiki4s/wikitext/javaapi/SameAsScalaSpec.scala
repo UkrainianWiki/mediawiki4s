@@ -29,6 +29,8 @@ class SameAsScalaSpec extends AnyFlatSpec with Matchers:
       withClue(s"$text: "):
         val (page, document) = (ours(text), theirs(text))
         Faces.of(page) shouldBe Faces.of(document)
+        val pieces = Faces.listsAndTables(page)
+        pieces.distinct shouldBe pieces
         document.templates.foreach: call =>
           sameCall(page, document, call.name, call.values.keys.toVector)
     texts.size should be > 0
@@ -61,7 +63,10 @@ class SameAsScalaSpec extends AnyFlatSpec with Matchers:
         "[[File:a.jpg|thumb|[[b]] {{c|[[d]]}}]] [[category:e_f|k {{g}}]] [[:Category:h]]",
         "[[Category:a|]] [[Category:b]] [[Category:b]] [[c<!--x-->&amp;%41#d]] {{File:e|f}}",
         "== [[a]] ==\n{{b|\n== c ==\n}}\n=== {{d}} ===\n<ref name=x>[[e]]</ref><ref />",
-        "{| class=\"x\"\n! a !! [[b]]\n|-\n| {{c|d}} || e\n|}\n* f\n# [https://example.org g]"
+        "{| class=\"x\"\n! a !! [[b]]\n|-\n| {{c|d}} || e\n|}\n* f\n# [https://example.org g]",
+        "== a ==\n{|\n|+ b\n! c !! d\n|-\n| rowspan=2 | e || {{f}}\n{|\n| g\n|}\n|-\n| h\n|}",
+        "{|\n| a || rowspan=2 colspan=2 | b\n{{c}}\n|-\n| d\n|}\n{|\n! a\n! a\n|-\n<tr>\n| b\n|}",
+        "{|\n! a !! b\n|-\n| 1 || 2\n|-\n| 3\n|}\n* a\n*# [[b]]\n** c\n; d : e\n:: f\n\n*** g"
       )
     )(wiki.parse, Wikitext.parse(_, wiki.syntax))
 
