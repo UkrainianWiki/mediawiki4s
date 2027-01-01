@@ -101,7 +101,7 @@ Something that works in part counts by how much of it works, wherever we counted
 
 What differs by 3 points or more from a half for each, and which words:
 
-- **Gained**: mediawiki4s (Tags of extensions 54 to 59 %, Languages and settings 38 to 41 %); XOWA (Languages and settings 59 to 62 %); wikiparser-node (Languages and settings 73 to 76 %).
+- **Gained**: mediawiki4s (Tags of extensions 60 to 65 %, Languages and settings 38 to 41 %); XOWA (Languages and settings 59 to 62 %); wikiparser-node (Languages and settings 73 to 76 %).
 - **Lost**: rWikiText (Templates 40 to 35 %); WikiCloth (Templates 50 to 30 %); WikiOxide (Templates 40 to 35 %); wtf_wikipedia (Templates 30 to 16 %); XOWA (Wikidata 42 to 35 %); wikitextprocessor (Wikidata 23 to 17 %).
 - **Another word**: WikiCloth (Templates, few in the place of some).
 
@@ -466,7 +466,7 @@ What each feature holds:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Classic** | [yes](#tags) | [yes](#tags) | [yes](#tags) | [yes](#tags) | [yes](#tags) | [yes (26 not measured)](#other) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8753666) | [yes](#tags) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8756635) |
 | **Parsoid** | [partly, 1 of 2 (1 in part)](#tags) | [yes](#tags) | [yes](#tags) | [yes](#tags) | [yes](#tags) | [yes (30 not measured)](#other) | unknown | unknown | unknown |
-| mediawiki4s | [yes](#tags) | [no](#tags) | [yes](#tags) | [yes](#tags) | [yes](#tags) | [partly, 16 of 43 (1 in part, 5 not measured)](#other) | [no](#tags) | [partly, 0 of 2 (2 in part)](#tags) | [no](#tags) |
+| mediawiki4s | [yes](#tags) | [partly, 0 of 2 (2 in part)](#tags) | [yes](#tags) | [yes](#tags) | [yes](#tags) | [partly, 16 of 43 (1 in part, 5 not measured)](#other) | [no](#tags) | [partly, 0 of 2 (2 in part)](#tags) | [no](#tags) |
 | XOWA | [yes, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/cites/References_nde.java) | [partly, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/syntax_highlights/Synh_xtn_nde.java) | [yes, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/math/Xomath_xnde.java) | [yes, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/imaps/Imap_xnde.java) | [yes, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/template_styles/Template_styles_nde.java) | unknown | [partly, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/htmls/heads/Xoh_head_itm__timeline.java) | [no, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/kartographers/Mapframe_xnde.java) | [partly, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/scores/Score_xnde.java) |
 | wikitext&#8203;processor | unknown | unknown | unknown | unknown | unknown | unknown | unknown | unknown | unknown |
 | wikiparser-java | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L59-L74) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417) |
@@ -927,13 +927,11 @@ So for a switch the count is near the truth, and for a function in a template it
 | Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What it tells |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `pages` | tag | – | – | 95% (533,506, frwikisource) | – | 7 | no, says so | `NoTag:pages` |
-| `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | no | `NoTag:source` |
 | `templatedata` | tag | 71% (292,538, hewiki) | – | <0.1% (251, hewikisource) | – | 14 | no | `NoTag:templatedata` |
 | `section` | tag | 0.5% (37,156, enwiki) | <0.1% (526, enwiktionary) | 63% (355,147, frwikisource) | – | 23 | no, says so | `NoTag:section` |
 | `קטע` | tag | <0.1% (3, hewiki) | – | 62% (171,641, hewikisource) | – | 2 | no, says so | `NoTag:קטע` |
 | `lst` | function or variable | 1.6% (117,428, enwiki) | <0.1% (6, jawiktionary) | 50% (138,628, hewikisource) | – | 20 | no, says so | `NoFunction:lst` |
 | `phonos` | tag | 1.2% (38,449, dewiki) | 39% (329,400, plwiktionary) | – | <0.1% (1, enwikivoyage) | 14 | no, says so | `NoTag:phonos` |
-| `syntaxhighlight` | tag | 0.7% (1,269, thwiki) | 34% (177,236, jawiktionary) | <0.1% (21, enwikisource) | – | 21 | no | `NoTag:syntaxhighlight` |
 | `isbn` | function or variable | <0.1% (1, ukwiki) | 24% (200,453, plwiktionary) | – | – | 4 | no | `NoFunction:isbn` |
 | `graph` | tag | 5.8% (1,731, crhwiki) | – | – | – | 14 | no, says so | `NoTag:graph` |
 | `timeline` | tag | 4.9% (70,394, ukwiki) | <0.1% (13, plwiktionary) | <0.1% (1, hewikisource) | – | 19 | no, says so | `TimelineNotSeen` |
@@ -1011,11 +1009,13 @@ So for a switch the count is near the truth, and for a function in a template it
 | `indicator` | tag | 71% (21,356, crhwiki) | <0.1% (4, plwiktionary) | 66% (15,333, bnwikisource) | >99.9% (34,967, enwikivoyage) | 22 | partly 102/104, **silent** | – |
 | `subpagename` | function or variable | 78% (1,045,380, arwiki) | 18% (1,303,538, frwiktionary) | 99.8% (23,321, bnwikisource) | 67% (23,375, enwikivoyage) | 27 | partly 12/13, **silent** | – |
 | `basepagename` | function or variable | 54% (381,451, srwiki) | 0.5% (36,479, frwiktionary) | 90% (357,453, ukwikisource) | 2.1% (733, enwikivoyage) | 27 | partly 10/11, **silent** | – |
+| `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | partly 2/3 | `NoHighlighting:php` |
 | `maplink` | tag | 72% (2,296,619, dewiki) | – | 30% (94,820, dewikisource) | 84% (29,551, enwikivoyage) | 15 | partly 255/275, **silent** | `MapErrors`, `MessageNotKnown:kartographer-coord-lat-pos-lon-pos` |
 | `fullpagename` | function or variable | 82% (1,095,847, arwiki) | 14% (175,874, dewiktionary) | 69% (487,090, enwikisource) | <0.1% (8, enwikivoyage) | 30 | partly 15/16, **silent** | – |
 | `time` | function or variable | 68% (1,037,697, jawiki) | 1.8% (9,302, jawiktionary) | 13% (3,070, bnwikisource) | 2.9% (1,013, enwikivoyage) | 28 | partly 86/96 | `NoFunction:time` |
 | `filepath` | function or variable | 39% (276,722, trwiki) | – | – | – | 14 | partly 196/207 | `NoFile:Book.pdf`, `NoFile:Empty.jpg`, `NoFile:Звук.ogg` |
 | `rootpagename` | function or variable | 22% (710,906, dewiki) | <0.1% (2,418, frwiktionary) | 35% (138,552, ukwikisource) | – | 21 | partly 7/8, **silent** | – |
+| `syntaxhighlight` | tag | 0.7% (1,269, thwiki) | 34% (177,236, jawiktionary) | <0.1% (21, enwikisource) | – | 21 | partly 1/4 | `NoHighlighting:html`, `NoHighlighting:python`, `NoHighlighting:text` |
 | `pagenamee` | function or variable | 29% (924,764, dewiki) | 0.3% (22,749, frwiktionary) | <0.1% (1, arwikisource) | – | 20 | partly 11/12, **silent** | – |
 | `mapframe` | tag | 23% (163,816, trwiki) | <0.1% (377, enwiktionary) | 11% (2,475, bnwikisource) | 0.2% (53, enwikivoyage) | 21 | partly 473/484 | `MapErrors`, `MessageNotKnown:kartographer-static-mapframe-alt` |
 | `talkpagename` | function or variable | 17% (30,516, hiwiki) | <0.1% (241, jawiktionary) | 0.9% (6,306, enwikisource) | – | 27 | partly 10/11, **silent** | – |
@@ -1035,30 +1035,30 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 
 | Wiki | Pages | Gaps |
 | --- | --- | --- |
-| ukwiki | 1,444,946 | `timeline` 4.9%, `categorytree` 0.4%, `syntaxhighlight` <0.1%, `lsth` <0.1%, `phonos` <0.1% |
-| enwiki | 7,272,048 | `lst` 1.6%, `timeline` 1.1%, `syntaxhighlight` 0.6%, `phonos` 0.5%, `section` 0.5% |
-| dewiki | 3,168,425 | `phonos` 1.2%, `pageid` 0.8%, `timeline` 0.4%, `lst` 0.4%, `syntaxhighlight` 0.1% |
+| ukwiki | 1,444,946 | `timeline` 4.9%, `categorytree` 0.4%, `lsth` <0.1%, `phonos` <0.1%, `section` <0.1% |
+| enwiki | 7,272,048 | `lst` 1.6%, `timeline` 1.1%, `phonos` 0.5%, `section` 0.5%, `mw.ext.FlaggedRevs` 0.5% |
+| dewiki | 3,168,425 | `phonos` 1.2%, `pageid` 0.8%, `timeline` 0.4%, `lst` 0.4%, `chart` 0.1% |
 | hewiki | 409,911 | `templatedata` 71%, `phonos` 0.4%, `pagelanguage` 0.4%, `timeline` 0.2%, `chart` 0.1% |
-| arwiki | 1,341,135 | `source` 85%, `score` 3.8%, `timeline` 0.3%, `section` 0.1%, `hiero` <0.1% |
+| arwiki | 1,341,135 | `score` 3.8%, `timeline` 0.3%, `section` 0.1%, `hiero` <0.1%, `mw.ext.FlaggedRevs` <0.1% |
 | fawiki | 1,116,964 | `timeline` 1.8%, `mw.ext.FlaggedRevs` 0.3%, `mw.ext.TitleBlacklist` 0.3%, `phonos` 0.1%, `section` 0.1% |
 | jawiki | 1,530,470 | `mw.ext.FlaggedRevs` 0.9%, `mw.ext.TitleBlacklist` 0.9%, `timeline` 0.2%, `expectedUnconnectedPage` 0.2%, `section` 0.1% |
-| zhwiki | 1,568,493 | `lst` 1.2%, `phonos` 0.9%, `timeline` 0.3%, `syntaxhighlight` 0.2%, `section` <0.1% |
-| hiwiki | 176,320 | `syntaxhighlight` 0.4%, `templatedata` 0.4%, `phonos` 0.1%, `timeline` 0.1%, `mw.ext.FlaggedRevs` <0.1% |
-| bnwiki | 193,381 | `phonos` 0.8%, `section` 0.2%, `lsth` 0.1%, `timeline` <0.1%, `syntaxhighlight` <0.1% |
-| thwiki | 190,447 | `phonos` 0.8%, `syntaxhighlight` 0.7%, `lst` 0.5%, `mw.ext.FlaggedRevs` 0.5%, `mw.ext.TitleBlacklist` 0.5% |
-| srwiki | 711,758 | `timeline` 2.4%, `section` 0.1%, `source` <0.1%, `phonos` <0.1%, `hiero` <0.1% |
-| trwiki | 711,859 | `section` 0.2%, `timeline` 0.2%, `lst` 0.1%, `phonos` <0.1%, `syntaxhighlight` <0.1% |
-| kawiki | 202,490 | `hiero` 0.2%, `lsth` <0.1%, `timeline` <0.1%, `source` <0.1%, `syntaxhighlight` <0.1% |
+| zhwiki | 1,568,493 | `lst` 1.2%, `phonos` 0.9%, `timeline` 0.3%, `section` <0.1%, `hiero` <0.1% |
+| hiwiki | 176,320 | `templatedata` 0.4%, `phonos` 0.1%, `timeline` 0.1%, `mw.ext.FlaggedRevs` <0.1%, `mw.ext.TitleBlacklist` <0.1% |
+| bnwiki | 193,381 | `phonos` 0.8%, `section` 0.2%, `lsth` 0.1%, `timeline` <0.1%, `hiero` <0.1% |
+| thwiki | 190,447 | `phonos` 0.8%, `lst` 0.5%, `mw.ext.FlaggedRevs` 0.5%, `mw.ext.TitleBlacklist` 0.5%, `hiero` 0.5% |
+| srwiki | 711,758 | `timeline` 2.4%, `section` 0.1%, `phonos` <0.1%, `hiero` <0.1%, `graph` <0.1% |
+| trwiki | 711,859 | `section` 0.2%, `timeline` 0.2%, `lst` 0.1%, `phonos` <0.1%, `hiero` <0.1% |
+| kawiki | 202,490 | `hiero` 0.2%, `lsth` <0.1%, `timeline` <0.1%, `score` <0.1%, `section` <0.1% |
 | crhwiki | 29,977 | `graph` 5.8%, `timeline` <0.1%, `inputbox` <0.1%, `score` <0.1% |
-| ukwiktionary | 63,593 | `syntaxhighlight` <0.1%, `inputbox` <0.1%, `notalk` <0.1% |
+| ukwiktionary | 63,593 | `inputbox` <0.1%, `notalk` <0.1% |
 | plwiktionary | 846,750 | `phonos` 39%, `isbn` 24%, `inputbox` <0.1%, `timeline` <0.1%, `hiero` <0.1% |
-| jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `hiero` <0.1%, `score` <0.1%, `inputbox` <0.1% |
+| jawiktionary | 514,585 | `categorytree` 2.5%, `hiero` <0.1%, `score` <0.1%, `inputbox` <0.1%, `lst` <0.1% |
 | dewiktionary | 1,277,130 | `isbn` 14%, `hiero` <0.1% |
-| zhwiktionary | 2,949,176 | `syntaxhighlight` 13%, `categorytree` <0.1%, `hiero` <0.1%, `score` <0.1% |
+| zhwiktionary | 2,949,176 | `categorytree` <0.1%, `hiero` <0.1%, `score` <0.1% |
 | frwiktionary | 7,062,584 | `inputbox` <0.1%, `hiero` <0.1%, `score` <0.1%, `categorytree` <0.1%, `categorytree` <0.1% |
-| enwiktionary | 10,486,259 | `syntaxhighlight` 4.5%, `source` 0.2%, `lsth` 0.2%, `categorytree` 0.2%, `section` <0.1% |
+| enwiktionary | 10,486,259 | `lsth` 0.2%, `categorytree` 0.2%, `section` <0.1%, `score` <0.1%, `special` <0.1% |
 | ukwikisource | 397,513 | `pages` 35%, `section` 34%, `pageid` 0.6%, `lst` 0.5%, `expectwithoutscans` 0.3% |
-| arwikisource | 93,375 | `pages` 11%, `section` 9.6%, `dir` 0.6%, `source` 0.1%, `mw.ext.proofreadPage` <0.1% |
+| arwikisource | 93,375 | `pages` 11%, `section` 9.6%, `dir` 0.6%, `mw.ext.proofreadPage` <0.1%, `categorytree` <0.1% |
 | bnwikisource | 23,378 | `pages` 87%, `section` 45%, `inputbox` 3.0%, `pageid` 0.2%, `score` <0.1% |
 | hewikisource | 277,841 | `קטע` 62%, `lst` 50%, `lstx` 1.4%, `pages` 1.1%, `categorytree` 0.5% |
 | dewikisource | 312,742 | `lst` 33%, `section` 30%, `expectwithoutscans` 2.8%, `pages` 0.4%, `abschnitt` 0.1% |
@@ -1889,8 +1889,8 @@ The states of mediawiki4s:
 | State | Names | Meaning |
 | --- | --- | --- |
 | yes | 136 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
-| partly n/m | 24 | n of m answers are |
-| no | 25 | none is |
+| partly n/m | 26 | n of m answers are |
+| no | 23 | none is |
 | no, says so | 37 | the judge lacks the name, so nothing was compared; mediawiki4s tells that it lacks it |
 | not measured | 7 | no judge and it tells nothing, or fewer than 3 cases |
 
@@ -1936,8 +1936,8 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `rss` | 1 | – | lacks it | lacks it | no, says so |
 | `score` | 33 | 3.8% (51,169, arwiki) | lacks it | lacks it | no, says so |
 | `section` | 33 | 63% (355,147, frwikisource) | lacks it | lacks it | no, says so |
-| `source` | 33 | 85% (1,137,919, arwiki) | judge | same | no |
-| `syntaxhighlight` | 33 | 34% (177,236, jawiktionary) | judge | same | no |
+| `source` | 33 | 85% (1,137,919, arwiki) | judge | same | partly 2/3 |
+| `syntaxhighlight` | 33 | 34% (177,236, jawiktionary) | judge | same | partly 1/4 |
 | `templatedata` | 33 | 71% (292,538, hewiki) | judge | same | no |
 | `templatestyles` | 33 | 100% (23,378, bnwikisource) | judge | same | yes |
 | `timeline` | 33 | 4.9% (70,394, ukwiki) | lacks it | lacks it | no, says so |

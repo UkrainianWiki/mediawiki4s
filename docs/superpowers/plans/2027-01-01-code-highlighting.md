@@ -36,8 +36,8 @@
 
 **Produces:** `private[html] object Languages { def lexer(name: String): Option[String] }`: in small letters, then by GeSHi's old names.
 
-- [ ] Failing test: `C++` → `c++`, `dcpu16` → `asm`, `nosuch` → `None`, and 927 names in all.
-- [ ] The script writes the table from `SyntaxHighlight.lexers.php` and `SyntaxHighlightGeSHiCompat.php` of the image; commit.
+- [x] Failing test: `C++` → `c++`, `dcpu16` → `asm`, `nosuch` → `None`, and 927 names in all.
+- [x] The script writes the table from `SyntaxHighlight.lexers.php` and `SyntaxHighlightGeSHiCompat.php` of the image; commit.
 
 ### Task 3: the tag
 
@@ -51,12 +51,12 @@
 case NoHighlighting(name: String)
 ```
 
-- [ ] About 60 cases, answered by the judge, without a language or with an unknown one: each attribute (`lang line start highlight inline class style id dir linelinks copy enclose`) right and wrong, `<source>`, `{{#tag:syntaxhighlight|…}}` with and without `<nowiki>`, in a list, a table, a template and a footnote, the lines of Review Focus.
-- [ ] See them fail with `NoTag`.
-- [ ] Implement: the text without line breaks at both ends and blanks at its end; nothing for an empty one; `<div class="{class} mw-highlight mw-highlight-lang-{lexer} mw-content-{dir} mw-highlight-lines mw-highlight-copy" dir="{dir}">` around `<div class="mw-highlight"><pre>…</pre></div>`, and `<code>` with `inline`; `class`, `style` and `id` by `AttributeFilter`. The lexer's class is there for a code that is too long too. The modules `ext.pygments` and `ext.pygments.view` as the API tells them.
-- [ ] A known language: the plain form with `NoHighlighting`. Past the limit `expensive` MediaWiki is plain too: then without a problem. So `TagPage` and `PageOfTags` get `mayAsk(): Boolean`, which counts as `Run.mayAsk` does.
-- [ ] The extension's own parser tests in the html suite (`suites/parser-tests.tsv`): each passes or is an exception with its reason.
-- [ ] `DECISIONS.md` of `html`, `expand` and `core` where they name the tag, `README.md`, the page of the comparison made again with "highlighted code" as it is without colours; all tests of `wikitextHtml`, `wikitextExpand`, `wikitextApi`, `wikitextTools`; scalafmt, scalafix; commit.
+- [x] About 60 cases, answered by the judge, without a language or with an unknown one: each attribute (`lang line start highlight inline class style id dir linelinks copy enclose`) right and wrong, `<source>`, `{{#tag:syntaxhighlight|…}}` with and without `<nowiki>`, in a list, a table, a template and a footnote, the lines of Review Focus.
+- [x] See them fail with `NoTag`.
+- [x] Implement: the text without line breaks at both ends and blanks at its end; nothing for an empty one; `<div class="{class} mw-highlight mw-highlight-lang-{lexer} mw-content-{dir} mw-highlight-lines mw-highlight-copy" dir="{dir}">` around `<div class="mw-highlight"><pre>…</pre></div>`, and `<code>` with `inline`; `class`, `style` and `id` by `AttributeFilter`. The lexer's class is there for a code that is too long too. The modules `ext.pygments` and `ext.pygments.view` as the API tells them.
+- [x] A known language: the plain form with `NoHighlighting`. Past the limit `expensive` MediaWiki is plain too: then without a problem. So `TagPage` and `PageOfTags` get `mayAsk(): Boolean`, which counts as `Run.mayAsk` does.
+- [x] The extension's own parser tests in the html suite (`suites/parser-tests.tsv`): each passes or is an exception with its reason.
+- [x] `DECISIONS.md` of `html`, `expand` and `core` where they name the tag, `README.md`, the page of the comparison made again with "highlighted code" as it is without colours; all tests of `wikitextHtml`, `wikitextExpand`, `wikitextApi`, `wikitextTools`; scalafmt, scalafix; commit.
 
 ## The colours
 

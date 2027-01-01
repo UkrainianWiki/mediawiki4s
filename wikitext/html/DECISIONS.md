@@ -27,7 +27,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A heading that the page or a template writes at the start of a line, outside every call, has a mark** (`Marks.heading`), as in MediaWiki: by it the
   section has its number and its link for editing, and the template's page where it is one of a template (`T-1`). A heading written as HTML, or in a call,
   has neither. `Node.Heading.number` has the numbers; headings in calls are counted too.
-- **Extensions stand behind one interface of their own** (`tags.TagExtension`), which is private and may change: poems, timelines, image maps, maps and formulas. `<ref>`, `<references>`, `<gallery>`,
+- **Extensions stand behind one interface of their own** (`tags.TagExtension`), which is private and may change: poems, timelines, image maps, maps, formulas and highlighted code. `<ref>`, `<references>`, `<gallery>`,
   `<templatestyles>` and `<indicator>` stay in `PageTags`, since the page depends on them: its lists, links, styles and what stands beside its title. An extension gets
   an artifact of its own only when it brings a library of somebody else or more than about 1 MB.
 - **What a skin adds is put in by a call of its own**, `HtmlRenderer.viewed`: the contents box, the links for editing and the `<div>` around the page.
@@ -120,6 +120,16 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A mark that MediaWiki leaves in the page** is not the same here. For a `<nowiki>` in an attribute that `{{#tag:poem}}` gives, both write a mark, with another number (`poem-49`); for a link in the words of a link, around a poem, MediaWiki shows its own `<!--LINK'" …-->`, which is left out here.
 - **A formula in a poem** may not go over several lines, in MediaWiki too: the poem puts a line break into its TeX, which is an error then. 22 of 24 saved cases are the same to the byte (`html/poems-math.jsonl`); in the other two that error has MediaWiki's own marks, and `<br />` here.
 - **Two footnotes of one name with poems** are compared by the poems' attributes and the wikitext of their lines after templates. So poems that are written differently and look the same (`<b>x</b>` and `'''x'''`) get the error of a name defined twice, which MediaWiki, comparing their HTML, should not give: the lines are not rendered yet when the footnotes are compared.
+
+## Highlighted code (`<syntaxhighlight>` and `<source>`)
+
+- **The code has no colours.** MediaWiki runs Pygments, a program in Python, for them. A code in a language that it knows stands here in the same frame as it is written, with the problem `NoHighlighting` and the language's name in Pygments: without the numbers of its lines (`line`, `start`), the links to them (`linelinks`) and the marked lines (`highlight`) too, which Pygments writes as well. `lang="text"` is such a language, though it has no colours. Colours by another highlighter's tables are [designed](../../docs/superpowers/specs/2027-01-01-code-highlighting-design.md).
+- **Where MediaWiki gives no colours, it is as SyntaxHighlight of MediaWiki 1.47 makes it**, without a problem: no language or an unknown one, more than 102,400 bytes, or the text `x-pygments-tokens`. 122 of 124 saved cases are the same to the byte, and so was the HTML of 5,986 of 6,000 random pages, about half of whose pieces were codes and what stands around them.
+- **Each code that could have colours counts as a question for `expensive`**, as in MediaWiki. Past that limit it is plain there too, so the problem is `OverLimit` and not `NoHighlighting`.
+- **A mark that MediaWiki leaves in the page** is not here, by which the other 2 cases and 14 pages differ. A mark in an attribute that `{{#tag:}}` gives is left out (`call-19`), and a code within a code shows its text (`call-22`), for which MediaWiki shows a mark.
+- **Two footnotes of one name with codes** are compared by how the codes are written, as with formulas: `lang=c` and `lang="c"` are two.
+- **The languages** are those of 1.47, in `highlight/languages.tsv`. A wiki with a newer Pygments knows a few more, whose code has here neither the class of its language nor a problem.
+- **The style sheet** (`ext.pygments`) and the script of the copy button (`ext.pygments.view`) are named by the API and are not in `Rendered` but for `scripts`.
 
 ## Timelines (`<timeline>`)
 
@@ -262,10 +272,10 @@ What one formula becomes is [the module of formulas'](../math/DECISIONS.md) matt
 
 ## MediaWiki's own tests of its parser
 
-- **`ParserTestsSpec` runs the 1,787 of 2,215** that show a page of an English wiki, those of its extensions Cite, Kartographer, ImageMap and Poem with them. The others are of another language, of something else than a page (a section, a
+- **`ParserTestsSpec` runs the 1,803 of 2,231** that show a page of an English wiki, those of its extensions Cite, Kartographer, ImageMap, Poem and SyntaxHighlight with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,671 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 48 a call that
-  needs the wiki and is told as a problem, one has the list of a map's errors, and 5 have a reason of their own.
+- **1,681 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 48 a call that
+  needs the wiki and is told as a problem, one has the list of a map's errors, 6 have a code in colours, and 5 have a reason of their own.
 - **The indicators of a page** are compared where a test shows them (`showindicators`).
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
 - **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.

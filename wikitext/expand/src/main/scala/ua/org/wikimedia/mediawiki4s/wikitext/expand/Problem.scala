@@ -77,6 +77,11 @@ object Problem:
       */
     case NoTag(name: String)
 
+    /** A code stands there without its colours, which nothing here could tell for the language
+      * `name`, as Pygments calls it (`asm`).
+      */
+    case NoHighlighting(name: String)
+
     /** A formula has `qid`, by which the wiki makes links of its signs to what they stand for, and
       * there are no items here to tell that. The formula stands there without the links.
       */

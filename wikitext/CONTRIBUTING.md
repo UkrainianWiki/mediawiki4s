@@ -214,6 +214,12 @@ E=wikitext/html/src/test/resources/html/extracts.jsonl; scripts/wikitext-truth.s
 scripts/wikitext-truth.sh extracts {html}.jsonl target/extracts.jsonl
 ```
 
+Highlighted code has the cases `html/highlight.jsonl`, which MediaWiki shows without colours, and `html/highlight-known.jsonl`, which it gives colours: there `HighlightSpec` compares the frame and the text. The languages are written by
+
+```bash
+scripts/highlight-languages.sh wikitext/html/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/html/highlight/languages.tsv
+```
+
 The table of the digits of footnotes (`cite/numbers.tsv`) is MediaWiki's too:
 
 ```bash
@@ -256,7 +262,7 @@ the file to the script as its input and its output, and it writes MediaWiki's an
 
 Timelines alone are held against uk.wikipedia, whose extension is newer than that of 1.47: `scripts/live-timelines.py {cases.jsonl} wikitext/html/src/test/resources/html/timelines.jsonl` asks it for lines `{"id","text"}`, one request a second. Give it made-up texts only, all cases at once.
 
-`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extensions Cite, Kartographer, ImageMap and Poem, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
+`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extensions Cite, Kartographer, ImageMap, Poem and SyntaxHighlight, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
 kept as the suites below are. A test that does not pass has a line with its reason in `wikitext/html/src/test/resources/suites/parser-tests.tsv`, and a line
 that is not needed fails. `sbt "wikitextHtml/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.html.suites.CompareParserTests {file}"` writes the differences to a file.
 

@@ -118,6 +118,11 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
   /** How many characters may be held beside the page's text ([[holdBeside]]). */
   def mostBeside: Long = run.limits.mostText
 
+  /** Counts one of the questions that are dear to a wiki, as those of `#ifexist`, and tells whether
+    * it may be asked; past `expensive` of the [[Limits]] that is a problem.
+    */
+  def mayAsk(): Boolean = run.mayAsk()
+
   /** Whether the tag that is read now stands in a call. */
   def isInCall: Boolean = run.standsInCall
 
