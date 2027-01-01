@@ -64,6 +64,7 @@ that went away; its one hit was its own fault, a parameter `{{{anchor|}}}` taken
 7. A check before the save counts what the old value held, on its own, and not by the code that made the change.
 8. Edits are tried on many ordinary pages, not only reading: only the value meant may change.
 
-The parser keeps rules 1, 2, 4, 5 and 6, and the trial above is rule 8. The report of rule 3 is `Document.faults` since 2027-01-01
-([what it finds](2027-01-01-broken-markup.md)). One thing is missing: a guard for rule 4 at a call whose name holds a template or names a page of
-another wiki.
+The parser keeps rules 1, 2, 4, 5 and 6, and the trial above is rule 8. Of rule 3 `Document.faults` reports the parameters given twice since
+2027-01-01 ([what it finds](2027-01-01-broken-markup.md)). Two things are missing: the report of a stray value without a name, which is told only when
+it takes the number of another parameter, and needs the parameters that a template knows; and a guard for rule 4 at a call whose name holds a template
+or names a page of another wiki.
