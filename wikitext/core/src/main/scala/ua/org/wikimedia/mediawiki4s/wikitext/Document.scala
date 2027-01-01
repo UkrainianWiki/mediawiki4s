@@ -27,11 +27,15 @@ final class Document private[wikitext] (
 
   /** What the page is made of, one after another. */
   lazy val nodes: Vector[Node] =
-    TreeReader.read(source, whole, syntax, reading, LinkReader.read(source, _, syntax))
+    val withLinks = LinkReader.read(source, _, syntax)
+    read(siblings => withLinks(ShownHeadings.in(source, siblings, withLinks)))
 
   /** The same with the links still text. */
   private[wikitext] lazy val nodesWithoutLinks: Vector[Node] =
-    TreeReader.read(source, whole, syntax, reading)
+    read(ShownHeadings.in(source, _, identity))
+
+  private def read(finish: Vector[Node] => Vector[Node]): Vector[Node] =
+    TreeReader.read(source, whole, syntax, reading, finish)
 
   private def whole: Span = Span(0, source.length)
 

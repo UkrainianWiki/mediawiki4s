@@ -62,7 +62,7 @@ nopkg-complex/page-6	stage 3		a tag, bold or italic text, a list
 nopkg-complex/page-7	stage 3		a tag, attributes	
 nopkg-complex/page-8	exception	templates:2	comments on lines of their own, one of them of two lines	each comment takes its line's end with it
 nopkg-complex/page-9	stage 3		a tag, attributes, an entity, bold or italic text, a list, a rule, preformatted lines	
-nopkg-complex/page-10	exception	headings:2	headings with <noinclude> before and </noinclude> after them on their line	the preprocessor reads none, which the parser follows by design; the page shows them, without an edit link
+nopkg-complex/page-10	stage 3		a tag, attributes, bold or italic text, a table, a list	
 nopkg-regression/beware-text	stage 2		a tag	
 nopkg-regression/cpp	stage 2		a tag	
 nopkg-regression/def_list-1	stage 3		a list	

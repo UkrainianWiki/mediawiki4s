@@ -412,10 +412,10 @@ private[wikitext] object TreeReader:
   /** One bracket alone means nothing. */
   private val Shortest = 2
 
-  private val MostLevels = 6
+  private[wikitext] val MostLevels = 6
 
   /** The ends of a heading's line, each with its `=`. */
-  private val LineEnds = 2
+  private[wikitext] val LineEnds = 2
 
   /** MediaWiki reads no more open brackets of a kind. */
   val MostOpen: Int = 5000
