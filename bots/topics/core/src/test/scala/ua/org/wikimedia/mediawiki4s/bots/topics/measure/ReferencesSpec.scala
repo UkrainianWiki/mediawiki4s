@@ -189,13 +189,30 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
       val whole = Files.readAllBytes(file)
       // A byte is a character, so the bits of the sets stay as they are.
       val older = String(whole, StandardCharsets.ISO_8859_1)
-        .replaceFirst("topics vote \\d+", "topics vote 5")
+        .replaceFirst("topics vote \\d+", "topics vote 6")
         .getBytes(StandardCharsets.ISO_8859_1)
       older should not be whole
       for broken <- Vector(whole.dropRight(1), whole :+ 0.toByte, Array[Byte](1), older) do
         Files.write(file, broken)
         belonging() shouldBe first
         Files.readAllBytes(file) shouldBe whole
+  }
+
+  it should "be made again when any byte of its file is another" in fixture { fx =>
+    Wikis.foreach(fx.keep(_, Day))
+    def said(): Option[(ArticleSet, ArticleSet, ArticleSet)] =
+      val (vote, _) = fx.vote()
+      vote.map(held => (held.judgedOf(0), held.belongingOf(0), held.wrongOf(0)))
+    val first = said()
+    val file = fx.kept.folder.resolve(voteFile)
+    val whole = Files.readAllBytes(file)
+    whole.indices.foreach { at =>
+      Files.write(file, whole.updated(at, (whole(at) ^ 1).toByte))
+      withClue(s"byte ${at.toString}: ") {
+        said() shouldBe first
+        Files.readAllBytes(file) shouldBe whole
+      }
+    }
   }
 
   /** The vote is made again, and kept as it was, after `harm` has been done to its file. */
