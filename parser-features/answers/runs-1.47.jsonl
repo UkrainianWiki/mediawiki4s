@@ -82,3 +82,39 @@
 {"id": "run/lists-11", "case": "04f0f194", "html": "<ul>\n<li>а</li>\n<li>б\n<ol><li>в</li></ol></li>\n</ul>"}
 {"id": "run/lists-12", "case": "ff059eab", "html": "<ul><li>а\n<ul><li><ul><li>б</li></ul></li></ul></li>\n<li>в</li></ul>"}
 {"id": "run/lists-13", "case": "d63c676a", "html": "<ul><li>а</li></ul>\n<dl><dd>б</dd></dl>\n<ul><li>в</li></ul>"}
+{"id": "run/weblinks-1", "case": "2969ca8f", "html": "<p>Є <a rel=\"nofollow\" class=\"external text\" href=\"https://example.org/a\">Назва сайту</a> і <a rel=\"nofollow\" class=\"external text\" href=\"https://example.org/b/c.html\">друга</a>.\n</p>"}
+{"id": "run/weblinks-2", "case": "db505ce9", "html": "<p>Сайт <a rel=\"nofollow\" class=\"external free\" href=\"https://example.org/a\">https://example.org/a</a> є тут.\n</p><p><a rel=\"nofollow\" class=\"external free\" href=\"https://example.org/b\">https://example.org/b</a>\n</p>"}
+{"id": "run/weblinks-3", "case": "2d09706d", "html": "<p>Є <a rel=\"nofollow\" class=\"external autonumber\" href=\"https://example.org/a\">[1]</a> і <a rel=\"nofollow\" class=\"external autonumber\" href=\"https://example.org/b\">[2]</a>.\n</p>"}
+{"id": "run/weblinks-4", "case": "edb4f993", "html": "<p>Київ: <a rel=\"nofollow\" class=\"external free\" href=\"https://example.org/a\">https://example.org/a</a>\n</p>"}
+{"id": "run/weblinks-5", "case": "81a6e886", "html": "<p><a rel=\"nofollow\" class=\"external text\" href=\"https://example.org/a?b=1&amp;c=2\">Назва</a>\n</p>"}
+{"id": "run/weblinks-6", "case": "43e3ae48", "html": "<p><a rel=\"nofollow\" class=\"external text\" href=\"//example.org/a?b=1&amp;c=2\">Назва</a>\n</p>"}
+{"id": "run/weblinks-7", "case": "03ab9c2f", "html": "<p><a rel=\"nofollow\" class=\"external text\" href=\"https://example.org/a\"><span class=\"x\">Назва</span> сайту</a>\n</p>"}
+{"id": "run/weblinks-8", "case": "0bcb9d76", "html": "<p><a rel=\"nofollow\" class=\"external text\" href=\"https://example.org/a\"><i>Назва</i> і <b>сайт</b></a>\n</p>"}
+{"id": "run/weblinks-9", "case": "6ba15bd8", "html": "<p><a rel=\"nofollow\" class=\"external text\" href=\"https://example.org/a\">Назва&#160;сайту &amp; ще</a>\n</p>"}
+{"id": "run/weblinks-10", "case": "f71d7b03", "html": "<p>Див. <a rel=\"nofollow\" class=\"external free\" href=\"https://example.org/a\">https://example.org/a</a>. Або (<a rel=\"nofollow\" class=\"external free\" href=\"https://example.org/b\">https://example.org/b</a>), чи <a rel=\"nofollow\" class=\"external free\" href=\"https://example.org/c\">https://example.org/c</a>!\n</p>"}
+{"id": "run/weblinks-11", "case": "ce3d463f", "html": "<p>https://example.org/a  <a rel=\"nofollow\" class=\"external free\" href=\"https://example.org/c\">https://example.org/c</a>\n</p>"}
+{"id": "run/weblinks-12", "case": "7866e476", "html": "<p><a rel=\"nofollow\" class=\"external text\" href=\"https://example.org/a\">Назва</a>\n</p>"}
+{"id": "run/tags-1", "case": "9d49dbbe", "html": "<p>Це <span class=\"x\">слово</span> і <span lang=\"uk\">ще</span>.\n</p>"}
+{"id": "run/tags-2", "case": "8692c568", "html": "<div class=\"x\">\n<p>Текст\n</p>\n</div>"}
+{"id": "run/tags-3", "case": "118789c4", "html": "<p>а<br />б<br />в\n</p>"}
+{"id": "run/tags-4", "case": "b9a56233", "html": "<div class=\"x\" id=\"y\">\n<p>Текст\n</p>\n</div>"}
+{"id": "run/tags-5", "case": "bfbed500", "html": "<p>Це <span class=\"x\" title=\"Назва: а\">слово</span>.\n</p>"}
+{"id": "run/tags-6", "case": "4d356c11", "html": "<p>а<br />б\n</p>"}
+{"id": "run/tags-7", "case": "512d8a30", "html": "<p>Це <small>мале <small>і менше</small></small>.\n</p>"}
+{"id": "run/tags-8", "case": "fa61f609", "html": "<div>\n<p>Текст\n</p>\n</div>"}
+{"id": "run/tags-9", "case": "f499826c", "html": "<div class=\"x y\" id=\"z\" title=\"а\">\n<p>Текст <span class=\"w\">б</span>\n</p>\n</div>"}
+{"id": "run/tags-10", "case": "7fa80c2d", "html": "<p>&lt;span class=\"x\"&gt;а&lt;/span&gt;  <span class=\"y\">в</span>\n</p>"}
+{"id": "run/tags-11", "case": "11f74e3b", "html": "<p>Поле &lt;місто&gt; і <span class=\"x\">а</span>, 5 &lt; 6.\n</p>"}
+{"id": "run/tags-12", "case": "834aa438", "html": "<p>Це <span class=\"x\">а і <small>б</small>\n</span></p>"}
+{"id": "run/emphasis-1", "case": "89abf8a7", "html": "<table>\n<tbody><tr>\n<td><b>Київ</b></td>\n<td>5\n</td></tr>\n<tr>\n<td><b>Львів</b></td>\n<td>6\n</td></tr></tbody></table>"}
+{"id": "run/emphasis-2", "case": "9c312a8a", "html": "<ul><li><i>Назва</i>, 2020</li>\n<li><i>Друга назва</i></li></ul>"}
+{"id": "run/emphasis-3", "case": "4297eb3b", "html": "<p><b>Київ</b> — місто. Є і <b>Львів</b>.\n</p>"}
+{"id": "run/emphasis-4", "case": "f5ce2765", "html": "<p>Книга <i>Назва</i> є тут, <i>друга</i> там.\n</p>"}
+{"id": "run/emphasis-5", "case": "95315dbb", "html": "<ul><li><b>Київ</b>: місто</li></ul>\n<ol><li><b>Львів</b></li></ol>"}
+{"id": "run/emphasis-6", "case": "dcb5552c", "html": "<table>\n<tbody><tr>\n<td><i>Назва</i></td>\n<td><i>друга</i>\n</td></tr></tbody></table>"}
+{"id": "run/emphasis-7", "case": "cb18f303", "html": "<ul><li><i>П'ять днів</i></li>\n<li><i>Сім'я</i></li></ul>"}
+{"id": "run/emphasis-8", "case": "428d12de", "html": "<p><b>Кам'янець</b> — місто.\n</p>"}
+{"id": "run/emphasis-9", "case": "f71bf096", "html": "<ul><li><b><a rel=\"nofollow\" class=\"external text\" href=\"https://example.org/a\">Назва</a></b>, 2020</li></ul>"}
+{"id": "run/emphasis-10", "case": "42e4af32", "html": "<p>Це <b>слово і ще</b>\nдругий <i>рядок</i> тут.\n</p>"}
+{"id": "run/emphasis-11", "case": "666b42ea", "html": "<p>Це l'<i>Київ</i> тут.\n</p>"}
+{"id": "run/emphasis-12", "case": "085928af", "html": "<p><b>Київ <i>або</i> так</b> і <i><b>обоє</b></i>.\n</p>"}
