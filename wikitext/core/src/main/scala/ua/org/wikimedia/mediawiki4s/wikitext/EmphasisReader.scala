@@ -158,5 +158,5 @@ private[wikitext] object EmphasisReader:
             source.indexOf('\'', at + 1, span.end)
           )
           .takeWhile(_ >= 0)
-      .take(2)
-      .size == 2
+      .take(Italic)
+      .size == Italic
