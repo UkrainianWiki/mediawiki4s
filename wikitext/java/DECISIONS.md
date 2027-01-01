@@ -10,6 +10,10 @@ How a text reads, and which changes are refused, is in [the parser's own list](.
 - **`Node` is an abstract class that extends `Piece`,** no interface beside it as it was at first: `page.text(node)` takes any piece, and a variable of the type `Node` was none. A second `text(Node)` would have made `page.text(link)` ambiguous.
 - **`Piece`, which nodes, parts and arguments extend, is public,** and only this module can extend it. While it was hidden, `List.of(call, link)` with `var` and Kotlin's `listOf(link, call).map { it.span() }` did not compile, and `span()` could not be called by reflection.
 - **Tables, rows, cells, lists and items are `Piece`s:** `page.text(table)` works, and two are equal by place, where in Scala each is equal to itself alone: here they are made anew when they are asked for. `contains` refuses a node of another page, as `Page.text` does. A `TableRecord` is no `Map` but has one, `cells()`.
+- **Parameters and rows are read into records only** (`Fields.to`), by the parser's own `FieldPlan`, so what a text is for each type is decided there. What Scala finds as `given`s is told by a `RecordReader`, which has the names too: there is no `FieldNames`. The record is known when a name is told, so one that is no component is refused at once, in Scala only when the names are used.
+- **A row with a fault gives a `FieldsResult` and no exception,** since among thousands of rows some have one; `orElseThrow()` is for who wants one.
+- **A `FieldReader` of a function** takes an `IllegalArgumentException` or a `DateTimeException` of it for its refusal, which is how Java's own `parse` and `valueOf` refuse. Any other exception is a fault and comes out. So does any exception of the record's own constructor, as in Scala: it is of no one field, and a `FieldError` has the name of one.
+- **A `TableRecord` is equal by its cells, a `FieldError` by what it tells,** since both are made anew when they are asked for.
 - **Nodes are equal by place:** of one kind, at one place of one page. So no depth takes stack in `equals`, `hashCode` and `toString`, and nodes of two pages with the same text differ, as an `Edit` of one is refused by the other. `toString` tells the kind and the place, never the text.
 - **`Node.Argument` has a `span`,** from its name to the end of its value, which the Scala class lacks.
 - **`Page.target` and `Page.text` refuse a link or a piece of another page** with an `IllegalArgumentException`. The Scala methods read whatever stands at that place of their own page, and so does `text(Span)`, since a place is of no page.
@@ -34,7 +38,8 @@ With stand-ins for these calls all tests passed on a Java 17 machine, 594 of `wi
 
 ## Known gaps
 
-- **Named fields** are to follow in Java: `as`, `to` and `over` of calls and of the rows of tables have no counterpart yet (here perhaps `call.to(Site.class)`).
+- **A record within a record** is not read, as in Scala, nor is a class that is no record: in Kotlin a data class needs `@JvmRecord`.
+- **A component of a type with types of its own** (`List<String>`), `Optional` aside, is not read, where a Scala `given` can: a reader is told by its class, which does not have them. A reader for one component by its name could be added.
 - **`markupUsed`** is left out: it is for our own counts. Everything left out is in `src/test/resources/…/left-out.txt` with its reason.
 - **On the module path** only this jar works, with the others on the class path: the names of the jars with `_3` give no name of a module, and their manifests have none (`Automatic-Module-Name`). None is added for now (decided on 2026-12-31): such a name is a public promise.
 - **Expanding and rendering** are not here: a module of their own is planned.
