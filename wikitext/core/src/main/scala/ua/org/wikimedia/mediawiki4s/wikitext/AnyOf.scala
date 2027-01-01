@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.expand
+package ua.org.wikimedia.mediawiki4s.wikitext
 
 import java.util.regex.Pattern
 

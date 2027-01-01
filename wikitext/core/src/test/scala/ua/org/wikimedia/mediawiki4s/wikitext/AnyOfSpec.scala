@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.expand
+package ua.org.wikimedia.mediawiki4s.wikitext
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

@@ -4,6 +4,7 @@ import java.util.regex.Pattern
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.wikitext.AddressRules
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Protocols
 
 /** The links to the web in brackets, `[https://example.org words]` (`Parser::handleExternalLinks`).
@@ -20,7 +21,7 @@ final private[html] class ExternalLinks(
   /** How many links without words the page has so far. */
   private var numbered = 0 // scalafix:ok DisableSyntax.var
 
-  private val opening = Pattern.compile(s"\\[(${protocols.pattern}${WebAddress.Rest})\\p{Zs}*+")
+  private val opening = Pattern.compile(s"\\[(${protocols.pattern}${AddressRules.Rest})\\p{Zs}*+")
 
   def read(text: String): String =
     val out = StringBuilder()
@@ -38,8 +39,8 @@ final private[html] class ExternalLinks(
           out ++= text.substring(copied, link.start)
           out ++= (
             if words.isEmpty then
-              links.recorded(WebAddress.clean(address), s"[${numberOf(numbered)}]", "autonumber")
-            else links.recorded(WebAddress.clean(address), words, "text")
+              links.recorded(AddressRules.clean(address), s"[${numberOf(numbered)}]", "autonumber")
+            else links.recorded(AddressRules.clean(address), words, "text")
           )
           from(close + 1, close + 1)
     from(0, 0)
@@ -47,13 +48,11 @@ final private[html] class ExternalLinks(
 
   /** An address ends before a `<` or `>` written as a code, and the words begin with it. */
   private def parted(address: String, words: String): (String, String) =
-    Angle
-      .findFirstMatchIn(address)
-      .fold((address, words)): angle =>
-        (address.substring(0, angle.start), s"${address.substring(angle.start)} $words")
+    val end = AddressRules.bracketEnd(address)
+    if end == address.length then (address, words)
+    else (address.substring(0, end), s"${address.substring(end)} $words")
 
 private[html] object ExternalLinks:
 
   /** What ends the words: the bracket, or what no words have. */
   private val AfterWords = "[\\]\\x00-\\x08\\x0A-\\x1F\\x{FFFD}]"
-  private val Angle = "&(?:lt|gt);".r

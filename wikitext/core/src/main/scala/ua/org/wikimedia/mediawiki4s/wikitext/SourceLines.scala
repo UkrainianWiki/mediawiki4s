@@ -33,6 +33,12 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
       .when(siblings.text.charAt(at) == Siblings.Marker)(siblings.nodeAt(at))
       .collect { case tag: Node.Extension => tag }
 
+  /** The link to a page that the character at `at` stands for. */
+  def linkAt(at: Int): Option[Node.Link] =
+    Option
+      .when(siblings.text.charAt(at) == Siblings.Marker)(siblings.nodeAt(at))
+      .collect { case link: Node.Link => link }
+
   /** The tags of HTML that a table is made of, in their order. */
   def tableTags: Vector[TableTag] = hidden.tableTags.map: (tag, kind) =>
     val until = tag.end + 1
