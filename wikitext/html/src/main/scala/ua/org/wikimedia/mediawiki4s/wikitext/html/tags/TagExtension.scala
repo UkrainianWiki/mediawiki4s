@@ -28,6 +28,11 @@ private[html] trait TagsOnPage:
   /** Asks the source at once about all that was read. The page is expanded by then. */
   def ask(): Unit
 
+  /** The modules of scripts that MediaWiki loads for the tags read, where the HTML does not show
+    * them.
+    */
+  def scripts: Vector[String] = Vector.empty
+
 /** A tag that was read.
   *
   * @param parts

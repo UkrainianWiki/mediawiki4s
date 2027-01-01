@@ -1,6 +1,7 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget
 
 import org.scalatest.flatspec.AnyFlatSpec
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.{BudgetFixture, StatementRequests}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Response}
 
 /** The requests by which a person says what payments were for, and payments that stand in two

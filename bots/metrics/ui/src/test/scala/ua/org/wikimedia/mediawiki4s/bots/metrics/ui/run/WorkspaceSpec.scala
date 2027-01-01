@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run
 
 import java.io.IOException
 import java.nio.file.Files
@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.ProjectFolder
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{FakeReads, InputFiles, YearEvents}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 import ua.org.wikimedia.mediawiki4s.tables.ReadError

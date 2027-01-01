@@ -45,6 +45,17 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run.{
+  ActivityStepView,
+  HistoryView,
+  PartView,
+  PassView,
+  ProgressView,
+  RunActivity,
+  RunView,
+  StepView
+}
 import upickle.default.Writer
 
 /** The words that stand for something in the answers, by the names of the web project's lists. */

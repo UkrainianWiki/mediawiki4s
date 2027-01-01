@@ -27,6 +27,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
 }
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget.AskPublished
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{FakeReads, InputFiles}
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
