@@ -79,10 +79,27 @@ trait Highlighter:
 ## Steps, each a pull request
 
 1. How much the tag is really shown, on 200 pages of each of the two wikis with the high shares; then the frame, the plain form and the table of languages.
-2. The port and `PygmentsProcess`: its tests run where there is a Python with Pygments and are skipped elsewhere; CI has one. The port itself is tested without Python.
+2. ~~The port and `PygmentsProcess`~~ The port and the engine for Chroma's tables, see below.
 
-In the comparison `highlighted code` counts as what the library does by itself, plain, and its note tells of the colours with Python.
+In the comparison `highlighted code` counts as what the library does by itself, plain, and its note tells that colours are missing.
+
+## Colours by Chroma's tables (added 2027-01-01)
+
+[Chroma](https://github.com/alecthomas/chroma) is a highlighter in Go whose tables were made from those of Pygments and have its names of classes, so MediaWiki's own style sheet fits. It and [Rouge](https://github.com/rouge-ruby/rouge) (Ruby) were given the 433 codes above, and each character that is no blank was compared with Pygments 2.21.0:
+
+| | Chroma 3.1.1 | Rouge 5.1.0 |
+|---|---|---|
+| Codes in a language that it lacks | 58 (35 Eiffel, 10 COBOL) | 77 |
+| Characters of the others with the same class | 95.4% | 80.7% |
+| with the same look by MediaWiki's styles | 97.1% | 92.6% |
+| Codes that look the same throughout | 298 | 183 |
+
+Chroma's tables are 320 XML files (436 KB packed, MIT licence), which a small engine in Scala can run: no Python, no second process, nothing to install. **The engine is not tried yet:** Chroma's patterns are for another library than Java's, and a few languages have parts in Go. Its step begins with a trial on these codes and ends there if it falls well below Chroma itself.
+
+This takes the place of `PygmentsProcess` in step 2. The port `Highlighter` stays, so a caller can still fill it with the real Pygments for the exact colours.
 
 ## Decided by the owner (2027-01-01)
 
-The process first, the exported tables perhaps later, no GraalPy.
+- Although hardly a page of the two wikis shows the tag, the plain form is built now.
+- The colours come after the work on Wikisource, by Chroma's tables and not by a Python process. They get a plan of their own. No GraalPy.
+- Whether Chroma's licence file, which names its author, may come into the repository is asked with that plan.

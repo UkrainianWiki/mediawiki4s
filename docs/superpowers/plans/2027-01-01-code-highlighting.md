@@ -2,19 +2,17 @@
 
 > **For agentic workers:** use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax.
 
-**Goal:** A page shows its codes as MediaWiki does: plain by itself, and in MediaWiki's colours where the computer has Python.
+**Goal:** A page shows its codes as MediaWiki does: in its frame and plain; the colours come later.
 
-**Architecture:** `HighlightTags`, one more `TagExtension` of `wikitext-html`, makes the frame and the plain form. For a known language it asks the port `Highlighter` of `PageRules` for the colours. `PygmentsProcess` fills the port by a Python process that stays.
+**Architecture:** `HighlightTags`, one more `TagExtension` of `wikitext-html`, makes the frame and the plain form. A known language is told as a problem, since its colours are missing.
 
-**Tech Stack:** Scala 3, the JDK's `ProcessBuilder`, Python 3 with Pygments (not ours, not shipped).
+**Tech Stack:** Scala 3; nothing new.
 
 **Spec:** [the design](../specs/2027-01-01-code-highlighting-design.md); SyntaxHighlight_GeSHi as the judge's image has it (`includes/SyntaxHighlight.php`, MediaWiki 1.47.1, Pygments 2.21.0).
 
 ## Global Constraints
 
 - No new library and no new artifact; `wikitext-html` gets no JSON in its main code.
-- The code is given to Python as data, on standard input: never in a command, a file's name or a shell.
-- What a `Highlighter` gives is not trusted.
 - The answers of the cases come from `scripts/wikitext-truth.sh` only, with `"highlight":true` in each case, whose wiki alone has the extension.
 - Tracking categories are not told, as elsewhere.
 
@@ -24,7 +22,6 @@
 - A code of 102,401 bytes, counted in bytes and not in characters.
 - `highlight="1-1000000"` and `highlight="9-1"`; `start="-1"`, `start="٣"`.
 - A code with `</pre>`, `<script>`, `''a''`, `{{a}}`, a mark of ours, and one with only blank lines (nothing is written).
-- Two pages rendered at once by two threads with one `PygmentsProcess`, when the first one's code never ends.
 
 ## Pull request 1: the frame and the plain form
 
@@ -61,53 +58,8 @@ case NoHighlighting(name: String)
 - [ ] The extension's own parser tests in the html suite (`suites/parser-tests.tsv`): each passes or is an exception with its reason.
 - [ ] `DECISIONS.md` of `html`, `expand` and `core` where they name the tag, `README.md`, the page of the comparison made again with "highlighted code" as it is without colours; all tests of `wikitextHtml`, `wikitextExpand`, `wikitextApi`, `wikitextTools`; scalafmt, scalafix; commit.
 
-## Pull request 2: the colours
+## The colours
 
-### Task 4: the port
+Not in this plan any more: they come after Wikisource by Chroma's tables ([the design](../specs/2027-01-01-code-highlighting-design.md), "Colours by Chroma's tables") and get a plan of their own. Until then a code in a known language is plain, with the problem `NoHighlighting`.
 
-**Files:** `Highlighter.scala`, `PageRules.scala`, `highlight/SafeHtml.scala`, `HighlightTags.scala`.
-
-**Produces:**
-
-```scala
-trait Highlighter:
-  /** Pygments' HTML of `code` by its lexer `language`; `None` when it cannot tell. Called from
-    * several threads at once. */
-  def html(code: String, language: String, options: HighlightOptions): Option[String]
-
-/** The options of Pygments' HTML that a tag may ask for. */
-final case class HighlightOptions(
-    lineNumbers: Boolean, firstLine: Option[Int], marked: Vector[Int],
-    lineLinks: Option[String], inline: Boolean, startsInPhp: Boolean)
-
-// PageRules
-highlighter: Option[Highlighter] = None
-```
-
-- [ ] 40 cases with languages, answered by the judge; the spec's `Highlighter` gives the judge's own HTML back, without the frame, as it was recorded by `save-highlights` of the truth script.
-- [ ] `HighlightOptions.marked` by `parseHighlightLines`: at most 1,000 lines in all; a range backwards, of one line or of more than 1,000 counts for nothing.
-- [ ] The line numbers become `<span class="linenos" data-line="1"></span>`, in an `<a href="#…-1">` with `linelinks`.
-- [ ] `SafeHtml.checked(html): Option[String]`: `<span>` with `class` or `id`, `<a>` with `href="#…"`, `<pre>`, all closed in order, and the text, without its tags and with its characters decoded, is the code. Failing tests first: `<script>`, `onclick`, an `<a href="javascript:…">`, a `<b>`, a missing `</span>`, a text with a letter changed → `None`, which makes the code plain with the problem.
-- [ ] A code that has `x-pygments-tokens` in any case of letters is plain and never given to the highlighter, as in MediaWiki. Commit.
-
-### Task 5: the process
-
-**Files:** `highlight/PygmentsProcess.scala` (public, package `…wikitext.html`), resource `highlight/worker.py`; `PygmentsProcessSpec`, `FakeWorker` of its test.
-
-**Produces:**
-
-```scala
-final class PygmentsProcess(python: Path, pygments: Option[Path], timeLimit: FiniteDuration)
-    extends Highlighter, AutoCloseable:
-  /** The version of Pygments, whose colours these are. */
-  def version: String
-```
-
-- [ ] Each question and answer is a number of bytes in decimal, a line break and the bytes, in UTF-8. The worker is run as `{python} -I -c {worker} {pygments}` with an empty environment (`SystemRoot` alone on Windows); its standard error is dropped.
-- [ ] Failing tests with a fake Python, a script that the test writes, held by gates and not by sleeps: a wrong path and a Python without Pygments are an `IllegalArgumentException` of the constructor; an answer over the time limit gives `None`, the process is gone, and the next code is answered by a new one; the same for a crash and an answer of another form; one longer than 50 times the code plus 100 KB gives `None`; a thread that waited its time limit gets `None` and leaves the other's process alone; after `close` each code gives `None` and no process is left.
-- [ ] Failing tests with the real one, skipped (`assume`) without a Python 3 with Pygments: a code of each of the 46 languages of the measurement, made up by us, as the judge has it where the version is 2.21.0. CI's build job installs that version, pinned by its hash.
-- [ ] Implement; the class's text says that it is no sandbox and that the caller closes it.
-- [ ] The 433 codes of the cache once more through `PygmentsProcess` and the whole renderer against the judge: all the same, or each difference with its reason. 100 random pages of enwiki with the tag, the same.
-- [ ] `README.md` of `html` with a compiled example, `DECISIONS.md` (colours with Python, no sandbox, tables of patterns perhaps later), the note in the comparison; all tests as in task 3; commit.
-
-Each pull request is reviewed by a fresh reader.
+The pull request is reviewed by a fresh reader.
