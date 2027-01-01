@@ -24,8 +24,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Document;
  * reads many pages keeps the values and not the pages.
  *
  * <p>Templates are found and not expanded. Among the nodes, tables ({@code {| … |}}) and lists are
- * text, as links to the web are: {@link #tables()}, {@link #lists()} and {@link #webLinks()} read
- * them. Tags of HTML, bold and italic are text here.
+ * text, as links to the web and tags of HTML are: {@link #tables()}, {@link #lists()}, {@link
+ * #webLinks()} and {@link #tags()} read them. Bold and italic are text here.
  */
 public final class Page {
 
@@ -40,6 +40,7 @@ public final class Page {
   private @Nullable List<Table> tables;
   private @Nullable List<WikiList> lists;
   private @Nullable List<WebLink> webLinks;
+  private @Nullable List<HtmlTag> tags;
 
   Page(Document document) {
     this.document = document;
@@ -252,6 +253,26 @@ public final class Page {
     if (made == null) {
       made = Scala.list(document.webLinks(), link -> new WebLink(document, link));
       webLinks = made;
+    }
+    return made;
+  }
+
+  /**
+   * The tags of HTML, those that begin something and those that end it, at any depth and in the order
+   * of the text, as MediaWiki reads them. The tags of extensions, as {@code <ref>}, are among the
+   * nodes.
+   *
+   * <p>Not found are {@code <meta>} and {@code <link>}, and a tag that the name of an argument cuts:
+   * in {@code {{a|<b class="c">d</b>}}} the {@code =} ends a name, for MediaWiki too, so only the
+   * {@code </b>} is one. {@code {{a|1=<b class="c">d</b>}}} has both.
+   *
+   * @return the tags
+   */
+  public List<HtmlTag> tags() {
+    List<HtmlTag> made = tags;
+    if (made == null) {
+      made = Scala.list(document.tags(), tag -> new HtmlTag(document, tag));
+      tags = made;
     }
     return made;
   }

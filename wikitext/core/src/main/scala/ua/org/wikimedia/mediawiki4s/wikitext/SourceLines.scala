@@ -40,6 +40,17 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
       .when(siblings.text.charAt(at) == Siblings.Marker)(siblings.nodeAt(at))
       .collect { case link: Node.Link => link }
 
+  /** The tags of HTML in the order of the text. */
+  def tags: Vector[Tag] = hidden.tags
+
+  /** `tag` as it stands in the source. */
+  def spanOf(tag: Tag): Span = Span(place(tag.start), after(tag.end))
+
+  /** What `tag` says by the names of its attributes ([[TagText.attributes]]). */
+  def attributesOf(tag: Tag): Map[String, String] =
+    val until = if isClosed(tag) then tag.end - 1 else tag.end
+    TagText.of(source, siblings, tag.start + 1 + tag.name.length, until).attributes
+
   /** The tags of HTML that a table is made of, in their order. */
   def tableTags: Vector[TableTag] = tagsOf(TableParts): (tag, kind) =>
     val until = tag.end + 1
@@ -78,7 +89,7 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
     hidden.tags.flatMap(tag => parts.get(tag.name).map(read(tag, _)))
 
   /** Whether a `/` ends the tag, which begins something: `<name/>`. */
-  private def isClosed(tag: Tag): Boolean = siblings.text.charAt(tag.end - 1) == '/'
+  def isClosed(tag: Tag): Boolean = siblings.text.charAt(tag.end - 1) == '/'
 
   /** Where in the source the character at `at` stands; behind the last one, where the nodes end. */
   def place(at: Int): Int = if at < text.length then siblings.place(at) else end
@@ -222,7 +233,7 @@ private[wikitext] object SourceLines:
           if at >= 0 then
             tagAt(text, at) match
               case Some(tag) =>
-                if TableParts.contains(tag.name) || ListParts.contains(tag.name) then tags += tag
+                tags += tag
                 (at + 1 until tag.end).foreach(n => chars(n) = Siblings.Marker)
                 from(text.indexOf('<', tag.end))
               case None => from(text.indexOf('<', at + 1))
