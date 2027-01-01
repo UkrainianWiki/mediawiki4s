@@ -2,11 +2,14 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.LinkSet
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
+  Judge,
   Judges,
   MadeGraph,
   MadeJudgement,
-  MadeJudges
+  MadeJudges,
+  Walks
 }
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
@@ -45,10 +48,20 @@ final case class MadeTopic(
   private val made = MadeGraph(categories.map(_.title), links, filed.map((_, in) => in))
   private val topic = categories.head.title
 
-  val judges: Judges =
+  private val says =
     def of(kind: Kind): Set[Int] =
       filed.zipWithIndex.collect { case ((k, _), at) if k == kind => at }.toSet
-    val says = MadeJudgement(of(Kind.Belong), of(Kind.Differ), of(Kind.Wrong))
+    MadeJudgement(of(Kind.Belong), of(Kind.Differ), of(Kind.Wrong))
+
+  /** What leaves the topic, by plain walks, when `link` is stopped beside the links `stopped`. */
+  def leaves(link: LinkId, stopped: Vector[LinkId]): Judged =
+    val graph = made.graph
+    def reached(closed: Vector[LinkId]) =
+      Walks(graph)
+        .articles(made.node(topic), LinkSet.all(graph.links) - LinkSet.of(graph.links, closed))
+    Judged.in(reached(stopped) - reached(stopped :+ link), judges.of(Judge.Joined, 0).get)
+
+  val judges: Judges =
     MadeJudges.of(filed.size, Vector(made.node(topic) -> says))
 
   /** The rulebook that stops the links `stopped`. */

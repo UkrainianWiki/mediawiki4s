@@ -57,8 +57,9 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
   it should "come with the way, and the lines that stop the link or allow the share" in {
     val shared = found(made).findings.head.possible.get
     shared.links.head.way.map(MadeTopic.name(made, _)) shouldBe Vector("Physics > Gases")
-    shared.links.head.stop.line shouldBe
+    shared.links.head.stop.map(_.line) shouldBe Right(
       "link\tstop\tCategory:Physics\tCategory:Gases\tbrings what Physics and Chemistry share"
+    )
     // Thirteen of the 33 of Physics.
     shared.declare.line shouldBe
       "share\tCategory:Physics\tCategory:Chemistry\t40%\t13 articles belong to both"
@@ -133,6 +134,57 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
     (MadeTopic.name(both, link.link), link.shared, link.others) shouldBe (("Physics > Hall", 9, 4))
     link.from shouldBe
       Vector(Losing(both.node("Physics"), 9, 4), Losing(both.node("Chemistry"), 9, 0))
+  }
+
+  // Ten articles of Hall are in Side too, and Side has five of its own; all are of Chemistry.
+  private val sides = MadeGraph(
+    Vector("Physics", "Chemistry", "Poems", "Hall", "Side"),
+    Vector("Physics" -> "Hall", "Physics" -> "Side"),
+    MadeGraph.in(20, "Hall", "Chemistry") ++ MadeGraph.in(10, "Hall", "Side", "Chemistry") ++
+      MadeGraph.in(5, "Side", "Chemistry") ++ MadeGraph.in(2, "Side")
+  )
+
+  it should "count each link alone too" in {
+    val both = found(sides).findings.head.possible.get.links
+    both.map(of => MadeTopic.name(sides, of.link)) shouldBe
+      Vector("Physics > Hall", "Physics > Side")
+    val physics = sides.node("Physics")
+    both.map(of => Loss(of.shared, of.from)) shouldBe Vector(
+      Loss(20, Vector(Losing(physics, 20, 0))),
+      Loss(15, Vector(Losing(physics, 15, 2)))
+    )
+    both.map(_.alone) shouldBe Vector(
+      Loss(20, Vector(Losing(physics, 20, 0))),
+      Loss(5, Vector(Losing(physics, 5, 2)))
+    )
+  }
+
+  it should "offer no line that alone ends no sharing" in {
+    val made = sides.copy(articles =
+      MadeGraph.in(20, "Hall", "Chemistry") ++ MadeGraph.in(10, "Hall", "Side", "Chemistry")
+    )
+    val both = found(made).findings.head.possible.get.links
+    both.map(of => (of.shared, of.alone.shared, of.stop.left.toOption)) shouldBe
+      Vector((20, 20, None), (10, 0, Some(NoLine.NeedsStops)))
+  }
+
+  it should "name the lines that decide its link for the two already" in {
+    val follow = this.follow("Physics" -> "Hall")
+    val own = TopicFile(
+      CategoryName("Physics"),
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      this.follow("Physics" -> "Side"),
+      None,
+      None
+    )
+    val book = MadeBook.of(subjects, follow).copy(topics = Vector(own))
+    val links = Overlaps.of(book.decider(sides), Many, Many).findings.head.possible.get.links
+    links.map(_.standing.map(line => (line.mark.name, line.topic))) shouldBe Vector(
+      Vector(("link follow Physics > Hall", None)),
+      Vector(("link follow Physics > Side", Some(sides.node("Physics"))))
+    )
   }
 
   it should "tell apart what goes only when several links are stopped" in {
@@ -238,6 +290,18 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
           of.from.toSet shouldBe
             Set(losing(a, overA, lessA), losing(b, overB, lessB)).filter(_.articles > 0)
           (both - bothAfter).size shouldBe of.shared
+          // The same when no other link is stopped.
+          val (firstA, firstB) = over
+          val (onlyA, onlyB) = without(over, of.link)
+          val (shared, _) = held(over)
+          val (kept, _) = held((onlyA, onlyB))
+          def losingAlone(topic: CategoryNode, over: LinkSet, less: LinkSet): Losing =
+            val lost = walks.articles(topic, over) - walks.articles(topic, less)
+            Losing(topic, (shared & lost).size, (lost - shared).size)
+          of.alone.shared shouldBe (shared - kept).size
+          of.alone.from.toSet shouldBe
+            Set(losingAlone(a, firstA, onlyA), losingAlone(b, firstB, onlyB))
+              .filter(_.articles > 0)
           (count - of.shared, without(at, of.link))
         }
         shared.further shouldBe 0

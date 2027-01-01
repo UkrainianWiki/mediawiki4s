@@ -1752,6 +1752,45 @@ class MainSpec extends AnyFlatSpec with Matchers:
     offered(text).head should startWith("link\tstop\tCategory:Physics\tCategory:Hall\t")
   }
 
+  it should "count a link without those before it too, and say where a line stands" in fixture {
+    fx =>
+      judged(fx, "Physics" -> "Hall", "Physics" -> "Side")(
+        Made(100, 0, 0, "Physics"),
+        Made(20, 0, 0, "Hall", "Art"),
+        Made(10, 0, 0, "Hall", "Side", "Art"),
+        Made(5, 0, 0, "Side", "Art"),
+        Made(2, 0, 0, "Side")
+      )("marks.tsv" -> "link\tfollow\tCategory:Physics\tCategory:Side\ta person\n")
+      val text = answer(fx, "overlaps")
+      text should include("the links that bring them, each counted with those before it stopped:\n")
+      text should include(
+        "      Physics > Side: 15 shared\n" +
+          "        when it is stopped, Physics loses 17, of them 15 shared and 2 not\n" +
+          "        without stopping the links before it: 5 shared; Physics loses 7, of them 5 " +
+          "shared and 2 not\n"
+      )
+      text should include(
+        "a person's line stands in marks.tsv, line 1: link follow Physics > Side; it has to go " +
+          "for this one:\nlink\tstop\tCategory:Physics\tCategory:Side\t"
+      )
+  }
+
+  it should "say that what leaves the certain articles may stay undecided" in fixture { fx =>
+    // The twenty are undecided by Side whatever is done to Hall.
+    judged(fx, "Physics" -> "Hall", "Physics" -> "Side")(
+      Made(100, 0, 0, "Physics"),
+      Made(20, 0, 0, "Hall", "Side", "Art")
+    )("marks.tsv" -> "link\tfollow\tCategory:Physics\tCategory:Hall\ta person\n")
+    val text = answer(fx, "overlaps")
+    text should include(
+      "the links that bring them, each counted with those before it stopped; what leaves the " +
+        "certain articles may stay as undecided:\n"
+    )
+    text should include(
+      "when it is stopped, Physics loses 20 certain articles, of them 20 shared and 0 not\n"
+    )
+  }
+
   it should "name the local subjects, which it does not compare" in fixture { fx =>
     judged(fx)(Made(100, 0, 0, "Physics", "Art"))(
       "subjects.tsv" -> "general\tPhysics\nlocal\tArt\n"
@@ -1846,21 +1885,94 @@ class MainSpec extends AnyFlatSpec with Matchers:
     text should include("no line is offered: more that belongs would leave than is clearly wrong")
   }
 
-  it should "tell where the wrong articles are that stay, and what was looked at" in fixture { fx =>
-    judged(fx, "Physics" -> "Mixed", "Physics" -> "Small")(
-      Made(100, 0, 0, "Physics"),
-      Made(30, 6, 0, "Mixed"),
-      Made(0, 3, 0, "Small")
+  /** Side alone brings no wrong article until Gate is stopped. */
+  private def sharing(fx: Fixture, side: Made*): Unit =
+    judged(fx, "Physics" -> "Gate", "Physics" -> "Side")(
+      (Vector(
+        Made(100, 0, 0, "Physics"),
+        Made(0, 30, 0, "Gate"),
+        Made(0, 10, 0, "Gate", "Side")
+      ) ++ side)*
     )()
-    val text = answer(fx, "wrongs", "Physics")
-    text should startWith(
-      "Physics: 9 articles of its list, the undecided ones too, are clearly wrong; only links " +
-        "where a way leaves the topic are looked at, and none is marked as one\n" +
-        "Of the 9 left: 6 in categories of which as many articles belong as are clearly wrong, " +
-        "or more; 3 only in categories of which fewer than 5 articles are judged as belonging " +
-        "or clearly wrong. So no link is marked for them\n"
+
+  it should "say what a link does without those before it, and offer no line that harms alone" in
+    fixture { fx =>
+      sharing(fx, Made(3, 0, 0, "Side"))
+      val text = answer(fx, "wrongs", "Physics")
+      text should include(
+        "2. Physics > Side\n    brings 10 clearly wrong articles; stopping it loses 3 that belong; " +
+          "with them go 0 that differ between the wikis and 0 not judged\n" +
+          "    without stopping the links before it: brings 0 clearly wrong articles; stopping it " +
+          "loses 3 that belong; with them go 0 that differ between the wikis and 0 not judged\n"
+      )
+      offered(text) should have size 1
+      text should include("no line is offered: more that belongs would leave than is clearly wrong")
+      // What does nothing alone is no line either.
+      sharing(fx)
+      val idle = answer(fx, "wrongs", "Physics")
+      offered(idle) should have size 1
+      idle should include("no line is offered: alone it takes none of them away, only when links")
+    }
+
+  it should "say of what the links below and the further ones are counted" in fixture { fx =>
+    judged(fx, "Physics" -> "Gate", "Physics" -> "Side", "Side" -> "Low")(
+      Made(100, 0, 0, "Physics"),
+      Made(0, 30, 0, "Gate"),
+      Made(0, 10, 0, "Side"),
+      Made(0, 12, 0, "Low")
+    )()
+    answer(fx, "wrongs", "Physics") should include(
+      "or cut lower, in its place, with the links before it stopped:\n"
     )
-    text should not include "no single link"
+    answer(fx, "wrongs", "Physics", "--most", "1") should include(
+      "and 1 further link would take clearly wrong articles away with those above stopped, not shown"
+    )
+  }
+
+  "A line" should "come with a word when under a tenth of what it moves is judged" in fixture {
+    fx =>
+      val word = "only 9 of 109 are judged: the numbers say little\n"
+      def articles(title: String, physics: Int, art: Int) =
+        Vector(
+          Made(100, 0, 0, "Physics"),
+          Made(0, 100, 0, "Art"),
+          Made(physics, art, 100, title)
+        )
+      def before(command: String*): Unit =
+        val lines = answer(fx, command*).linesIterator.toVector
+        val at = lines.indexWhere(_.trim == word.trim)
+        withClue(s"${command.head}: ${lines.mkString("\n")}") {
+          at should be > 0
+          lines.drop(at).take(3).last should startWith("link\t")
+        }
+      judged(fx, "Physics" -> "Echo")(articles("Echo", 8, 1)*)("marks.tsv" -> stopLine("Echo"))
+      before("cuts")
+      judged(fx, "Physics" -> "Echo")(articles("Echo", 8, 1)*)()
+      before("gaps")
+      judged(fx, "Physics" -> "Echo")(articles("Echo", 1, 8)*)()
+      before("wrongs", "Physics")
+      judged(fx, "Physics" -> "Echo")(
+        (articles("Echo", 1, 8).init :+ Made(1, 8, 81, "Echo"))*
+      )()
+      answer(fx, "wrongs", "Physics") should not include "say little"
+  }
+
+  "wrongs" should "tell where the wrong articles are that stay, and what was looked at" in fixture {
+    fx =>
+      judged(fx, "Physics" -> "Mixed", "Physics" -> "Small")(
+        Made(100, 0, 0, "Physics"),
+        Made(30, 6, 0, "Mixed"),
+        Made(0, 3, 0, "Small")
+      )()
+      val text = answer(fx, "wrongs", "Physics")
+      text should startWith(
+        "Physics: 9 articles of its list, the undecided ones too, are clearly wrong; only links " +
+          "where a way leaves the topic are looked at, and none is marked as one\n" +
+          "Of the 9 left: 6 in categories of which as many articles belong as are clearly wrong, " +
+          "or more; 3 only in categories of which fewer than 5 articles are judged as belonging " +
+          "or clearly wrong. So no link is marked for them\n"
+      )
+      text should not include "no single link"
   }
 
   "leaks" should "tell the pairs apart that it could not look for" in fixture { fx =>
@@ -1885,7 +1997,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
       fx.stdout.toString should endWith("\n|}\n")
       fx.stdout.toString should not include "further"
       fx.told should contain(
-        "the table: and 1 further topic, not shown: --most N gives more"
+        "the table leaves out 1 topic: --most N gives more"
       )
     }
 

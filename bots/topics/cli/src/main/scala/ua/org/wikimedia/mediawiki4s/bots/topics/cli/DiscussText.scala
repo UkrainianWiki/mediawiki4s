@@ -35,16 +35,20 @@ private[cli] object DiscussText:
           Column.text[Row]("link")(row => names.link(row.of.link))
         ) ++ counts[Row](_.in) :+ Column.text[Row]("question")(_.of.mark.reason),
         rows(found, most)
-      ) ++ more(found, most)
+      ) ++ Findings.more(leftOut(found, most), "topic", Findings.ByMost)
 
   /** What a person should know beside the wiki table: that there is none, or what it leaves out. */
   def besideWikitext(found: Vector[Discussed], most: Int): Option[String] =
-    if found.isEmpty then Some(NoLinks) else more(found, most).map(says => s"the table: $says")
+    if found.isEmpty then Some(NoLinks)
+    else
+      val left = leftOut(found, most)
+      Option.when(left > 0)(
+        s"the table leaves out ${Words.counted(left, "topic")}: --most N gives more"
+      )
 
-  /** What a limit of `most` topics of each link leaves out. */
-  private def more(found: Vector[Discussed], most: Int): Option[String] =
-    val leftOut = found.map(of => math.max(0, of.topics.size - most)).sum
-    Findings.more(leftOut, "topic", Findings.ByMost)
+  /** How many topics a limit of `most` for each link leaves out. */
+  private def leftOut(found: Vector[Discussed], most: Int): Int =
+    found.map(of => math.max(0, of.topics.size - most)).sum
 
   /** The links as a wiki table to paste, at most `most` topics of each. */
   def wikitext(graph: CategoryGraph, found: Vector[Discussed], most: Int): String =

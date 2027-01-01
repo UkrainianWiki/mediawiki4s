@@ -18,6 +18,17 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
 final case class Losing(topic: CategoryNode, shared: Int, others: Int):
   def articles: Int = shared + others
 
+/** What the stop of a link does to what two subjects share.
+  *
+  * @param shared
+  *   how many articles are no longer shared
+  * @param from
+  *   the subjects that lose articles, one or both, with how many shared ones each loses and how
+  *   many that are not shared; the one that loses the most shared ones first. An article that both
+  *   lose is counted for each
+  */
+final case class Loss(shared: Int, from: Vector[Losing])
+
 /** A link that brings articles which two subjects share.
   *
   * @param shared
@@ -27,12 +38,14 @@ final case class Losing(topic: CategoryNode, shared: Int, others: Int):
   *   the subjects that lose articles, one or both, with how many shared ones each loses and how
   *   many that are not shared; the one that loses the most shared ones first. An article that both
   *   lose is counted for each
+  * @param alone
+  *   what its stop does when no other link is stopped
   * @param way
   *   a shortest way from the subject to which it brings the most of them over the link, which is
   *   its last
   * @param stop
-  *   the entry that stops it; in `marks.tsv` it does so for every topic, in a subject's file for
-  *   that one
+  *   the entry that stops it, or why none is offered: alone it ends no sharing. In `marks.tsv` it
+  *   does so for every topic, in a subject's file for that one
   * @param standing
   *   the lines that decide the link for these subjects already
   */
@@ -40,8 +53,9 @@ final case class SharedLink(
     link: LinkId,
     shared: Int,
     from: Vector[Losing],
+    alone: Loss,
     way: Vector[LinkId],
-    stop: Mark.Link,
+    stop: Either[NoLine, Mark.Link],
     standing: Vector[Standing]
 ):
 
@@ -228,7 +242,10 @@ object Overlaps:
     private val graph = decider.facts.graph
     private val pair = of.pair
 
-    def links(a: Side, b: Side, count: Int): Shared =
+    def links(startA: Side, startB: Side, count: Int): Shared =
+      val all = of.measure.articles(startA.list) & of.measure.articles(startB.list)
+      val start = Losses(startA, startB, all)
+
       @tailrec def next(a: Side, b: Side, left: ArticleSet, found: Vector[SharedLink]): Shared =
         val another = if found.sizeIs == count then None else best(a, b, left)
         another match
@@ -243,9 +260,9 @@ object Overlaps:
               a.without(effect.link),
               b.without(effect.link),
               left - leaving,
-              found :+ told(a, b, left, effect)
+              found :+ told(a, b, left, effect, start)
             )
-      next(a, b, of.measure.articles(a.list) & of.measure.articles(b.list), Vector.empty)
+      next(startA, startB, all, Vector.empty)
 
     /** What is told of the pair when `left` is still shared after the links `found`. */
     private def shared(
@@ -283,6 +300,25 @@ object Overlaps:
           .minByOption(effect => (effect.others, effect.link.value))
       }
 
+    /** What each link takes from the two when it alone is stopped, `left` being shared. */
+    private final class Losses(a: Side, b: Side, left: ArticleSet):
+
+      private lazy val bring = Vector(a, b).map { side =>
+        (side.topic, side.brings(left), side.brings(side.linked - left))
+      }
+
+      def from(link: LinkId): Vector[Losing] =
+        bring
+          .map((topic, shared, others) => Losing(topic, shared(link), others(link)))
+          .filter(_.articles > 0)
+          .sortBy(losing => (-losing.shared, -losing.others, losing.topic.value))
+
+      def of(link: LinkId): Loss =
+        val losing = from(link)
+        def by(side: Side): Int = losing.find(_.topic == side.topic).fold(0)(_.shared)
+        val candidate = Candidate(link, by(a), by(b))
+        Loss(candidate.atMost - twice(a, b, left, candidate), losing)
+
     /** How many articles both sides lose with the candidate's link. */
     private def twice(a: Side, b: Side, left: ArticleSet, candidate: Candidate): Int =
       if candidate.ofA == 0 || candidate.ofB == 0 then 0
@@ -294,7 +330,14 @@ object Overlaps:
         left.foreach(article => if fromA(article) && fromB(article) then both += 1)
         both
 
-    private def told(a: Side, b: Side, left: ArticleSet, effect: Effect): SharedLink =
+    /** The link of `effect`; `start` has what each does when nothing else is stopped. */
+    private def told(
+        a: Side,
+        b: Side,
+        left: ArticleSet,
+        effect: Effect,
+        start: Losses
+    ): SharedLink =
       val link = effect.link
       val parts = Vector(a, b)
         .map(side => Part(side.topic, side.alone.categories(link), side.brings(left)(link)))
@@ -302,19 +345,21 @@ object Overlaps:
       val over = Vector(a, b).map(side => side.topic -> side.over).toMap
       val turned = Movement.turned(graph, link, parts, over)
       val why = s"brings what $names share"
-      val from = Vector(a, b)
-        .map { side =>
-          Losing(side.topic, side.brings(left)(link), side.brings(side.linked - left)(link))
-        }
-        .filter(_.articles > 0)
-        .sortBy(losing => (-losing.shared, -losing.others, losing.topic.value))
+      val from = Losses(a, b, left).from(link)
+      val alone = start.of(link)
       SharedLink(
         link,
         effect.shared,
         from,
+        alone,
         turned.way,
-        Lines.link(graph, Direction.Stop, link, why),
-        from.flatMap(losing => Standing.of(decider, losing.topic, link)).distinct
+        if alone.shared == 0 then Left(NoLine.NeedsStops)
+        else Right(Lines.link(graph, Direction.Stop, link, why)),
+        (from ++ alone.from)
+          .map(_.topic)
+          .distinct
+          .flatMap(Standing.of(decider, _, link))
+          .distinct
       )
 
     private def names: String =

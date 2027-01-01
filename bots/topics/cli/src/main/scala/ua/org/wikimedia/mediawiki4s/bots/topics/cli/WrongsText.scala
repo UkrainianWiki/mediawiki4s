@@ -46,13 +46,13 @@ private[cli] object WrongsText:
 
     def lines: Vector[String] =
       (answer +: (left ++ toDiscuss).toVector) ++ legend ++ Findings.numbered(
-        wrongs.findings.map(finding)
+        wrongs.findings.zipWithIndex.map((one, at) => finding(one, at > 0))
       ) ++
         Findings
           .more(
             wrongs.further,
             "link",
-            s" would take clearly wrong articles away${Findings.ByMost}"
+            s" would take clearly wrong articles away$stopped${Findings.ByMost}"
           )
           .toVector
           .flatMap(Vector("", _)) ++ silent ++ unmarked
@@ -121,25 +121,39 @@ private[cli] object WrongsText:
             "the topic."
         )
 
-    private def finding(one: Wrong): Vector[String] =
+    /** What is said of numbers that are counted after the findings. */
+    private def stopped: String =
+      if wrongs.findings.isEmpty then "" else " with those above stopped"
+
+    private def effect(of: Judged): String =
+      s"brings ${Words.counted(of.wrong, "clearly wrong article")}; ${loses(of.belong)}; with " +
+        s"them go ${Words.number(of.differ)} that differ between the wikis and " +
+        s"${Words.number(of.silent)} not judged"
+
+    /** What is said of a finding, before which `others` were found. */
+    private def finding(one: Wrong, others: Boolean): Vector[String] =
       val examples = one.examples.map { example =>
         s"  ${names.article(example.article)}: ${why(example.why)}"
       }
       Vector(
         names.link(one.link),
-        s"brings ${Words.counted(one.brings, "clearly wrong article")}; ${loses(one.loses)}; with them go " +
-          s"${Words.number(one.takes.differ)} that differ between the wikis and " +
-          s"${Words.number(one.takes.silent)} not judged",
-        s"way: ${names.tallied(one.way, Some(one.marked))}"
-      ) ++ lower(one.lower) ++ Vector(s"Wikidata: ${relation(one)}", "such as:") ++ examples ++
-        offers.forTopic(topic, one.stop, one.standing, "lose")
+        effect(one.takes)
+      ) ++ Option.when(one.alone != one.takes)(
+        s"without stopping the links before it: ${effect(one.alone)}"
+      ) ++ Vector(s"way: ${names.tallied(one.way, Some(one.marked))}") ++
+        lower(one.lower, if others then ", with the links before it stopped" else "") ++ Vector(
+          s"Wikidata: ${relation(one)}",
+          "such as:"
+        ) ++ examples ++
+        offers.forTopic(topic, one.stop, one.standing, one.alone, "lose")
 
     private def loses(count: Int): String =
       if count == 0 then "stopping it loses none that belong"
       else s"stopping it loses ${Words.number(count)} that belong"
 
-    /** The nearest of the links below that bring something alone. */
-    private def lower(steps: Vector[Lower]): Vector[String] =
+    /** The nearest of the links below that bring something alone, when what `counted` says is so.
+      */
+    private def lower(steps: Vector[Lower], counted: String): Vector[String] =
       val (bringing, idle) = steps.partition(_.brings > 0)
       if steps.isEmpty then Vector("cut lower: the way ends there")
       else if bringing.isEmpty then
@@ -147,7 +161,7 @@ private[cli] object WrongsText:
           "cut lower: " + (if steps.size == 1 then "the link below it on the way brings no"
                            else
                              s"none of the ${Words.number(steps.size)} links below it on the " +
-                               "way brings a") + " wrong article alone"
+                               "way brings a") + s" wrong article alone$counted"
         )
       else
         val left = bringing.size - LowerShown
@@ -159,7 +173,7 @@ private[cli] object WrongsText:
           Option.when(idle.nonEmpty)(
             s"${Words.counted(idle.size, "link")} below it on the way, bringing nothing alone"
           )
-        "or cut lower, in its place:" +: (told ++ rest.map("  " + _))
+        s"or cut lower, in its place$counted:" +: (told ++ rest.map("  " + _))
 
     private def why(of: WhyWrong): String = of match
       case WhyWrong.Elsewhere(other, reason) =>
@@ -182,7 +196,9 @@ private[cli] object WrongsText:
         val count = wrongs.silent.size
         val places = wrongs.silent.map(_.places).sum
         val head = s"${Words.counted(count, "marked link")} " +
-          s"${if count == 1 then "brings" else "bring"} nothing alone, since what lies behind " +
+          s"${
+              if count == 1 then "brings" else "bring"
+            } nothing alone$stopped, since what lies behind " +
           "comes by other ways too: the " +
           (if places == 1 then "place behind holds "
            else s"${Words.number(places)} places behind hold ") +
@@ -193,7 +209,7 @@ private[cli] object WrongsText:
             s"${Words.counted(one.places, "place")} behind it with " +
               Words.counted(one.holds, "clearly wrong article"),
             s"way: ${names.tallied(one.way, Some(one.marked))}"
-          ) ++ lower(one.lower)
+          ) ++ lower(one.lower, stopped)
         }
         Vector("", head) ++ Findings.numbered(told) ++
           rest(count - most, "marked link")

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entered, Mark, Place}
-import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{NoLine, Standing}
+import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Judged, NoLine, Standing}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode}
 
 /** How a finding offers a line of the rulebook, or says why it offers none. `places` has where the
@@ -16,6 +16,8 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
 
   /** The lines about `line`, a `link` line to open or to close a link for `topic`.
     *
+    * @param moves
+    *   the articles that come or leave by the line alone
     * @param others
     *   what other topics do by it, which was not counted: `gain` or `lose`
     */
@@ -23,6 +25,7 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
       topic: CategoryNode,
       line: Either[NoLine, Mark],
       standing: Option[Standing],
+      moves: Judged,
       others: String
   ): Vector[String] = line match
     case Left(why)   => Vector(none(why)) ++ standing.map(held)
@@ -37,7 +40,15 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
         case Some(line @ Standing(_, None)) =>
           s"${held(line)}; for $title alone write this one in ${ownFile(topic)}, where it " +
             s"wins, or put it in the place of that one $everywhere:"
-      Vector(where, mark.line)
+      thin(moves).toVector ++ Vector(where, mark.line)
+
+  /** What to know before the line of a link that moves the articles `moves`: that the judges speak
+    * of few of them.
+    */
+  def thin(moves: Judged): Option[String] = Option.when(moves.isThin) {
+    s"only ${Words.number(moves.judged)} of ${Words.number(moves.articles)} " +
+      s"${if moves.judged == 1 then "is" else "are"} judged: the numbers say little"
+  }
 
   /** Where a person's line for a link stands. */
   def held(standing: Standing): String =
@@ -53,6 +64,8 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
       case NoLine.NoJudge(topics) =>
         val more = Findings.more(topics.size - Named, "topic", "").fold("")(" " + _)
         s"no judge speaks of ${topics.take(Named).map(names.title).mkString(", ")}$more"
+      case NoLine.NeedsStops =>
+        "alone it takes none of them away, only when links told before it are stopped too"
       case NoLine.LosesMore => "more that belongs would leave than is clearly wrong"
     s"no line is offered: $says"
 

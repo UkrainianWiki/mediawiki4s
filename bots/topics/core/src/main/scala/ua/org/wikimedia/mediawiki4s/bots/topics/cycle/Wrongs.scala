@@ -34,6 +34,8 @@ final case class Lower(link: LinkId, brings: Int, loses: Int)
   * @param takes
   *   the articles that leave the topic when the link is stopped, the links found before it being
   *   stopped already
+  * @param alone
+  *   the articles that leave when no other link is stopped
   * @param lower
   *   the links of `way` below the marked one, in its order, each counted as if it were stopped in
   *   the place of the marked one: where a person may cut lower
@@ -43,7 +45,8 @@ final case class Lower(link: LinkId, brings: Int, loses: Int)
   *   what Wikidata says of the two categories' main topics
   * @param stop
   *   the entry that stops the link, for the topic's file or for the whole wiki, or why none is
-  *   offered. What other topics lose by it is not counted
+  *   offered: by either count more that belongs would leave than is clearly wrong, or alone it
+  *   takes no wrong article away. What other topics lose by it is not counted
   * @param standing
   *   the line that decides the link for the topic already, when a line does
   */
@@ -52,6 +55,7 @@ final case class Wrong(
     way: Vector[Tally],
     marked: Int,
     takes: Judged,
+    alone: Judged,
     lower: Vector[Lower],
     examples: Vector[WrongArticle],
     relations: Relations,
@@ -269,9 +273,11 @@ object Wrongs:
       val whole = walked.shared(wrong)
       val toDiscuss = (walked & behind).shared(says.wrong)
 
+      val start = Alone(graph, subject, open)
+
       @tailrec def next(over: LinkSet, found: Vector[Wrong], seen: Option[Int]): Wrongs =
         val reached = places(over)
-        val alone = Alone(graph, subject, over)
+        val alone = if found.isEmpty then start else Alone(graph, subject, over)
         val stopping = Stopping(alone.articles(wrong), alone.articles(belonging))
         val links = marked(stopping, reached)
         val atFirst = seen.getOrElse(links.size)
@@ -281,7 +287,7 @@ object Wrongs:
           case Some(one) =>
             next(
               over - LinkSet.of(graph.links, Vector(one.link)),
-              found :+ told(alone, stopping, one),
+              found :+ told(start, alone, stopping, one),
               Some(atFirst)
             )
           case None =>
@@ -343,17 +349,27 @@ object Wrongs:
         Lower(link, stopping.wrong(link), stopping.belonging(link))
       }
 
-    private def told(alone: Alone, stopping: Stopping, one: Marked): Wrong =
+    /** The finding; `start` has what each link brings when nothing is stopped, `now` what it does
+      * without those found before.
+      */
+    private def told(start: Alone, now: Alone, stopping: Stopping, one: Marked): Wrong =
+      def brought(by: Alone): Judged =
+        Judged.of(by.broughtBy(one.link, reachable).iterator, Some(judgement))
+      val takes = brought(now)
+      val alone = if start eq now then takes else brought(start)
       Wrong(
         link = one.link,
         way = one.first.way,
         marked = one.at,
-        takes = Judged.of(alone.broughtBy(one.link, reachable).iterator, Some(judgement)),
+        takes = takes,
+        alone = alone,
         lower = lower(stopping, one),
-        examples = examples(alone.broughtBy(one.link, wrong)),
+        examples = examples(now.broughtBy(one.link, wrong)),
         relations = Relation.of(graph, decider.facts.statements, one.link),
         stop =
-          if one.loses > one.brings then Left(NoLine.LosesMore) else Right(stop(one.link)),
+          if takes.moreBelong || alone.moreBelong then Left(NoLine.LosesMore)
+          else if alone.wrong == 0 then Left(NoLine.NeedsStops)
+          else Right(stop(one.link)),
         standing = Standing.of(decider, subject, one.link)
       )
 

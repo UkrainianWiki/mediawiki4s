@@ -19,8 +19,17 @@ final case class Judged(articles: Int, belong: Int, differ: Int, wrong: Int):
   /** Of how many the judges say nothing. */
   def silent: Int = articles - belong - differ - wrong
 
+  /** Whether so few are judged that the numbers say little. */
+  def isThin: Boolean = judged * Judged.Enough < articles
+
+  /** Of how many the judges say something. */
+  def judged: Int = articles - silent
+
   /** Whether more is clearly wrong than belongs. */
   def moreWrong: Boolean = wrong > belong
+
+  /** Whether more belongs than is clearly wrong. */
+  def moreBelong: Boolean = belong > wrong
 
   /** Both together; an article of two topics is counted for each. */
   def +(other: Judged): Judged =
@@ -32,6 +41,9 @@ final case class Judged(articles: Int, belong: Int, differ: Int, wrong: Int):
     )
 
 object Judged:
+
+  /** One article in so many must be judged for the numbers to speak for all of them. */
+  private val Enough = 10
 
   /** No articles. */
   val none: Judged = Judged(0, 0, 0, 0)

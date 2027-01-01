@@ -385,8 +385,8 @@ link	stop	Category:Аналіз	Category:Математичний аналіз	l
 ```
 
 - `wrongs` marks the link where a way leaves the topic. The mark may stand a step too high, so the links
-  below it are given with what each brings alone. Then come the marked links that bring nothing alone, since
-  what is behind them comes by other ways too, and the places without a mark.
+  below it are given with what each would bring in its place, the links before it stopped. Then come the marked links that bring
+  nothing alone with those above stopped, since what is behind them comes by other ways too, and the places without a mark.
 - `gaps` ranks by size, and a large gap is no advice to follow it: look at how many of its articles
   belong and how many are clearly wrong.
 - An article behind a [link to discuss](#links-to-discuss) is not judged, whatever other way brings it: `wrongs` leaves it out and says how many
@@ -394,9 +394,11 @@ link	stop	Category:Аналіз	Category:Математичний аналіз	l
 - `wrongs` says where the wrong articles are that stay: in mostly wrong categories, to which further links and places lead, or in
   categories that are not mostly wrong or have under 5 judged articles, for which no link is marked.
 - `leaks` can find nothing while `foreign.tsv` is empty. It says so; that does not mean that there are no leaks. Pairs with a category
-  that the run does not have are counted apart.
+  that the run does not have are counted apart. A lock that it offers ends the shortest ways through the category;
+  a longer way may remain, and what topics lose by the lock was not counted.
 - `overlaps` compares the `general` subjects of `subjects.tsv`, and names the `local` ones, which it does not compare. An article that both of two
-  subjects lose by a stop is counted for each.
+  subjects lose by a stop is counted for each. What leaves a subject's certain articles may stay among its undecided
+  ones by another way; the numbers of both parts together say what leaves the list.
 
 #### The lines that are offered
 
@@ -419,10 +421,14 @@ link	follow	Category:Абстрактні поняття	Category:Перекон
 To take it, write it into that file by hand; `Category:` is understood on every wiki. A terminal may copy the tabs as spaces, so take the line from an
 output that was written to a file (`> cuts.txt`). A topic's new file begins with its `topic` line ([a rulebook](#a-rulebook)).
 
-- **What it promises:** the numbers in it are what the judges say of the articles that the link alone brings or takes away. `cuts` and `gaps` offer no
-  line where more of these are clearly wrong than belong or none belongs, `gaps` none where a topic that would get articles has no judge,
-  and `wrongs` none where more that belongs would leave than is clearly wrong. The reason stands in the line's place. `overlaps` asks no judge: its lines
-  only bring the share down.
+- **What it promises:** the line is offered by numbers that hold when it is taken alone. A finding's links are found one after another, and the first numbers
+  of each are counted with those before it stopped (`wrongs`, `overlaps`) or opened (`cuts`). Where the link alone does something else, a line
+  "without stopping the links before it" or "without the links before it" says what. `gaps` counts each link alone. The reasons in the lines of `cuts` and
+  `gaps` hold the numbers of the link alone; those of `wrongs` and `overlaps` hold none, so look at the numbers above them.
+- **When there is none:** `cuts` and `gaps` offer no line where more is clearly wrong than belongs or none belongs, `gaps` none where a topic that would
+  get articles has no judge, `wrongs` none where more that belongs would leave than is clearly wrong, by either count, or where the link alone takes no wrong article away.
+  `overlaps` offers none where the link alone ends no sharing; it asks no judge whether what leaves belongs. The reason stands in the line's place.
+- **When few are judged,** under a tenth of the articles that the link alone moves, a sentence before the line says so: `only 107 of 20,206 are judged: the numbers say little`.
 - **What it does not:** that the link is right. The judges err, and articles that they do not judge move too: with this repository's rulebook `cuts` offers
   Біологія the link "Династії > Чингізиди". Look at the link before you take its line.
 - **In `marks.tsv` it holds for every topic.** `gaps` counts every subject of `subjects.tsv`. `cuts` and `wrongs` count one topic and `overlaps` two; what others gain

@@ -126,6 +126,13 @@ class GapsSpec extends AnyFlatSpec with Matchers:
       Vector(Left(NoLine.NoneBelong), Left(NoLine.NoneBelong))
   }
 
+  it should "tell when under a tenth of its articles are judged" in {
+    Judged(10, 1, 0, 0).isThin shouldBe false
+    Judged(11, 1, 0, 0).isThin shouldBe true
+    Judged(11, 0, 1, 1).isThin shouldBe false
+    Judged.none.isThin shouldBe false
+  }
+
   it should "offer no line where a topic that would get articles has no judge" in {
     gaps(songs, Vector("Songs")).findings.head.links
       .map(of => (of.judged, of.unjudged, of.follow)) shouldBe Vector(

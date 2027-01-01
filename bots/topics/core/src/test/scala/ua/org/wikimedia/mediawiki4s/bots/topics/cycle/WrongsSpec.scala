@@ -175,6 +175,30 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
       Vector(("Topic > Gate", 30, Left(NoLine.LosesMore)))
   }
 
+  /** Gate has thirty wrong articles and ten that are in Side too, where `own` are besides. */
+  private def sharing(own: Filled): MadeTopic =
+    MadeTopic(
+      Vector(Filled("Topic", 40, 0, 0), Filled("Gate", 0, 0, 30), own),
+      Vector("Topic" -> "Gate", "Topic" -> own.title),
+      Vector.fill(10)(Vector("Gate", own.title))
+    )
+
+  it should "be counted alone too, and offer no line that does harm alone" in {
+    def second(own: Filled) =
+      val made = sharing(own)
+      val both = found(made)
+      both.map(one => made.name(one.link)) shouldBe Vector("Topic > Gate", "Topic > Side")
+      both.head.alone shouldBe both.head.takes
+      (both.last.takes, both.last.alone, both.last.stop.left.toOption)
+    // The ten come by Gate as well until it is stopped.
+    second(Filled("Side", 3, 0, 0)) shouldBe
+      ((Judged(13, 3, 0, 10), Judged(3, 3, 0, 0), Some(NoLine.LosesMore)))
+    second(Filled("Side", 0, 2, 0)) shouldBe
+      ((Judged(12, 0, 2, 10), Judged(2, 0, 2, 0), Some(NoLine.NeedsStops)))
+    second(Filled("Side", 3, 0, 5)) shouldBe
+      ((Judged(18, 3, 0, 15), Judged(8, 3, 0, 5), None))
+  }
+
   it should "come with the line that follows its link already" in {
     val marks = MadeTopic.marks(Direction.Follow, Vector("Optics" -> "Sight"))
     val of = Wrongs.of(physics.decider(marks), physics.judges, 0, Many).findings
@@ -263,14 +287,22 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
       val after = Wrongs.of(made.decider(links*), made.judges, 0, Many)
       withClue(s"${made.toString}: ") {
         after.findings shouldBe empty
+        all.findings.zipWithIndex.foreach { (one, at) =>
+          one.takes shouldBe made.leaves(one.link, all.findings.take(at).map(_.link))
+          one.alone shouldBe made.leaves(one.link, Vector.empty)
+          val harms = Vector(one.takes, one.alone).exists(of => of.belong > of.wrong)
+          one.stop.isRight shouldBe (!harms && one.alone.wrong > 0)
+        }
         after.whole shouldBe all.left
         // So a place without a mark that is told is still reached.
         after.unmarked shouldBe all.unmarked
         after.unmarkedHold shouldBe all.unmarkedHold
       }
-      (all.findings.size, all.unmarked.size)
+      val turned = all.findings.exists(one => one.alone != one.takes)
+      (all.findings.size, all.unmarked.size, turned)
     }
-    told.count((found, unmarked) => found > 0 && unmarked > 0) should be > 10
+    told.count((found, unmarked, _) => found > 0 && unmarked > 0) should be > 10
+    told.count((_, _, turned) => turned) should be > 10
   }
 
   they should "say how many wrong articles are in no place that is mostly wrong" in {

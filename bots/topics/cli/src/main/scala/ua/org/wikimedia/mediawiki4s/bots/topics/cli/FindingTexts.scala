@@ -36,7 +36,8 @@ private[cli] object LeaksText:
       case Left(why)   => Vector(s"no lock is offered: ${why.reason}")
       case Right(lock) =>
         Vector(
-          "if its members have nothing in common, a lock for every topic, in marks.tsv:",
+          "if its members have nothing in common, a lock for every topic, in marks.tsv (what " +
+            "the topics lose by it was not counted):",
           lock.line
         )
     Vector(
@@ -92,7 +93,9 @@ private[cli] object GapsText:
       val line = link.follow match
         case Left(why)   => Vector(s"    ${offers.none(why)}")
         case Right(mark) =>
-          Vector(s"    to follow it for every topic, in ${OfferText.Marks}:", mark.line)
+          // A link with a topic that no judge speaks of has no line.
+          offers.thin(link.judged).map("    " + _).toVector ++
+            Vector(s"    to follow it for every topic, in ${OfferText.Marks}:", mark.line)
       val says = said(link.judged, link.toDiscuss, link.unjudged)
       s"  ${Words.number(link.articles)}  ${names.link(link.link)}: $says" +: line
     }
@@ -127,6 +130,18 @@ private[cli] object GapsText:
 /** What `overlaps` prints. */
 private[cli] object OverlapsText:
 
+  /** The two parts of the lists that are compared: what it is called, what its losses are called,
+    * and what becomes of them.
+    */
+  private enum Part(val name: String, val lost: String, val stays: String):
+    case Certain
+        extends Part(
+          "certain",
+          " certain articles",
+          "; what leaves the certain articles may stay as undecided"
+        )
+    case Whole extends Part("certain and undecided", "", "")
+
   def apply(names: Names, offers: OfferText, overlaps: Overlaps): Vector[String] =
     val count = overlaps.findings.size + overlaps.leftOut
     val local = Option.when(overlaps.local.nonEmpty) {
@@ -148,26 +163,24 @@ private[cli] object OverlapsText:
 
   private def finding(names: Names, offers: OfferText, one: Finding): Vector[String] =
     s"${names.title(one.a)} and ${names.title(one.b)}" +:
-      (one.certain.toVector.flatMap(shared(names, offers, "certain", _)) ++
-        one.possible.toVector.flatMap(shared(names, offers, "certain and undecided", _)))
+      (one.certain.toVector.flatMap(shared(names, offers, Part.Certain, _)) ++
+        one.possible.toVector.flatMap(shared(names, offers, Part.Whole, _)))
 
   private def shared(
       names: Names,
       offers: OfferText,
-      what: String,
+      part: Part,
       of: Shared
   ): Vector[String] =
     val links = of.links.flatMap { link =>
-      val losing = link.from.map { of =>
-        s"${names.title(of.topic)} loses ${Words.number(of.articles)}, of them " +
-          s"${Words.number(of.shared)} shared and ${Words.number(of.others)} not"
+      val alone = Option.when(link.alone != Loss(link.shared, link.from)) {
+        s"    without stopping the links before it: ${Words.number(link.alone.shared)} shared; " +
+          losing(names, part, link.alone.from)
       }
       Vector(
         s"  ${names.link(link.link)}: ${Words.number(link.shared)} shared",
-        s"    when it is stopped, ${losing.mkString("; ")}",
-        s"    way: ${names.way(link.way)}"
-      ) ++ link.standing.map(line => s"    ${offers.held(line)}; it has to go for this one:") ++
-        Vector(link.stop.line)
+        s"    when it is stopped, ${losing(names, part, link.from)}"
+      ) ++ alone ++ Vector(s"    way: ${names.way(link.way)}") ++ stop(offers, link)
     }
     val rest = Vector(
       "by one further link each, not shown" -> of.further,
@@ -176,15 +189,33 @@ private[cli] object OverlapsText:
     ).filter((_, count) => count > 0).map((how, count) => s"  ${Words.number(count)}: $how")
     val overlap = of.overlap
     Vector(
-      s"$what articles: ${Words.number(overlap.shared)} shared, " +
+      s"${part.name} articles: ${Words.number(overlap.shared)} shared, " +
         s"${Words.share(overlap.share)} of the smaller list; they may share " +
         Words.share(overlap.ceiling)
-    ) ++ (if of.links.isEmpty then Vector.empty else "the links that bring them:" +: links) ++
+    ) ++ (if of.links.isEmpty then Vector.empty
+          else
+            s"the links that bring them, each counted with those before it stopped${part.stays}:" +: links) ++
       (if rest.isEmpty then rest else "the others go:" +: rest) ++
       Vector(
         "if they may share so much, in marks.tsv, in the place of any other share of the two:",
         of.declare.line
       )
+
+  private def losing(names: Names, part: Part, from: Vector[Losing]): String =
+    if from.isEmpty then "neither loses an article"
+    else
+      from
+        .map { of =>
+          s"${names.title(of.topic)} loses ${Words.number(of.articles)}${part.lost}, of them " +
+            s"${Words.number(of.shared)} shared and ${Words.number(of.others)} not"
+        }
+        .mkString("; ")
+
+  private def stop(offers: OfferText, link: SharedLink): Vector[String] = link.stop match
+    case Left(why)   => (offers.none(why) +: link.standing.map(offers.held)).map("    " + _)
+    case Right(mark) =>
+      link.standing.map(line => s"    ${offers.held(line)}; it has to go for this one:") :+
+        mark.line
 
 /** What `cuts` prints. */
 private[cli] object CutsText:
@@ -214,7 +245,7 @@ private[cli] object CutsText:
       val alone = Option.when(link.alone != link.judged) {
         s"    without the links before it: ${Findings.judged(link.alone)}"
       }
-      val line = offers.forTopic(cut.topic, link.follow, link.standing, "gain")
+      val line = offers.forTopic(cut.topic, link.follow, link.standing, link.alone, "gain")
       Vector(
         s"  ${names.link(link.link)}: ${Findings.judged(link.judged)}"
       ) ++ alone ++ Vector(s"    way: ${names.way(link.way)}") ++ Findings.indented(line)
