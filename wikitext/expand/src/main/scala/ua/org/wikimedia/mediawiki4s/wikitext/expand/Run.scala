@@ -110,6 +110,7 @@ private[expand] final class Run(
   private var depth = 0
   private var templateBytes = 0L
   private var argumentBytes = 0L
+  private var gone = 0L
   private var expensive = 0
   private var readsTime = false
   private var clockOffset: Option[ZoneOffset] = None
@@ -371,6 +372,13 @@ private[expand] final class Run(
     val held = facts.besidePage + length
     if held + messages.held > limits.mostText then throw Unsupported.TooLong
     facts = facts.copy(besidePage = held)
+
+  /** Tells that a call goes through `length` characters or nodes of a page, which MediaWiki bounds
+    * by the time alone: each of many calls may look for another part of one long page.
+    */
+  def goesThrough(length: Long): Unit =
+    gone += length
+    if gone > limits.mostText then throw Unsupported.TooLong
 
   /** Whether what is read now stands in a call, which can be left as it is written. */
   def standsInCall: Boolean = isInCall

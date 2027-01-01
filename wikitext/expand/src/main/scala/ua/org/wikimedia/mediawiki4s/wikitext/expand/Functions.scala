@@ -42,7 +42,7 @@ private[expand] final class NamedValue(argument: Passed, frame: Frame):
 private[expand] final class FunctionCall(
     val first: String,
     arguments: Vector[Passed],
-    frame: Frame
+    val frame: Frame
 ):
   def run: Run = frame.run
 
@@ -105,7 +105,7 @@ private[expand] object Functions:
   private val ById: Map[String, FunctionCall => Result] =
     Map[String, FunctionCall => Result](Invoke -> (call => Result.Text(call.script))) ++
       Conditions.ById ++ TagFunction.ById ++ Times.ById ++
-      CoordinatesFunction.ById ++
+      CoordinatesFunction.ById ++ LabeledSections.ById ++
       Vector(
         Conditions.Plain,
         Paths.ById,

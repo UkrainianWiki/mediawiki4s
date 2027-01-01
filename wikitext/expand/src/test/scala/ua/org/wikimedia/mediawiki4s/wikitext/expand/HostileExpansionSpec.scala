@@ -250,6 +250,36 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     heapFor(soon("{{X|{{X|{{X|aaaaaaaaaa}}}}}}", "X" -> "{{{1}}}" * 1000)) should be < 256L
   }
 
+  /** The page in a wiki with parts of pages, where `П` has `text`. */
+  private def withParts(page: String, text: String): Expansion =
+    warm
+    val parts = Expander(Answers.savedSections.site, templates("П" -> text))
+    Soon.within(5.seconds)(parts.expand(Page, page, Now))
+
+  private def calls(function: String, count: Int): String =
+    (0 until count).map(n => s"{{$function:Шаблон:П|n$n}}").mkString
+
+  "A page with very many parts" should "be gone through once for each" in {
+    def parts(count: Int) =
+      (0 until count).map(n => s"<section begin=n$n/>$n <section end=n$n/>").mkString
+    withParts("{{#lst:Шаблон:П|n9999}}", parts(10_000)).text shouldBe "9999 "
+    withParts("{{#lst:Шаблон:П|n0|}}", parts(50_000)).problems shouldBe empty
+    limitsOf(withParts(calls("#lst", 5_000), parts(5_000))) should not be empty
+    limitsOf(withParts(calls("#lstx", 5_000), parts(5_000))) should not be empty
+  }
+
+  "Long markup in a page that many calls take a part of" should "end at a limit" in {
+    val attributes = s"<section${" begin='" * 130_000}/>"
+    val blanks = s"<section begin${" " * 1_000_000}/><section begin=${" " * 1_000_000}x/>"
+    val comments = "a<!---->" * 120_000
+    val inside = s"<section>${"{{a" * 300_000}</section>"
+    for text <- Vector(attributes, blanks, comments) do
+      withClue(text.take(20)):
+        limitsOf(withParts(calls("#lst", 20_000), text)) should contain("includeBytes")
+        withParts(calls("#lstx", 20_000), text).problems should not be empty
+    limitsOf(withParts(calls("#lstx", 20_000), inside)) should contain("includeBytes")
+  }
+
   "A title of its own" should "not take long with many tags, closed badly or not at all" in {
     val formats = (1 to 5_000).map(n => s"<b id=$n>").mkString
     for title <- Vector(

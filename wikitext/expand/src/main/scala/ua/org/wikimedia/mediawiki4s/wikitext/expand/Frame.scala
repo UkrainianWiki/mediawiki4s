@@ -184,19 +184,24 @@ private[expand] final class Frame private (
   def isAtLineStart(call: Node): Boolean =
     if call.span.start == 0 then startsLine else source.charAt(call.span.start - 1) == '\n'
 
-  /** Keeps a tag (`Parser::extensionSubstitution`), whose pieces MediaWiki expands one by one. */
+  /** Keeps a tag (`Parser::extensionSubstitution`). */
   private def mark(tag: Node.Extension): String =
     run.hold((tag.span.end - tag.span.start).toLong)
+    val whole = read(tag)
+    // MediaWiki gives the notice of a limit that was passed at one of them in place of the tag.
+    Vector(whole.name, whole.attributeText, whole.close)
+      .find(_.startsWith(ErrorStart))
+      .getOrElse(markOf(whole))
+
+  /** What `tag` has, whose pieces MediaWiki expands one by one. */
+  def read(tag: Node.Extension): Tag =
     val opening = source.substring(tag.span.start + 1, tag.content.fold(tag.span.end)(_.start))
     val inside = opening.stripSuffix(">").stripSuffix(if tag.content.isEmpty then "/" else "")
     val name = tag.span.in(source).slice(1, 1 + tag.tag.length)
     val attributes = piece(inside.substring(name.length))
     val content = tag.content.map(span => piece(span.in(source)))
     val close = tag.content.fold("")(span => piece(source.substring(span.end, tag.span.end)))
-    // MediaWiki gives the notice of a limit that was passed at one of them in place of the tag.
-    Vector(piece(name), attributes, close)
-      .find(_.startsWith(ErrorStart))
-      .getOrElse(markOf(Tag(name, attributes, Vector.empty, content, close)))
+    Tag(piece(name), attributes, Vector.empty, content, close)
 
   /** Keeps `tag`, tells its reader and gives its mark. */
   def markOf(tag: Tag): String =

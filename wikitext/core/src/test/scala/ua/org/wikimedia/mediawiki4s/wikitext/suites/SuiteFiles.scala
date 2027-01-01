@@ -177,8 +177,8 @@ object SuiteFiles:
     sha256 = "dce223a7b333b54556c58f8d89137a10536c86cdf90f6cba4aa5a17fcdd8965f"
   )
 
-  /** The tests of its extension LabeledSectionTransclusion, at a commit of the branch REL1_47, which
-    * `scripts/extension-source.sh` has too.
+  /** The tests of its extension LabeledSectionTransclusion, at a commit of the branch REL1_47,
+    * which `scripts/extension-source.sh` has too.
     */
   val LabeledSections: Suite = Suite.gitHub(
     name = "labeled-sections",
