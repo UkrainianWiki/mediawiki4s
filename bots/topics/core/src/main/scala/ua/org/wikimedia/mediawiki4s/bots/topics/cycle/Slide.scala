@@ -47,8 +47,10 @@ private[cycle] final case class Slide(fewest: Int, asSteep: Double):
     * one or the other: a place that the way should not have come to. Those of which the wikis
     * differ say nothing, however many they are.
     */
-  def foreign(tally: Tally): Boolean =
-    tally.belong + tally.wrong >= fewest && tally.wrong > tally.belong
+  def foreign(tally: Tally): Boolean = isJudged(tally) && tally.wrong > tally.belong
+
+  /** Whether enough of the category's own articles belong or are clearly wrong. */
+  def isJudged(tally: Tally): Boolean = tally.belong + tally.wrong >= fewest
 
   /** The place in `way`, which starts with the topic, of the category that the marked link leads
     * to; `None` when the share falls nowhere beyond its error, or when no category from the fall on

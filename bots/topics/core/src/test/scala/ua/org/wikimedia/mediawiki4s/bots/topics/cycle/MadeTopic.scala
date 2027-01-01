@@ -58,6 +58,8 @@ final case class MadeTopic(
   /** The rulebook of `marks`. */
   def decider(marks: Vector[Mark]): Decider = MadeBook.of(Vector(topic), marks).decider(made)
 
+  def decider(book: MadeBook): Decider = book.decider(made)
+
   /** The rulebook of `marks` and of one rule, which stops the links to categories named `word`. */
   def decider(marks: Vector[Mark], word: String): Decider =
     MadeBook.of(Vector(topic), marks).copy(rules = Vector(MadeBook.stopsNamed(word))).decider(made)

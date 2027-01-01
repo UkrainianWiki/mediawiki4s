@@ -11,6 +11,7 @@ private[cli] object DiscussText:
   /** What is said of a link that brings nothing to any topic. */
   val Nothing: String = "nothing comes over it today"
 
+  private val NoLinks = "no link is to be discussed"
   private val NoNumber = "-"
   private val Several = "An article may be behind several of these links"
 
@@ -19,11 +20,10 @@ private[cli] object DiscussText:
 
   /** The links as a text, at most `most` topics of each. */
   def apply(graph: CategoryGraph, found: Vector[Discussed], most: Int): Vector[String] =
-    if found.isEmpty then Vector("no link is to be discussed")
+    if found.isEmpty then Vector(NoLinks)
     else
       val names = Names(graph)
       val stop = if found.size == 1 then "it stops" else "they stop"
-      val leftOut = found.map(of => math.max(0, of.topics.size - most)).sum
       Vector(
         s"${Words.counted(found.size, "link")} to discuss; $stop until the wiki has decided. " +
           "What is behind each, by topic, all of them open:",
@@ -35,7 +35,16 @@ private[cli] object DiscussText:
           Column.text[Row]("link")(row => names.link(row.of.link))
         ) ++ counts[Row](_.in) :+ Column.text[Row]("question")(_.of.mark.reason),
         rows(found, most)
-      ) ++ Findings.more(leftOut, "topic", Findings.ByMost)
+      ) ++ more(found, most)
+
+  /** What a person should know beside the wiki table: that there is none, or what it leaves out. */
+  def besideWikitext(found: Vector[Discussed], most: Int): Option[String] =
+    if found.isEmpty then Some(NoLinks) else more(found, most).map(says => s"the table: $says")
+
+  /** What a limit of `most` topics of each link leaves out. */
+  private def more(found: Vector[Discussed], most: Int): Option[String] =
+    val leftOut = found.map(of => math.max(0, of.topics.size - most)).sum
+    Findings.more(leftOut, "topic", Findings.ByMost)
 
   /** The links as a wiki table to paste, at most `most` topics of each. */
   def wikitext(graph: CategoryGraph, found: Vector[Discussed], most: Int): String =

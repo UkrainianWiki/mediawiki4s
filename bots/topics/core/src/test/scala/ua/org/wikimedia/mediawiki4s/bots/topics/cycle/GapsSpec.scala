@@ -104,9 +104,34 @@ class GapsSpec extends AnyFlatSpec with Matchers:
       Vector(PerTopic(CategoryNode(0), Judged(5, 2, 1, 1), 0))
   }
 
-  it should "offer the lines that follow its links" in {
-    gaps(songs, Vector("Songs")).findings.head.links.head.follow.line shouldBe
-      "link\tfollow\tCategory:Songs\tCategory:New songs\tsettles 5 articles"
+  it should "give each link its own numbers, and a line only where they bear it" in {
+    // New songs hold articles 0 to 4, of which 0 to 2 are old songs too.
+    def links(says: MadeJudgement) =
+      val judges = MadeJudges.of(songs.graph.articles, Vector(CategoryNode(0) -> says))
+      Gaps.of(decider(songs, Vector("Songs")), judges, Many, Many).findings.head.links
+    val some = links(MadeJudgement(Set(3, 4), Set(2), Set(0)))
+    some.map(of => (MadeTopic.name(songs, of.link), of.judged)) shouldBe Vector(
+      "Songs > New songs" -> Judged(5, 2, 1, 1),
+      "Songs > Old songs" -> Judged(3, 0, 1, 1)
+    )
+    some.map(_.follow.map(_.line)) shouldBe Vector(
+      Right(
+        "link\tfollow\tCategory:Songs\tCategory:New songs\tsettles 5 articles: 2 belong, " +
+          "1 clearly wrong, 1 differ, 1 not judged"
+      ),
+      Left(NoLine.MoreWrong(CategoryNode(0)))
+    )
+    // The one that belongs is a lost song.
+    links(MadeJudgement(Set(9), Set(0), Set.empty)).map(_.follow) shouldBe
+      Vector(Left(NoLine.NoneBelong), Left(NoLine.NoneBelong))
+  }
+
+  it should "offer no line where a topic that would get articles has no judge" in {
+    gaps(songs, Vector("Songs")).findings.head.links
+      .map(of => (of.judged, of.unjudged, of.follow)) shouldBe Vector(
+      (Judged.none, 5, Left(NoLine.NoJudge(Vector(CategoryNode(0))))),
+      (Judged.none, 3, Left(NoLine.NoJudge(Vector(CategoryNode(0)))))
+    )
   }
 
   "A link" should "be in the group of the word that most links share" in {

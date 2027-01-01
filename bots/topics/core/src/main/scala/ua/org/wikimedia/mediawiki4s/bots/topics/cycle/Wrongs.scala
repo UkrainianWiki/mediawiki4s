@@ -31,11 +31,9 @@ final case class Lower(link: LinkId, brings: Int, loses: Int)
   *   places the one with the most wrong articles of its own; the topic first
   * @param marked
   *   the place in `way` of the category that the link leads to
-  * @param brings
-  *   how many clearly wrong articles leave the topic when the link is stopped, the links found
-  *   before it being stopped already
-  * @param loses
-  *   how many that belong leave with them
+  * @param takes
+  *   the articles that leave the topic when the link is stopped, the links found before it being
+  *   stopped already
   * @param lower
   *   the links of `way` below the marked one, in its order, each counted as if it were stopped in
   *   the place of the marked one: where a person may cut lower
@@ -44,22 +42,28 @@ final case class Lower(link: LinkId, brings: Int, loses: Int)
   * @param relations
   *   what Wikidata says of the two categories' main topics
   * @param stop
-  *   the entry that stops the link for the whole wiki
-  * @param follow
-  *   the entry for the file of a topic that wants the link all the same
+  *   the entry that stops the link, for the topic's file or for the whole wiki, or why none is
+  *   offered. What other topics lose by it is not counted
+  * @param standing
+  *   the line that decides the link for the topic already, when a line does
   */
 final case class Wrong(
     link: LinkId,
     way: Vector[Tally],
     marked: Int,
-    brings: Int,
-    loses: Int,
+    takes: Judged,
     lower: Vector[Lower],
     examples: Vector[WrongArticle],
     relations: Relations,
-    stop: Mark,
-    follow: Mark
-)
+    stop: Either[NoLine, Mark],
+    standing: Option[Standing]
+):
+
+  /** How many clearly wrong articles leave. */
+  def brings: Int = takes.wrong
+
+  /** How many that belong leave with them. */
+  def loses: Int = takes.belong
 
 /** A marked link that brings no clearly wrong article alone, though places that are mostly clearly
   * wrong lie behind it: what they hold comes by other ways too, so stopping it takes nothing away.
@@ -85,7 +89,22 @@ final case class Silent(
     lower: Vector[Lower]
 )
 
-/** What was found for a topic ([[Wrongs.of]]).
+/** Clearly wrong articles for which no link is marked, since none of their categories that the
+  * topic reaches is mostly clearly wrong.
+  *
+  * @param mixed
+  *   those with a category that has enough judged articles, of which as many or more belong
+  * @param few
+  *   those whose categories all have too few ([[Slide.fewest]])
+  */
+final case class Unplaced(mixed: Int, few: Int):
+  def articles: Int = mixed + few
+
+/** What was found for a topic ([[Wrongs.of]]). What is left once the findings are stopped comes by
+  * links that the limit leaves out, by the ways of `silent` and `unmarked`, or is `unplaced`.
+  *
+  * @param marked
+  *   how many links were marked at first: only these were looked at
   *
   * @param whole
   *   how many clearly wrong articles the topic has before anything is stopped, those left out that
@@ -101,24 +120,28 @@ final case class Silent(
   * @param silentHold
   *   how many wrong articles the places of all of these hold themselves, each counted once
   * @param unmarked
-  *   the ways to the places that are mostly clearly wrong and on whose way no link is marked, since
-  *   the share that belongs falls nowhere on it beyond its error, be it at first or once some of
-  *   the findings are stopped and the way is another; the topic first, the place last, the places
-  *   with the most wrong articles of their own first. The topic's own category may be one
+  *   the ways to the places that are mostly clearly wrong, are still reached once the findings are
+  *   stopped, and on whose way no link is marked, since the share that belongs falls nowhere on it
+  *   beyond its error; the topic first, the place last, the places with the most wrong articles of
+  *   their own first. The topic's own category may be one
   * @param unmarkedHold
   *   how many wrong articles those places hold themselves, each counted once
+  * @param unplaced
+  *   the wrong articles left that are in none of these places
   * @param toDiscuss
   *   how many further clearly wrong articles of the list are behind a link to discuss as well, and
   *   are left out of all the other numbers
   */
 final case class Wrongs(
     whole: Int,
+    marked: Int,
     findings: Vector[Wrong],
     further: Int,
     silent: Vector[Silent],
     silentHold: Int,
     unmarked: Vector[Vector[Tally]],
     unmarkedHold: Int,
+    unplaced: Unplaced,
     toDiscuss: Int
 ):
 
@@ -149,8 +172,14 @@ object Wrongs:
   /** How many wrong articles a finding shows. */
   val Examples: Int = 3
 
+  /** Of a category's own articles so many must belong or be clearly wrong for it to be told whether
+    * it is mostly wrong.
+    */
+  val Enough: Int = Slide.Usual.fewest
+
   /** What is said of a topic that the judges do not judge: nothing. */
-  val Nothing: Wrongs = Wrongs(0, Vector.empty, 0, Vector.empty, 0, Vector.empty, 0, 0)
+  val Nothing: Wrongs =
+    Wrongs(0, 0, Vector.empty, 0, Vector.empty, 0, Vector.empty, 0, Unplaced(0, 0), 0)
 
   /** How many ways a thread reads in one go. */
   private val ReadAtOnce = 500
@@ -218,6 +247,7 @@ object Wrongs:
     private val judgement = says.without(behind)
     private val belonging = list.free(judgement.belonging)
     private val wrong = list.free(judgement.wrong)
+    private val reachable = list.free(list.possible)
     private val tallies: Array[Tally] =
       val differing = list.free(judgement.judged) - belonging - wrong
       graph.allCategories.map(tally(_, differing)).toArray
@@ -235,45 +265,62 @@ object Wrongs:
 
     def first(count: Int): Wrongs =
       val open = list.notStopped
-      val reachable = list.possibleWalk.articles
-      val whole = reachable.shared(wrong)
-      val toDiscuss = (reachable & behind).shared(says.wrong)
+      val walked = list.possibleWalk.articles
+      val whole = walked.shared(wrong)
+      val toDiscuss = (walked & behind).shared(says.wrong)
 
-      @tailrec def next(
-          over: LinkSet,
-          found: Vector[Wrong],
-          unmarked: Map[CategoryNode, Vector[Tally]]
-      ): Wrongs =
+      @tailrec def next(over: LinkSet, found: Vector[Wrong], seen: Option[Int]): Wrongs =
         val reached = places(over)
-        // A place can lose its mark when a link is stopped and another way to it is the shortest.
-        val without = unmarked ++ reached
-          .filter(place => place.link.isEmpty && !unmarked.contains(place.end.category))
-          .map(place => place.end.category -> place.way)
         val alone = Alone(graph, subject, over)
         val stopping = Stopping(alone.articles(wrong), alone.articles(belonging))
-        val (bringing, silent) = marked(stopping, reached).partition(_.brings > 0)
+        val links = marked(stopping, reached)
+        val atFirst = seen.getOrElse(links.size)
+        val (bringing, silent) = links.partition(_.brings > 0)
         val best = bringing.minByOption(one => (-one.brings, one.loses, one.link.value))
         best.filter(_ => found.sizeIs < count) match
           case Some(one) =>
             next(
               over - LinkSet.of(graph.links, Vector(one.link)),
               found :+ told(alone, stopping, one),
-              without
+              Some(atFirst)
             )
           case None =>
+            // A place can lose its mark when a link is stopped and its way is another.
+            val without = reached.filter(_.link.isEmpty)
             Wrongs(
               whole,
+              atFirst,
               found,
               bringing.size,
               silent
                 .map(quiet(stopping, _))
                 .sortBy(one => (-one.holds, one.way.size, one.link.value)),
               holding(silent.flatMap(_.places).map(_.end)),
-              without.values.toVector.sortBy(way => (-way.last.wrong, way.last.category.value)),
-              holding(without.values.map(_.last).toVector),
+              without
+                .sortBy(place => (-place.end.wrong, place.end.category.value))
+                .map(_.way),
+              holding(without.map(_.end)),
+              unplaced(walks.walk(subject, over)),
               toDiscuss
             )
-      next(open, Vector.empty, Map.empty)
+      next(open, Vector.empty, None)
+
+    /** The wrong articles that are reached, but in no place that is mostly wrong. */
+    private def unplaced(walked: Walked): Unplaced =
+      val placed = new Array[Boolean](graph.articles)
+      val mixed = new Array[Boolean](graph.articles)
+      tallies.iterator.filter(tally => walked.reaches(tally.category)).foreach { tally =>
+        val says =
+          if slide.foreign(tally) then Some(placed)
+          else if slide.isJudged(tally) then Some(mixed)
+          else None
+        says.foreach(of => graph.foreachArticle(tally.category)(at => of(at.value) = true))
+      }
+      val left = ArticleSet.where(graph.articles) { at =>
+        walked.articles.contains(at) && wrong.contains(at) && !placed(at.value)
+      }
+      val inMixed = ArticleSet.where(graph.articles)(at => left.contains(at) && mixed(at.value))
+      Unplaced(inMixed.size, left.size - inMixed.size)
 
     /** The marked links on the ways to `reached`. */
     private def marked(stopping: Stopping, reached: Vector[Place]): Vector[Marked] =
@@ -301,13 +348,13 @@ object Wrongs:
         link = one.link,
         way = one.first.way,
         marked = one.at,
-        brings = one.brings,
-        loses = one.loses,
+        takes = Judged.of(alone.broughtBy(one.link, reachable).iterator, Some(judgement)),
         lower = lower(stopping, one),
         examples = examples(alone.broughtBy(one.link, wrong)),
         relations = Relation.of(graph, decider.facts.statements, one.link),
-        stop = entry(one.link, Direction.Stop, "leads out of"),
-        follow = entry(one.link, Direction.Follow, "belongs here, though it leads out of")
+        stop =
+          if one.loses > one.brings then Left(NoLine.LosesMore) else Right(stop(one.link)),
+        standing = Standing.of(decider, subject, one.link)
       )
 
     private def quiet(stopping: Stopping, one: Marked): Silent =
@@ -345,5 +392,5 @@ object Wrongs:
         judges.whyWrong(topic, article).map(WrongArticle(article, _))
       }
 
-    private def entry(link: LinkId, direction: Direction, why: String): Mark =
-      Lines.link(graph, direction, link, s"$why ${Lines.name(graph, subject)}")
+    private def stop(link: LinkId): Mark =
+      Lines.link(graph, Direction.Stop, link, s"leads out of ${Lines.name(graph, subject)}")

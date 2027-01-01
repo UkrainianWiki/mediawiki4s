@@ -15,10 +15,23 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNod
   *   a shortest way from the topic over the link, which is its last
   * @param judged
   *   the articles that come when it is opened, the links named before it being open already
+  * @param alone
+  *   the articles that come when no other link is opened
   * @param follow
-  *   the entry that opens it, for the file of the topic or for the whole wiki
+  *   the entry that opens it, for the file of the topic or for the whole wiki, or why none is
+  *   offered: by either count more would be clearly wrong than belongs, or alone it brings nothing
+  *   that belongs
+  * @param standing
+  *   the line that stops it, when a line does
   */
-final case class CutLink(link: LinkId, way: Vector[LinkId], judged: Judged, follow: Mark.Link)
+final case class CutLink(
+    link: LinkId,
+    way: Vector[LinkId],
+    judged: Judged,
+    alone: Judged,
+    follow: Either[NoLine, Mark.Link],
+    standing: Option[Standing]
+)
 
 /** The first stopped link on a way from the topic to articles that come only when several links of
   * its entry are open together. Alone it brings nothing that belongs.
@@ -29,10 +42,8 @@ final case class CutLink(link: LinkId, way: Vector[LinkId], judged: Judged, foll
   *   the articles behind it when all links of the entry are open: those that are reached from it
   *   without coming back to what the topic reaches by then. An article behind several such links
   *   counts for each
-  * @param follow
-  *   the entry that opens it; links behind it are to be opened too
   */
-final case class OuterLink(link: LinkId, way: Vector[LinkId], behind: Judged, follow: Mark.Link)
+final case class OuterLink(link: LinkId, way: Vector[LinkId], behind: Judged)
 
 /** What no link of an entry brings alone.
   *
@@ -122,7 +133,7 @@ object Cuts:
       .flatMap(_.cuts)
       .sortBy(cut => (-cut.judged.belong, cut.judged.wrong, cut.topic.value, cut.entry))
     Cuts(
-      AtOnce(all.take(count))(_.told(links)),
+      AtOnce(all.take(count))(_.told(decider, links)),
       all.drop(count).size,
       cutting.map(_.together).sum,
       topics.map((topic, _) => topic).filterNot(judged.map((topic, _) => topic).toSet)
@@ -147,11 +158,24 @@ object Cuts:
 
     def topic: CategoryNode = list.topic
 
-    def told(count: Int): Cut =
+    def told(decider: Decider, count: Int): Cut =
       // Only what belongs is counted, so the best link is the one that loses the most of it.
       val others = ArticleSet.all(graph.articles) - list.free(judgement.belonging)
       val turn = Turn.walked(graph, topic, list.notStopped, list.notStopped | opened, Some(others))
       val beyond = Beyond(graph, list.possibleWalk, list.spoken)
+      // Nothing that it enters stays.
+      val apart = Beyond(graph, list.possibleWalk, list.spoken)
+
+      def alone(link: LinkId): Judged =
+        if !apart.leadsOut(link) then Judged.none
+        else
+          val size = apart.enter(
+            Vector(graph.child(link)),
+            l => l == link || list.notStopped.contains(l)
+          )
+          val judged = Judged.of(apart.found(size), Some(judgement))
+          apart.leave(size)
+          judged
 
       @tailrec def next(at: Openings, before: Opened): Opened =
         at.best match
@@ -163,7 +187,15 @@ object Cuts:
             val brought = Judged.of(beyond.found(size), Some(judgement))
             val after =
               if before.links.sizeIs < count then
-                val named = CutLink(one.link, one.way, brought, follow(one.link, "belongs"))
+                val single = alone(one.link)
+                val named = CutLink(
+                  one.link,
+                  one.way,
+                  brought,
+                  single,
+                  follow(one.link, brought, single),
+                  Standing.of(decider, topic, one.link)
+                )
                 Opened(over, before.links :+ named, before.further)
               else Opened(over, before.links, before.further + brought.belong)
             next(at.done(one.link), after)
@@ -206,11 +238,15 @@ object Cuts:
 
     private def outerLink(link: LinkId, behind: Judged, over: LinkSet): OuterLink =
       val way = Walks(graph).walk(topic, over).way(graph.parent(link)) :+ link
-      OuterLink(link, way, behind, follow(link, "leads to what belongs"))
+      OuterLink(link, way, behind)
 
-    private def follow(link: LinkId, what: String): Mark.Link =
-      val why = s"$what to ${Lines.name(graph, topic)}; stopped by $entry"
-      Lines.link(graph, Direction.Follow, link, why)
+    private def follow(link: LinkId, brought: Judged, alone: Judged): Either[NoLine, Mark.Link] =
+      if brought.moreWrong || alone.moreWrong then Left(NoLine.MoreWrong(topic))
+      else if alone.belong == 0 then Left(NoLine.NeedsOthers)
+      else
+        val why = s"brings to ${Lines.name(graph, topic)}: ${Lines.numbers(alone)}; " +
+          s"was stopped by $entry"
+        Right(Lines.link(graph, Direction.Follow, link, why))
 
   /** The links opened so far for a cut.
     *

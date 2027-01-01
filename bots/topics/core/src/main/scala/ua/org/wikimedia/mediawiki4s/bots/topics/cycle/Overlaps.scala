@@ -14,30 +14,39 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   LinkId
 }
 
+/** What a subject loses when a link is stopped: articles that the two share, and others. */
+final case class Losing(topic: CategoryNode, shared: Int, others: Int):
+  def articles: Int = shared + others
+
 /** A link that brings articles which two subjects share.
   *
   * @param shared
   *   how many articles are no longer shared when it alone is stopped for both, the links named
   *   before it being stopped already
-  * @param others
-  *   how many further articles, which are not shared, leave one of the two with it
   * @param from
-  *   the subjects that lose them, one or both, with how many each loses and how many categories;
-  *   the one that loses the most first
+  *   the subjects that lose articles, one or both, with how many shared ones each loses and how
+  *   many that are not shared; the one that loses the most shared ones first. An article that both
+  *   lose is counted for each
   * @param way
   *   a shortest way from the subject to which it brings the most of them over the link, which is
   *   its last
   * @param stop
-  *   the entry that stops it for the whole wiki
+  *   the entry that stops it; in `marks.tsv` it does so for every topic, in a subject's file for
+  *   that one
+  * @param standing
+  *   the lines that decide the link for these subjects already
   */
 final case class SharedLink(
     link: LinkId,
     shared: Int,
-    others: Int,
-    from: Vector[Part],
+    from: Vector[Losing],
     way: Vector[LinkId],
-    stop: Mark.Link
-)
+    stop: Mark.Link,
+    standing: Vector[Standing]
+):
+
+  /** How many further articles, which are not shared, leave the two with it. */
+  def others: Int = from.map(_.others).sum
 
 /** What two subjects share above their ceiling. What they share is what the links named bring,
   * `further`, `together` and `staying`.
@@ -85,8 +94,10 @@ final case class Finding(
   *   share the most possible ones
   * @param leftOut
   *   how many further pairs are above their ceiling
+  * @param local
+  *   the local subjects, which are compared with none
   */
-final case class Overlaps(findings: Vector[Finding], leftOut: Int)
+final case class Overlaps(findings: Vector[Finding], leftOut: Int, local: Vector[CategoryNode])
 
 /** Why two subjects share more than they may.
   *
@@ -130,14 +141,15 @@ object Overlaps:
     val explained = AtOnce(told) { of =>
       val a = starts((of.pair.a, of.measure))
       val b = starts((of.pair.b, of.measure))
-      of -> Search(graph, of).links(a, b, links)
+      of -> Search(decider, of).links(a, b, links)
     }.toMap
     Overlaps(
       pairs.take(count).map { case ((a, b), of) =>
         def by(measure: Measure): Option[Shared] = of.find(_.measure == measure).map(explained)
         Finding(a, b, by(Measure.Certain), by(Measure.Possible))
       },
-      pairs.drop(count).size
+      pairs.drop(count).size,
+      decider.book.subjects.filter(decider.book.local)
     )
 
   /** The two parts of a list that are compared. */
@@ -211,8 +223,9 @@ object Overlaps:
     def atLeast: Int = ofA.max(ofB)
 
   /** The search for the links behind what one pair shares. */
-  private final class Search(graph: CategoryGraph, of: Above):
+  private final class Search(decider: Decider, of: Above):
 
+    private val graph = decider.facts.graph
     private val pair = of.pair
 
     def links(a: Side, b: Side, count: Int): Shared =
@@ -289,13 +302,19 @@ object Overlaps:
       val over = Vector(a, b).map(side => side.topic -> side.over).toMap
       val turned = Movement.turned(graph, link, parts, over)
       val why = s"brings what $names share"
+      val from = Vector(a, b)
+        .map { side =>
+          Losing(side.topic, side.brings(left)(link), side.brings(side.linked - left)(link))
+        }
+        .filter(_.articles > 0)
+        .sortBy(losing => (-losing.shared, -losing.others, losing.topic.value))
       SharedLink(
         link,
         effect.shared,
-        effect.others,
-        turned.parts,
+        from,
         turned.way,
-        Lines.link(graph, Direction.Stop, link, why)
+        Lines.link(graph, Direction.Stop, link, why),
+        from.flatMap(losing => Standing.of(decider, losing.topic, link)).distinct
       )
 
     private def names: String =

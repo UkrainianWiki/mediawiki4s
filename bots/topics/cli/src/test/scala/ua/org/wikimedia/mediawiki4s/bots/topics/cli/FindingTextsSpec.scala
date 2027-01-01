@@ -41,11 +41,12 @@ class FindingTextsSpec extends AnyFlatSpec with Matchers:
   )
 
   private def names(decider: Decider) = Names(decider.facts.graph)
+  private def offers(decider: Decider) = OfferText(decider.facts.graph, Map.empty)
 
   private def wrongs(decider: Decider, most: Int): String =
     val topic = decider.book.subjects.head
     val found = Wrongs.of(decider, made.judges, 0, most)
-    WrongsText(names(decider), topic, found, most).mkString("\n")
+    WrongsText(names(decider), offers(decider), topic, found, most).mkString("\n")
 
   "wrongs" should "begin with the answer, and name each link with the ones below it" in {
     val text = wrongs(made.decider(), Many)
@@ -56,7 +57,7 @@ class FindingTextsSpec extends AnyFlatSpec with Matchers:
     text should include("1. Good > Bad\n    brings 29 clearly wrong articles; stopping it loses 1 ")
     text should include("way: Topic 60/0/0 > Good 60/5/0 > [Bad 1/0/9] > Worse 0/0/20\n")
     text should include("  Bad > Worse: brings 20, stopping it loses none that belong\n")
-    text should include("'link | stop | Category:Good | Category:Bad | ")
+    text should include("\nlink\tstop\tCategory:Good\tCategory:Bad\t")
   }
 
   it should "say what was not fetched beside no relation" in {
@@ -78,6 +79,36 @@ class FindingTextsSpec extends AnyFlatSpec with Matchers:
     wrongs(made.decider(), 0) should include(
       "and 1 further link would take clearly wrong articles away, not shown: --most N gives more"
     )
+  }
+
+  it should "speak of one link and of one place as of one" in {
+    // Low comes by Gate and by Middle, so Gate alone brings only its own.
+    val one = MadeTopic(
+      Vector(
+        Filled("Topic", 60, 0, 0),
+        Filled("Gate", 0, 0, 20),
+        Filled("Low", 0, 0, 30),
+        Filled("State", 40, 0, 0),
+        Filled("Middle", 40, 0, 0),
+        Filled("Twice", 0, 0, 9)
+      ),
+      Vector(
+        "Topic" -> "Gate",
+        "Gate" -> "Low",
+        "Topic" -> "State",
+        "State" -> "Middle",
+        "Middle" -> "Low",
+        "Topic" -> "Twice",
+        "State" -> "Twice"
+      ),
+      Vector.empty
+    )
+    val decider = one.decider()
+    val found = Wrongs.of(decider, one.judges, 0, Many)
+    val topic = decider.book.subjects.head
+    val text = WrongsText(names(decider), offers(decider), topic, found, Many).mkString("\n")
+    text should include("the link below it on the way brings no wrong article alone")
+    text should include("the place behind holds 9 clearly wrong articles of its own")
   }
 
   it should "say that a topic has no judge" in {
@@ -110,6 +141,7 @@ class FindingTextsSpec extends AnyFlatSpec with Matchers:
     val gaps = Gaps.of(decider, made.judges, Few, Few)
     val text = GapsText(
       names(decider),
+      offers(decider),
       gaps,
       topic => made.judges.of(Judge.Joined, decider.book.subjects.indexOf(topic)).isDefined
     ).mkString("\n")
@@ -123,14 +155,24 @@ class FindingTextsSpec extends AnyFlatSpec with Matchers:
   "cuts" should "name the entry, what it keeps out and the link to open" in {
     val decider = made.decider("Topic" -> "Good")
     val cuts = Cuts.of(decider, made.judges, Many, Many)
-    val text = CutsText(names(decider), cuts).mkString("\n")
+    val text = CutsText(names(decider), offers(decider), cuts).mkString("\n")
     text should startWith("1 time an entry cuts articles off a topic they belong to")
     text should include("keeps out: 61 belong, 5 differ between the wikis, 29 clearly wrong")
-    text should include("'link | follow | Category:Topic | Category:Good | ")
+    text should include("\nlink\tfollow\tCategory:Topic\tCategory:Good\t")
+  }
+
+  it should "speak of one article as of one" in {
+    val decider = made.decider("Topic" -> "Good")
+    val one = Cuts.of(decider, made.judges, Many, Many)
+    def text(further: Int) =
+      val cuts = one.copy(findings = one.findings.map(_.copy(further = further)))
+      CutsText(names(decider), offers(decider), cuts).mkString("\n")
+    text(1) should include("1 article that belongs comes by further links, not shown")
+    text(2) should include("2 articles that belong come by further links, not shown")
   }
 
   "overlaps" should "say when there are none" in {
     val decider = made.decider()
-    OverlapsText(names(decider), Overlaps.of(decider, Many, Many)) shouldBe
+    OverlapsText(names(decider), offers(decider), Overlaps.of(decider, Many, Many)) shouldBe
       Vector("no two subjects share more than they may")
   }

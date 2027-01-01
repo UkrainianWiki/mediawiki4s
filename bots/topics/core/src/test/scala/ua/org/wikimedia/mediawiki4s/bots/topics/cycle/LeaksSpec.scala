@@ -54,7 +54,7 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
     val lock = found(made).findings.head.lock.fold(no => fail(no.reason), identity)
     lock.line shouldBe
       "lock\tCategory:Notions\t3 ways lead through it to categories foreign to 3 subjects"
-    found(made, lock) shouldBe Leaks(Vector.empty, 0, 0, Vector.empty)
+    found(made, lock) shouldBe Leaks(Vector.empty, 0, 0, 3, Vector.empty)
   }
 
   "A lock" should "be offered neither for a subject nor where one subject alone goes astray" in {
@@ -117,6 +117,12 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
     val leaks = Leaks.of(book.decider(made), 1)
     titlesOf(made, leaks) shouldBe Vector(("Notions", 3, 3))
     leaks.leftOut shouldBe 3
+  }
+
+  they should "count the pairs looked for, which are those that the run has" in {
+    val gone = ForeignPair(CategoryName("Physics"), CategoryName("Gone"))
+    val book = MadeBook.of(subjects, Vector.empty).copy(foreign = foreign :+ gone)
+    Leaks.of(book.decider(made), Many).looked shouldBe 3
   }
 
   they should "be what plain walks tell, on graphs made at random" in {

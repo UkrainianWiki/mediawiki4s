@@ -4,7 +4,7 @@ import scala.annotation.tailrec
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, TopicFile}
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.LinkSet
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
@@ -103,8 +103,53 @@ class CutsSpec extends AnyFlatSpec with Matchers:
     )
     (cut.further, cut.joint) shouldBe ((0, Joint(0, Vector.empty, 0)))
     cut.links.head.way.map(fields.name) shouldBe Vector("Physics > Fields", "Fields > Sound")
-    cut.links.head.follow.line shouldBe
-      "link\tfollow\tCategory:Fields\tCategory:Sound\tbelongs to Physics; stopped by lock Fields"
+    cut.links.head.follow.map(_.line) shouldBe Right(
+      "link\tfollow\tCategory:Fields\tCategory:Sound\tbrings to Physics: 11 belong, " +
+        "0 clearly wrong, 0 differ, 0 not judged; was stopped by lock Fields"
+    )
+    // No line stands for either link: a lock stops them.
+    cut.links.map(_.standing) shouldBe Vector(None, None)
+  }
+
+  "A line" should "not be offered where more is clearly wrong than belongs" in {
+    val made = physics.copy(categories = physics.categories.init :+ Filled("Teams", 1, 0, 50))
+    val found = cuts(made, stop("Physics" -> "Optics", "Physics" -> "Teams")*)
+    found.findings.flatMap(_.links).map(_.follow.isRight) shouldBe Vector(true, false)
+    found.findings.last.links.head.follow shouldBe Left(NoLine.MoreWrong(CategoryNode(0)))
+  }
+
+  it should "not be offered for a link that brings nothing without those before it" in {
+    val chain = fields.copy(links = Vector("Physics" -> "Sound", "Sound" -> "Music"))
+    val both = MadeBook
+      .of(Vector("Physics"), Vector.empty)
+      .copy(rules = Vector(MadeBook.stopsNamed("u")))
+    val links = Cuts.of(chain.decider(both), chain.judges, Many, Many).findings.head.links
+    links.map(of => (chain.name(of.link), of.judged.belong, of.alone.belong)) shouldBe
+      Vector(("Physics > Sound", 4, 4), ("Sound > Music", 7, 0))
+    links.last.follow shouldBe Left(NoLine.NeedsOthers)
+  }
+
+  it should "come with the one that stops the link, a topic's own file before marks.tsv" in {
+    val marks = stop("Physics" -> "Optics")
+    cuts(physics, marks*).findings.head.links.head.standing.map(_.topic) shouldBe Some(None)
+    val own = TopicFile(
+      CategoryName("Physics"),
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      marks,
+      None,
+      None
+    )
+    val book = MadeBook.of(Vector("Physics"), marks).copy(topics = Vector(own))
+    Cuts
+      .of(physics.decider(book), physics.judges, Many, Many)
+      .findings
+      .head
+      .links
+      .head
+      .standing
+      .map(_.topic) shouldBe Some(Some(CategoryNode(0)))
   }
 
   they should "be as many as asked for, with what the others take" in {
@@ -154,8 +199,6 @@ class CutsSpec extends AnyFlatSpec with Matchers:
     )
     cut.joint.outer.last.way.map(row.name) shouldBe
       Vector("Physics > Water", "Water > Birds of lakes")
-    cut.joint.outer.last.follow.line shouldBe "link\tfollow\tCategory:Water\t" +
-      "Category:Birds of lakes\tleads to what belongs to Physics; stopped by Birds-stop"
   }
 
   it should "be apart from what the limit leaves out" in {
@@ -291,6 +334,9 @@ class CutsSpec extends AnyFlatSpec with Matchers:
           val links = byEntry(cut.entry)
           val (last, named) = greedy(over, links, Vector.empty)
           cut.links.map(of => of.link -> of.judged) shouldBe named
+          cut.links.foreach { of =>
+            of.alone shouldBe judged(reached(open(over, Vector(of.link))) -- start)
+          }
           cut.further shouldBe 0
           val held = reached(last)
           val rest = (reached(open(over, links)) -- held) & judgement.belong

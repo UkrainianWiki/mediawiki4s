@@ -45,11 +45,19 @@ final case class Leak(
   *   how many further categories are on some way
   * @param ways
   *   how many foreign pairs are reached, one way for each
+  * @param looked
+  *   how many pairs were looked for: those whose two categories the run has
   * @param direct
   *   the links that lead from a subject to a category foreign to it at once: ways without a place
   *   between
   */
-final case class Leaks(findings: Vector[Leak], leftOut: Int, ways: Int, direct: Vector[LinkId])
+final case class Leaks(
+    findings: Vector[Leak],
+    leftOut: Int,
+    ways: Int,
+    looked: Int,
+    direct: Vector[LinkId]
+)
 
 /** The places by which subjects reach what is plainly not theirs.
   *
@@ -87,6 +95,7 @@ object Leaks:
       places.take(count).map(_.leak),
       places.drop(count).size,
       found.size,
+      pairs.map((_, foreign) => foreign.size).sum,
       direct.flatMap(_.links)
     )
 

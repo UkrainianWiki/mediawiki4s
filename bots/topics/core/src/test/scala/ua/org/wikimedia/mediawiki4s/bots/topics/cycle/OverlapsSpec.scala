@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, Percent}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, Percent, TopicFile}
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.LinkSet
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, MadeGraph, Walks}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
@@ -49,8 +49,8 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
     links(made, shared) shouldBe Vector(("Physics > Gases", 10, 0))
     // The three stay whatever is stopped.
     (shared.further, shared.together, shared.staying) shouldBe ((0, 0, 3))
-    shared.links.head.from.map(part => (part.topic, part.articles)) shouldBe
-      Vector((made.node("Physics"), 10))
+    shared.links.head.from.map(part => (part.topic, part.shared, part.others)) shouldBe
+      Vector((made.node("Physics"), 10, 0))
     finding.certain.map(_.overlap.shared) shouldBe Some(3)
   }
 
@@ -66,9 +66,9 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
 
   it should "be none for a nested pair or one below its ceiling" in {
     val nested = Mark.Nested(CategoryName("Physics"), CategoryName("Chemistry"), "made up")
-    found(made, nested) shouldBe Overlaps(Vector.empty, 0)
+    found(made, nested) shouldBe Overlaps(Vector.empty, 0, Vector.empty)
     val declared = found(made).findings.head.possible.get.declare
-    found(made, declared) shouldBe Overlaps(Vector.empty, 0)
+    found(made, declared) shouldBe Overlaps(Vector.empty, 0, Vector.empty)
     val less =
       Mark.Share(CategoryName("Physics"), CategoryName("Chemistry"), percent("39%"), "made up")
     // The three certain ones, of 23, are below it.
@@ -106,8 +106,33 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
     )
     val link = found(both).findings.head.possible.get.links.head
     (MadeTopic.name(both, link.link), link.shared) shouldBe (("Physics > Gases", 4))
-    link.from.map(part => (part.topic, part.articles)) shouldBe
-      Vector((both.node("Physics"), 4), (both.node("Chemistry"), 4))
+    link.from.map(part => (part.topic, part.shared, part.others)) shouldBe
+      Vector((both.node("Physics"), 4, 0), (both.node("Chemistry"), 4, 0))
+  }
+
+  it should "tell for each subject what it loses, also of what is not shared" in {
+    // Both come to Hall by one link, for Chemistry leads to Physics. Each stops one category for
+    // itself: the lamps are in Physics alone, and the tales in Chemistry.
+    val both = MadeGraph(
+      Vector("Physics", "Chemistry", "Poems", "Hall", "Lamps", "Tales"),
+      Vector(
+        "Chemistry" -> "Physics",
+        "Physics" -> "Hall",
+        "Hall" -> "Lamps",
+        "Physics" -> "Tales"
+      ),
+      MadeGraph.in(9, "Hall") ++ MadeGraph.in(4, "Lamps") ++ MadeGraph.in(6, "Tales")
+    )
+    def own(subject: String, stopped: (String, String)): TopicFile =
+      val stop = MadeTopic.marks(Direction.Stop, Vector(stopped))
+      TopicFile(CategoryName(subject), Vector.empty, Vector.empty, Vector.empty, stop, None, None)
+    val files = Vector(own("Chemistry", "Hall" -> "Lamps"), own("Physics", "Physics" -> "Tales"))
+    val book = MadeBook.of(subjects, Vector.empty).copy(topics = files)
+    val link =
+      Overlaps.of(book.decider(both), Many, Many).findings.head.possible.get.links.head
+    (MadeTopic.name(both, link.link), link.shared, link.others) shouldBe (("Physics > Hall", 9, 4))
+    link.from shouldBe
+      Vector(Losing(both.node("Physics"), 9, 4), Losing(both.node("Chemistry"), 9, 0))
   }
 
   it should "tell apart what goes only when several links are stopped" in {
@@ -151,12 +176,16 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
 
   "Overlaps" should "not compare a local subject" in {
     val book = MadeBook.of(subjects, Vector.empty).copy(local = Set("Chemistry"))
-    Overlaps.of(book.decider(made), Many, Many) shouldBe Overlaps(Vector.empty, 0)
+    Overlaps.of(book.decider(made), Many, Many) shouldBe Overlaps(
+      Vector.empty,
+      0,
+      Vector(made.node("Chemistry"))
+    )
   }
 
   they should "be as many as asked for, the others counted" in {
     val decider = MadeBook.of(subjects, Vector.empty).decider(made)
-    Overlaps.of(decider, 0, Many) shouldBe Overlaps(Vector.empty, 1)
+    Overlaps.of(decider, 0, Many) shouldBe Overlaps(Vector.empty, 1, Vector.empty)
     val none = Overlaps.of(decider, 1, 0).findings.head.possible.get
     none.links shouldBe empty
     (none.further, none.together, none.staying) shouldBe ((10, 0, 3))
@@ -203,10 +232,11 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
           of.others shouldBe (single - singleAfter).size
           val (overA, overB) = at
           val (lessA, lessB) = without(at, of.link)
-          of.from.map(part => part.topic -> part.articles).toMap shouldBe Map(
-            a -> (both & (walks.articles(a, overA) - walks.articles(a, lessA))).size,
-            b -> (both & (walks.articles(b, overB) - walks.articles(b, lessB))).size
-          ).filter((_, lost) => lost > 0)
+          def losing(topic: CategoryNode, over: LinkSet, less: LinkSet): Losing =
+            val lost = walks.articles(topic, over) - walks.articles(topic, less)
+            Losing(topic, (both & lost).size, (lost - both).size)
+          of.from.toSet shouldBe
+            Set(losing(a, overA, lessA), losing(b, overB, lessB)).filter(_.articles > 0)
           (both - bothAfter).size shouldBe of.shared
           (count - of.shared, without(at, of.link))
         }

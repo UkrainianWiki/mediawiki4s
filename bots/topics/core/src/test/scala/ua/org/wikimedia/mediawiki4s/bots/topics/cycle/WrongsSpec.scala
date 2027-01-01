@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Property, Scope, Statements, Wanted}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judges, MadeGraph, WhyWrong}
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.bots.topics.{
   SmallCategory,
   SmallLink,
@@ -156,12 +157,31 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
       Vector(WhyWrong.Nowhere(Vector("de.example", "fr.example")))
   }
 
-  it should "offer the lines that stop the link and that want it" in {
+  it should "offer the line that stops the link, and tell all that leaves with it" in {
     val first = found(physics).head
-    first.stop.line shouldBe
-      "link\tstop\tCategory:Optics\tCategory:Sight\tleads out of Physics"
-    first.follow.line shouldBe
-      "link\tfollow\tCategory:Optics\tCategory:Sight\tbelongs here, though it leads out of Physics"
+    first.stop.map(_.line) shouldBe
+      Right("link\tstop\tCategory:Optics\tCategory:Sight\tleads out of Physics")
+    first.takes shouldBe Judged(62, 5, 7, 50)
+    first.standing shouldBe None
+  }
+
+  it should "offer no line where more that belongs would leave than is clearly wrong" in {
+    val made = MadeTopic(
+      Vector(Filled("Topic", 40, 0, 0), Filled("Gate", 0, 0, 20), Filled("Good", 30, 0, 0)),
+      Vector("Topic" -> "Gate", "Gate" -> "Good"),
+      Vector.empty
+    )
+    found(made).map(one => (made.name(one.link), one.loses, one.stop)) shouldBe
+      Vector(("Topic > Gate", 30, Left(NoLine.LosesMore)))
+  }
+
+  it should "come with the line that follows its link already" in {
+    val marks = MadeTopic.marks(Direction.Follow, Vector("Optics" -> "Sight"))
+    val of = Wrongs.of(physics.decider(marks), physics.judges, 0, Many).findings
+    of.map(one => (physics.name(one.link), one.standing)) shouldBe Vector(
+      "Optics > Sight" -> marks.collectFirst { case mark: Mark.Link => Standing(mark, None) },
+      "Optics > Teams" -> None
+    )
   }
 
   "The findings" should "be as many as are asked for" in {
@@ -221,6 +241,57 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
     told(Many).unmarked.map(made.titles) shouldBe
       Vector(Vector("Topic", "A", "B", "C", "Goal"), Vector("Topic"))
     told(Many).unmarkedHold shouldBe 17
+  }
+
+  they should "leave what is told of a rulebook that has them stopped, on graphs made at random" in {
+    val random = MadeAtRandom(20270101)
+    val told = (0 until 500).map { _ =>
+      val titles = Vector.tabulate(5 + random.below(5))(at => s"C${at.toString}")
+      def any(): String = titles(random.below(titles.size))
+      def few(): Int = random.below(2) * random.below(20)
+      val made = MadeTopic(
+        titles.map(Filled(_, few(), few(), few())),
+        Vector.fill(3 * titles.size)(any() -> any()).distinct,
+        Vector.fill(5)(Vector(any(), any()).distinct)
+      )
+      val all = Wrongs.of(made.decider(), made.judges, 0, Many)
+      val links = all.findings.map { one =>
+        made.name(one.link).split(" > ") match
+          case Array(parent, child) => parent -> child
+          case other                => fail(other.mkString)
+      }
+      val after = Wrongs.of(made.decider(links*), made.judges, 0, Many)
+      withClue(s"${made.toString}: ") {
+        after.findings shouldBe empty
+        after.whole shouldBe all.left
+        // So a place without a mark that is told is still reached.
+        after.unmarked shouldBe all.unmarked
+        after.unmarkedHold shouldBe all.unmarkedHold
+      }
+      (all.findings.size, all.unmarked.size)
+    }
+    told.count((found, unmarked) => found > 0 && unmarked > 0) should be > 10
+  }
+
+  they should "say how many wrong articles are in no place that is mostly wrong" in {
+    val made = MadeTopic(
+      Vector(
+        Filled("Topic", 40, 0, 2),
+        Filled("Few", 0, 0, 2),
+        Filled("Mixed", 20, 0, 9),
+        Filled("Bad", 0, 0, 30)
+      ),
+      Vector("Topic" -> "Few", "Topic" -> "Mixed", "Topic" -> "Bad"),
+      // One in a mostly wrong place, and one in a mixed one.
+      Vector(Vector("Few", "Bad"), Vector("Few", "Mixed"))
+    )
+    val told = Wrongs.of(made.decider(), made.judges, 0, Many)
+    told.findings.map(one => (made.name(one.link), one.brings)) shouldBe
+      Vector("Topic > Bad" -> 30)
+    (told.whole, told.left, told.marked) shouldBe ((45, 15, 1))
+    told.unplaced shouldBe Unplaced(12, 3)
+    // What a limit leaves out is in such a place.
+    Wrongs.of(made.decider(), made.judges, 0, 0).unplaced shouldBe Unplaced(12, 2)
   }
 
   they should "tell the marked links that bring nothing alone, with the steps below them" in {

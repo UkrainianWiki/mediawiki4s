@@ -24,10 +24,25 @@ enum Common:
   *
   * @param articles
   *   how many articles become certain when it alone is followed, those of all the topics together
+  * @param judged
+  *   what the joined judges say of those in the topics that they judge
+  * @param toDiscuss
+  *   how many of these are behind a link to discuss, of which the judges are not asked
+  * @param unjudged
+  *   how many are in topics without a judge
   * @param follow
-  *   the entry that follows it
+  *   the entry that follows it, which holds for every topic, or why none is offered: a topic that
+  *   would get articles has no judge, or would get more that are clearly wrong than belong, or no
+  *   article is judged to belong
   */
-final case class GapLink(link: LinkId, articles: Int, follow: Mark.Link)
+final case class GapLink(
+    link: LinkId,
+    articles: Int,
+    judged: Judged,
+    toDiscuss: Int,
+    unjudged: Int,
+    follow: Either[NoLine, Mark.Link]
+)
 
 /** Undecided links that have something in common, and what following them would settle.
   *
@@ -102,15 +117,19 @@ object Gaps:
     val ranked = whole.sortBy((group, articles) => (-articles, group.links.head.value))
     val first = ranked.take(count)
     val judged = AtOnce(topics)(topic => first.map((group, _) => topic.judged(group, isIn(group))))
+    def best(group: Group): Vector[LinkId] =
+      group.links.sortBy(link => (-alone(link), link.value))
+    val named = first.flatMap((group, _) => best(group).take(links))
+    val gained = AtOnce(topics)(topic => named.map(link => link -> topic.alone(link))).flatten
+      .collect { case (link, Some(gain)) => link -> gain }
+      .groupMap((link, _) => link)((_, gain) => gain)
     val findings = first.zipWithIndex.map { case ((group, articles), at) =>
-      val best = group.links.sortBy(link => (-alone(link), link.value))
       Gap(
         group.common,
-        best.take(links).map { link =>
-          val why = s"settles ${alone(link).toString} articles"
-          GapLink(link, alone(link), Lines.link(graph, Direction.Follow, link, why))
-        },
-        best.drop(links).size,
+        best(group)
+          .take(links)
+          .map(link => told(graph, link, alone(link), gained.getOrElse(link, Vector.empty))),
+        group.links.drop(links).size,
         articles,
         judged
           .map(_(at))
@@ -119,6 +138,35 @@ object Gaps:
       )
     }
     Gaps(findings, ranked.drop(count).size)
+
+  /** What a link alone brings to a topic that it is undecided for. */
+  private final case class Gain(of: PerTopic, isJudged: Boolean)
+
+  private def told(
+      graph: CategoryGraph,
+      link: LinkId,
+      articles: Int,
+      gains: Vector[Gain]
+  ): GapLink =
+    val (judged, others) = gains.partition(_.isJudged)
+    val sum = judged.map(_.of.judged).foldLeft(Judged.none)(_ + _)
+    val flooded = judged.map(_.of).filter(_.judged.moreWrong)
+    val follow =
+      if others.nonEmpty then Left(NoLine.NoJudge(others.map(_.of.topic)))
+      else if flooded.nonEmpty then
+        Left(NoLine.MoreWrong(flooded.maxBy(of => of.judged.wrong - of.judged.belong).topic))
+      else if sum.belong == 0 then Left(NoLine.NoneBelong)
+      else
+        val why = s"settles ${articles.toString} articles: ${Lines.numbers(sum)}"
+        Right(Lines.link(graph, Direction.Follow, link, why))
+    GapLink(
+      link,
+      articles,
+      sum,
+      judged.map(_.of.toDiscuss).sum,
+      others.map(_.of.judged.articles).sum,
+      follow
+    )
 
   /** The number of a link that is in no group. */
   private val NoGroup = -1
@@ -151,6 +199,11 @@ object Gaps:
 
     /** How many articles the links of `group` settle together. */
     def gains(group: Group, isIn: LinkId => Boolean): Int = followed(group, isIn)(_.articles)
+
+    /** What `link` alone settles, `None` when that is nothing. */
+    def alone(link: LinkId): Option[Gain] =
+      val of = judged(Group(Common.Nothing, NoGroup, Vector(link)), _ == link)
+      Option.when(of.judged.articles > 0)(Gain(of, says.isDefined))
 
     def judged(group: Group, isIn: LinkId => Boolean): PerTopic =
       followed(group, isIn) { size =>

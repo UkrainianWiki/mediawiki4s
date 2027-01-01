@@ -19,6 +19,9 @@ final case class Judged(articles: Int, belong: Int, differ: Int, wrong: Int):
   /** Of how many the judges say nothing. */
   def silent: Int = articles - belong - differ - wrong
 
+  /** Whether more is clearly wrong than belongs. */
+  def moreWrong: Boolean = wrong > belong
+
   /** Both together; an article of two topics is counted for each. */
   def +(other: Judged): Judged =
     Judged(

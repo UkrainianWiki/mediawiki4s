@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Judged, Tally}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
@@ -54,6 +53,7 @@ private[cli] object Names:
 private[cli] object Findings:
 
   private val Indent = "    "
+  private val Tab = '\t'
 
   /** The findings, numbered, a blank line before each: the first line of each beside its number,
     * the others under it.
@@ -66,7 +66,11 @@ private[cli] object Findings:
       Vector("", first) ++ indented(lines.drop(1))
     }
 
-  def indented(lines: Vector[String]): Vector[String] = lines.map(Indent + _)
+  /** The lines a step to the right. One with a tab is an entry to copy into a file, since no other
+    * text has any, and stays as the file needs it.
+    */
+  def indented(lines: Vector[String]): Vector[String] =
+    lines.map(line => if line.contains(Tab) then line else Indent + line)
 
   /** A line that says how many further `what` a limit left out and how to see them; none when it
     * left out none.
@@ -83,6 +87,3 @@ private[cli] object Findings:
   def judged(of: Judged): String =
     s"${Words.number(of.belong)} belong, ${Words.number(of.differ)} differ between the wikis, " +
       s"${Words.number(of.wrong)} clearly wrong, ${Words.number(of.silent)} not judged"
-
-  /** `mark` in quotes, with bars between its cells. */
-  def offered(mark: Mark): String = Shell.quoted(EntryText.shown(mark))

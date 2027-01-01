@@ -19,10 +19,21 @@ private[cli] object WrongsText:
 
   /** The lines about what was found for `topic`, of which at most `most` findings were asked for.
     */
-  def apply(names: Names, topic: CategoryNode, wrongs: Wrongs, most: Int): Vector[String] =
-    Telling(names, topic, wrongs, most).lines
+  def apply(
+      names: Names,
+      offers: OfferText,
+      topic: CategoryNode,
+      wrongs: Wrongs,
+      most: Int
+  ): Vector[String] = Telling(names, offers, topic, wrongs, most).lines
 
-  private final class Telling(names: Names, topic: CategoryNode, wrongs: Wrongs, most: Int):
+  private final class Telling(
+      names: Names,
+      offers: OfferText,
+      topic: CategoryNode,
+      wrongs: Wrongs,
+      most: Int
+  ):
 
     private val title = names.title(topic)
     private val item: ItemId => String = names.items(
@@ -34,7 +45,9 @@ private[cli] object WrongsText:
     )
 
     def lines: Vector[String] =
-      (answer +: toDiscuss.toVector) ++ legend ++ Findings.numbered(wrongs.findings.map(finding)) ++
+      (answer +: (left ++ toDiscuss).toVector) ++ legend ++ Findings.numbered(
+        wrongs.findings.map(finding)
+      ) ++
         Findings
           .more(
             wrongs.further,
@@ -48,10 +61,42 @@ private[cli] object WrongsText:
       val all = s"$title: ${Words.counted(wrongs.whole, "article")} of its list, the undecided " +
         "ones too, " + (if wrongs.whole == 1 then "is" else "are") + " clearly wrong"
       val gone = wrongs.whole - wrongs.left
-      if wrongs.findings.isEmpty then s"$all; no single link brings any of them"
+      if wrongs.whole == 0 then all
+      else if wrongs.findings.isEmpty then s"$all; $looked"
       else
         s"$all; stopping ${these(wrongs.findings.size)} takes ${Words.number(gone)} " +
           s"(${Words.percent(gone, wrongs.whole)}) of them away and leaves ${Words.number(wrongs.left)}"
+
+    /** What was looked at when nothing is found. */
+    private def looked: String =
+      if wrongs.marked == 0 then
+        "only links where a way leaves the topic are looked at, and none is marked as one"
+      else if wrongs.further > 0 then
+        s"${Words.counted(wrongs.further, "link")} would take some of them away"
+      else if wrongs.marked == 1 then
+        "only the one marked link, where the ways leave the topic, was looked at, and it brings " +
+          "none of them alone"
+      else
+        s"only the ${Words.counted(wrongs.marked, "marked link")}, where the ways leave the topic, " +
+          "were looked at, and none brings any of them alone"
+
+    /** Where the wrong articles are that stay. */
+    private def left: Option[String] =
+      val of = wrongs.unplaced
+      val parts = Vector(
+        (wrongs.left - of.articles) -> ("in categories that are mostly clearly wrong, to which " +
+          "the links and places below lead"),
+        of.mixed -> "in categories of which as many articles belong as are clearly wrong, or more",
+        of.few -> ("only in categories of which fewer than " +
+          s"${Wrongs.Enough.toString} articles are judged as belonging or clearly wrong")
+      ).filter((count, _) => count > 0).map((count, where) => s"${Words.number(count)} $where")
+      Option.when(wrongs.left > 0) {
+        val unmarked =
+          if of.articles == 0 then ""
+          else if of.articles == wrongs.left then ". So no link is marked for them"
+          else s". So no link is marked for ${Words.number(of.articles)} of them"
+        s"Of the ${Words.number(wrongs.left)} left: ${parts.mkString("; ")}$unmarked"
+      }
 
     private def toDiscuss: Option[String] =
       Option.when(wrongs.toDiscuss > 0) {
@@ -82,13 +127,12 @@ private[cli] object WrongsText:
       }
       Vector(
         names.link(one.link),
-        s"brings ${Words.counted(one.brings, "clearly wrong article")}; ${loses(one.loses)}",
+        s"brings ${Words.counted(one.brings, "clearly wrong article")}; ${loses(one.loses)}; with them go " +
+          s"${Words.number(one.takes.differ)} that differ between the wikis and " +
+          s"${Words.number(one.takes.silent)} not judged",
         s"way: ${names.tallied(one.way, Some(one.marked))}"
       ) ++ lower(one.lower) ++ Vector(s"Wikidata: ${relation(one)}", "such as:") ++ examples ++
-        Vector(
-          s"to stop it for every topic: ${Findings.offered(one.stop)}",
-          s"if it belongs, for the topic's file: ${Findings.offered(one.follow)}"
-        )
+        offers.forTopic(topic, one.stop, one.standing, "lose")
 
     private def loses(count: Int): String =
       if count == 0 then "stopping it loses none that belong"
@@ -99,8 +143,12 @@ private[cli] object WrongsText:
       val (bringing, idle) = steps.partition(_.brings > 0)
       if steps.isEmpty then Vector("cut lower: the way ends there")
       else if bringing.isEmpty then
-        val below = Words.counted(steps.size, "link")
-        Vector(s"cut lower: none of the $below below it on the way brings a wrong article alone")
+        Vector(
+          "cut lower: " + (if steps.size == 1 then "the link below it on the way brings no"
+                           else
+                             s"none of the ${Words.number(steps.size)} links below it on the " +
+                               "way brings a") + " wrong article alone"
+        )
       else
         val left = bringing.size - LowerShown
         val told = bringing.take(LowerShown).map { step =>
@@ -135,8 +183,10 @@ private[cli] object WrongsText:
         val places = wrongs.silent.map(_.places).sum
         val head = s"${Words.counted(count, "marked link")} " +
           s"${if count == 1 then "brings" else "bring"} nothing alone, since what lies behind " +
-          s"comes by other ways too: the ${Words.counted(places, "place")} behind hold " +
-          s"${Words.counted(wrongs.silentHold, "clearly wrong article")} of their own"
+          "comes by other ways too: the " +
+          (if places == 1 then "place behind holds "
+           else s"${Words.number(places)} places behind hold ") +
+          own(wrongs.silentHold, places)
         val told = wrongs.silent.take(most).map { one =>
           Vector(
             names.link(one.link),
@@ -148,13 +198,18 @@ private[cli] object WrongsText:
         Vector("", head) ++ Findings.numbered(told) ++
           rest(count - most, "marked link")
 
+    private def own(articles: Int, places: Int): String =
+      s"${Words.counted(articles, "clearly wrong article")} of " +
+        (if places == 1 then "its own" else "their own")
+
     private def unmarked: Vector[String] =
       if wrongs.unmarked.isEmpty then Vector.empty
       else
         val count = wrongs.unmarked.size
         val head = s"${Words.counted(count, "place")} without a mark: mostly clearly wrong, but " +
-          "the way to it leaves the topic nowhere plainly; together " +
-          s"${Words.counted(wrongs.unmarkedHold, "clearly wrong article")} of their own"
+          (if count == 1 then "the way to it leaves the topic nowhere plainly; "
+           else "the ways to them leave the topic nowhere plainly; together ") +
+          own(wrongs.unmarkedHold, count)
         Vector("", head) ++
           Findings.numbered(
             wrongs.unmarked.take(most).map(way => Vector(names.tallied(way, None)))
