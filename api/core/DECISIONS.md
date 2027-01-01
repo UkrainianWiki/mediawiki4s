@@ -22,6 +22,7 @@ A new decision or gap goes here.
 - OAuth 2 is not tested against a real server by any spec: the container has no extension OAuth. The sign-in, a refresh, a cancel and an edit with the bearer token were run by hand against MediaWiki 1.47 with it (2026-12-25), never against Wikimedia's consumer, which is not registered yet.
 - The `UI`, `REDIRECT` and `RESTART` answers of `clientlogin` (a second factor, a third-party provider) have never been run against a real server: the container has no extension that gives them, so `ClientLoginContainerSpec` checks only `PASS`, `FAIL` and the logout.
 - Upload publication is synchronous (`Upload` refuses `async` and `checkstatus`), so a gateway timeout on a large file leaves the outcome unknown.
+- `WikiConfig.readTimeout` ends with the headers on the backends of Java's `HttpClient` (sttp's default ones): a body that stops halfway is waited for without a limit, and holds the request's permit meanwhile. A caller that must not hang gives a backend with a deadline of its own.
 - A transport exception, an `HttpError` 5xx and a `DecodeError` on a write all mean the outcome is unknown: the write may have been saved.
 - `Upload` has no typed errors (`Edit` maps its own codes to `EditError`).
 - `badrevids` are not reported; the raw tier has them.

@@ -1,6 +1,6 @@
 # Dates in the prepared Wikidata facts
 
-Status: approved 2026-12-31, built 2027-01-01 ([the plan](../plans/2026-12-31-wikidata-dates.md)); the folder of the whole dump is to be made yet. It follows [the links between Wikidata's items](2026-12-31-wikidata-facts-design.md), whose "Open, for the owner" left dates for when a report needs them. The public domain lists bot (branch `public-domain-bot`, its design's "Later steps") is that report.
+Status: approved 2026-12-31, built 2027-01-01 ([the plan](../plans/2026-12-31-wikidata-dates.md)); the whole dump was read on 2027-01-01 ([what was measured](../../research/2026-12-29-wikitext-wikidata.md)). It follows [the links between Wikidata's items](2026-12-31-wikidata-facts-design.md), whose "Open, for the owner" left dates for when a report needs them. The public domain lists bot (branch `public-domain-bot`, its design's "Later steps") is that report.
 
 ## Why
 

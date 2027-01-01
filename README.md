@@ -169,6 +169,7 @@ Programs built on the library, not published as artifacts; [bots/README.md](bots
 - One request at a time per wiki (`maxConcurrent`, up to 3).
 - 10 seconds between writes (`writeInterval`).
 - Retries with back-off, honouring `Retry-After`.
+- One minute for the answer to each attempt (`readTimeout`); a slow query may need more.
 - `assert=user` once logged in, so a request that reaches the wiki in another account's session is refused.
 - The default User-Agent names only this project. A bot's operator sets the environment variable `MEDIAWIKI4S_USER_AGENT`, for example `ExampleBot/1.0 (https://example.org/ExampleBot; bot@example.org)`. A Wikimedia host asked without that contact gives a warning.
 - Excluding bots with `{{bots}}` and `{{nobots}}` is the caller's responsibility.

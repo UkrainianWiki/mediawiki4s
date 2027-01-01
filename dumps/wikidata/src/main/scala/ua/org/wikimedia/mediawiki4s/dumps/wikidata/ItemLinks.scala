@@ -211,10 +211,9 @@ object ItemLinks:
     * twice counts by its first line. A line that is not as Wikidata writes it is
     * [[DumpError.Damaged]], which tells the number of the line.
     *
-    * On 3 threads `-Xmx4g` was enough for the links of the whole dump, whose folder has 2.1 GB; the
-    * dates, which came later, are not among these figures. The runs, which are beside it until the
-    * end, take about twice as much as the folder, by a small part of the dump. So there must be
-    * room for some three times the folder.
+    * On 3 threads `-Xmx4g` was enough for the whole dump, whose folder has 2.2 GB. The runs, which
+    * are beside it until the end, take about twice as much as the folder, by a small part of the
+    * dump. So there must be room for some three times the folder.
     *
     * @param threads
     *   how many unpack the dump and read its lines
