@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.regex.Matcher
 
+import ua.org.wikimedia.mediawiki4s.wikitext.AnyOf
+
 /** Texts with the characters that mean something written as codes. */
 private[wikitext] object Escaping:
 

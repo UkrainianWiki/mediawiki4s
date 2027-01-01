@@ -71,6 +71,7 @@ object SwebleSuite:
     */
   def pieces(tree: Tree): Pieces =
     val nodes = tree.all.filterNot(isSecondHalf)
+    val options = nodes.filter(_.kind == "WtLinkOptionLinkTarget").flatMap(_.all)
     def all(kinds: String*): Vector[Tree] = nodes.filter(it => kinds.contains(it.kind))
     Map(
       "templates" -> all("WtTemplate").flatMap(call =>
@@ -87,8 +88,17 @@ object SwebleSuite:
       ),
       "tags" -> all("WtTagExtension").map(it =>
         Piece("tag", it.child("name").collect { case Text(name) => name })
-      )
+      ),
+      "addresses" -> nodes
+        .filter(it => it.kind == "WtUrl" && !options.contains(it))
+        .map(it => Piece("address", addressOf(it)))
     )
+
+  private def addressOf(url: Tree): Option[String] =
+    for
+      case SwebleTree.Text(path) <- url.child("path")
+      protocol = url.child("protocol").collect { case Text(name) if name.nonEmpty => s"$name:" }
+    yield protocol.getOrElse("") + path
 
   private def values(arguments: SwebleTree): Vector[Piece] = arguments match
     case list: Tree =>
@@ -107,6 +117,11 @@ object SwebleSuite:
     val nodes = outside(page.all.toVector) { case Node.Extension(_, _, Some(content), _) =>
       content
     }
+    val unread = page.all
+      .collect:
+        case Node.Extension(_, _, Some(content), _) => content
+        case node: (Node.Template | Node.Parameter) => node.span
+      .toVector
     val outsideCalls = outside(nodes):
       case Node.Template(span, _, _)  => Span(span.start + 1, span.end)
       case Node.Parameter(span, _, _) => Span(span.start + 1, span.end)
@@ -128,7 +143,12 @@ object SwebleSuite:
       "links" -> outsideCalls.collect { case it: Node.Link =>
         Piece("target", page.kept(it.target))
       },
-      "tags" -> nodes.collect { case Node.Extension(_, tag, _, _) => Piece("tag", tag) }
+      "tags" -> nodes.collect { case Node.Extension(_, tag, _, _) => Piece("tag", tag) },
+      "addresses" -> page.webLinks
+        .filterNot(link =>
+          unread.exists(it => it.start <= link.span.start && link.span.end <= it.end)
+        )
+        .map(link => Piece("address", page.text(link.address)))
     )
 
   /** The nodes that are in none of the spans that `left` tells. */
@@ -175,7 +195,7 @@ object SwebleSuite:
   private val StageOf: Map[String, Int] =
     words(
       """WtXmlElement WtXmlEndTag WtXmlAttribute WtXmlAttributeGarbage WtXmlEntityRef WtXmlCharRef
-        |WtBold WtItalics WtUrl WtExternalLink"""
+        |WtBold WtItalics"""
     ).map(_ -> 2).toMap ++
       words(
         """WtTable WtTableRow WtTableCell WtTableHeader WtTableCaption WtTableImplicitTableBody
@@ -189,7 +209,7 @@ object SwebleSuite:
       |WtTemplate WtTemplateArguments WtTemplateArgument WtTemplateParameter WtSection WtHeading
       |WtInternalLink WtImageLink WtPageName WtLinkTarget WtLinkTitle WtLinkOptions
       |WtLinkOptionKeyword WtLinkOptionResize WtLinkOptionAltText WtLinkOptionLinkTarget
-      |WtLinkOptionGarbage WtRedirect WtTagExtension WtTagExtensionBody WtXmlComment WtIgnored"""
+      |WtLinkOptionGarbage WtRedirect WtUrl WtExternalLink WtTagExtension WtTagExtensionBody WtXmlComment WtIgnored"""
   ).toSet
 
   /** What no stage reads: paragraphs are not a goal, and the variants of a language, behaviour

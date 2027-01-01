@@ -10,10 +10,11 @@
 - **It reads only as far as it is asked.** Calls, values and changes seldom need the links, and code here must not ask for `nodes`, `all` or `links` where the readings without links do: that reads the page a second time.
 - `nodes` and `all` give `Node`s, each a `Span` of the source; no depth takes stack. An `Extension` has `children` only for the tags that hold wikitext, a list kept by hand.
 - `templates` gives functions and variables too. `TemplateCall.title` is `None` where no page of this wiki is called or only the wiki can tell. Nothing is expanded.
-- `tables` is a reading of its own beside the tree (`TableReader` on `SourceLines`), joined to the nodes by places (`TableCell.contains`). `lists` is one too (`ListReader`, with `TermColons` for the `:` of `; term : text`). `Quotes` and `DefinitionColon` are here because the renderer needs them as well.
+- `tables` is a reading of its own beside the tree (`TableReader` on `SourceLines`), joined to the nodes by places (`TableCell.contains`). `lists` is one too: `ListLines` makes tags of the marks as `BlockLevelPass` does, with `TermColons` for the `:` of `; term : text`, and `ListReader` makes lists of these, the tags of HTML and the borders of `tables` by the rules of HTML 5. A rule for lists goes into the one of the two that has it in MediaWiki. `Quotes` and `DefinitionColon` are here because the renderer needs them as well.
 - `TemplateCall` and `TableRecord` (a row of `Table.records`, still a `Map` of its cells) are `Fields`: `as`, `to` and `over` read them into a named tuple or a case class by `FieldReader`s and `FieldNames`, and tell all `FieldErrors`. Only the names and the readers are inlined (`FieldPlan`); the reading is an ordinary method.
 - `WikiSyntax` is what a wiki decides: `of(titles, words)` with the wiki's own words is exact, `wikimedia(titles)` knows the English ones only.
-- Not there yet: links to the web, HTML tags, bold and italic (stage 2).
+- `webLinks` is a reading of its own too (`WebLinkReader` on `SourceLines`), and reads `nodes` and `tables`. `AddressRules` has where an address ends, for it, for the words of cells and items and for the renderer: a change there changes the HTML.
+- Not there yet: HTML tags, bold and italic (stage 2).
 
 ## Editing
 

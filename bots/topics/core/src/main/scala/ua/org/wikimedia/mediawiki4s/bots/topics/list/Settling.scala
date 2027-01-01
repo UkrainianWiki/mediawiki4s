@@ -26,15 +26,23 @@ private[topics] object Settling:
   // The categories below that are walked at once, a bit of a Long for each.
   private val AtOnce = JavaLong.SIZE
 
-  /** The [[Most]] links that would settle the most articles, the lower link number first of two
-    * that would settle as many; none that would settle nothing.
+  /** The first [[Most]] of [[all]]. */
+  def most(
+      graph: CategoryGraph,
+      decisions: Decisions,
+      walk: Walk,
+      open: Int => Boolean
+  ): Vector[Settling] = all(graph, decisions, walk, open).take(Most)
+
+  /** Every link that would settle an article, those that would settle the most first, the lower
+    * link number first of two that would settle as many.
     *
     * @param walk
     *   the topic's walk
     * @param open
     *   whether an article, by its number, is not certain yet and may become so
     */
-  def most(
+  def all(
       graph: CategoryGraph,
       decisions: Decisions,
       walk: Walk,
@@ -58,7 +66,6 @@ private[topics] object Settling:
       .map(link => Settling(link, below(graph.child(link))))
       .filter(_.articles > 0)
       .sortBy(settling => (-settling.articles, settling.link.value))
-      .take(Most)
 
   /** Counts, for some categories at once, the open articles below each: a category's and an
     * article's `Long` has the bit of each of them that reaches it, so the categories below are

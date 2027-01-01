@@ -31,12 +31,23 @@ final case class ListShape(kind: String, items: Vector[ListShape.Item]):
       )
     )
 
+  /** The same without the items that have nothing in them, but for terms: in a `<dl>` MediaWiki
+    * hides an empty `<li>` and no empty `<dd>`.
+    */
+  def filled: ListShape =
+    val inside = items.map(item => item.copy(lists = item.lists.map(_.filled)))
+    ListShape(
+      kind,
+      inside.filter(item => item.isTerm || item.words.nonEmpty || item.lists.nonEmpty)
+    )
+
 object ListShape:
 
   final case class Item(isTerm: Boolean, words: String, lists: Vector[ListShape]):
     def mark: String = if isTerm then "t" else "i"
 
   private val Kinds = Set("ul", "ol", "dl")
+  private val Items = Set("li", "dt", "dd")
 
   /** The outermost lists of `page`. */
   def of(page: Document): Vector[ListShape] = page.lists.map(ofList)
@@ -57,15 +68,17 @@ object ListShape:
   private def isDropped(kind: String, words: String, inside: Vector[?]): Boolean =
     kind != "dl" && words.isEmpty && inside.isEmpty
 
-  /** The outermost lists of `html`, also those in tables and footnotes. */
-  def ofHtml(html: String): Vector[ListShape] = Outline.ofHtml(html).flatMap(outermost)
+  /** The lists of `html` that stand in no item of another one, also those in tables and footnotes.
+    */
+  def ofHtml(html: String): Vector[ListShape] = Lists(isList).outermost(html)
+
+  /** The same with those that hold a table and nothing else. */
+  def ofWholeHtml(html: String): Vector[ListShape] =
+    Lists(block => Kinds(block.kind)).outermost(html)
 
   /** Every list of `html`, one before those in it. */
   def allOfHtml(html: String): Vector[ListShape] =
-    Outline.ofHtml(html).flatMap(_.all).filter(isList).map(ofBlock)
-
-  private def outermost(block: Block): Vector[ListShape] =
-    if isList(block) then Vector(ofBlock(block)) else block.children.flatMap(outermost)
+    Outline.ofHtml(html).flatMap(_.all).filter(isList).map(Lists(isList).ofBlock)
 
   private def isList(block: Block): Boolean = Kinds(block.kind) && !isBeforeTable(block)
 
@@ -75,23 +88,42 @@ object ListShape:
       item.kind == "dd" && item.words.isEmpty && item.children.size == 1 &&
         item.children.forall(one => one.kind == "table" || isBeforeTable(one))
 
-  private def ofBlock(list: Block): ListShape =
-    ListShape(
-      list.kind,
-      list
-        .of("li", "dt", "dd")
-        .filterNot(item => isDropped(list.kind, item.words, item.children))
-        .map(item =>
-          Item(item.kind == "dt", sorted(item.words), item.children.filter(isList).map(ofBlock))
-        )
-    )
+  /** Reads the blocks that are lists by `isList`. */
+  final private class Lists(isList: Block => Boolean):
+
+    def outermost(html: String): Vector[ListShape] = Outline.ofHtml(html).flatMap(outermost)
+
+    private def outermost(block: Block): Vector[ListShape] =
+      if isList(block) then ofBlock(block) +: rightIn(block)
+      else block.children.flatMap(outermost)
+
+    /** The lists that stand in `list` but in no item of it, also deeper in it. */
+    private def rightIn(list: Block): Vector[ListShape] = list.children.flatMap: one =>
+      if Items(one.kind) then under(one).flatMap(rightIn) else outermost(one)
+
+    /** The lists under an item, also those in its tables. */
+    private def under(item: Block): Vector[Block] =
+      item.children.flatMap(one => if isList(one) then Vector(one) else under(one))
+
+    def ofBlock(list: Block): ListShape =
+      ListShape(
+        list.kind,
+        list
+          .of("li", "dt", "dd")
+          .map(item => Item(item.kind == "dt", sorted(wordsOf(item)), under(item).map(ofBlock)))
+          .filterNot(item => isDropped(list.kind, item.words, item.lists))
+      )
+
+  /** The words of an item with those of the items right in it, which are in no list. */
+  private def wordsOf(item: Block): String =
+    (item.words +: item.children.filter(one => Items(one.kind)).map(wordsOf)).mkString(" ").trim
 
   /** A [[Block]] does not tell where in its words its children stand. */
   private def sorted(words: String): String = words.split(' ').sorted.mkString(" ")
 
 /** `CompareLists {pages} {differences}`: compares the lists of texts whose templates are expanded
   * with those of their HTML, as [[CompareTables]] does it with tables. Each list of ours has to be
-  * one of MediaWiki's, in their order; those that a text writes as HTML may be over.
+  * one of MediaWiki's, in their order.
   */
 object CompareLists:
 

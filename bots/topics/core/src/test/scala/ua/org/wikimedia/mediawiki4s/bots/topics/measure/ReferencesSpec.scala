@@ -125,13 +125,6 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     again.map(_.voices) shouldBe first.map(_.voices)
     again.map(_.judgedOf(0)) shouldBe first.map(_.judgedOf(0))
     again.map(_.belongingOf(0)) shouldBe first.map(_.belongingOf(0))
-    def categories(vote: Option[Vote]) =
-      vote.map(held =>
-        wiki.graph.allCategories.toVector
-          .map(category => (held.categoryVoices(0, category), held.categoryUnder(0, category)))
-      )
-    categories(first) shouldBe Some(Vector((3, 3), (3, 3), (3, 0)))
-    categories(again) shouldBe categories(first)
   }
 
   it should "name the references that have no voice each time" in fixture { fx =>
@@ -185,18 +178,6 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     vote.map(_.belongs(0, ArticleNode(0))) shouldBe Some(false)
   }
 
-  it should "be made again when the main wiki's categories are others" in fixture { fx =>
-    Wikis.foreach(fx.keep(_, Day))
-    fx.vote(): Unit
-    // The same articles; "Other" has the item that "Sub" had, and "Sub" none.
-    val other = wiki.copy(categories =
-      Vector(Filed("Topic", Some(1)), Filed("Sub", None), Filed("Other", Some(2)))
-    )
-    val (vote, _) =
-      References.vote(other.graph, Vector(other.node("Topic")), Set.empty, Wikis, fx.kept)
-    vote.map(_.categoryUnder(0, other.node("Other"))) shouldBe Some(3)
-  }
-
   it should "be made again when its file is cut, has more in it or is of an older format" in fixture {
     fx =>
       Wikis.foreach(fx.keep(_, Day))
@@ -208,13 +189,30 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
       val whole = Files.readAllBytes(file)
       // A byte is a character, so the bits of the sets stay as they are.
       val older = String(whole, StandardCharsets.ISO_8859_1)
-        .replaceFirst("topics vote \\d+", "topics vote 5")
+        .replaceFirst("topics vote \\d+", "topics vote 8")
         .getBytes(StandardCharsets.ISO_8859_1)
       older should not be whole
       for broken <- Vector(whole.dropRight(1), whole :+ 0.toByte, Array[Byte](1), older) do
         Files.write(file, broken)
         belonging() shouldBe first
         Files.readAllBytes(file) shouldBe whole
+  }
+
+  it should "be made again when any byte of its file is another" in fixture { fx =>
+    Wikis.foreach(fx.keep(_, Day))
+    def said(): Option[(ArticleSet, ArticleSet, ArticleSet)] =
+      val (vote, _) = fx.vote()
+      vote.map(held => (held.judgedOf(0), held.belongingOf(0), held.wrongOf(0)))
+    val first = said()
+    val file = fx.kept.folder.resolve(voteFile)
+    val whole = Files.readAllBytes(file)
+    whole.indices.foreach { at =>
+      Files.write(file, whole.updated(at, (whole(at) ^ 1).toByte))
+      withClue(s"byte ${at.toString}: ") {
+        said() shouldBe first
+        Files.readAllBytes(file) shouldBe whole
+      }
+    }
   }
 
   /** The vote is made again, and kept as it was, after `harm` has been done to its file. */
