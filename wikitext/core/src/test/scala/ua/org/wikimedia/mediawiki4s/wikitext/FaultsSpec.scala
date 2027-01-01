@@ -110,6 +110,22 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "be one with its like behind a comment, as MediaWiki reads it" in {
+    sound("[[a|b]<!-- c -->]", "[[a|b]<!-- c --><!-- d -->]", "[[a|[b]<!-- c -->]]")
+    faults("a]<!-- c -->]") shouldBe Vector(StrayEnd(Link) -> "]<!-- c -->]")
+    faults("[[a|b]<!-- c --> ]") shouldBe Vector(UnclosedLink -> "[[")
+    faults("[[a] <!-- c -->]") shouldBe Vector(UnclosedLink -> "[[")
+    faults("[[a]<!-- c --> [[b]] <!-- d -->]") shouldBe Vector(UnclosedLink -> "[[")
+  }
+
+  it should "be told of a call whose name ends a link, which MediaWiki shows as text" in {
+    faults("[[a|{{b]]}}") shouldBe Vector(UnclosedCall -> "{{", StrayEnd(Call) -> "}}")
+    faults("[[a|{{b]] c|d=e]]}}") shouldBe
+      Vector(UnclosedCall -> "{{", StrayEnd(Link) -> "]]", StrayEnd(Call) -> "}}")
+    faults("{{b]]}}") shouldBe Vector(StrayEnd(Link) -> "]]")
+    faults("[[a]] {{b]]}}") shouldBe Vector(StrayEnd(Link) -> "]]")
+  }
+
   it should "be told without other pieces" in {
     Wikitext.parse("{{a|[[b}}", syntax).faults.flatMap(_.related) shouldBe empty
   }
@@ -140,6 +156,28 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "be told without what stands behind its text" in {
+    faults("{{a|b=<ref name=\"c\"}}") shouldBe Vector(UnclosedTag("ref") -> "<ref name=\"c\"")
+    faults("{{a|b=<ref name=\"c\"|d=1}}") shouldBe Vector(UnclosedTag("ref") -> "<ref name=\"c\"")
+    faults("{{a|b=<ref name=\"c\"}} {{d|b=<ref name=\"e\"/>}}") shouldBe
+      Vector(UnclosedTag("ref") -> "<ref name=\"c\"")
+    faults("<ref name={{a|b}} c <ref name=\"e\"/>") shouldBe
+      Vector(UnclosedTag("ref") -> "<ref name={{a|b}} c")
+  }
+
+  it should "be told when its content is no wikitext and it takes the end of the next" in {
+    faults("{{a|b=<math>x|c=1}}\n{{d|b=<math>y</math>}}") shouldBe
+      Vector(UnclosedTag("math") -> "<math>")
+    faults("<Gallery>a <GALLERY mode=\"b\">c</gallery>") shouldBe
+      Vector(UnclosedTag("gallery") -> "<Gallery>")
+    sound("<math>a <b> <mathx> <math/></math>", "<gallery>\na.jpg|<ref>b</ref>\n</gallery>")
+  }
+
+  it should "be sound when it shows markup" in {
+    sound("<nowiki>a <nowiki> b</nowiki>", "<pre><pre></pre>")
+    sound("{{a|b=<nowiki><nowiki> {{c}}</nowiki>}}")
+  }
+
   it should "be told when it ends nothing" in {
     faults("a</ref>") shouldBe Vector(StrayEnd(Tag("ref")) -> "</ref>")
     faults("<ref>a</ref>b</REF >") shouldBe Vector(StrayEnd(Tag("ref")) -> "</REF >")
@@ -147,7 +185,10 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
     faults("<!-- a --> b -->") shouldBe Vector(StrayEnd(Comment) -> "-->")
     faults("a <!-- <!-- b --> --> c") shouldBe Vector(StrayEnd(Comment) -> "-->")
     faults("a\n --> b") shouldBe Vector(StrayEnd(Comment) -> "-->")
-    faults("{{a|b=c --> |d=e -->}}") shouldBe Vector(StrayEnd(Comment) -> "-->", StrayEnd(Comment) -> "-->")
+    faults("{{a|b=c --> |d=e -->}}") shouldBe Vector(
+      StrayEnd(Comment) -> "-->",
+      StrayEnd(Comment) -> "-->"
+    )
     faults("[[a|b -->]]") shouldBe Vector(StrayEnd(Comment) -> "-->")
   }
 
@@ -218,6 +259,57 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
     related("{{Row|a=<ref name=\"x\"/\n|b=1}}\n{{Row|a=<ref name=\"y\"/>}}") shouldBe Vector(
       (UnclosedTag("ref"), "<ref name=\"x\"/", Vector.empty),
       (SwallowedCalls, "<ref name=\"x\"/", Vector("{{"))
+    )
+  }
+
+  it should "be told when the tag has no wikitext" in {
+    Vector("math", "nowiki", "pre", "gallery").foreach: tag =>
+      related(s"{{Row|a=<$tag>x|b=1}}\n{{Row|a=<$tag>y</$tag>}}") shouldBe Vector(
+        (UnclosedTag(tag), s"<$tag>", Vector.empty),
+        (SwallowedCalls, s"<$tag>", Vector("{{"))
+      )
+  }
+
+  it should "be told when the tag stands in a call or a tag in the value" in {
+    related(
+      "{{Row|a={{c|t=<ref name=\"x\">b}}}}\n{{Row|a={{d|t=<ref>e</ref>}}}}"
+    ) shouldBe Vector(
+      (UnclosedTag("ref"), "<ref name=\"x\">", Vector.empty),
+      (SwallowedCalls, "<ref name=\"x\">", Vector("{{"))
+    )
+    faults("{{Row|a=<poem><ref name=\"x\">{{Row}}<ref>e</ref></poem>}}").map(_(0)) should contain(
+      SwallowedCalls
+    )
+  }
+
+  it should "be told behind a tag that took the end of the call" in {
+    val text = "{{Row|a={{c|t=<ref name=\"x\">b}}}}\n{{Row|a=<ref>d</ref>|b={{c}}}}}}"
+    val page = Wikitext.parse(text, syntax)
+    page.faults.filter(_.kind == SwallowedCalls).flatMap(_.related).map(_.start) shouldBe
+      Vector(text.indexOf("{{Row", 1), text.indexOf("{{c}}"))
+  }
+
+  it should "be told when the end that the tag took has lost its beginning" in {
+    Vector("math", "nowiki", "ref").foreach: tag =>
+      related(s"{{Row|a=<$tag>x}}\n{{Row|a=y</$tag>}}").take(2) shouldBe Vector(
+        (UnclosedTag(tag), s"<$tag>", Vector.empty),
+        (SwallowedCalls, s"<$tag>", Vector("{{"))
+      )
+  }
+
+  it should "be told when a quote is open too" in {
+    related("{{Row|a=<ref name=\"x}}\n{{Row|a=<ref name=\"y\">c</ref>}}") shouldBe Vector(
+      (UnclosedTag("ref"), "<ref name=\"x", Vector.empty),
+      (SwallowedCalls, "<ref name=\"x", Vector("{{"))
+    )
+  }
+
+  it should "be told when nothing ends the tag that has calls in itself" in {
+    related("{{Row|a=<ref name=\"x\"}}\n{{Row|a=b<br>}}") shouldBe Vector(
+      (UnclosedTag("ref"), "<ref name=\"x\"", Vector.empty),
+      (SwallowedCalls, "<ref name=\"x\"", Vector("{{")),
+      (StrayEnd(Call), "}}", Vector.empty),
+      (UnclosedCall, "{{", Vector.empty)
     )
   }
 

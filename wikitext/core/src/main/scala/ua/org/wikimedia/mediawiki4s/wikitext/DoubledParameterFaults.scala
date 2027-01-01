@@ -5,54 +5,62 @@ import java.util.HashSet
 /** Finds the parameters that a template is given more than once. A function may get one name for
   * several values, as `{{#switch:}}` does, and what a name with a call in it is only the wiki
   * knows.
+  *
+  * Calls stand in one another, in names and in values. So a name with a call in it is never read,
+  * and values are compared letter by letter, which costs no more than the shorter one is long.
   */
 private[wikitext] object DoubledParameterFaults:
 
   def in(page: Document): Vector[Fault] =
     for
       call <- page.templates
-      if call.plain.arguments.sizeIs > 1 && mayRepeat(
-        page,
-        call.plain.arguments
-      ) && call.repeatsName && call.title.nonEmpty
-      positions <- positionsByName(call)
-      fault <- faultOf(page, call, positions)
-    yield fault
+      arguments = call.plain.arguments
+      if arguments.sizeIs > 1 && mayRepeat(page, arguments) && call.title.nonEmpty
+      (name, all) <- byName(page, arguments)
+      if all.sizeIs > 1
+    yield Fault(
+      FaultKind.DoubledParameter(name, areSame(page, all)),
+      spanOf(all.last),
+      all.init.map(spanOf)
+    )
 
   /** Whether two names may be the same: told fast, since few calls repeat one. The number of an
     * argument without a name may be that of a name which begins with a digit.
     */
   private def mayRepeat(page: Document, arguments: Vector[Argument]): Boolean =
     val names = HashSet[String](arguments.size)
-    val hasNumbers = arguments.exists(_.name.isEmpty)
+    lazy val hasNumbers = arguments.exists(_.name.isEmpty)
     arguments.exists:
-      case Argument(Some(part), _) =>
+      case Argument(Some(part), _) if isText(part) =>
         val name = Blanks.trimmed(page.kept(part))
-        !names.add(name) || (hasNumbers && name.headOption.exists(_.isDigit))
+        !names.add(name) || (name.nonEmpty && name.head.isDigit && hasNumbers)
       case _ => false
 
-  private def positionsByName(call: TemplateCall): Vector[Vector[Int]] =
-    call.parameters.map(_.name).distinct.map(call.positionsOf)
+  /** The arguments whose names can be told, by these names; one without a name has its number. */
+  private def byName(page: Document, arguments: Vector[Argument]): Map[String, Vector[Argument]] =
+    val numbers = arguments.iterator.scanLeft(1): (number, argument) =>
+      if argument.name.isEmpty then number + 1 else number
+    arguments
+      .zip(numbers)
+      .collect:
+        case (argument @ Argument(None, _), number)                  => number.toString -> argument
+        case (argument @ Argument(Some(part), _), _) if isText(part) =>
+          Blanks.trimmed(page.kept(part)) -> argument
+      .groupMap((name, _) => name)((_, argument) => argument)
 
-  private def faultOf(page: Document, call: TemplateCall, positions: Vector[Int]): Option[Fault] =
-    for
-      last <- positions.lastOption
-      parameter = call.parameters(last)
-      if positions.size > 1 && parameter.argument.name.forall(TemplateNames.isText)
-    yield
-      val earlier = positions.init
-      Fault(
-        FaultKind.DoubledParameter(parameter.name, areSame(page, call, positions)),
-        spanOf(parameter.argument),
-        earlier.map(n => spanOf(call.parameters(n).argument))
-      )
+  private def isText(name: Part): Boolean = name.nodes match
+    // Nearly every name.
+    case Vector(_: Node.Text) => true
+    case _                    => TemplateNames.isText(name)
 
-  /** Calls stand in one another, and whole values are only compared when they begin alike. */
-  private def areSame(page: Document, call: TemplateCall, positions: Vector[Int]): Boolean =
-    def isOne(values: Iterator[String]): Boolean =
-      values.nextOption().forall(first => values.forall(_ == first))
-    isOne(positions.iterator.map(n => page.beginning(call.parameters(n).argument.value))) &&
-    isOne(positions.iterator.map(call.valueAt))
+  /** Whether the template would get the same from each of `all`. */
+  private def areSame(page: Document, all: Vector[Argument]): Boolean =
+    all.tail.forall(other => valueOf(page, all.head).sameElements(valueOf(page, other)))
+
+  /** What [[TemplateCall.value]] gives. */
+  private def valueOf(page: Document, argument: Argument): Iterator[Char] =
+    val letters = page.keptLetters(argument.value)
+    if argument.name.isEmpty then letters else Blanks.trimmed(letters)
 
   private def spanOf(argument: Argument): Span =
     Span(argument.name.getOrElse(argument.value).span.start, argument.value.span.end)

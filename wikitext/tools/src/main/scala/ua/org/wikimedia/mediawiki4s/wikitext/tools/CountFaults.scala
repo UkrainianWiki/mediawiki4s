@@ -160,8 +160,8 @@ object CountFaults:
       sample: Map[String, Vector[DrawnFault]]
   )
 
-  /** How a fault is called in the count: only the markup, and no word of the page. The ends are four
-    * kinds here, since each has mistakes of its own.
+  /** How a fault is called in the count: only the markup, and no word of the page. The ends are
+    * four kinds here, since each has mistakes of its own.
     */
   private def nameOf(fault: Fault): FaultName = fault.kind match
     case FaultKind.UnclosedTag(name)           => FaultName("UnclosedTag", s"<$name>")

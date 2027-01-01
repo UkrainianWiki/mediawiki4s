@@ -105,19 +105,23 @@ private[wikitext] final class Surroundings(page: Document):
     doubleBraces.isIn(span) &&
       Vector(calls, hiddenCalls).exists(_.get(template).exists(_.isIn(span)))
 
-  /** The braces of the calls of `template` that begin in `span`, those that a tag hides too, in the
-    * order of the text.
-    */
-  def callsOf(template: PageTitle, span: Span): Vector[Span] =
+  /** Each call that begins in `span`, one that a tag hides too, in the order of the text. */
+  def callsIn(span: Span): Vector[Called] =
     if !doubleBraces.isIn(span) then Vector.empty
     else
-      Vector(calls, hiddenCalls)
-        .flatMap(_.get(template))
-        .flatMap(_.in(span))
-        .map(_.start)
-        .distinct
-        .sorted
-        .map(start => Span(start, start + "{{".length))
+      allCalls.slice(
+        NodeRow.lastUpTo(callStarts, span.start - 1) + 1,
+        NodeRow.lastUpTo(callStarts, span.end - 1) + 1
+      )
+
+  private lazy val allCalls: Vector[Called] =
+    Vector(calls, hiddenCalls)
+      .flatMap(_.toVector)
+      .flatMap((title, places) => places.starts.map(Called(title, _)))
+      .distinct
+      .sortBy(_.at)
+
+  private lazy val callStarts: Array[Int] = allCalls.map(_.at).toArray
 
   /** Whether an opening tag in `span` is read as text, which a text after it could make a tag. The
     * links of the page are only read when there is a `<`.
@@ -165,6 +169,9 @@ private[wikitext] final class Surroundings(page: Document):
     places.get(name).flatMap(_.lastBefore(at))
 
 private[wikitext] object Surroundings:
+
+  /** A call of `title` whose braces begin `at` there. */
+  final case class Called(title: PageTitle, at: Int)
 
   /** Why a change is refused where MediaWiki may read no further bracket or `|`. */
   val TooManyOpen: String = "too many brackets are open"
@@ -226,22 +233,13 @@ private[wikitext] object Surroundings:
     */
   private final class Places(spans: Vector[Span]):
 
-    private val starts = spans.map(_.start).toArray
+    val starts: Array[Int] = spans.map(_.start).toArray
 
     def nonEmpty: Boolean = spans.nonEmpty
 
     /** Whether one of them is whole in `span`. */
     def isIn(span: Span): Boolean =
       spans.lift(NodeRow.lastUpTo(starts, span.start - 1) + 1).exists(_.end < span.end)
-
-    /** Those that are whole in `span`. */
-    def in(span: Span): Vector[Span] =
-      spans
-        .slice(
-          NodeRow.lastUpTo(starts, span.start - 1) + 1,
-          NodeRow.lastUpTo(starts, span.end - 1) + 1
-        )
-        .filter(_.end < span.end)
 
     /** The last span that begins before `at`. */
     def lastBefore(at: Int): Option[Span] =

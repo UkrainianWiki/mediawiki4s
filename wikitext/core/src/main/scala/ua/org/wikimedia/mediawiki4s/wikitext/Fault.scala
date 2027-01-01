@@ -53,8 +53,8 @@ enum FaultKind:
   /** `[[` without its `]]`, or with single ones only, as in `[[a]b]`. */
   case UnclosedLink
 
-  /** An end without a beginning, or with a half of one, as in `[a]]`. A `-->` with a text before and
-    * behind it in its line is an arrow, and none.
+  /** An end without a beginning, or with a half of one, as in `[a]]`. A `-->` with a text before
+    * and behind it in its line is an arrow, and none.
     *
     * @param of
     *   what it would end: `}}`, `]]`, `-->`, or `</ref>` and its like
@@ -63,7 +63,8 @@ enum FaultKind:
 
   /** A tag of an extension, such as `<ref>`, without its closing one or without its own `>`. It may
     * have taken the end of the next one of its name, and all that stands between them: then it is
-    * told at the first of the two.
+    * told at the first of the two. `<nowiki>` and `<pre>` may show such a tag, so of these it is
+    * told only when there are [[SwallowedCalls]] too.
     *
     * @param name
     *   the tag's, in lower case
@@ -73,9 +74,9 @@ enum FaultKind:
   /** `<!--` without its `-->`, which hides all that follows. */
   case UnclosedComment
 
-  /** A tag in a value of a call that is [[UnclosedTag]] and so took other calls of the same
-    * template into that value, as a `<ref name="x">` without its slash takes the rows after it.
-    * `related` has the `{{` of each, whether the call is whole there or only begins.
+  /** A tag in a value of a call, at any depth of it, that is [[UnclosedTag]] and so took other
+    * calls of the same template into that value, as a `<ref name="x">` without its slash takes the
+    * rows after it. `related` has the `{{` of each, whether the call is whole there or only begins.
     */
   case SwallowedCalls
 

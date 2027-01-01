@@ -12,6 +12,17 @@ private[wikitext] object Blanks:
     val from = text.indexWhere(!isBlank(_))
     if from < 0 then "" else text.substring(from, text.lastIndexWhere(!isBlank(_)) + 1)
 
+  /** The same for letters that are read as they are asked for. */
+  def trimmed(letters: Iterator[Char]): Iterator[Char] =
+    val left = letters.dropWhile(isBlank).buffered
+    Iterator
+      .continually:
+        val blanks = StringBuilder()
+        while left.headOption.exists(isBlank) do blanks += left.next()
+        if left.hasNext then blanks.result() + left.next() else ""
+      .takeWhile(_.nonEmpty)
+      .flatten
+
   def leading(text: String): String = text.takeWhile(isBlank)
 
   def trailing(text: String): String = before(text, text.length)

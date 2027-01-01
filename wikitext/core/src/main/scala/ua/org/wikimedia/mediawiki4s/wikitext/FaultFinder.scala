@@ -32,22 +32,42 @@ private final class FaultFinder(page: Document):
     while waiting.nonEmpty do
       val row = waiting.pop()
       look(row.nodes, row.within)
-    val tags = TagFaults(page, marked.result().distinct.sortBy(_.start), extensions.result())
+    val ofTexts = unpaired.result()
+    val tags = TagFaults(
+      page,
+      marked.result().distinct.sortBy(_.start),
+      extensions.result(),
+      ofTexts.filter(_.endsCall).flatMap(_.within)
+    )
     // A tag that took the end of another cuts the calls where it begins and ends, so the brackets
     // in it tell nothing until it is mended.
-    val ofBrackets = unpaired.result().filterNot(_.within.exists(tags.isUnclosed))
-    val found = tags.faults ++ SwallowedCallFaults.in(page, tags) ++
+    val ofBrackets = ofTexts.filterNot(_.within.exists(tags.isUnclosed))
+    val found = tags.faults ++
       CommentFaults.in(source, comments.result()) ++ ofBrackets.flatMap(_.faults) ++
       DoubledParameterFaults.in(page)
     found.sortBy(_.span.start)
 
   private def look(nodes: Vector[Node], within: Option[Node.Extension]): Unit =
     val open = nodes.foldLeft(brackets.none):
-      case (open, Node.Text(span)) => read(span, span.start, open)
-      case (open, node)            =>
+      case (open, Node.Text(span))                             => read(span, span.start, open)
+      case (open, call: Node.Template) if endsLink(call, open) => readAsText(call, open)
+      case (open, node)                                        =>
         enter(node)
         open
     keep(open.faults, within)
+
+  /** Whether the name of `call` has the end of a link that is `open`. No page can have such a name,
+    * so MediaWiki shows the call as text, which the link ends in.
+    */
+  private def endsLink(call: Node.Template, open: brackets.Open): Boolean =
+    open.hasLink && page.text(call.name.span).contains("]]") &&
+      TemplateNames.isText(call.name) && page.calledBy(call) == CalledName.Impossible
+
+  private def readAsText(call: Node.Template, open: brackets.Open): brackets.Open =
+    call.arguments.foreach(await)
+    call.name.nodes.foldLeft(open.withCallAsText(call.span)):
+      case (open, Node.Text(span)) => read(span, span.start, open)
+      case (open, _)               => open
 
   private def keep(faults: Vector[Fault], within: Option[Node.Extension]): Unit =
     if faults.nonEmpty then unpaired += Unpaired(faults, within)
@@ -106,9 +126,11 @@ private final class FaultFinder(page: Document):
   /** Each name and value is a list of its own. */
   private def await(name: Part, arguments: Vector[Argument]): Unit =
     await(name.nodes, None)
-    arguments.foreach: argument =>
-      argument.name.foreach(part => await(part.nodes, None))
-      await(argument.value.nodes, None)
+    arguments.foreach(await)
+
+  private def await(argument: Argument): Unit =
+    argument.name.foreach(part => await(part.nodes, None))
+    await(argument.value.nodes, None)
 
   private def await(nodes: Vector[Node], within: Option[Node.Extension]): Unit =
     if nodes.sizeIs == 1 then
@@ -126,7 +148,9 @@ private[wikitext] object FaultFinder:
   /** A list of siblings, `within` a tag when it is the content of one. */
   private final case class Row(nodes: Vector[Node], within: Option[Node.Extension])
 
-  private final case class Unpaired(faults: Vector[Fault], within: Option[Node.Extension])
+  private final case class Unpaired(faults: Vector[Fault], within: Option[Node.Extension]):
+
+    def endsCall: Boolean = faults.exists(_.kind == FaultKind.StrayEnd(PairedMark.Call))
 
   /** By the character: whether anything that may be broken has it. */
   private val Marks: Array[Boolean] =

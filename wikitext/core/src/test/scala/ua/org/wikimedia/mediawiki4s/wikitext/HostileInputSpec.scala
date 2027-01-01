@@ -26,6 +26,9 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     */
   private val MostSeconds = 10L
 
+  /** As long as most values, and longer than what tells most of them apart. */
+  private val LongName = "x" * 64
+
   private val files = NamespaceInfo(
     Namespace.File,
     "Файл",
@@ -162,7 +165,28 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "one parameter many times" -> ("{{a" + times("|b=c") + "}}"),
     "many parameters twice" ->
       ("{{a" + ((1 to Times) ++ (1 to Times)).map(n => s"|b$n=c").mkString + "}}"),
-    "parameters twice in calls in calls" -> nested("{{a|b=c|b=", "}}")
+    "parameters twice in calls in calls" -> nested("{{a|b=c|b=", "}}"),
+    "calls in names of parameters" -> nested("{{a|", "=1|c=2}}"),
+    "many calls in names of parameters" ->
+      ("{{a|" * 2_000 + times("{{b}}") + "x" + "=1|c=2}}" * 2_000),
+    "values in one another that begin alike" ->
+      (s"{{a|b=$LongName|b=$LongName" * DeepTimes + "z" + "}}" * DeepTimes),
+    "values in one another that are alike but for comments" ->
+      (s"{{a|b=$LongName<!--c-->|b=$LongName" * DeepTimes + "}}" * DeepTimes),
+    "tags with calls deep in calls" ->
+      ("{{a|b=" * 2_000 + times("<ref>{{a}}<ref>c</ref>") + "}}" * 2_000),
+    "calls of many templates around tags" ->
+      ((1 to 2_000).map(n => s"{{a$n|b=").mkString + times("<ref>{{a}}<ref>c</ref>") +
+        "}}" * 2_000),
+    "tags that take the ends of calls deep in calls" ->
+      ("{{a|b=" * DeepTimes + times("<ref>}}{{a}}{{b}}<ref>c</ref>") + "}}" * DeepTimes),
+    "tags without an end that have calls in themselves" ->
+      ("{{a|b=" + times("<ref {{a}} ") + "<br>}}"),
+    "tags without wikitext" -> times("<math>a<math>b</math>"),
+    "openings in one tag without wikitext" -> ("<math>" + times("<mat ") * 2 + "</math>"),
+    "names that end links" -> times("[[a|{{b]]}}"),
+    "ends of links between comments" -> (times("[[a") + times("]<!--c-->") + times("]<!--c")),
+    "quotes in tags with a < in each" -> times("<ref a=\"<b\" '<c'>d</ref>")
   )
 
   behavior of "Document.faults"

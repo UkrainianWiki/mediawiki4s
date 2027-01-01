@@ -42,6 +42,13 @@ private[wikitext] object TagMarks:
       .map(found => tagOf(Stretch.lowerCase(found.group(1)), found))
       .toVector
 
+  /** Whether a `}}` in `text` ends a call that does not begin there. */
+  def endsCall(text: String): Boolean =
+    "\\{\\{|\\}\\}".r
+      .findAllIn(text)
+      .scanLeft(0)((open, mark) => if mark == "{{" then open + 1 else open - 1)
+      .exists(_ < 0)
+
   /** The places of one `mark` of a comment. Each is looked for alone: `<!-->` has both. */
   def marksIn(text: String, mark: String): Vector[Tag] =
     Iterator

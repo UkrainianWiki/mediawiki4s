@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 import scala.annotation.tailrec
 
 import BracketFaults.*
+import TagMarks.{CommentEnd, CommentStart}
 
 /** Finds the brackets of calls and links that have no other end, in the texts of one list of
   * siblings of the page `source`, whose brackets it is given one after another.
@@ -15,7 +16,7 @@ import BracketFaults.*
 private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
 
   /** What is open where a list begins. */
-  val none: Open = Open(Nil, Nil, Vector.empty)
+  val none: Open = Open(Nil, Nil, None, Vector.empty)
 
   /** What is open after `run`, all the equal brackets that stand together there. */
   def after(open: Open, bracket: Char, run: Span): Open = bracket match
@@ -23,9 +24,20 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
     case '{'                     => open.withBraces(run)
     case '}'                     =>
       open.withoutBraces(if endsTable(run) then run.copy(start = run.start + 1) else run)
-    case '[' => open.withSquares(Run(run, run.length))
-    case ']' => open.withoutSquares(run)
-    case _   => open
+    case '[' => open.released.withSquares(Run(run, run.length))
+    case ']' =>
+      val (before, ends) = open.joined(Run(run, run.length))
+      if source.startsWith(CommentStart, run.end) then before.copy(held = Some(ends))
+      else before.withoutSquares(ends)
+    case _ => open
+
+  /** Whether nothing but comments stands between `from` and `until`. */
+  @tailrec
+  private def areComments(from: Int, until: Int): Boolean =
+    from == until || (from < until && source.startsWith(CommentStart, from) && {
+      val end = source.indexOf(CommentEnd, from + CommentStart.length)
+      end >= 0 && areComments(end + CommentEnd.length, until)
+    })
 
   private def beginsTable(run: Span): Boolean =
     run.length == 1 && source.startsWith("|", run.end) && beginsLine(run.start)
@@ -48,7 +60,7 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
     run.length == Shortest && !syntax.protocols.exists: protocol =>
       source.regionMatches(true, run.end, protocol, 0, protocol.length)
 
-  /** Brackets that opened together, of which `left` are not closed. */
+  /** Brackets that stand together, of which `left` have not met their other end. */
   final case class Run(span: Span, left: Int):
 
     /** Whether a single bracket closed one of the two that a link begins with. */
@@ -56,10 +68,14 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
 
     def lacksEnd: Boolean = left >= Shortest || isHalf
 
-  /** The `braces` and `squares` that are open, the innermost first, and the faults `found`. */
+  /** The `braces` and `squares` that are open, the innermost first, and the faults `found`. `held`
+    * are ends of links before a comment: MediaWiki leaves that out before it reads links, so those
+    * behind it may belong to them.
+    */
   final case class Open(
       braces: List[Run],
       squares: List[Run],
+      held: Option[Run],
       found: Vector[Fault]
   ):
 
@@ -67,19 +83,38 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
       val added = copy(braces = Run(run, run.length) :: braces)
       if run.length >= Shortest then added.and(FaultKind.UnclosedCall, run) else added
 
+    def hasLink: Boolean = released.squares.exists(_.left >= Shortest)
+
+    /** With the braces of the call in `span` as text, which never close and close nothing. */
+    def withCallAsText(span: Span): Open =
+      and(FaultKind.UnclosedCall, Span(span.start, span.start + Shortest))
+        .and(FaultKind.StrayEnd(PairedMark.Call), Span(span.end - Shortest, span.end))
+
+    /** With nothing that is [[held]]. */
+    def released: Open = held.fold(this)(ends => copy(held = None).withoutSquares(ends))
+
+    /** What is open before the ends of links `run`, and these with those that are [[held]], if only
+      * comments are between them.
+      */
+    def joined(run: Run): (Open, Run) = held
+      .filter(ends => areComments(ends.span.end, run.span.start))
+      .fold((released, run)): ends =>
+        (copy(held = None), Run(Span(ends.span.start, run.span.end), ends.left + run.left))
+
     def withSquares(run: Run): Open = copy(squares = run :: squares)
 
     def withoutBraces(run: Span): Open =
       val closed = Closing(braces, run.length, Vector.empty).done
-      copy(braces = closed.open).strayed(PairedMark.Call, run, closed.left)
+      copy(braces = closed.open).strayed(PairedMark.Call, Run(run, run.length), closed.left)
 
-    def withoutSquares(run: Span): Open =
-      val closed = Closing(squares, run.length, Vector.empty).done
+    def withoutSquares(run: Run): Open =
+      val closed = Closing(squares, run.left, Vector.empty).done
       closed.halves
         .foldLeft(copy(squares = closed.open))(_.and(FaultKind.UnclosedLink, _))
         .strayed(PairedMark.Link, run, closed.left)
 
-    def faults: Vector[Fault] = if squares.isEmpty then found else unclosed
+    def faults: Vector[Fault] =
+      if held.nonEmpty then released.faults else if squares.isEmpty then found else unclosed
 
     private def unclosed: Vector[Fault] = squares
       .filter(_.lacksEnd)
@@ -89,9 +124,12 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
     /** Of `run` so many are `left` that closed nothing. One of three is one too many, but one of
       * two is a half of an end.
       */
-    private def strayed(mark: PairedMark, run: Span, left: Int): Open =
-      if left >= Shortest then and(FaultKind.StrayEnd(mark), Span(run.end - left, run.end))
-      else if left > 0 && run.length == Shortest then and(FaultKind.StrayEnd(mark), run)
+    private def strayed(mark: PairedMark, run: Run, left: Int): Open =
+      // With a comment among them they are shown from the first to the last.
+      val isWhole = run.left < run.span.length || left < Shortest
+      val span = if isWhole then run.span else Span(run.span.end - left, run.span.end)
+      if left >= Shortest || (left > 0 && run.left == Shortest) then
+        and(FaultKind.StrayEnd(mark), span)
       else this
 
     private def and(kind: FaultKind, span: Span): Open =
