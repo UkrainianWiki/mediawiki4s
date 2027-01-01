@@ -120,10 +120,13 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
   "StepTemplate.of after a step" should "fill a bare revids with recentchanges' revid, its name winning" in {
     val made = later(afterRecentChanges, "prop=info", "revids").fold(e => fail(e.render), identity)
     made.holes.map(_.fill) match
-      case Vector(Fill.Linked(field, None)) => field.paths shouldBe Vector(path("revid"))
-      case other                            => fail(s"not one linked hole: $other")
+      case Vector(Fill.Linked(field, None)) =>
+        field.paths shouldBe Vector(path("revid"), path("revisions[].revid"))
+      case other => fail(s"not one linked hole: $other")
     made.fill(json("""{"revid":7,"old_revid":6}""", 1)) shouldBe Right(Vector(Filled(Vector("7"))))
     made.fill(json("""{"type":"log"}""", 2)) shouldBe Left(RowProblem.LeftOut)
+    made.fill(json("""{"pageid":1,"revisions":[{"revid":11},{"revid":12}]}""", 3)) shouldBe
+      Right(Vector(Filled(Vector("11")), Filled(Vector("12"))))
   }
 
   it should "refuse a bare parameter with two candidates, naming them" in {
@@ -181,4 +184,20 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
   it should "leave a flag bare" in {
     later(afterRecentChanges, "prop=info", "revids={revid}", "redirects").map(_.holes.size) shouldBe
       Right(1)
+  }
+
+  it should "send an escaped brace as a brace, in a value without a placeholder too" in {
+    val made = step("query", "list=search", "srsearch=\\{x}", "prop=info", "titles=\\{y}|{}")
+    made.request(Vector(Filled(Vector("A")))).params.toMap.get("srsearch") shouldBe
+      Some(ParamValue.Single("{x}"))
+    made.request(Vector(Filled(Vector("A")))).params.toMap.get("titles") shouldBe
+      Some(ParamValue.Multi(Vector("{y}", "A")))
+  }
+
+  it should "hold as many rows as the limit leaves beside the literal values" in {
+    step("query", "prop=info", "titles=Kyiv|{}").capacity(50) shouldBe 49
+    step("query", "prop=info", "titles={a}|{b}").capacity(50) shouldBe 25
+    step("query", "prop=info", "titles={}").capacity(500) shouldBe 500
+    step("query", "prop=info", "pageids=1|2|3", "titles={}").capacity(50) shouldBe 50
+    step("query", "list=allpages", "apfrom={}").capacity(50) shouldBe 1
   }

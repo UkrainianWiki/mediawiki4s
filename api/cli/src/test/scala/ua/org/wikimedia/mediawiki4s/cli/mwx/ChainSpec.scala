@@ -76,6 +76,22 @@ class ChainSpec extends AnyFlatSpec with Matchers:
     ran.printed should have size 2
   }
 
+  it should "send no more values in a request than the limit, literals counted" in {
+    val all = numbered(Lines)
+    val withKyiv = StepTemplate
+      .of(
+        "query",
+        Vector(Word.of("prop=info"), Word.of("titles=Kyiv|{}")),
+        Facts.default,
+        Map.empty,
+        false
+      )
+      .fold(error => fail(error.toString), identity)
+    val backend = ScriptedBackend.sync(info("Kyiv" +: all.take(Limit - 1)))
+    run(backend, lines(all), Extent.FirstAnswer, step = withKyiv).result.end shouldBe ChainEnd.Cut
+    backend.assertExhausted()
+  }
+
   it should "send a value once across batches" in {
     val first = "A" +: numbered(Limit - 1)
     val backend = ScriptedBackend.sync(info(first), info(Vector("C")))

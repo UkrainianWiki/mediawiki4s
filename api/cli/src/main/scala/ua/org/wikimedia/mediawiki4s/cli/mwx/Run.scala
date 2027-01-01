@@ -414,7 +414,18 @@ private[mediawiki4s] object Run:
         Left(UsageError(s"--${Options.PrintCode.long} writes a single request, not a chain"))
       else
         writing match
-          case Some(step) => Left(UsageError(s"${step.action} writes; a chain only reads"))
+          case Some(step) =>
+            val held = step.holes.headOption.flatMap(hole =>
+              step.built.params.collectFirst { case (hole.param, value) =>
+                s"${hole.param}=${Replay.wire(value)}"
+              }
+            )
+            Left(
+              UsageError(
+                s"${step.action} writes; a chain only reads: ${held.getOrElse("a value")} " +
+                  "holds a placeholder; write \\{ for a brace sent as written"
+              )
+            )
           case None if options.check =>
             val statuses = samples.map(check)
             Right(statuses.find(_ != ExitStatus.Ok).getOrElse(ExitStatus.Ok))

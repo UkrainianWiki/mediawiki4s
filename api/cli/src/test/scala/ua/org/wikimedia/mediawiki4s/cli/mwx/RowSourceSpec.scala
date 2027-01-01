@@ -35,6 +35,14 @@ class RowSourceSpec extends AnyFlatSpec with Matchers:
     fields.filter(_.paths.map(_.toString).contains("title")) should have size 1
   }
 
+  it should "find the shared keys in the revisions of a list's pages" in {
+    RowSource
+      .of(query("list" -> "allrevisions"), RowMode.ListItems("allrevisions"), Facts.default)
+      .fields
+      .find(_.field.key.path == "revid")
+      .map(_.paths.map(_.toString)) shouldBe Some(Vector("revid", "revisions[].revid"))
+  }
+
   it should "know nothing of whole responses" in {
     RowSource.of(query("meta" -> "siteinfo"), RowMode.Responses, Facts.default) shouldBe
       RowSource.Unknown

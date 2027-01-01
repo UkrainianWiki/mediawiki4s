@@ -49,8 +49,10 @@ private[mediawiki4s] object RowSource:
     mode match
       case RowMode.ListItems(list) =>
         val own = keysOf(list)
-        val fields = own ++ shared.map(AnswerField(AnswerSource.Shared, _))
-        RowSource(distinct(fields.map(field => SourceField(field, plain(field.key)))))
+        val sources = own.map(field => SourceField(field, plain(field.key))) ++ shared.map { key =>
+          SourceField(AnswerField(AnswerSource.Shared, key), plain(key) ++ inRevisions(key))
+        }
+        RowSource(distinct(sources))
       case RowMode.Pages =>
         val props = values(request, PropParam)
         val generated = values(request, GeneratorParam).flatMap(keysOf)
@@ -72,6 +74,14 @@ private[mediawiki4s] object RowSource:
       case RowMode.Responses => Unknown
 
   private def path(text: String): Option[FieldPath] = FieldPath.parse(text)
+
+  /** The items of `allrevisions`, `alldeletedrevisions` and `deletedrevs` are pages that hold their
+    * revisions in this array, so a shared key is looked for in its elements too.
+    */
+  private val Revisions = "revisions"
+
+  private def inRevisions(key: AnswerKey): Vector[FieldPath] =
+    path(s"$Revisions[]${FieldPath.Separator}${key.path}").toVector
 
   /** Each key once, the first that names it kept. */
   private def distinct(fields: Vector[SourceField]): Vector[SourceField] =

@@ -71,6 +71,22 @@ private[mediawiki4s] final case class StepTemplate(
   /** One request per row: a hole is in a parameter of one value. */
   def perRow: Boolean = holes.exists(!_.multi)
 
+  /** How many rows' units a request of the step holds within `limit` values a parameter: one when a
+    * hole is in a parameter of one value; else, in each parameter with holes, what the limit leaves
+    * beside its literal values, shared by its holes (at least one).
+    */
+  def capacity(limit: Int): Int =
+    if perRow then 1
+    else
+      val byParam = holes.groupBy(_.param).toVector.map { (name, inside) =>
+        val elements = built.params.collectFirst { case (`name`, ParamValue.Multi(all)) =>
+          all.size
+        }
+        val literals = elements.getOrElse(inside.size) - inside.size
+        (limit - literals) / inside.size
+      }
+      byParam.minOption.getOrElse(limit).max(1)
+
   /** The step takes stdin's lines as they are (`{}`). */
   def wholeLines: Boolean = templates.exists(_.whole)
 
@@ -242,13 +258,32 @@ private[mediawiki4s] object StepTemplate:
       marked = source.fold(words)(_ => words.map(bare(_, layout)))
       built <- ParamReader.read(action, marked, facts, env, Files.readAllBytes, unknown)
       holes <- holesOf(built, layout, source.getOrElse(RowSource.Unknown), facts)
-      step = StepTemplate(action, built, holes, facts)
+      step = StepTemplate(action, unescaped(built, holes, layout), holes, facts)
       _ <- Either.cond(
         !(step.wholeLines && step.templates.exists(_.fields.nonEmpty)),
         (),
         UsageError("{} takes stdin's lines as they are, {field} a field of JSON lines: use one")
       )
     yield step
+
+  /** `built` with each value that holds no placeholder as its template gives it (`\{` a brace), but
+    * in a parameter of free text and in a secret, which are sent as written.
+    */
+  private def unescaped(built: Built, holes: Vector[Hole], layout: Layout): Built =
+    def plain(text: String) = Template.parse(text).render(Map.empty, "")
+    val params = built.params.map { (name, value) =>
+      val places = holes.filter(_.param == name).map(_.element).toSet
+      if built.secrets(name) || freeText(name, layout) then name -> value
+      else
+        value match
+          case ParamValue.Single(text) if places.isEmpty => name -> ParamValue.Single(plain(text))
+          case ParamValue.Multi(elements)                =>
+            name -> ParamValue.Multi(elements.toVector.zipWithIndex.map { (element, place) =>
+              if places(place) then element else plain(element)
+            })
+          case other => name -> other
+    }
+    built.copy(params = params)
 
   /** A bare word of a known parameter that is not a flag, marked as a bare parameter's. */
   private def bare(word: Word, layout: Layout): Word = word match

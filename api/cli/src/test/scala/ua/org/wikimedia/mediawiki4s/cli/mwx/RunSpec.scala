@@ -379,6 +379,14 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.io.errText.mkString should include("only reads")
   }
 
+  it should "name a write's value that holds a placeholder, and the escape" in {
+    val ran =
+      run(anonymous, ScriptedBackend.sync(), "edit", "title=X", "summary=fix {cite}", "text=y")
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.mkString should include("summary=fix {cite}")
+    ran.io.errText.mkString should include("\\{")
+  }
+
   it should "check a step with a placeholder without reading stdin or sending" in {
     val io = CountedIo(RecordingIo(), Vector("A", "B"))
     val backend = ScriptedBackend.sync()
