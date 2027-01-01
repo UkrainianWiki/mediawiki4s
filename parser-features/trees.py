@@ -465,8 +465,8 @@ HOW = "\n".join([
     "at the name of the page. They are not counted against it among the links to pages.",
     "- **Where the page has something else than the preprocessor**, the page decides. We looked at "
     "MediaWiki's HTML of every text. Behind a comment on its line the preprocessor finds no "
-    "heading, and the page has one (`<!-- a -->== A ==`): it is expected here, and mediawiki4s "
-    "does not find it. One text was taken out: `{{}}`, a call for the preprocessor and plain text "
+    "heading, and the page has one (`<!-- a -->== A ==`): it is expected here. "
+    "One text was taken out: `{{}}`, a call for the preprocessor and plain text "
     "on the "
     "page. `{{{}}}` stays, as a parameter without a name.",
     "- **The text comes back unchanged** is certain in advance for mediawiki4s and wikitextparser, "

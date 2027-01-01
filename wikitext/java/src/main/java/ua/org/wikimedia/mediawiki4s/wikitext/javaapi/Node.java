@@ -200,8 +200,9 @@ public abstract sealed class Node extends Piece {
     /**
      * The number of the section that begins here, as {@code action=edit&section=…} names it.
      *
-     * @return the number, from 1; empty for a heading in a call, which begins no section but is
-     *     counted
+     * @return the number, from 1; empty for a heading that begins no section: one in a call, which is
+     *     counted all the same, and one whose line begins with a comment or a mark such as {@code
+     *     <noinclude>}
      */
     public OptionalInt number() {
       return node.number().isEmpty()
