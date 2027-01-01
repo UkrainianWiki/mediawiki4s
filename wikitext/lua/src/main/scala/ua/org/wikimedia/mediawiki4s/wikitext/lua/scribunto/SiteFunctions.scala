@@ -1,21 +1,31 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, SiteInfo}
+import scala.collection.mutable
+
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, PageTitle, SiteInfo, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{NumberFunctions, ScriptPage, Unsupported}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
+  CategorySize,
+  NumberFunctions,
+  ScriptPage,
+  Unsupported
+}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Arguments, LuaTable}
 
 import SiteFunctions.*
 
 /** What `mw.site` asks of the host (`SiteLibrary.php`): what the wiki is called and its namespaces.
-  * The pages of a category or a namespace are not counted here.
+  * The pages of a namespace are not counted here.
   */
 private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
 
   import exchange.{set, table, text}
 
   private val titles = page.titles
+
+  /** The categories that modules asked about, each of which counted once as expensive. */
+  private val categories = mutable.Map.empty[PageTitle, CategorySize]
 
   def functions: Vector[(String, Arguments => Array[Value])] = Vector(
     "getNsIndex" -> (call =>
@@ -42,7 +52,7 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
       val group = Utf8.repaired(exchange.string("usersInGroup", call, 1))
       Array(Num(NumberFunctions.membersOf(group, numbers).toDouble))
     ),
-    "pagesInCategory" -> notHere("mw.site.stats.pagesInCategory"),
+    "pagesInCategory" -> pagesInCategory,
     "pagesInNamespace" -> notHere("mw.site.stats.pagesInNamespace"),
     "interwikiMap" -> interwikiMap
   )
@@ -50,6 +60,34 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
   /** What the wiki counts, which is asked for only by a module that reads it. */
   private def numbers: SiteInfo.Numbers =
     page.numbers.getOrElse(throw Unsupported(Kind.NoLuaFunction("mw.site.stats")))
+
+  private def pagesInCategory(call: Arguments): Array[Value] =
+    val name = exchange.string(InCategory, call, 1)
+    val which = call(Second) match
+      case Nil => "all"
+      case _   => exchange.string(InCategory, call, Second).utf8
+    exchange.parsing(name)
+    titles.inNamespace(Namespace.Category, Utf8.repaired(name)) match
+      case None        => Array(Num(0))
+      case Some(title) =>
+        val size = categories.getOrElseUpdate(titles.pageTitle(title), sizeOf(title))
+        val numbers = Vector(
+          "all" -> size.all,
+          "subcats" -> size.subcategories,
+          "files" -> size.files,
+          "pages" -> size.pages
+        ).map((kind, number) => kind -> Num(number.toDouble))
+        if which == "*" then Array(table(numbers*))
+        else
+          numbers
+            .collectFirst { case (`which`, number) => Array[Value](number) }
+            .getOrElse(exchange.failType(InCategory, Second, KindsOfPages, call(Second)))
+
+  private def sizeOf(title: Title): CategorySize =
+    if !page.expensive() then exchange.fail("too many expensive function calls")
+    page
+      .categorySize(title)
+      .getOrElse(throw Unsupported(Kind.NoLuaFunction("mw.site.stats.pagesInCategory")))
 
   private def interwikiMap(call: Arguments): Array[Value] =
     val isWanted: SiteInfo.Interwiki => Boolean = call(1) match
@@ -166,6 +204,12 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
 
 private[lua] object SiteFunctions:
   private val MainName = "blanknamespace"
+
+  private val InCategory = "pagesInCategory"
+  private val Second = 2
+
+  /** What may be asked of a category, as the error for anything else tells it. */
+  private val KindsOfPages = "one of '*', 'all', 'pages', 'subcats', or 'files'"
 
   /** The second argument of `__index`. */
   private val Key = 2

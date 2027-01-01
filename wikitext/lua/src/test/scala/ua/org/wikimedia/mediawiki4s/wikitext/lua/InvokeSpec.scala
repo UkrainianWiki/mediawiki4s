@@ -132,6 +132,44 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
       .text shouldBe "8 0"
   }
 
+  /** Runs `body` with a source that knows the wiki's numbers and, when `size` is given, that of
+    * each category; gives what it was asked too.
+    */
+  private def withCategories(body: String, size: Option[CategorySize]) =
+    val texts = source(Map("M" -> f(body)))
+    val asked = Vector.newBuilder[PageTitle]
+    val counting = new PageSource:
+      export texts.{exist, pages}
+      override def numbers: Option[SiteInfo.Numbers] =
+        Some(SiteInfo.Numbers(1, 2, 3, 4, 5, 6, 7, Map.empty))
+      override def categorySizes(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
+        asked ++= titles
+        size.fold(Map.empty)(one => titles.map(_ -> one).toMap)
+    val done = Expander(saved.site, counting, Limits.Default, LuaModules())
+      .expand(Expanding.Page, "{{#invoke:M|f}}{{#invoke:M|f}}", saved.at)
+    (done, asked.result())
+
+  "The size of a category" should "be asked for once a page" in {
+    val (done, asked) = withCategories(
+      "local of = mw.site.stats.pagesInCategory return of('A') .. of('a', 'pages') .. of('A[b')",
+      Some(CategorySize(12, 3, 4))
+    )
+    done.text shouldBe "12501250"
+    done.used.categories shouldBe Set(PageTitle("Категорія:A"))
+    asked shouldBe Vector(PageTitle("Категорія:A"))
+  }
+
+  it should "be a problem when the source does not know it" in {
+    val (done, _) = withCategories("return mw.site.stats.pagesInCategory('A')", None)
+    done.text shouldBe "{{#invoke:M|f}}{{#invoke:M|f}}"
+    kinds(done).distinct shouldBe Vector(Kind.NoLuaFunction("mw.site.stats.pagesInCategory"))
+  }
+
+  it should "leave that of a namespace a problem" in {
+    val (done, _) = withCategories("return mw.site.stats.pagesInNamespace(0)", None)
+    kinds(done).distinct shouldBe Vector(Kind.NoLuaFunction("mw.site.stats.pagesInNamespace"))
+  }
+
   "Numbers of a language" should "not be written as the page's language has them" in {
     val module = f("return mw.language.new('uk'):formatNum(1234567.5)")
     def on(page: String) =

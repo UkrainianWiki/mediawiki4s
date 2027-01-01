@@ -133,7 +133,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 - **What a module asks of a page is what the `PageSource` tells**: `exists`, `id` (from `PageSource.ids`), `isRedirect`, `redirectTarget`, `getContent`.
   Each title costs one of the page's expensive questions, once, as there.
-- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), the categories of a page, what protects it from another page (`cascadingProtection`) and `mw.site.stats.pagesInCategory` and `pagesInNamespace`. Its own protections (`protectionLevels`) are those of `PageSource.protections`, and the numbers of `mw.site.stats` those of
+- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), the categories of a page, what protects it from another page (`cascadingProtection`) and `mw.site.stats.pagesInNamespace`. Its own protections (`protectionLevels`) are those of `PageSource.protections`, and the numbers of `mw.site.stats` those of
   `PageSource.numbers`, asked for when a module first reads one. A special page exists when the wiki lists its
   name (`ExpansionSite.specialPages`); whether another does is the problem `SpecialPage`. The address of a page by a prefix that `ExpansionSite.interwiki` lacks is the problem `OtherWiki`.
 - **`isDisambiguationPage`**, a field of the extension Disambiguator, is what `PageSource.disambiguations` tells, `nil` in a wiki that does not list its switch. Each question costs one of the page's expensive
