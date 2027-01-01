@@ -752,11 +752,11 @@ class MainSpec extends AnyFlatSpec with Matchers:
       Typed.of(Facts(prepared.graph, prepared.statements), prepared.decider(read).book)
     (typed, notes.map(_.text).filter(_.startsWith("wikidata: ")))
 
-  private val Judged = Map("subjects.tsv" -> "general\tCategory:Physics\n")
+  private val Subjects = Map("subjects.tsv" -> "general\tCategory:Physics\n")
 
   "Statements kept without the sets for judging" should
     "do for the lists, and be told by the judge until prepare has fetched them" in fixture { fx =>
-      fx.write(Judged)
+      fx.write(Subjects)
       val out = fx.path("f.tsv")
       def answers(): Vector[String] =
         Vector(
@@ -799,7 +799,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
 
   "Statements of a cut dump" should "serve the judge with the warning that the dump is cut" in fixture {
     fx =>
-      fx.write(Judged)
+      fx.write(Subjects)
       Files.delete(fx.kept.statementsFile(Wiki, Today))
       val links = MadeLinks.in(fx.folder, cut = true).toString
       val online = withoutService(Online("20261201"))
@@ -850,6 +850,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "warn of statements over 45 days from the run" in fresh { fx =>
+    fx.write(Subjects)
     fx.keep(LocalDate.of(2026, 10, 1))
     commands(fx).tail.foreach { args =>
       fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
@@ -890,6 +891,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
   private val Unchecked = "the run 20261201: its files are not known to have been checked"
 
   it should "tell of a kept graph that its run was not checked" in fixture { fx =>
+    fx.write(Subjects)
     fx.kept.keep(graph, Checking.Unchecked)
     commands(fx).tail.foreach { args =>
       fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
@@ -940,7 +942,13 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Vector("prepare"),
     Vector("status"),
     Vector("list", "--topic", "Physics", "--out", fx.path("f.tsv")),
-    Vector("explain", "--topic", "Physics", "--article", "Atom")
+    Vector("explain", "--topic", "Physics", "--article", "Atom"),
+    Vector("wrongs", "Physics"),
+    Vector("leaks"),
+    Vector("gaps"),
+    Vector("overlaps"),
+    Vector("cuts"),
+    Vector("discuss")
   )
 
   private val Question = "is optics physics? https://example.org/talk"
@@ -1080,38 +1088,55 @@ class MainSpec extends AnyFlatSpec with Matchers:
         .toMap
     }
 
-  it should "stop at the links to discuss, and look past them when asked" in fixture { fx =>
-    ask(fx)
-    val args = Vector("--topic", "Physics", "--out", fx.path("f"), "--undecided", fx.path("u"))
-    fx.offline("list", args*) shouldBe ExitStatus.Ok
-    val about = Files.readString(fx.folder.resolve("f.about.txt"))
-    about should include("articles    3 certain, 0 undecided (0 of them contradictory), 1 left out")
-    Files.readString(fx.folder.resolve("f")) should not include "Lens"
-    Files.readString(fx.folder.resolve("u")) should not include "Lens"
-    val before = files(fx.rules)
-    fx.offline("list", (args :+ "--past-discussed")*) shouldBe ExitStatus.Ok
-    Files.readString(fx.folder.resolve("f")) should include(
-      "103\tLens\t\tcertain\tPhysics > Optics\tlink discuss Physics > Optics\t\t\t\n"
-    )
-    val past = Files.readString(fx.folder.resolve("f.about.txt"))
-    past should include("articles    4 certain")
-    past should include("to discuss  1 link below this topic, followed in this list\n")
-    files(fx.rules) shouldBe before
-    // The link is not below another topic.
-    val lone = Vector("--topic", "Lone", "--out", fx.path("l"), "--past-discussed")
-    fx.offline("list", lone*) shouldBe ExitStatus.Ok
-    Files.readString(fx.folder.resolve("l.about.txt")) should include(
-      "to discuss  no link below this topic: --past-discussed changes nothing\n"
-    )
-    // Without such a link neither is spoken of.
-    fx.write(book)
-    fx.offline("list", args*) shouldBe ExitStatus.Ok
-    Files.readString(fx.folder.resolve("f.about.txt")) should not include "discuss"
-    fx.offline("list", (args :+ "--past-discussed")*) shouldBe ExitStatus.Ok
-    Files.readString(fx.folder.resolve("f.about.txt")) should include(
-      "to discuss  no link below this topic: --past-discussed changes nothing\n"
-    )
-  }
+  it should "tell what is behind links to discuss apart, and look past them when asked" in
+    fixture { fx =>
+      ask(fx)
+      val args = Vector("--topic", "Physics", "--out", fx.path("f"), "--undecided", fx.path("u"))
+      fx.offline("list", args*) shouldBe ExitStatus.Ok
+      val about = Files.readString(fx.folder.resolve("f.about.txt"))
+      about should include(
+        "articles    3 certain, 0 undecided (0 of them contradictory), 1 left out"
+      )
+      about should include(
+        s"""to discuss  1 article behind links to discuss; only behind: 1; also undecided another way: 0
+           |            followed, 1 would be certain and 0 undecided
+           |""".stripMargin
+      )
+      about should include(
+        s"""
+           |behind links to discuss, which stop until the wiki has decided; an article may be behind several of these links:
+           |  1  Physics > Optics (only behind: 1; also undecided another way: 0): $Question
+           |""".stripMargin
+      )
+      Files.readString(fx.folder.resolve("f")) should not include "Lens"
+      Files.readString(fx.folder.resolve("u")) should not include "Lens"
+      val before = files(fx.rules)
+      fx.offline("list", (args :+ "--past-discussed")*) shouldBe ExitStatus.Ok
+      Files.readString(fx.folder.resolve("f")) should include(
+        "103\tLens\t\tcertain\tPhysics > Optics\tlink discuss Physics > Optics\t\t\t\n"
+      )
+      val past = Files.readString(fx.folder.resolve("f.about.txt"))
+      past should include("articles    4 certain")
+      past should include("to discuss  1 link below this topic, followed in this list\n")
+      past should not include "behind links"
+      files(fx.rules) shouldBe before
+      // The link is not below another topic.
+      val lone = Vector("--topic", "Lone", "--out", fx.path("l"))
+      fx.offline("list", lone*) shouldBe ExitStatus.Ok
+      Files.readString(fx.folder.resolve("l.about.txt")) should not include "discuss"
+      fx.offline("list", (lone :+ "--past-discussed")*) shouldBe ExitStatus.Ok
+      Files.readString(fx.folder.resolve("l.about.txt")) should include(
+        "to discuss  no link below this topic: --past-discussed changes nothing\n"
+      )
+      // Without such a link neither is spoken of.
+      fx.write(book)
+      fx.offline("list", args*) shouldBe ExitStatus.Ok
+      Files.readString(fx.folder.resolve("f.about.txt")) should not include "discuss"
+      fx.offline("list", (args :+ "--past-discussed")*) shouldBe ExitStatus.Ok
+      Files.readString(fx.folder.resolve("f.about.txt")) should include(
+        "to discuss  no link below this topic: --past-discussed changes nothing\n"
+      )
+    }
 
   private val Theirs = ProjectName("yy.wikipedia", "Physics")
 
@@ -1509,11 +1534,18 @@ class MainSpec extends AnyFlatSpec with Matchers:
       "Quantum chess is certain in Physics: taken in by inside P641 Q2 (a game of physics)\n"
   }
 
-  it should "name a link to discuss as what stops the way" in fixture { fx =>
+  it should "say behind which link to discuss an article is, and what is asked" in fixture { fx =>
     ask(fx)
-    explained(fx, "Lens") should include(
-      "  Physics > Optics: stopped by link discuss Physics > Optics\n"
-    )
+    explained(fx, "Lens") shouldBe
+      s"""Lens is behind a link to discuss, and so in no part of the list of Physics until that is decided:
+         |  Physics > Optics: $Question
+         |
+         |way 1, 1 link:
+         |  Physics > Optics: stopped by link discuss Physics > Optics
+         |""".stripMargin
+    // A plain stop is told as before.
+    explained(fx, "Apple") should startWith("Apple is not in the list of Physics")
+    explained(fx, "Atom") should startWith("Atom is certain in Physics")
   }
 
   it should "tell the notes, those of the rulebook too" in fixture { fx =>
@@ -1525,6 +1557,185 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.offline("explain", "--topic", "Physics", "--article", "None") shouldBe ExitStatus.Usage
     fx.told.toVector shouldBe
       Vector("no article None in the run (a redirect and a page of another namespace are none)")
+  }
+
+  // The finders
+
+  "The finders" should "answer and write nothing" in fixture { fx =>
+    fx.write(Subjects)
+    val before = files(fx.rules)
+    def answer(args: String*): String =
+      fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
+      fx.stdout.toString
+    answer("wrongs", "Physics") should startWith("Physics has no judge")
+    answer("leaks") should startWith("the rulebook declares nothing foreign")
+    answer("gaps") should include("A large gap is no advice")
+    answer("overlaps") shouldBe "no two subjects share more than they may\n"
+    answer("cuts") should include("without a judge, so nothing is said of them: Physics")
+    fx.told.filter(_.startsWith("judges: ")) should not be empty
+    files(fx.rules) shouldBe before
+  }
+
+  /** `wiki` with 120 articles of physics and 130 of sculpture, which is an art; where `astray` also
+    * a part of physics.
+    */
+  private def twoSubjects(wiki: String, astray: Boolean): CategoryGraph =
+    val builder = CategoryGraph.Builder(wiki, Day)
+    Vector("Physics" -> Kinds, "Art" -> (Kinds + 1), "Sculpture" -> (Kinds + 2)).zipWithIndex
+      .foreach { case ((title, item), at) =>
+        builder.category(PageId(10L + at), CategoryName(title))
+        builder.item(PageId(10L + at), ItemId(item))
+      }
+    builder.member(PageId(12), CategoryName("Art"))
+    if astray then builder.member(PageId(12), CategoryName("Physics"))
+    (OfPhysics.map(_ -> "Physics") ++ OfSculpture.map(_ -> "Sculpture")).foreach { (item, title) =>
+      builder.article(PageId(item), PageTitle(s"$title ${item.toString}"))
+      builder.item(PageId(item), ItemId(item))
+      builder.member(PageId(item), CategoryName(title))
+    }
+    builder.result()
+
+  private val Kinds = 11L
+  private val OfPhysics = (1001L to 1120L).toVector
+  private val OfSculpture = (2001L to 2130L).toVector
+
+  /** What Wikidata says of these wikis, when `sets` were fetched. */
+  private def saying(sets: Vector[Wanted]): Statements =
+    val builder = Statements.builder(Wiki, Today, sets)
+    builder.add(Property.MainTopic, ItemId(Kinds), ItemId(1))
+    builder.add(Property.MainTopic, ItemId(Kinds + 1), ItemId(2))
+    if sets.exists(_.property == Property.MainSubject) then
+      OfPhysics.foreach(item => builder.add(Property.MainSubject, ItemId(item), ItemId(1)))
+      OfSculpture.foreach(item => builder.add(Property.MainSubject, ItemId(item), ItemId(2)))
+    builder.result()
+
+  private def judges(fx: Fixture): Vector[String] =
+    fx.told.toVector.filter(_.startsWith("judges: "))
+
+  "A rulebook without concepts.tsv and foreign.tsv" should
+    "be judged by what is there, and have the finders tell which judge is missing" in fixture {
+      fx =>
+        val references = Vector("yy.wikipedia", "zz.wikipedia")
+        fx.write(
+          Map(
+            "subjects.tsv" -> "general\tCategory:Physics\ngeneral\tCategory:Art\n",
+            "wiki.tsv" -> book("wiki.tsv").replace("yy.wikipedia", references.mkString("\t"))
+          )
+        )
+        fx.kept.keep(twoSubjects(Wiki, astray = true), Checking.Checked)
+        def keep(sets: Vector[Wanted]): Unit =
+          StatementsCopy.keep(saying(sets), fx.kept.statementsFile(Wiki, Today))
+        def answer(args: String*): String =
+          fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
+          fx.stdout.toString
+        val judging =
+          Vector(Vector("wrongs", "Physics"), Vector("gaps"), Vector("cuts"), Vector("discuss"))
+        def told(notes: Vector[String]): Unit =
+          judging.foreach(args => withClue(args.head) { answer(args*); judges(fx) shouldBe notes })
+          // These two ask no judge.
+          Vector("leaks", "overlaps").foreach { command =>
+            withClue(command) { answer(command); judges(fx) shouldBe empty }
+          }
+        val noWikidata = StatementSource
+          .forJudging(Wiki)
+          .sortBy(_.property)
+          .map { set =>
+            val of = if set.scope == Scope.Whole then "every item" else "the wiki's pages"
+            s"judges: wikidata: no ${set.property.text} statements of $of: prepare fetches them"
+          }
+        val noVote = references.map { wiki =>
+          s"judges: reference $wiki: no graph is kept; make one with: prepare --graph-only " +
+            s"--wiki $wiki --run 20261201"
+        } :+ ("judges: vote: there is no vote: graphs of 0 reference wikis are kept, and two are " +
+          "needed")
+        val found =
+          "Physics: 130 articles of its list, the undecided ones too, are clearly wrong; " +
+            "stopping the link below takes 130 (100.0%) of them away and leaves 0\n"
+
+        // No judge: nobody says that nothing is wrong.
+        keep(StatementSource.forRules(Wiki))
+        told(noVote ++ noWikidata)
+        answer("wrongs", "Physics") should startWith(
+          "Physics has no judge, so nothing is said of it"
+        )
+        answer("cuts") should
+          include("without a judge, so nothing is said of them: Physics, Art")
+        answer("gaps") should include("no judge")
+        answer("leaks") should startWith(
+          "the rulebook declares nothing foreign: foreign.tsv has no"
+        )
+
+        // Wikidata alone.
+        keep(Fetched)
+        told(noVote)
+        answer("wrongs", "Physics") should startWith(found)
+        answer("wrongs", "Physics") should include("1. Physics > Sculpture\n")
+
+        // The other wikis alone, then both.
+        keep(StatementSource.forRules(Wiki))
+        references.foreach(wiki =>
+          fx.kept.keep(twoSubjects(wiki, astray = false), Checking.Checked)
+        )
+        told(noWikidata)
+        answer("wrongs", "Physics") should startWith(found)
+        keep(Fetched)
+        told(Vector.empty)
+        answer("wrongs", "Physics") should startWith(found)
+    }
+
+  "discuss" should "list the links with the question and what is behind them" in fixture { fx =>
+    ask(fx)
+    val before = files(fx.rules)
+    fx.offline("discuss") shouldBe ExitStatus.Ok
+    val lines = fx.stdout.toString.linesIterator.toVector
+    lines.head should startWith("1 link to discuss; it stops until the wiki has decided")
+    lines should contain("An article may be behind several of these links.")
+    lines.map(_.split(" {2,}").toVector) should contain allOf (
+      Vector("topic", "link", "articles", "only behind", "also undecided another way") ++
+        Vector("would be certain", "would be undecided", "belong", "differ", "wrong", "question"),
+      Vector("Physics", "Physics > Optics", "1", "1", "0", "1", "0", "-", "-", "-", Question)
+    )
+    files(fx.rules) shouldBe before
+  }
+
+  private val Table =
+    """{| class="wikitable sortable"
+      ||+ An article may be behind several of these links
+      |! Topic !! Category !! Subcategory !! Question !! Articles !! Only behind !! Also undecided another way !! Belong !! Differ !! Clearly wrong
+      ||-
+      |""".stripMargin
+  private val Ends =
+    "[[:Category:Physics|Physics]] || [[:Category:Optics|Optics]]"
+
+  it should "write a wiki table with links and the address of the discussion" in fixture { fx =>
+    ask(fx)
+    fx.offline("discuss", "--wikitext") shouldBe ExitStatus.Ok
+    fx.stdout.toString shouldBe Table +
+      s"| [[:Category:Physics|Physics]] || $Ends || $Question || {{formatnum:1}} || " +
+      "{{formatnum:1}} || {{formatnum:0}} ||  ||  ||\n|}\n"
+  }
+
+  it should "say that there is none, and of a link that nothing comes over" in fixture { fx =>
+    fx.offline("discuss") shouldBe ExitStatus.Ok
+    fx.stdout.toString shouldBe "no link is to be discussed\n"
+    // No topic comes to Science.
+    fx.write(
+      Map("marks.tsv" -> s"link\tdiscuss\tCategory:Science\tCategory:Physics\t$Question\n")
+    )
+    fx.offline("discuss") shouldBe ExitStatus.Ok
+    fx.stdout.toString.linesIterator.map(_.split(" {2,}").toVector).toVector.last.take(2) shouldBe
+      Vector("nothing comes over it today", "Science > Physics")
+    fx.offline("discuss", "--wikitext") shouldBe ExitStatus.Ok
+    fx.stdout.toString shouldBe Table +
+      "| nothing comes over it today || [[:Category:Science|Science]] || " +
+      s"[[:Category:Physics|Physics]] || $Question ||  ||  ||  ||  ||  ||\n|}\n"
+  }
+
+  "wrongs" should "refuse a topic that is no subject, naming the subjects" in fixture { fx =>
+    fx.write(Subjects)
+    fx.offline("wrongs", "Optics") shouldBe ExitStatus.Usage
+    fx.told.last shouldBe
+      "Optics is no subject of subjects.tsv, and the judges judge only these: Physics"
   }
 
   "An output that is closed" should "be told as such" in fixture { fx =>

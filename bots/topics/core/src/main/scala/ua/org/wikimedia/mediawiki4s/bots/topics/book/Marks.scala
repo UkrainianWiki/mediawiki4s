@@ -20,6 +20,10 @@ object Percent:
     val written = text.endsWith(Sign) && digits.forall(c => c >= '0' && c <= '9')
     if written then digits.toIntOption.filter(_ <= Whole) else None
 
+  /** The lowest percentage that `share`, a part of 1, is not above; 100% for more than 1. */
+  def atLeast(share: Double): Percent =
+    (0 to Whole).find(_.toDouble / Whole >= share).getOrElse(Whole)
+
   extension (percent: Percent)
     def value: Int = percent
 
@@ -57,7 +61,7 @@ enum Mark(val reason: String):
   ) extends Mark(reason)
 
   /** Whether this one link belongs to its parent's subject is to be discussed on the wiki. Until
-    * that is decided it stops, which is no verdict.
+    * that is decided it stops; that is no verdict, and no finding counts it as a mistake.
     *
     * @param reason
     *   the question, or where it is discussed

@@ -5,46 +5,20 @@ import java.time.LocalDate
 
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{
-  Entered,
-  Note,
-  OwnProject,
-  ResolvedTopic,
-  Rulebook
-}
-import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, EntryCount, Lacking}
-import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
-  DumpStatements,
-  Property,
-  StatementAnswers,
-  Statements
-}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{EntryCount, Lacking}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{DumpStatements, Property, StatementAnswers}
 import ua.org.wikimedia.mediawiki4s.bots.topics.list.{Comparison, Explain, Part, TopicList}
-import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{Kept, Preparation, Runs}
 import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectName, TheirProject}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.KeptSelections
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, Shown}
-import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{
-  ArticleNode,
-  ArticleRatings,
-  CategoryGraph,
-  CategoryNode
-}
-import ua.org.wikimedia.mediawiki4s.dumps.tables.{
-  CategoryLinksTable,
-  LinkTargetTable,
-  PagePropsTable,
-  PageTable
-}
+import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.dumps.categories.ArticleNode
 import ua.org.wikimedia.mediawiki4s.dumps.wikidata.ItemLinks
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource}
 import ua.org.wikimedia.mediawiki4s.replicas.Access
-import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Tsv}
-
-/** Every error of a rulebook's files. */
-private[cli] final case class BookErrors(errors: Vector[ReadError])
-    extends RuntimeException("the rulebook has errors")
+import ua.org.wikimedia.mediawiki4s.tables.Tsv
 
 /** The project of another wiki beside a list, and the `file` to write it to. */
 private[cli] final case class Compared(file: Path, project: TheirProject, comparison: Comparison)
@@ -53,28 +27,28 @@ private[cli] final case class Compared(file: Path, project: TheirProject, compar
 private[cli] final class Commands(wiring: Main.Wiring):
 
   private val kept = Kept(Kept.folder(wiring.env))
+  private val opening = Opening(wiring, kept)
+  private val finders = Finders(wiring.stdout, wiring.tell)
+
+  import opening.{command, existing, inFolder, opened, rulebook, rulesOf}
 
   def run(invocation: Invocation): Unit = invocation match
-    case asked: Invocation.Prepare             => prepare(asked)
-    case Invocation.Status(common, statements) => status(opened(common, statements))
-    case asked: Invocation.ListOf              => list(asked)
-    case asked: Invocation.Explain             => explain(asked)
-
-  // The rulebook
-
-  private def rulesOf(common: Common): Path =
-    common.rules.getOrElse(wiring.rules.resolve(common.wiki))
-
-  private def rulebook(common: Common): Rulebook =
-    val folder = rulesOf(common)
-    if !Files.isDirectory(folder) then
-      throw UsageError(s"no rulebook in ${folder.toString}: name its folder with --rules")
-    val book = Rulebook.read(folder).fold(e => throw BookErrors(e.toList.toVector), identity)
-    if book.wiki.wiki != common.wiki then
-      throw UsageError(
-        s"the rulebook in ${folder.toString} is of ${book.wiki.wiki}, not of ${common.wiki}"
-      )
-    book
+    case asked: Invocation.Prepare                          => prepare(asked)
+    case Invocation.Status(common, statements)              => status(opened(common, statements))
+    case asked: Invocation.ListOf                           => list(asked)
+    case asked: Invocation.Explain                          => explain(asked)
+    case Invocation.Wrongs(common, statements, topic, most) =>
+      finders.wrongs(opened(common, statements), topic, most)
+    case Invocation.Leaks(common, statements, most) =>
+      finders.leaks(opened(common, statements), most)
+    case Invocation.Gaps(common, statements, most) =>
+      finders.gaps(opened(common, statements), most)
+    case Invocation.Overlaps(common, statements, most) =>
+      finders.overlaps(opened(common, statements), most)
+    case Invocation.Cuts(common, statements, most) =>
+      finders.cuts(opened(common, statements), most)
+    case Invocation.Discuss(common, statements, most, wikitext) =>
+      finders.discuss(opened(common, statements), most, wikitext)
 
   // prepare
 
@@ -192,143 +166,9 @@ private[cli] final class Commands(wiring: Main.Wiring):
     book.topics.flatMap(file => file.inside ++ file.outside).map(_.property).toSet ++
       book.rules.flatMap(_.properties).flatMap(Property.parse)
 
-  private def existing(folder: Path): Path =
-    if !Files.isDirectory(folder) then throw UsageError(s"no such folder: ${folder.toString}")
-    folder
-
-  /** What `read` gives; a folder without a run that it could use is told with the files it needs.
-    */
-  private def inFolder[A](common: Common, graphOnly: Boolean)(read: => A): A =
-    def needs: String =
-      val database = DatabaseDumps.database(common.wiki)
-      val start = s"$database/{yyyymmdd}/$database-{yyyymmdd}-"
-      val always = Vector(PageTable, CategoryLinksTable, PagePropsTable, LinkTargetTable)
-      val files = always.map(table => s"$start${table.tableName}.sql.gz").mkString(", ")
-      s"$files (the last one not for an older run, which --run names); without such a folder, run: " +
-        command(common, common.run, graphOnly)
-    try read
-    catch
-      case error: (PrepareError.NoRuns | PrepareError.NoRun) =>
-        (common.folder, error) match
-          case (Some(folder), _: PrepareError.NoRuns) =>
-            throw UsageError(
-              s"no run of ${common.wiki} in ${folder.toString} has the files a graph is made of: " +
-                needs
-            )
-          case (Some(_), PrepareError.NoRun(_, _, _, None, None)) =>
-            throw UsageError(
-              s"${error.getMessage}; a graph is made of the files ${needs}"
-            )
-          case _ => throw error
-
-  /** The command that prepares the graph of `run`, else of the newest one, and, but with
-    * `graphOnly`, the statements, without a `--folder`.
-    */
-  private def command(common: Common, run: Option[LocalDate], graphOnly: Boolean): String =
-    val options = Vector("--wiki", common.wiki) ++
-      run.toVector.flatMap(day => Vector("--run", Kept.stamp(day))) ++
-      common.rules.toVector.flatMap(rules => Vector("--rules", rules.toString)) ++
-      Option.when(graphOnly)("--graph-only")
-    s"${wiring.program} prepare ${options.map(Shell.quoted).mkString(" ")}"
-
-  // What the other commands work on
-
-  private def opened(common: Common, statements: Option[Path]): Work =
-    Work(common, rulebook(common), statements)
-
-  /** The rulebook, and the graph and the statements it is asked about. */
-  private final class Work(common: Common, val book: Rulebook, file: Option[Path]):
-
-    /** The run that `prepare` is to be asked for; none beside a folder, whose run the site may not
-      * have.
-      */
-    private def runToPrepare: Option[LocalDate] = common.run.filter(_ => common.folder.isEmpty)
-
-    val prepared: Prepared =
-      common.folder.foreach(folder => wiring.tell(s"reading the run in ${folder.toString}"))
-      try
-        inFolder(common, false) {
-          Prepared.open(common.wiki, common.run, common.folder.map(existing), file, kept)
-        }
-      catch
-        case error: (PrepareError.NoGraph | PrepareError.NoStatements | PrepareError.Unreadable) =>
-          throw UsageError(s"${error.getMessage}; run: ${command(common, runToPrepare, false)}")
-
-    val graph: CategoryGraph = prepared.graph
-    val statements: Statements = prepared.statements
-    val decider: Decider = prepared.decider(book)
-
-    def warn(warnings: Prepared => Vector[String]): Unit =
-      warnings(prepared).foreach(wiring.tell)
-
-    /** The category that `text` names. */
-    def topic(text: String): CategoryNode =
-      book.wiki.category(text).flatMap(graph.category).getOrElse {
-        val titles = graph.allCategories.map(node => graph.name(node).value).toVector
-        val typed = book.wiki.category(text).fold(text)(_.value)
-        throw UsageError(s"no category $typed in the run", Suggest.nearest(typed, titles))
-      }
-
-    def file(topic: CategoryNode): Option[ResolvedTopic] = decider.book.topics.get(topic)
-
-    /** The project of another wiki that the file of `topic` names, as it was kept last. */
-    def theirs(topic: CategoryNode): TheirProject =
-      def prepared(what: String) = UsageError(
-        s"$what; run: ${command(common, runToPrepare, false)}"
-      )
-      val name = file(topic).flatMap(_.beside).getOrElse {
-        throw UsageError(
-          s"no project of another wiki to compare ${this.name(topic)} with: its file in topics/ " +
-            "names it by a line of three cells, such as project, en.wikipedia, Chess, with tabs " +
-            "between them"
-        )
-      }
-      val day = kept
-        .projects(name)
-        .headOption
-        .getOrElse(throw prepared(s"no project ${Words.project(name)} is kept"))
-      val stored = kept.projectFile(name, day)
-      TheirProject
-        .load(stored)
-        .filter(_.name == name)
-        .getOrElse(throw prepared(s"cannot read the project in ${stored.toString}"))
-
-    /** The ratings of the graph's articles; only `list` and `status` take the time to read them. */
-    def ratings: Either[NoRatings, ArticleRatings] =
-      Prepared.ratings(graph, book.ratings, common.folder, kept)
-
-    /** Why columns of the ratings are empty in `list`, and what fills them. */
-    def noticeOf(
-        ratings: Either[NoRatings, ArticleRatings],
-        list: TopicList
-    ): Option[String] =
-      ratings match
-        case Left(none) =>
-          RatingText
-            .why(graph.date, none)
-            .map(why => RatingText.warning(why, command(common, Some(graph.date), false)))
-        case Right(_) => RatingText.noProject(list.project)
-
-    /** That the project of `topic` has rated nothing. */
-    def noteOfProject(
-        topic: ResolvedTopic,
-        ratings: Either[NoRatings, ArticleRatings]
-    ): Option[Note] =
-      for
-        project <- topic.project.collect { case OwnProject.Named(name) => name }
-        message <- RatingText.ofProject(project, ratings)
-        place <- book.places.get(Entered.OfProject(graph.name(topic.topic)))
-      yield Note(place.file, place.line, message)
-
-    def name(topic: CategoryNode): String = Words.name(graph.name(topic))
-
-    /** The notes of a list: the rulebook's, and what the statements lack for it. */
-    def notes(list: TopicList): Vector[Note] =
-      decider.notes ++ Lacking.rules(statements, book.rules) ++ list.notes
-
   // status
 
-  private def status(work: Work): Unit =
+  private def status(work: Opening#Work): Unit =
     work.warn(Warnings.ofStatus)
     val decisions = work.decider.wiki
     val entries = EntryCount.all(work.graph, work.decider)
@@ -360,7 +200,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
         asked.statements
       )
     )
-    val work = Work(asked.common, book, asked.statements)
+    val work = opening.Work(asked.common, book, asked.statements)
     val topic = work.topic(asked.topic)
     val decided = work.decider.topic(topic)
     val decisions = if asked.pastDiscussed then decided.pastDiscussed else decided
@@ -371,6 +211,9 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val list =
       TopicList.of(work.graph, work.statements, decisions, topic, file, ratings.toOption)
     def followed = decided.discussed.keys.count(link => list.reaches(work.graph.parent(link)))
+    val behind =
+      if asked.pastDiscussed then ToDiscuss.Followed(followed)
+      else ToDiscuss.Behind(work.behind(topic))
     val beside = theirs.map { (at, project) =>
       Compared(at, project, Comparison.of(work.graph, list, ratings.toOption, project))
     }
@@ -379,7 +222,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
       work.book.version,
       work.name(topic),
       list,
-      Option.when(asked.pastDiscussed)(followed),
+      behind,
       beside,
       LinkText(work.graph, decisions).name,
       work.notes(list) ++ file.flatMap(work.noteOfProject(_, ratings)),
@@ -418,15 +261,22 @@ private[cli] final class Commands(wiring: Main.Wiring):
     Words.notes(work.notes(list)).filter(_.nonEmpty).foreach(wiring.tell)
     val explained =
       Explain.article(work.graph, decisions, list, topic, article, asked.most)
-    val lines = ExplainText(
-      Words.title(work.graph.articleTitle(article)),
-      work.name(topic),
-      explained,
-      LinkText(work.graph, decisions).decided
-    )
+    val name = Words.title(work.graph.articleTitle(article))
+    val links = LinkText(work.graph, decisions)
+    val asking = work.asking(topic, article)
+    val lines =
+      if asking.isEmpty || explained.placed.part.isDefined then
+        ExplainText(name, work.name(topic), explained, links.decided) ++
+          ExplainText.wouldBeCertain(asking, links.name)
+      else
+        // The ways that would be open; each link is still told as it is decided now.
+        val past = decisions.pastDiscussed
+        val open = TopicList.of(work.graph, work.statements, past, topic, work.file(topic), None)
+        val ways = Explain.article(work.graph, past, open, topic, article, asked.most).ways
+        ExplainText.toDiscuss(name, work.name(topic), asking, ways, links)
     wiring.stdout(lines.mkString("", "\n", "\n"))
 
-  private def found(work: Work, text: String): ArticleNode =
+  private def found(work: Opening#Work, text: String): ArticleNode =
     val title = work.book.wiki.article(text)
     title
       .flatMap(name => work.graph.allArticles.find(work.graph.articleTitle(_) == name))

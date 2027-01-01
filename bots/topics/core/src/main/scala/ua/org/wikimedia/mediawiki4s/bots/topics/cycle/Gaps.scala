@@ -1,0 +1,171 @@
+package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
+
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, Property}
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.{Settling, Walk}
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, ItemId, LinkId}
+
+/** What the two categories of a link have in common. */
+enum Common:
+
+  /** A word of both names, in lower case. */
+  case Word(word: String)
+
+  /** A statement of both items, or, with `ofTopic`, of the main topics of both. */
+  case Fact(property: Property, value: ItemId, ofTopic: Boolean)
+
+  /** Nothing that is looked for: such a link is a gap of its own. */
+  case Nothing
+
+/** An undecided link that would settle articles.
+  *
+  * @param articles
+  *   how many articles become certain when it alone is followed, those of all the topics together
+  * @param follow
+  *   the entry that follows it
+  */
+final case class GapLink(link: LinkId, articles: Int, follow: Mark.Link)
+
+/** Undecided links that have something in common, and what following them would settle.
+  *
+  * @param links
+  *   those that alone settle the most, the best first
+  * @param linksLeftOut
+  *   how many further links it has
+  * @param articles
+  *   how many articles become certain when all its links are followed, each once for a topic; one
+  *   that two topics gain counts twice
+  * @param topics
+  *   those articles by topic, with what the joined judges say of them, the topic with the most
+  *   first
+  */
+final case class Gap(
+    common: Common,
+    links: Vector[GapLink],
+    linksLeftOut: Int,
+    articles: Int,
+    topics: Vector[PerTopic]
+)
+
+/** What was found of the undecided links ([[Gaps.of]]).
+  *
+  * @param findings
+  *   the gaps with the most articles first
+  * @param leftOut
+  *   how many further gaps would settle an article
+  */
+final case class Gaps(findings: Vector[Gap], leftOut: Int)
+
+/** The undecided links that would bring the most articles into the topics' certain parts, grouped
+  * by what their categories have in common, since a group may be settled by one rule.
+  *
+  * A link counts when it leads from a category that is certainly in a topic to one that is not and
+  * would settle an article there ([[Settling]], which a topic's list shows too). It is in one group
+  * ([[Commons]]). For a group all its links are followed at once in every topic for which they are
+  * undecided, and the articles that become certain are counted: exactly, loops and all. So an
+  * article that two of the links bring counts once, and what one link opens to another of the group
+  * counts too. An article that a line of a topic's file puts inside or outside is not counted: no
+  * link decides it. One that is behind a link to discuss as well counts, but the judges are not
+  * asked about it.
+  *
+  * The gaps are ranked by all their articles, so what the judges say of these is to be read before
+  * anything is followed.
+  */
+object Gaps:
+
+  /** The `count` gaps with the most articles, each with at most `links` of its links. */
+  def of(decider: Decider, judges: Judges, count: Int, links: Int): Gaps =
+    val graph = decider.facts.graph
+    val walks = Walks(graph)
+    val topics = AtOnce(decider.book.subjects.zipWithIndex) { (topic, at) =>
+      OfTopic(graph, SubjectList.of(decider, walks, topic), judges.of(Judge.Joined, at))
+    }
+    val alone = topics
+      .flatMap(_.settling)
+      .groupMapReduce(_.link)(_.articles)(_ + _)
+    val groups = Commons(decider.facts)
+      .grouped(alone.keys.toVector.sortBy(_.value))
+      .zipWithIndex
+      .map { case ((common, of), at) => Group(common, at, of) }
+    // For each link the number of its group.
+    val groupOf = Array.fill(graph.links)(NoGroup)
+    groups.foreach(group => group.links.foreach(link => groupOf(link.value) = group.number))
+    def isIn(group: Group)(link: LinkId): Boolean = groupOf(link.value) == group.number
+    // One link opens nothing to another: what it settles is counted already.
+    val (single, several) = groups.partition(_.links.sizeIs == 1)
+    val counted = AtOnce(topics)(topic => several.map(group => topic.gains(group, isIn(group))))
+    val whole = single.map(group => group -> alone(group.links.head)) ++
+      several.zipWithIndex.map((group, at) => group -> counted.map(_(at)).sum)
+    val ranked = whole.sortBy((group, articles) => (-articles, group.links.head.value))
+    val first = ranked.take(count)
+    val judged = AtOnce(topics)(topic => first.map((group, _) => topic.judged(group, isIn(group))))
+    val findings = first.zipWithIndex.map { case ((group, articles), at) =>
+      val best = group.links.sortBy(link => (-alone(link), link.value))
+      Gap(
+        group.common,
+        best.take(links).map { link =>
+          val why = s"settles ${alone(link).toString} articles"
+          GapLink(link, alone(link), Lines.link(graph, Direction.Follow, link, why))
+        },
+        best.drop(links).size,
+        articles,
+        judged
+          .map(_(at))
+          .filter(_.judged.articles > 0)
+          .sortBy(of => (-of.judged.articles, of.topic.value))
+      )
+    }
+    Gaps(findings, ranked.drop(count).size)
+
+  /** The number of a link that is in no group. */
+  private val NoGroup = -1
+
+  /** Links that have something in common. */
+  private final case class Group(common: Common, number: Int, links: Vector[LinkId])
+
+  /** One topic's certain part, and what following links would add to it. */
+  private final class OfTopic(
+      graph: CategoryGraph,
+      list: SubjectList,
+      says: Option[Judgement]
+  ):
+
+    private val behind = list.behind.all
+    private val judgement = says.map(_.without(behind))
+
+    private val decisions = list.decisions
+    private val beyond = Beyond(graph, list.certainWalk, list.spoken)
+
+    /** What each undecided link alone settles. */
+    val settling: Vector[Settling] =
+      val decided = list.spoken.fold(list.certainWalk.articles)(list.certainWalk.articles | _)
+      Settling.all(
+        graph,
+        decisions,
+        Walk(graph, decisions, list.topic),
+        at => !decided.contains(ArticleNode(at))
+      )
+
+    /** How many articles the links of `group` settle together. */
+    def gains(group: Group, isIn: LinkId => Boolean): Int = followed(group, isIn)(_.articles)
+
+    def judged(group: Group, isIn: LinkId => Boolean): PerTopic =
+      followed(group, isIn) { size =>
+        val judged = Judged.of(beyond.found(size), judgement)
+        PerTopic(list.topic, judged, beyond.found(size).count(behind.contains))
+      }
+
+    private def followed[A](group: Group, isIn: LinkId => Boolean)(read: Beyond.Size => A): A =
+      def undecided(link: LinkId): Boolean = !decisions.stopped.contains(link)
+      val starts =
+        group.links.filter(link => undecided(link) && beyond.leadsOut(link)).map(graph.child(_))
+      val size = beyond.enter(
+        starts,
+        link => decisions.followed.contains(link) || (isIn(link) && undecided(link))
+      )
+      val told = read(size)
+      beyond.leave(size)
+      told
