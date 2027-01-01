@@ -396,7 +396,7 @@ link	stop	Category:Аналіз	Category:Математичний аналіз	l
   categories that are not mostly wrong or have under 5 judged articles, for which no link is marked.
 - `leaks` can find nothing while `foreign.tsv` is empty. It says so; that does not mean that there are no leaks. Pairs with a category
   that the run does not have are counted apart. It reads one way for each pair, a shortest one. For a lock that it offers it counts how many of the pairs
-  through the category are reached no more with this lock alone; the others can still be reached, mostly by a longer way. What topics lose by the lock was not counted.
+  through the category are reached no more with this lock alone; the others can still be reached. What topics lose by the lock was not counted.
 - `overlaps` compares the `general` subjects of `subjects.tsv`, and names the `local` ones, which it does not compare. An article that both of two
   subjects lose by a stop is counted for each. What leaves a subject's certain articles may stay among its undecided
   ones by another way; the numbers under "certain and undecided" say what leaves the list.
