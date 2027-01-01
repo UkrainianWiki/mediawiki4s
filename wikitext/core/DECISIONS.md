@@ -301,7 +301,9 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   call, which MediaWiki counts as a parameter without a name. Each is rare, and a rule for it would hide mistakes of the same form.
 - **Calls that a tag took** are told with each call of a template that is called around the tag, at any depth, and with the calls behind the tag in the same
   call when the tag took its `}}` too. So whenever `set` or `remove` refuses since calls would go which the lost end of a tag has put there, `faults` has
-  `SwallowedCalls`; `FaultsPropertySpec` holds this for made-up pages. A template that is rightly in itself is refused as well, and no fault.
+  `SwallowedCalls`; `FaultsPropertySpec` holds this for made-up pages. A template that is rightly in itself is refused as well, and no fault. Two mistakes
+  may hide each other: the calls behind a `<math>` or `<nowiki>` that took the end of a tag whose beginning is lost are not told, since a `}}` in a formula
+  is mostly its own.
 - **A tag in a tag of its name:** `<math>a <math>b</math>` is an `UnclosedTag`, as the first takes the end of the second. `<nowiki>` and `<pre>` may show such
   a tag, so theirs are told only when calls were taken, and so is a tag with no second one in it but a `}}` that ends a call outside of it.
 - **A call whose name has the `]]` of an open link**, `[[a|{{b]]}}`, is text for MediaWiki, and the link is whole: its `{{` and `}}` are told.
