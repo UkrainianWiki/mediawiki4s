@@ -2748,6 +2748,18 @@ class MainSpec extends AnyFlatSpec with Matchers:
     refused("reject", own.resolve("light-stop.rq"))
   }
 
+  it should "write no rule that another rule's file leads to" in fixture { fx =>
+    fx.write(Map("rules/light-stop.rq" -> Rule))
+    val own = bookOf(fx).resolve("rules")
+    Files.createSymbolicLink(own.resolve("other-stop.rq"), own.resolve("light-stop.rq"))
+    val before = files(fx.rules)
+    val typed = Files.writeString(fx.folder.resolve("light-stop.rq"), Rule + "# otherwise\n")
+    answered(fx, ExitStatus.Usage, "accept", typed.toString, "--reason", "made up")
+    fx.told.last shouldBe
+      "nothing is written: the rulebook would differ by more than the entry, or not by it"
+    files(fx.rules) shouldBe before
+  }
+
   it should "leave a read-only file alone, and keep the permissions of others" in fixture { fx =>
     val file = bookOf(fx).resolve("marks.tsv")
     val before = marks(fx)
@@ -2901,16 +2913,38 @@ class MainSpec extends AnyFlatSpec with Matchers:
     names(bookOf(fx).resolve("rejected")) shouldBe Vector("name-follow.rq")
   }
 
-  it should "leave all as it was when the rulebook needs the entry" in fixture { fx =>
-    fx.write(
-      Map("topics/science.tsv" -> "topic\tCategory:Science\nexcept\tname-follow\tmade up\n")
-    )
-    val before = files(fx.rules)
-    val rule = fx.rules.resolve(Wiki).resolve("rules/name-follow.rq").toString
-    answered(fx, ExitStatus.Usage, "reject", rule, "--reason", "made up")
-    fx.told.head should startWith("nothing is written: ")
-    fx.told.mkString("\n") should include("topics/science.tsv:2")
-    files(fx.rules) shouldBe before
+  it should "write nothing, not for a moment, when an except line names the entry" in fixture {
+    fx =>
+      val lines = "topic\tCategory:Science\nexcept\tname-follow\tmade up\nexcept\tGone\tits own\n"
+      fx.write(Map("topics/science.tsv" -> lines))
+      val own = bookOf(fx)
+      val before = files(fx.rules)
+      def refused(entry: String, line: String): Unit =
+        answered(fx, ExitStatus.Usage, "reject", entry, "--reason", "made up") shouldBe empty
+        fx.told.takeRight(2).toVector shouldBe Vector(
+          "nothing is written: an except line names the entry; take that line out first",
+          line
+        )
+        files(fx.rules) shouldBe before
+        names(own) should contain noneOf (".lock", "rejected")
+      def both(): Unit =
+        refused(
+          own.resolve("rules/name-follow.rq").toString,
+          "topics/science.tsv:2: except name-follow, made up"
+        )
+        refused("lock | Gone | made up", "topics/science.tsv:3: except Gone, its own")
+      both()
+      // Nothing is tried to be written: a folder that takes nothing gives the same answer.
+      val folders = Vector(own, own.resolve("rules"))
+      try
+        folders.foreach(
+          Files.setPosixFilePermissions(_, PosixFilePermissions.fromString("r-xr-xr-x"))
+        )
+        both()
+      finally
+        folders.foreach(
+          Files.setPosixFilePermissions(_, PosixFilePermissions.fromString("rwx------"))
+        )
   }
 
   // diff

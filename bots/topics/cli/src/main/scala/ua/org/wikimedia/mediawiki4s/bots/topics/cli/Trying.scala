@@ -196,11 +196,16 @@ private[cli] final class Trying(
           after(work)
 
   /** Takes the entry out of the rulebook, when it is there, and writes a line into its log. A
-    * rule's file is kept in a folder that no command reads.
+    * rule's file is kept in a folder that no command reads. An entry that an `except` line names is
+    * refused before anything is written: a command killed on the way would leave a rulebook that
+    * cannot be read.
     */
   def reject(work: Opening#Work, folder: Path, typed: String, reason: String): Unit =
     val log = needed(folder)
     val asked = read(work, typed)
+    val excepting = if asked.held then work.book.excepting(asked.entry) else Vector.empty
+    if excepting.nonEmpty then
+      throw NotWritten("an except line names the entry; take that line out first", excepting)
     unfetched(work, Vector(asked.entry))
     val tested = tried(work, asked.entry)
     val date = today()
@@ -440,10 +445,10 @@ private[cli] final class Trying(
       .next()
 
   /** Writes all that `planned` gives or nothing, while no other command writes to the rulebook, and
-    * nothing when the rulebook could not be read after it, or would not have the accepted `entry`,
-    * or still have the rejected one. The line is added to the log as it is now, `read` being the
-    * log as it was before the entry was tried. A rulebook that somebody changed since then, or a
-    * log that has more than new lines, is left as it is.
+    * nothing when the rulebook could not be read after it, or would not be the one of before with
+    * the accepted `entry`, or without the rejected one. The line is added to the log as it is now,
+    * `read` being the log as it was before the entry was tried. A rulebook that somebody changed
+    * since then, or a log that has more than new lines, is left as it is.
     */
   private def write(work: Opening#Work, folder: Path, read: Log, entry: Entry)(
       planned: => Planned
@@ -462,10 +467,13 @@ private[cli] final class Trying(
             val why = "the rulebook could not be read with this change"
             throw NotWritten(why, errors.toList.toVector)
           case Right(book) =>
-            val there = book.held(entry).isDefined
-            if there != (plan.line.ruling == Ruling.Accepted) then
-              val has = if there then "still have" else "not have"
-              throw NotWritten(s"the rulebook would $has the entry", Vector.empty)
+            val expected =
+              if plan.line.ruling == Ruling.Accepted then work.book.withEntry(entry)
+              else if work.book.held(entry).isDefined then work.book.without(entry)
+              else work.book
+            if !book.says(expected) then
+              val why = "the rulebook would differ by more than the entry, or not by it"
+              throw NotWritten(why, Vector.empty)
       }
       plan
     }

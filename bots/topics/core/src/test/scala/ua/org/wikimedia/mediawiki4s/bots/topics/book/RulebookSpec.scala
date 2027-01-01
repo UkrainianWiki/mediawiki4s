@@ -507,6 +507,14 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       Vector("topics/kozatstvo.tsv: P641 is avoided: x")
   }
 
+  it should "be told of the except lines that name it, a rule or a lock" in {
+    val made = book(Full)
+    made.rules.flatMap(rule => made.excepting(Entry.OfRule(rule))).map(_.text) shouldBe
+      Vector("topics/kozatstvo.tsv:2: except place-stop, the places are the topic")
+    made.marks.flatMap(mark => made.excepting(Entry.OfMark(mark))).map(_.text) shouldBe
+      Vector("topics/kozatstvo.tsv:3: except Абстрактні поняття, its own")
+  }
+
   "The reader" should "give every error of every file, with its file and line" in {
     val found = errors(
       Full ++ Map(

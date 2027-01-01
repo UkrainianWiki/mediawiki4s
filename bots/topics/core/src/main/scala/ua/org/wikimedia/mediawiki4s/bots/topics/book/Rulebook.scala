@@ -185,6 +185,29 @@ final case class Rulebook(
         yield BookFiles.error(placed(Entered.OfTopic(topic.topic)).file, None, message)
       avoided.errors(rules) ++ lines
 
+  /** The topics' `except` lines that name `entry`, a rule or a lock, which the reader of the files
+    * would refuse in the rulebook without it.
+    */
+  def excepting(entry: Entry): Vector[ReadError] =
+    val named = entry match
+      case Entry.OfRule(rule)                   => Some(Excepted.OfRule(rule.name) -> rule.name)
+      case Entry.OfMark(Mark.Lock(category, _)) => Some(Excepted.OfLock(category) -> category.value)
+      case Entry.OfMark(_)                      => None
+    for
+      (what, name) <- named.toVector
+      topic <- topics
+      except <- topic.except.distinct
+      if except.what == what
+    yield
+      val place = placed(Entered.OfExcept(topic.topic, except))
+      BookFiles.error(place.file, place.line, s"except $name, ${except.reason}")
+
+  /** Whether the two say the same, wherever and in whatever order their rules and marks stand. */
+  def says(other: Rulebook): Boolean = bare == other.bare
+
+  private def bare: Rulebook =
+    copy(rules = rules.sortBy(_.name), marks = marks.sortBy(_.line), version = "", places = Map())
+
   /** The rulebook's own entry that says what `entry` says, `None` when there is none: a rule of the
     * same name and text, or a mark of the same claim, whatever its reason and the order of the pair
     * that a `share` names.

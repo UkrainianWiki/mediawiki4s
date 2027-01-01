@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import java.io.{IOException, Writer}
+import java.nio.charset.CharacterCodingException
 import java.nio.file.StandardCopyOption.COPY_ATTRIBUTES
 import java.nio.file.StandardOpenOption.{CREATE_NEW, WRITE}
 import java.nio.file.attribute.PosixFileAttributeView
@@ -129,10 +130,15 @@ private[cli] object Outputs:
         throw NotWritten(why, Vector.empty)
       if change.text.isDefined then part.place() else Files.deleteIfExists(file): Unit
 
+    /** Whether the file is what [[place]] made of it; a text that is not UTF-8 is another one. */
+    private def asPlaced: Boolean =
+      try textOf(file) == change.text
+      catch case _: CharacterCodingException => false
+
     /** Takes the change back, or says what could not be. */
     def back(): Option[String] =
       try
-        if textOf(file) != change.text then
+        if !asPlaced then
           stuck = true
           val was =
             if held then s"its old text is in ${old.part.toString}" else "was not there before"

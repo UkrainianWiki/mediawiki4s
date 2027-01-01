@@ -17,11 +17,15 @@ A new decision or gap goes here.
 - **The vote counts references only, not their categories,** so a topic may have any number of references (`Vote`). No command told how many categories of a reference hold an article.
 - **An entry on few judged articles is told, not refused** (`Tested.weighed`, `Judged.Enough`): `test`, its table and the log say that under a tenth of what comes or goes is judged, for the certain lists and for those with the undecided, and a person decides.
 - **A rule that takes the place of one is tried against the rulebook without either,** so its numbers are its own and not the difference of the two texts, which `diff` tells.
-- **The log's line is written after the entry,** so a program killed between the two leaves a change without its line, never a line for a change that is not there. The same `accept` again writes the line, but not what the entry replaced; a rule that `reject` had moved is given by its file in `rejected/`. Only a `reject` killed on a rule that an `except` line names leaves a rulebook that cannot be read, until a person moves the file back (README, "A killed command").
+- **The log's line is written after the entry,** so a program killed between the two leaves a change without its line, never a line for a change that is not there. The same `accept` again writes the line, but not what the entry replaced; a rule that `reject` had moved is given by its file in `rejected/` (README, "A killed command").
 - **A rule's file that is a link is not written** by `accept` or `reject`, since it may lead to another rule; a linked `marks.tsv` is, and stays a link.
+
+- **`reject` refuses a rule or a lock that an `except` line names before it writes anything** (`Rulebook.excepting`), and does not leave it to the rulebook read back: a kill in between would leave one that cannot be read.
+- **After a change the rulebook is read again and compared with the one expected** (`Rulebook.says`), so that a change of more than the entry is taken back, such as a rule's text that another rule's file is a link to.
 
 ## Known gaps
 
+- `reject` of a rule to which the file of another rule is a link is refused only when the rulebook is read back. Killed before that, it leaves a rulebook that cannot be read, until the file is moved back from `rejected/`.
 - `missing` of `list --beside` rests on the items: an article here without its item, or with a wrong one, is counted as missing, and so is one written after the run.
 - `prepare` has not been run against Wikimedia's own replicas, so nobody knows yet how long they take beside the API.
 

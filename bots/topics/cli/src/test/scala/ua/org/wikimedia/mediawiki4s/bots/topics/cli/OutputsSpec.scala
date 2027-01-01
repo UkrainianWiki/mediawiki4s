@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import java.io.IOException
+import java.nio.charset.StandardCharsets.ISO_8859_1
 import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.{Files, Path}
 
@@ -111,6 +112,18 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
         Files.readString(Path.of(line.stripPrefix(start)))
       }
       kept shouldBe Vector("rule", "old")
+  }
+
+  it should "leave a text of somebody that is not UTF-8 too" in temporary { folder =>
+    val marks = Files.writeString(folder.resolve("marks"), "old")
+    val latin = "caf\u00e9".getBytes(ISO_8859_1)
+    val error =
+      the[Undone] thrownBy Outputs.together(Vector(Change(marks, Some("old"), Some("new")))) {
+        Files.write(marks, latin)
+        throw IllegalStateException("refused")
+      }
+    error.getMessage should include(s"; $marks was changed meanwhile and is left so, and its old")
+    Files.readAllBytes(marks) shouldBe latin
   }
 
   it should "tell what failed first and what stays changed, whatever the cleaning up does" in

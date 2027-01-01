@@ -629,7 +629,7 @@ rulebook's log, `log.tsv`. When one cannot be written, as on a full disk, neithe
 line in the log, and both files whole: the same `accept` again writes the line ([what it then lacks](#a-killed-command)). An entry that is there already gets only the line in the log, and keeps the reason it has.
 The old text of a rule that it replaces is kept in `rejected/`, as by `reject`, and the answer and the log say under which name.
 When it does not accept, it says why, writes nothing and ends with status 2. Whatever keeps it from writing is told
-after `nothing is written:`, such as a file that is read-only or that somebody changed while the entry was tried, or a rule's file that is a link to another one.
+after `nothing is written:`, such as a file that is read-only or that somebody changed while the entry was tried, or a rule's file that is a link to another one, or that another one is a link to.
 
 `reject ENTRY --reason TEXT` takes the entry out of the rulebook when it is there, and writes the line into the log. A
 rule's file is not deleted but moved to `rejected/` in the rulebook's folder, where no command looks for rules, with the day in its
@@ -637,14 +637,17 @@ name when one of that name is there already; the reason that a line of `marks.ts
 `test` of the same entry begins with that line. An entry that names what the run lacks is rejected too, but not tried, which the answer and the log say. A rule counts as the same when its text is, a mark when it
 says the same, whatever its reason and the order of a `share`'s pair.
 
+A rule or a lock that an `except` line of a topic's file names is not rejected: the answer gives the file and the line, which you take out first.
+
 ##### A killed command
 
-`accept` and `reject` change the rulebook first and write the line of the log last. After a kill between the two only the line is missing, and the rulebook can be read, but for one case, the last below:
+`accept` and `reject` change the rulebook first and write the line of the log last. After a kill between the two the rulebook can be read (but for a rejected rule to which the file of another rule is a link), and only the line is missing:
 
 - **`accept`:** run it again, and it writes the line. When the entry had taken the place of another, the line lacks `replaced: … with the reason: …`, and for a line of `marks.tsv` its numbers are against no entry and not against the old one. So write in `--reason` what it replaced; `git diff` shows it, and the old text of a rule is in `rejected/`.
 - **`reject` of a line of `marks.tsv`:** run it again. The line of the log lacks the reason that the line had.
 - **`reject` of a rule:** its file is in `rejected/` already, so the same command finds none. Give it the file there: `reject …/rejected/{name}.rq --reason TEXT`. When it has a day in its name there, copy it elsewhere as `{name}.rq` and give that, since the log names a rule by its file.
-- **`reject` of a rule that an `except` line of a topic's file names:** it is refused, but a kill may come before the rule's file is put back. Then every command that reads the rulebook ends with `topics/{topic}.tsv:{line}: {name} names no rule and no lock`. Move the file from `rejected/` back to `rules/`, and all is as it was; or take out the `except` line and go on as above.
+
+Last of all they read the rulebook again, and take everything back when it is not the one of before with that one change; after a kill during this such a change may stay, with its line.
 
 When the disk refuses more writes in the middle, so that the first file cannot be put back either, the command says so: what failed first, which file still has the change, and where its old text is. A file that somebody changed in the meantime is not put back either: it is left as it is, and named in the same way.
 
