@@ -217,7 +217,7 @@ private final class TableReader(
 private[wikitext] object TableReader:
 
   /** `spans` in their order without those that stand in another. */
-  private def apart(spans: Vector[Span]): Vector[Span] =
+  def apart(spans: Vector[Span]): Vector[Span] =
     val sorted = spans.sortBy(span => (span.start, -span.end))
     val ends = sorted.scanLeft(0)((end, span) => end.max(span.end))
     sorted.zip(ends).collect { case (span, end) if span.end > end => span }

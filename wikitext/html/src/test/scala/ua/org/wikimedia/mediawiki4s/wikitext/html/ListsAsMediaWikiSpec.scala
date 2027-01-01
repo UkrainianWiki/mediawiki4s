@@ -42,9 +42,10 @@ class ListsAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     "more-tags-14" -> "footnotes end a list, also where the page has none",
     "more-tags-17" -> "MediaWiki tells that the page of the styles is missing",
     "more-tags-18" -> "MediaWiki shows an indicator above the page",
-    "more-tags-27" -> "a list written as HTML",
-    "more-tags-28" -> "a list written as HTML",
     "more-lines-5" -> "only a wiki's own words tell a switch from text",
+    "html-29" -> "a footnote that a function makes is in the expanded text only",
+    "html-41" -> "the words have a blank for an end tag that MediaWiki takes out",
+    "html-85" -> "a file has no words",
     "ends-5" -> "the words leave out a mark behind a category at the beginning of a line",
     "ends-21" -> "a file has no words",
     "ends-22" -> "a file has no words",
@@ -80,37 +81,47 @@ class ListsAsMediaWikiSpec extends AnyFlatSpec with Matchers:
   /** Lines with nothing but comments, which are not there at all. */
   private val CommentLine = """(?<=\n)(?:[ \t]*<!--c-->)++[ \t]*\n""".r
 
+  private val syntax = Answers.saved.site.syntax
+  private val tables = TableMarkup(FilterCase.Filter.attributes, identity)
+
+  /** What the renderer makes of the lists and the tables in `text`. */
+  private def rendered(text: String): String =
+    val written = CommentLine.replaceAllIn(text, "").replace("<!--c-->", "")
+    Tidy
+      .repaired(
+        Blocks.read(Quotes.inLines(tables.read(FilterCase.Filter.filtered(written, identity)))),
+        identity
+      )
+      .html
+
+  /** Those of `texts` whose lists are not as the renderer has them, or not where they belong. */
+  private def differing(texts: Vector[String])(form: ListShape => String): Vector[String] =
+    texts.flatMap: text =>
+      // A list of a table outside of its cells comes before the table.
+      val page = Wikitext.parse(text, syntax)
+      val ours = ListShape.of(page).map(form).sorted
+      val theirs = ListShape.ofWholeHtml(rendered(text)).map(form).sorted
+      val faults = ListFaults(page).found
+      Option.when(ours != theirs || faults.nonEmpty)(
+        s"${text.replace("\n", "⏎")}\n  ours      $ours\n  renderer  $theirs\n  $faults"
+      )
+
+  private def told(wrong: Vector[String]): String =
+    s"${wrong.size} differ" + wrong.sortBy(_.length).take(25).mkString("\n", "\n", "\n")
+
   "Lists of random marks" should "be made as the renderer makes them" in {
-    val pages = Answers.saved.site.syntax
-    val tables = TableMarkup(FilterCase.Filter.attributes, identity)
-    def html(text: String) =
-      val written = CommentLine.replaceAllIn(text, "").replace("<!--c-->", "")
-      Tidy
-        .repaired(
-          Blocks.read(
-            Quotes.inLines(tables.read(FilterCase.Filter.filtered(written, identity)))
-          ),
-          identity
-        )
-        .html
-    // There the repair of the tags ends the wrong item: in a term that holds a definition, and
-    // at a </div> for a <div> before the list.
+    // A tag that the repair drops parts words, so only the characters are compared.
+    val wrong = differing(RandomMarkup.lists(20261231, 3000))(_.letters.toString)
+    withClue(told(wrong))(wrong shouldBe empty)
+  }
+
+  "Lists of random marks and tags" should "be those of the repaired page" in {
+    // What a table has outside of its cells is moved before it.
     val texts = RandomMarkup
-      .lists(20261231, 4000)
-      .filterNot(text => text.contains(";:") || text.matches("(?s).*<div>.*</div>.*"))
+      .htmlLists(20270101, 5000)
+      .filter(Wikitext.parse(_, syntax).tables.forall(_.loose.isEmpty))
       .take(3000)
     texts should have size 3000
-    val wrong = texts
-      .flatMap: text =>
-        // A tag that the repair drops parts words, so only the characters are compared, and a list
-        // of a table outside of its cells comes before the table.
-        val ours = ListShape.of(Wikitext.parse(text, pages)).map(_.letters).sortBy(_.toString)
-        val theirs = ListShape.ofHtml(html(text)).map(_.letters).sortBy(_.toString)
-        val faults = ListFaults(Wikitext.parse(text, pages)).found
-        Option.when(ours != theirs || faults.nonEmpty)(
-          s"${text.replace("\n", "⏎")}\n  ours      $ours\n  renderer  $theirs\n  $faults"
-        )
-    withClue(s"${wrong.size} differ" + wrong.sortBy(_.length).take(12).mkString("\n", "\n", "\n"))(
-      wrong shouldBe empty
-    )
+    val wrong = differing(texts)(_.filled.bare)
+    withClue(told(wrong))(wrong shouldBe empty)
   }

@@ -28,21 +28,37 @@ final class ListFaults(page: Document):
   private def ofList(list: WikiList): Option[String] =
     val spans = list.items.map(_.span)
     val isOrdered = spans.zip(spans.drop(1)).forall((one, next) => one.end <= next.start)
-    Option.unless(
-      isOrdered && spans.headOption.map(_.start).contains(list.span.start) &&
-        spans.lastOption.map(_.end).contains(list.span.end)
-    )(s"the list ${shown(list.span)} is not from its first item to its last")
+    val hasItsEnds =
+      if list.isHtml then
+        spans.forall(isIn(_, list.span)) && HtmlList.findPrefixOf(list.span.in(source)).isDefined
+      else
+        spans.headOption.map(_.start).contains(list.span.start) &&
+        (spans.lastOption.map(_.end).contains(list.span.end) || endsInAnother(list))
+    Option.unless(isOrdered && hasItsEnds)(
+      s"the list ${shown(list.span)} is not from its first item to its last"
+    )
+
+  /** Whether `list` goes on to the end of a list or a table that stands right in it. */
+  private def endsInAnother(list: WikiList): Boolean =
+    (page.lists.filterNot(_ eq list).map(_.span) ++ page.tables.map(_.span))
+      .exists(one => isIn(one, list.span) && one.end == list.span.end)
+
+  private def isIn(part: Span, whole: Span) = part.start >= whole.start && part.end <= whole.end
 
   private def ofItem(item: ListItem): Vector[String] =
     val content = item.content
     val under = item.lists.map(_.span)
+    val last = (content.end +: under.map(_.end)).max
+    val begun = HtmlItem.findPrefixOf(item.span.in(source))
     Vector(
-      "does not begin with a mark" -> "*#:;".contains(source.charAt(item.span.start)),
+      "does not begin with a mark or a tag" ->
+        (begun.isDefined || "*#:;".contains(source.charAt(item.span.start))),
       "has its text before its mark" -> (content.start > item.span.start),
       "does not end with what it holds" ->
-        (item.span.end == under.lastOption.fold(content.end)(_.end)),
+        (item.span.end == last || (begun.isDefined &&
+          HtmlEnd.findFirstIn(Span(last, item.span.end).in(source)).isDefined)),
       "has its text among its lists" -> (isBehindMarks(item) || under.forall(
-        _.start >= content.end
+        one => one.start >= content.end || isIn(one, content)
       )),
       "ends in a blank" ->
         (content.start == content.end || !" \t\n\r".contains(source.charAt(content.end - 1))),
@@ -79,6 +95,12 @@ final class ListFaults(page: Document):
 
   private def shown(span: Span): String =
     s"«${span.in(source).take(80).replace("\n", "⏎")}»"
+
+  private val HtmlList = "(?i)<[uod]l\\b".r
+  private val HtmlItem = "(?i)<(?:li|dt|dd)\\b[^<>]*>".r
+
+  /** What may stand between the last text and the end: blanks, what is not shown, other ends. */
+  private val HtmlEnd = "(?i)</(?:li|dt|dd)\\s*>$|/>$".r
 
   private val Link = """\[\[([^\[\]|{}<>:&%']+)(?:\|([^\[\]|{}<>']+))?\]\]""".r
   private val Markup = """[<>{}\[\]'&|_\t\r\u00a0*#:;=-]|//""".r
