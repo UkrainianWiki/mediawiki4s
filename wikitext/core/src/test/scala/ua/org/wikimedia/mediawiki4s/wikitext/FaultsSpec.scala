@@ -94,3 +94,66 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
   it should "be told without other pieces" in {
     Wikitext.parse("{{a|[[b}}", syntax).faults.flatMap(_.related) shouldBe empty
   }
+
+  behavior of "A tag or a comment"
+
+  it should "be told when nothing ends it" in {
+    faults("<ref>a") shouldBe Vector(UnclosedTag("ref") -> "<ref>")
+    faults("a <REF name=x>b\n== c ==") shouldBe Vector(UnclosedTag("ref") -> "<REF name=x>")
+    faults("<nowiki>a") shouldBe Vector(UnclosedTag("nowiki") -> "<nowiki>")
+    faults("<!-- a") shouldBe Vector(UnclosedComment -> "<!--")
+    faults("a\n <!-- b\n\nc") shouldBe Vector(UnclosedComment -> "<!--")
+    faults("<ref>a<!-- b</ref>c") shouldBe Vector(UnclosedComment -> "<!--")
+  }
+
+  it should "be told when it lacks its own angle" in {
+    faults("<ref name=\"a\"") shouldBe Vector(UnclosedTag("ref") -> "<ref name=\"a\"")
+    faults("<ref name=\"a\" \nb") shouldBe Vector(UnclosedTag("ref") -> "<ref name=\"a\"")
+    faults("<ref name=\"a\" <b>c</b>") shouldBe Vector(UnclosedTag("ref") -> "<ref name=\"a\"")
+    faults("<ref name=\"a\"\nb <ref>c</ref>") shouldBe
+      Vector(UnclosedTag("ref") -> "<ref name=\"a\"")
+    faults("<ref name=\"a\"/\nb <ref name=\"c\"/>") shouldBe
+      Vector(UnclosedTag("ref") -> "<ref name=\"a\"/")
+    sound(
+      "<ref name=\"a<b\">c</ref>",
+      "<ref name='a<b'/>",
+      "<gallery\nmode=\"packed\">\n</gallery>"
+    )
+  }
+
+  it should "be told when it ends nothing" in {
+    faults("a</ref>") shouldBe Vector(StrayEnd -> "</ref>")
+    faults("<ref>a</ref>b</REF >") shouldBe Vector(StrayEnd -> "</REF >")
+    faults("a -->") shouldBe Vector(StrayEnd -> "-->")
+    faults("<!-- a --> b -->") shouldBe Vector(StrayEnd -> "-->")
+  }
+
+  it should "be told at the first of two when it takes the end of the next" in {
+    faults("<ref name=\"a\">b <ref>c</ref>") shouldBe
+      Vector(UnclosedTag("ref") -> "<ref name=\"a\">")
+    faults("<ref>a {{b|<ref>c}} <ref>d</ref>") shouldBe Vector(UnclosedTag("ref") -> "<ref>")
+    faults("<poem><ref>a <ref>b</ref></poem>") shouldBe Vector(UnclosedTag("ref") -> "<ref>")
+    faults("<ref>a <poem>b</ref>") shouldBe Vector(UnclosedTag("poem") -> "<poem>")
+  }
+
+  it should "be sound when it is whole" in {
+    sound(
+      "<ref name=\"a\" />",
+      "<ref>a</ref>",
+      "<ref>a<ref name=\"b\" /></ref>",
+      "<br>",
+      "a</div>",
+      "<unknown>",
+      "<nowiki><ref></nowiki>",
+      "<nowiki></ref> --></nowiki>",
+      "{{#tag:ref|a}}",
+      "<math>a --> b</math>",
+      "<!-- a -->",
+      "a\n <!-- b --> <!-- c --> \nd",
+      "<!-- <!-- a -->"
+    )
+  }
+
+  it should "be sound when it only marks what other pages get" in {
+    sound("<noinclude>a", "<onlyinclude>a", "a</includeonly>", "</noinclude>", "<includeonly>a")
+  }

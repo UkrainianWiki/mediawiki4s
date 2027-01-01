@@ -146,9 +146,21 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       Spans.areWhole(Span(0, text.length), reading.nodes) shouldBe true
     }
 
+  /** Pages with much that is broken, beside the [[inputs]]. */
+  private val broken = Vector(
+    "tags that take the end of the next" -> times("<ref>a<ref>b</ref>"),
+    "tags without their angle" -> times("<ref name=\"a\"\nb<ref>c</ref>"),
+    "quotes in tags" -> ("<ref " + times("\"'") + "<>a</ref>"),
+    "ends of tags" -> times("</ref>") * 2,
+    "ends of comments" -> times("-->") * 2,
+    "ends of brackets" -> times("a]] b}} ") * 2,
+    "ends of tables after blanks" -> times("\n" + " " * 20 + "|}}"),
+    "open links and their ends" -> (times("[[a ") + times("b]] ") + times("c]] "))
+  )
+
   behavior of "Document.faults"
 
-  inputs.foreach: (what, text) =>
+  (inputs ++ broken).foreach: (what, text) =>
     it should s"tell what is broken in $what without looking at the rest again and again" in {
       val page = SmallStack(Wikitext.parse(text, syntax))
       val nanos = SmallStack:

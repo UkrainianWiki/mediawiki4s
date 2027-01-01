@@ -8,8 +8,10 @@ private[wikitext] object FaultFinder:
 
   /** The faults of `page`, in the order of the text. */
   def in(page: Document): Vector[Fault] =
-    val rows = Iterator.single(page.nodesWithoutLinks) ++ page.allWithoutLinks.flatMap(rowsIn)
-    rows.flatMap(BracketFaults.in(page.source, _)).toVector.sortBy(_.span.start)
+    val nodes = page.allWithoutLinks.toVector
+    val rows = page.nodesWithoutLinks +: nodes.flatMap(rowsIn)
+    val brackets = rows.flatMap(BracketFaults.in(page.source, _))
+    (brackets ++ TagFaults(page, nodes).faults).sortBy(_.span.start)
 
   /** The lists of siblings right in `node`: each name and value of a call, and the content of a
     * heading or a tag.

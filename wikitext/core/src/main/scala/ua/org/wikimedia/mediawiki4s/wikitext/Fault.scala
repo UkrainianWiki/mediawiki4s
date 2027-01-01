@@ -19,5 +19,17 @@ enum FaultKind:
   /** `[[` without its `]]`. */
   case UnclosedLink
 
-  /** An end without a beginning: `}}` or `]]`. */
+  /** An end without a beginning: `}}`, `]]`, `</ref>` and its like, or `-->`. */
   case StrayEnd
+
+  /** A tag of an extension, such as `<ref>`, without its closing one or without its own `>`. It may
+    * have taken the end of the next one of its name, and all that stands between them: then it is
+    * told at the first of the two.
+    *
+    * @param name
+    *   the tag's, in lower case
+    */
+  case UnclosedTag(name: String)
+
+  /** `<!--` without its `-->`, which hides all that follows. */
+  case UnclosedComment
