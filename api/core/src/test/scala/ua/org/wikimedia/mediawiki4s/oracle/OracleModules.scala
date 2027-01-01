@@ -534,7 +534,9 @@ object OracleModules:
       callForm(
         Compare(
           fields,
-          CompareParams().fromrev(revisionOf(seeded, from)).torev(revisionOf(seeded, to))
+          CompareParams()
+            .from(Compare.Side.Rev(revisionOf(seeded, from)))
+            .to(Compare.Side.Rev(revisionOf(seeded, to)))
         )
       )
     }
@@ -542,7 +544,9 @@ object OracleModules:
   /** `parse` of the first revision of `state` by its `oldid`. */
   private def parsedOldid(state: StateId): Named =
     Named(oldidForm(state)) { (seeded, fields) =>
-      callForm(Parse(fields, ParseParams().oldid(revisionOf(seeded, state))))
+      callForm(
+        Parse(fields, ParseParams().source(ParseParams.Source.Revision(revisionOf(seeded, state))))
+      )
     }
 
   /** The first revision of `state`. */
@@ -637,7 +641,11 @@ object OracleModules:
       wires(UserContribsParams.meta, "user", "userids", "userprefix", "iprange")
     )((seeded, fields) =>
       listForm(
-        UserContribs(fields, UserContribsParams().user(UserName(editor(seeded))).end(seeded.since))
+        UserContribs(
+          fields,
+          UserContribsParams(UserContribsParams.By.Users(Seq(UserName(editor(seeded)))))
+            .end(seeded.since)
+        )
       )
     ),
     selected(
@@ -795,11 +803,11 @@ object OracleModules:
         },
         Named(TextFromForm) { (seeded, fields) =>
           val params = textSide(CompareParams().fromslots(MainSlot), From)
-          callForm(Compare(fields, params.torev(ordinaryRevisions(seeded).to)))
+          callForm(Compare(fields, params.to(Compare.Side.Rev(ordinaryRevisions(seeded).to))))
         },
         Named(TextToForm) { (seeded, fields) =>
           val params = textSide(CompareParams().toslots(MainSlot), To)
-          callForm(Compare(fields, params.fromrev(ordinaryRevisions(seeded).from)))
+          callForm(Compare(fields, params.from(Compare.Side.Rev(ordinaryRevisions(seeded).from))))
         }
       )
     ),

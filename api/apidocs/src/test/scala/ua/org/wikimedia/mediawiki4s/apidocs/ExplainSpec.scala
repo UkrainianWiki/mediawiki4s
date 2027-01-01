@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.ApiError
@@ -163,7 +163,9 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "find an unknown parameter and suggest the nearest" in {
-    val findings = Explain.check(members("cmtitel" -> Single("Category:X")), docs)
+    val findings = Explain
+      .check(members("cmtitel" -> Single("Category:X")), docs)
+      .filterNot(_.isInstanceOf[Finding.MissingGroup])
     findings should have size 1
     findings.head match
       case Finding.UnknownParameter(wire, path, suggestions) =>
@@ -175,7 +177,10 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "suggest only names within an edit distance of 2" in {
-    Explain.check(members("zzzzzzzz" -> Single("1")), docs) shouldBe
+    Explain.check(
+      members("cmtitle" -> Single("Category:X"), "zzzzzzzz" -> Single("1")),
+      docs
+    ) shouldBe
       Vector(Finding.UnknownParameter("zzzzzzzz", "query", Vector.empty))
   }
 
@@ -259,11 +264,7 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
     val limit = param(Members, "cmlimit")
     val pageid = param(Members, "cmpageid")
     Explain.check(
-      members(
-        "cmtitle" -> Single("Category:X"),
-        "cmlimit" -> Single("501"),
-        "cmpageid" -> Single("1.5")
-      ),
+      members("cmlimit" -> Single("501"), "cmpageid" -> Single("1.5")),
       docs
     ) shouldBe Vector(
       Finding.OutOfRange("cmlimit", Members, limit, "501", RangeReason.Outside),
@@ -326,10 +327,13 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
 
   it should "leave the session's token to the session" in {
     Explain.check(
-      EditParams().title(PageTitle("Example")).text("Text").toRequest,
+      EditParams(PageRef.page(PageTitle("Example"))).text("Text").toRequest,
       docs
     ) shouldBe empty
-    Explain.check(ApiRequest("edit", "title" -> Single("Example")), docs) shouldBe
+    Explain.check(
+      ApiRequest("edit", "title" -> Single("Example"), "text" -> Single("T")),
+      docs
+    ) shouldBe
       Vector(Finding.MissingRequired("token", "edit", param("edit", "token")))
   }
 
@@ -546,6 +550,16 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
     refused shouldBe empty
   }
 
+  it should "accept MediaWiki's revisiondelete examples, whose type, ids and target go together" in {
+    val examples = docs.modules.find(_.path == "revisiondelete").get.examples
+    examples should not be empty
+    examples.foreach { example =>
+      withClue(example.query)(
+        Explain.check(Query.request(example.query, docs).get, docs) shouldBe empty
+      )
+    }
+  }
+
   it should "list in Invalid only examples it has" in {
     val keys =
       (CoreExamples.all ++ WikibaseExamples.all ++ WikimediaExamples.all ++ WikisourceExamples.all ++
@@ -630,4 +644,72 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
       "maxchars"
     )
     Explain.ValidationCodes should not contain "permissiondenied"
+  }
+
+  /** The hand-written set whose one action has recorded groups and the alone group of a sum. */
+  private lazy val grouped = ApiDocs(Vector("groups", "core"))
+
+  private val Grouped = "examplegroups"
+
+  private def groupOf(index: Int): GroupDoc = grouped.module(Grouped).get.groups(index)
+
+  private def groups(params: (String, String)*): Vector[Finding] =
+    Explain.check(ApiRequest(Grouped, params.map((n, v) => n -> Single(v))*), grouped)
+
+  /** A request that each recorded group accepts. */
+  private val accepted = Vector("title" -> "X", "fromid" -> "1")
+
+  "check of groups" should "refuse two members of one group" in {
+    groups((accepted :+ ("pageid" -> "7"))*) shouldBe
+      Vector(Finding.Mixed("pageid", Grouped, groupOf(0), Vector("pageid", "title")))
+    val twice = groups((accepted ++ Vector("newblock" -> "", "reblock" -> ""))*)
+    twice shouldBe
+      Vector(Finding.Mixed("newblock", Grouped, groupOf(2), Vector("newblock", "reblock")))
+    twice.map(_.severity) shouldBe Vector(Severity.Refused)
+    twice.map(_.summary) shouldBe Vector(
+      "Refused newblock (examplegroups): at most one of newblock, reblock may be sent; sent newblock, reblock"
+    )
+  }
+
+  it should "refuse a trigger with a member of its conflict" in {
+    val found = groups((accepted ++ Vector("id" -> "3", "reblock" -> ""))*)
+    found shouldBe Vector(Finding.Mixed("id", Grouped, groupOf(3), Vector("id", "reblock")))
+    found.map(_.summary) shouldBe Vector(
+      "Refused id (examplegroups): may not go with newblock, reblock; sent id, reblock"
+    )
+  }
+
+  it should "refuse an only group with no member" in {
+    val found = groups("fromid" -> "1")
+    found shouldBe Vector(Finding.MissingGroup("pageid", Grouped, groupOf(0)))
+    found.map(_.summary) shouldBe
+      Vector("Refused pageid (examplegroups): one of pageid, title is required")
+  }
+
+  it should "refuse a least set with no member" in {
+    val found = groups("title" -> "X")
+    found shouldBe Vector(Finding.MissingGroup("fromid", Grouped, groupOf(1)))
+    found.map(_.summary) shouldBe
+      Vector("Refused fromid (examplegroups): at least one of fromid, fromtitle is required")
+  }
+
+  it should "find nothing in a least set with several members, nor in a conflict's member without its trigger" in {
+    groups("title" -> "X", "fromid" -> "1", "fromtitle" -> "Y", "reblock" -> "") shouldBe empty
+    groups("title" -> "X", "fromtitle" -> "Y", "id" -> "3") shouldBe empty
+  }
+
+  it should "find nothing in an alone group's members sent together" in {
+    groups((accepted ++ Vector("type" -> "archive", "ids" -> "1", "target" -> "X"))*) shouldBe empty
+  }
+
+  it should "explain an invalidparammix error by the group" in {
+    val mixed = ApiRequest(Grouped, (accepted :+ ("pageid" -> "7")).map((n, v) => n -> Single(v))*)
+    Explain(ApiError("invalidparammix", "…"), mixed, grouped).causes shouldBe
+      Vector(Finding.Mixed("pageid", Grouped, groupOf(0), Vector("pageid", "title")))
+    Explain.ValidationCodes should contain("invalidparammix")
+  }
+
+  it should "refuse categorymembers without cmtitle or cmpageid, as the server does" in {
+    Explain.refusals(members("cmtitel" -> Single("Category:X")), docs).map(_.summary) shouldBe
+      Vector("Refused cmpageid (query+categorymembers): one of cmpageid, cmtitle is required")
   }

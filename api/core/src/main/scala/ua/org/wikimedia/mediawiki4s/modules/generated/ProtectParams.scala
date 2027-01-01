@@ -5,7 +5,6 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -13,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 /** Change the protection level of a page.
   *
@@ -34,20 +33,6 @@ final class ProtectParams private (private val underlying: Vector[(String, Param
 
   private def without(name: String): ProtectParams =
     new ProtectParams(ParamsSupport.drop(underlying, name))
-
-  /** Title of the page to (un)protect. Cannot be used together with pageid.
-    *
-    * `title`: string; title form `page`.
-    */
-  def title[A](value: A)(using form: PageForm[A]): ProtectParams =
-    withParam("title", ParamValue.Single(form.title(value).value))
-
-  /** ID of the page to (un)protect. Cannot be used together with title.
-    *
-    * `pageid`: integer; a `PageId`.
-    */
-  def pageid(value: PageId): ProtectParams =
-    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Expiry timestamps. If only one timestamp is set, it'll be used for all protections. Use
     * `infinite`, `indefinite`, `infinity`, or `never`, for a never-expiring protection.
@@ -129,13 +114,15 @@ object ProtectParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * @param page
+    *   sets `title`, `pageid`: the case given sends its own.
     * @param protections
     *   List of protection levels, formatted `action=level` (e.g. `edit=sysop`). A level of `all`
     *   means everyone is allowed to take the action, i.e. no restriction.
     */
-  def apply(protections: Seq[String]): ProtectParams =
+  def apply(page: PageRef[PageTitle], protections: Seq[String]): ProtectParams =
     new ProtectParams(
-      Vector(
+      pagePairs(page) ++ Vector(
         "protections" -> ParamValue.Multi(protections)
       )
     )
@@ -196,3 +183,8 @@ object ProtectParams:
   object Watchlist:
     private val wires: Array[String] =
       Array("nochange", "preferences", "unwatch", "watch")
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def pagePairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("title" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("pageid" -> ParamValue.Single(id.value.toString))

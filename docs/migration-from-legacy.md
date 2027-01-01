@@ -126,8 +126,7 @@ println(wiki.call(GlobalUserInfo.byName(UserName("ExampleUser"))))
 ## Subcategories
 
 ```scala
-val params = CategoryMembersParams()
-  .title(Category("Example files"))
+val params = CategoryMembersParams(PageRef.category(Category("Example files")))
   .`type`(CategoryMembersParams.Type.Subcat)
 println(wiki.pager(CategoryMembers(params)).all)
 ```

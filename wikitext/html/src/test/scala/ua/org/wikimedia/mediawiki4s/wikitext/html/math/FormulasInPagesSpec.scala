@@ -231,6 +231,41 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
     page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("formulas"))
   }
 
+  "The scripts of formulas" should "not be those of a call that is given up" in {
+    // The wiki's numbers are not known here.
+    val templates = Map("Шаблон:Т" -> "<math qid>x</math>{{NUMBEROFARTICLES}}")
+    def scripts(text: String) =
+      renderer(templates).render(PageTitle("Приклад"), text, wiki.at).scripts
+    scripts("{{Т}}") shouldBe empty
+    scripts("<math>x</math>{{Т}}") shouldBe Vector("ext.math.polyfills", "ext.math.mathjax")
+  }
+
+  it should "be those of a call that is left out for its size, as in MediaWiki" in {
+    // Its arguments were read before.
+    val limits = Limits.Default.copy(includeBytes = 2_000)
+    val page = renderer(Map("Шаблон:Т" -> s"{{{1}}}${"y" * 3_000}"), limits)
+      .render(PageTitle("Приклад"), "{{Т|<math>x</math>}} b", wiki.at)
+    page.html should not include "<math"
+    page.scripts shouldBe Vector("ext.math.polyfills", "ext.math.mathjax")
+  }
+
+  it should "be those of a tag whose result a module throws away, as in MediaWiki" in {
+    val module = "return { f = function(frame) frame:extensionTag('math', 'x') return 'a' end }"
+    val page = renderer(Map("Модуль:М" -> module))
+      .render(PageTitle("Приклад"), "{{#invoke:М|f}}", wiki.at)
+    page.html shouldBe "<p>a\n</p>"
+    page.scripts shouldBe Vector("ext.math.polyfills", "ext.math.mathjax")
+  }
+
+  it should "not be those of a formula that is too much, whether its TeX or its HTML is" in {
+    val limits = Limits.Default.copy(includeBytes = 10)
+    for tex <- Vector("x" * 300, "x") do
+      val page =
+        renderer(limits = limits).render(PageTitle("Приклад"), s"<math>$tex</math>", wiki.at)
+      page.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("includeBytes"))
+      withClue(s"$tex ")(page.scripts shouldBe empty)
+  }
+
   "The text of an article" should "have the signs of a formula in an extract only" in {
     val page = render("a <math>\\frac{a}{b}</math> c")
     // What the wiki's TextExtracts gives.

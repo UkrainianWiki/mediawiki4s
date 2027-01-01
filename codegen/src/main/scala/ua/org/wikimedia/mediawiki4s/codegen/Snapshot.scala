@@ -119,7 +119,8 @@ final case class SnapshotSet(
     config: SetConfig,
     manifest: Manifest,
     modules: Vector[SnapshotModule],
-    help: Map[String, ModuleHelp]
+    help: Map[String, ModuleHelp],
+    groups: Option[GroupsFile] = None
 )
 
 /** The normalised, stable form of `paraminfo` module objects, on disk and in memory. */
@@ -809,7 +810,13 @@ object Snapshot:
           else s"$where/modules/${printable(entry)}.json: the manifest does not list this module"
         )
       }
-    SnapshotSet(config, manifest, modules, readHelp(directory, manifest, modules))
+    SnapshotSet(
+      config,
+      manifest,
+      modules,
+      readHelp(directory, manifest, modules),
+      Groups.read(directory)
+    )
 
   /** A module file that still holds a value the set excludes (`SetConfig.excludedValues`), in a
     * parameter's values, deprecated or internal values: a hand edit or a recording made before the

@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tags.Slow
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import ua.org.wikimedia.mediawiki4s.{Integration, Wiki}
 
 @Slow
@@ -19,7 +19,14 @@ class ParseIntegrationSpec extends AnyFlatSpec with Matchers:
     Parse.parsedsummary
 
   "Parse" should "read every part of a live wiki's page" taggedAs Integration in {
-    val page = wiki.call(Parse(fields, ParseParams().page(PageTitle("Wikitext")).redirects()))
+    val page = wiki.call(
+      Parse(
+        fields,
+        ParseParams()
+          .source(ParseParams.Source.Page(PageRef.Title(PageTitle("Wikitext"))))
+          .redirects()
+      )
+    )
     page.langlinks should not be empty
     page.tocdata should not be empty
     page.sections shouldBe page.tocdata

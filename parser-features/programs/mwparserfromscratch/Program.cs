@@ -54,7 +54,7 @@ Lines.Serve(_ => { }, (asked, said) =>
             said["text"] = Changed(asked);
             break;
         case "tree":
-            said["tree"] = new Elements(parser).Of(Page());
+            said["tree"] = Elements.Of(Page());
             break;
         case "tables":
             said["tables"] = Listed.Tables(Page());
@@ -68,16 +68,17 @@ Lines.Serve(_ => { }, (asked, said) =>
     }
 }, "program");
 
-class Elements(WikitextParser parser)
+/// <summary>What stands in a tag of an extension is one text for the parser, and stays one.</summary>
+static class Elements
 {
-    public JsonArray Of(Node node)
+    public static JsonArray Of(Node node)
     {
         var found = new JsonArray();
         Add(node, found);
         return found;
     }
 
-    void Add(Node node, JsonArray around)
+    static void Add(Node node, JsonArray around)
     {
         if (Element(node) is var (kind, name))
         {
@@ -88,10 +89,6 @@ class Elements(WikitextParser parser)
         foreach (var child in node.EnumChildren())
         {
             Add(child, around);
-        }
-        if (node is ParserTag tag && Lines.HasWikitext(tag))
-        {
-            Add(parser.Parse(tag.Content!), around);
         }
     }
 

@@ -123,8 +123,8 @@ class OfNames(unittest.TestCase):
         self.assertEqual(overview.of_names([]), "unknown")
 
     def test_nothing_never_makes_a_yes(self):
-        self.assertEqual(overview.of_names([overview.ONLY_NOTHING]), "unknown")
-        self.assertEqual(overview.of_names([overview.ONLY_NOTHING, "no"]), "no")
+        self.assertEqual(overview.of_names([overview.TELLS_NOTHING]), "unknown")
+        self.assertEqual(overview.of_names([overview.TELLS_NOTHING, "no"]), "no")
 
     def test_a_state_that_nobody_knows(self):
         with self.assertRaises(Refused):
@@ -247,7 +247,7 @@ class Cells(unittest.TestCase):
     def test_a_row_of_any_run_goes_by_the_documentation_without_a_right_answer(self):
         mine = row(probes=overview.ANY)
         says = [{"row": "a dump", "answer": "yes", "url": URL}]
-        wrong = {"probes": {"probe/a-1": "other"}, "names": {A: "only 0 or nothing", B: "no"}}
+        wrong = {"probes": {"probe/a-1": "other"}, "names": {A: "tells nothing", B: "no"}}
         self.assertEqual(self.cell(mine, parser(**wrong, says=says))["from"], "says")
         self.assertEqual(self.cell(mine, parser(**wrong))["state"], "unknown")
 
@@ -288,7 +288,7 @@ class Cells(unittest.TestCase):
         self.assertEqual(counts({A: "yes", B: "partly", C: "no"}, ["same", "other"]),
                          ["partly", 2, 1, 5, 0])
         self.assertEqual(counts({A: "yes"}, ["same"]), ["yes", 2, 0, 2, 2])
-        self.assertEqual(counts({A: "no, says so", B: "only 0 or nothing", C: "not measured"},
+        self.assertEqual(counts({A: "no, says so", B: "tells nothing", C: "not measured"},
                                 ["cannot", "adapter", "slow"]), ["no", 0, 0, 2, 4])
         # None right as a whole, but not nothing either.
         self.assertEqual(counts({A: "partly", B: "partly", C: "no"}, []), ["partly", 0, 2, 3, 0])
@@ -317,14 +317,14 @@ class Cells(unittest.TestCase):
                 names={A: name}, probes={"probe/tree-1": probe}))["state"]
         self.assertEqual(state("yes", "same"), "yes")
         self.assertEqual(state("no", "same"), "partly")
-        self.assertEqual(state("only 0 or nothing", "same"), "yes")
-        self.assertEqual(state("only 0 or nothing", "other"), "no")
+        self.assertEqual(state("tells nothing", "same"), "yes")
+        self.assertEqual(state("tells nothing", "other"), "no")
 
     def test_a_few_of_the_names_do_not_speak_for_the_row(self):
         mine = row(names=[A, B, C])
         self.assertEqual(self.cell(mine, parser(names={A: "yes"}))["state"], "unknown")
         self.assertEqual(self.cell(mine, parser(names={A: "yes", B: "yes"}))["state"], "yes")
-        nothing = {A: "yes", B: "only 0 or nothing", C: "not measured"}
+        nothing = {A: "yes", B: "tells nothing", C: "not measured"}
         self.assertEqual(self.cell(mine, parser(names=nothing))["state"], "unknown")
         # What MediaWiki was not asked either does not count.
         self.assertEqual(self.cell(mine, parser(names={A: "yes"}), {A, B})["state"], "yes")
@@ -435,42 +435,6 @@ class Halves(unittest.TestCase):
         text = "\n".join(overview.halves(overview.made(rows, some, set()), some, kinds_in(some)))
         self.assertIn("- **Gained**: Part (Lua 50 to 56 %).", text)
         self.assertIn("- **Lost**: Whole (Lua 100 to 56 %).", text)
-
-
-class Doubtful(unittest.TestCase):
-    """Names that are right only by answers that a parser without them may give."""
-
-    def told(self, *some):
-        rows = [row("a", names=[A, B], group="Templates"),
-                row("HTML", names=[C], group="Output")]
-
-        def of(parsers):
-            return overview.made(rows, parsers, {A, B, C}, {A, B, C})
-        found = of(some)
-        return "".join(overview.doubtful(found, of(list(map(overview.without_not_firm, some))),
-                                         some, kinds_in(some)))
-
-    def test_what_they_add_is_told_of_each_that_has_some(self):
-        some = {**parser("Some", {A: "partly", B: "partly", C: "yes"}),
-                "cases": {A: (1, 5), B: (4, 5)}, "not_firm": {A}}
-        firm = {**parser("Firm", {A: "partly", B: "partly", C: "yes"}), "not_firm": set()}
-        text = self.told(some, firm)
-        self.assertIn("without: Some (1 name, 50 to 40 %). No parser would leave", text)
-        self.assertNotIn("Firm", text)
-        self.assertEqual(self.told(firm), "")
-
-    def test_who_would_leave_the_first_table_is_named(self):
-        text = self.told({**parser("Some", {A: "partly", B: "partly", C: "yes"}),
-                          "cases": {A: (3, 5), B: (2, 5)}, "not_firm": {A}})
-        self.assertIn("Without them the first table would not have Some.", text)
-
-    def test_a_parser_that_is_judged_by_words_too(self):
-        words = {"names": {A: "partly", B: "yes"}, "cases": {A: (1, 5)}, "not_firm": {A},
-                 "tests": {}}
-        text = self.told({**parser("Words", {C: "yes"},
-                                   says=[{"row": "a", "answer": "partly", "url": URL}]),
-                          "words": words})
-        self.assertIn("Words (1 name, 60 to 50 %)", text)
 
 
 class Said(unittest.TestCase):

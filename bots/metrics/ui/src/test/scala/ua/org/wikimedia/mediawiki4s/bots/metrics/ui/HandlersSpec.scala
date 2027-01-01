@@ -18,6 +18,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run.Workspace
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Example, FakeReads, HeldReads, InputFiles}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Guard, Method, Request, Response}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite

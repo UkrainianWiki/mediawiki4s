@@ -7,13 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.{
-  ModuleGroup,
-  ModuleMeta,
-  ParamMeta,
-  ParamsSupport,
-  WireValue
-}
+import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get deleted revision information.
@@ -126,15 +120,14 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   def section(value: String): DeletedRevisionsParams =
     withParam("drvsection", ParamValue.Single(value))
 
-  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
-    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
-    * performance reasons, if this option is used, `drvlimit` is enforced to 50.
-    *
-    * `drvdiffto`: string.
-    */
+  /** Sets `drvdiffto`: the case given sends its own, and the others are taken out. */
   @deprecated("Deprecated in the MediaWiki API.", "")
-  def diffto(value: String): DeletedRevisionsParams =
-    withParam("drvdiffto", ParamValue.Single(value))
+  def diffto(value: DiffTo): DeletedRevisionsParams =
+    new DeletedRevisionsParams(
+      ParamsSupport.dropAll(underlying, Vector("drvdiffto")) ++ DeletedRevisionsParams.difftoPairs(
+        value
+      )
+    )
 
   /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Text to diff each revision to. Only
     * diffs a limited number of revisions. Overrides `drvdiffto`. If `drvsection` is set, only that
@@ -195,19 +188,17 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
     */
   def tag(value: String): DeletedRevisionsParams = withParam("drvtag", ParamValue.Single(value))
 
-  /** Only list revisions by this user.
-    *
-    * `drvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+  /** Sets `drvuser`, `drvexcludeuser`: the case given sends its own, and the others are taken out.
     */
-  def user(value: UserName | UserTarget.Actor | UserTarget.Id): DeletedRevisionsParams =
-    withParam("drvuser", ParamValue.Single(UserTarget.wire(value)))
-
-  /** Don't list revisions by this user.
-    *
-    * `drvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
-    */
-  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): DeletedRevisionsParams =
-    withParam("drvexcludeuser", ParamValue.Single(UserTarget.wire(value)))
+  def users(
+      value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]
+  ): DeletedRevisionsParams =
+    new DeletedRevisionsParams(
+      ParamsSupport.dropAll(
+        underlying,
+        Vector("drvuser", "drvexcludeuser")
+      ) ++ DeletedRevisionsParams.usersPairs(value)
+    )
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -571,3 +562,19 @@ object DeletedRevisionsParams:
       )
     def of(value: String): ContentformatSlot =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** The parameters each case of `DiffTo` sends. */
+  private def difftoPairs(value: DiffTo): Vector[(String, ParamValue)] = value match
+    case DiffTo.Revision(id) => Vector("drvdiffto" -> ParamValue.Single(id.value.toString))
+    case DiffTo.Prev         => Vector("drvdiffto" -> ParamValue.Single("prev"))
+    case DiffTo.Next         => Vector("drvdiffto" -> ParamValue.Single("next"))
+    case DiffTo.Cur          => Vector("drvdiffto" -> ParamValue.Single("cur"))
+
+  /** The parameters each case of `UserFilter[UserName | UserTarget.Actor | UserTarget.Id]` sends.
+    */
+  private def usersPairs(
+      value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]
+  ): Vector[(String, ParamValue)] = value match
+    case UserFilter.Only(user)   => Vector("drvuser" -> ParamValue.Single(UserTarget.wire(user)))
+    case UserFilter.Except(user) =>
+      Vector("drvexcludeuser" -> ParamValue.Single(UserTarget.wire(user)))

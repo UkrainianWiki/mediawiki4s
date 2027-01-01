@@ -9,6 +9,8 @@ import scala.util.control.NonFatal
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.*
+import ua.org.wikimedia.mediawiki4s.bots.oversight.run.*
+import ua.org.wikimedia.mediawiki4s.bots.oversight.site.*
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, StopSignal, Terminal, UsageError}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.user.UserName

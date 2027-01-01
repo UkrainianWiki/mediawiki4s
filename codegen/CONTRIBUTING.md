@@ -223,7 +223,15 @@ described under [The dump tables](#the-dump-tables); the others are:
    give the entry its reason in the spec's table. A non-empty `droppedKeys` in the manifest means that MediaWiki added a key the snapshot
    does not know (`module:{key}` or `parameter:{key}`): decide in
    `codegen/src/main/scala/ua/org/wikimedia/mediawiki4s/codegen/Snapshot.scala` whether it is kept
-   (`ModuleKeys`, `ParameterKeys`) or dropped, and record again.
+   (`ModuleKeys`, `ParameterKeys`) or dropped, and record again. A group of `groups.json` that
+   the recording added or changed gets its line in `codegen/src/main/resources/sum-params.tsv`: a
+   sum with its cases, or a left-out line with its reason. `SumParamsSpec` holds the table to the
+   recording, whole: it fails for a group without a line, a line no group needs, a `php` line for a
+   group the probe now finds, and the help's "Cannot be used together with" of a group it does not
+   know. The probe's `unreached` must match the spec's `Unreached` exactly: a new one gets its
+   class there (why the probe cannot get past it), and one no longer there goes. An exclusion the
+   help names that is of a value, not of a parameter (`query+allimages`' `user` with a `filterbots` other than `all`), goes in its
+   `ValueConflicts`. Both lists are kept by hand, each line with its reason.
 2. `sbt generateModules`. Read the diff of the generated files: an added method breaks nothing; a
    removed or retyped one breaks callers, and the pull request says so.
 3. `sbt test`. A compile error in a binding, or a line from `BindingsOracleSpec`, names the

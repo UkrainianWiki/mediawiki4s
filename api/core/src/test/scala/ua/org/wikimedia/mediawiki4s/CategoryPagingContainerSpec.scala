@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
-import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryTitle, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryTitle, PageRef, PageTitle}
 import java.util.concurrent.atomic.AtomicInteger
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   CategoryMembers,
   CategoryMembersParams,
   Info,
+  PageSelection,
   Purge,
   PurgeParams
 }
@@ -47,11 +48,11 @@ class CategoryPagingContainerSpec extends AnyFlatSpec with Matchers:
     val titles = (1 to Members).map(i => PageTitle(f"Paging $run member $i%03d")).toVector
     titles.foreach(title => wiki.pages.save(title, s"[[${category.value}]]", "s"))
     // The members' category links now, not after the deferred updates of their saves.
-    wiki.call(Purge(PurgeParams().titles(titles*).forcelinkupdate()))
+    wiki.call(Purge(PurgeParams().pages(PageSelection.Titles(titles)).forcelinkupdate()))
     (category, titles)
 
   private def members(category: CategoryTitle) =
-    CategoryMembers(CategoryMembersParams().title(category).limit(Limit))
+    CategoryMembers(CategoryMembersParams(PageRef.category(category)).limit(Limit))
 
   "a category's member list" should "give every member once, in order, over several answers" taggedAs Container in {
     val counting = Counting("list=categorymembers")

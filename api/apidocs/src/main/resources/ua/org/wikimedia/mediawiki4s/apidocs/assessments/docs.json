@@ -77,6 +77,7 @@
    ],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [
     "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
    ],
@@ -107,6 +108,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -147,6 +149,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -187,6 +190,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -213,7 +217,8 @@
     }
    ],
    "path": "query+pageassessments",
-   "prefix": "pa"
+   "prefix": "pa",
+   "sums": []
   },
   {
    "className": "ProjectPagesParams",
@@ -291,6 +296,7 @@
    ],
    "generator": true,
    "group": "list",
+   "groups": [],
    "helpUrls": [
     "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
    ],
@@ -314,6 +320,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -354,6 +361,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -394,6 +402,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -441,6 +450,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -467,7 +477,8 @@
     }
    ],
    "path": "query+projectpages",
-   "prefix": "wpp"
+   "prefix": "wpp",
+   "sums": []
   },
   {
    "className": "ProjectsParams",
@@ -509,6 +520,7 @@
    ],
    "generator": false,
    "group": "list",
+   "groups": [],
    "helpUrls": [
     "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
    ],
@@ -532,6 +544,7 @@
       }
      ],
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -558,7 +571,8 @@
     }
    ],
    "path": "query+projects",
-   "prefix": "pj"
+   "prefix": "pj",
+   "sums": []
   }
  ],
  "package": "ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated",

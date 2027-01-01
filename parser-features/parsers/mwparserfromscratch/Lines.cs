@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MwParserFromScratch;
-using MwParserFromScratch.Nodes;
 
 namespace Asked;
 
@@ -12,20 +11,10 @@ namespace Asked;
 public class NotFoundException() : Exception("the parser found no such call");
 
 /// <summary>What the adapter and the program share: lines of JSON in and out, as ../README.md has
-/// them, and the tags whose text is read too.</summary>
+/// them.</summary>
 public static class Lines
 {
     static readonly Assembly Parser = typeof(WikitextParser).Assembly;
-
-    /// <summary>The tags of extensions and of the preprocessor whose text is wikitext again: the
-    /// parser gives it as it is written, and is asked for it once more.</summary>
-    static readonly HashSet<string> OfWikitext = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "includeonly", "indicator", "noinclude", "onlyinclude", "poem", "ref", "references",
-    };
-
-    public static bool HasWikitext(ParserTag tag) =>
-        tag.Content != null && OfWikitext.Contains(tag.Name);
 
     static string Version
     {

@@ -34,8 +34,7 @@ final class WikiAnswers(wiki: Wiki[Identity]):
       dir: CategoryMembersParams.Dir,
       count: Int
   ): Vector[PageRecord] =
-    val params = CategoryMembersParams()
-      .title(category)
+    val params = CategoryMembersParams(PageRef.category(category))
       .namespace(namespace)
       .sort(CategoryMembersParams.Sort.Timestamp)
       .dir(dir)
@@ -88,8 +87,8 @@ final class WikiAnswers(wiki: Wiki[Identity]):
   def revisionsOf(ids: Vector[PageId], from: Instant, until: Instant): Map[Long, RevisionRecord] =
     val period = RevisionsParams()
       .dir(RevisionsParams.Dir.Newer)
-      .start(from)
-      .end(until.minusSeconds(1))
+      .start(RevisionsParams.Start.At(from))
+      .end(RevisionsParams.End.At(until.minusSeconds(1)))
     ids
       .flatMap(id =>
         paced(wiki.pager(Revisions.historyWithPageById(id, Revisions.recordFields, period)).all)
@@ -167,8 +166,7 @@ final class WikiAnswers(wiki: Wiki[Identity]):
     else
       val fields = UserContribs.user ++ UserContribs.ids ++ UserContribs.timestamp ++
         UserContribs.comment ++ UserContribs.size ++ UserContribs.sizediff ++ UserContribs.flags
-      val params = UserContribsParams()
-        .user(users*)
+      val params = UserContribsParams(UserContribsParams.By.Users(users))
         .dir(UserContribsParams.Dir.Newer)
         .start(from)
         .end(until.minusSeconds(1))
@@ -200,7 +198,7 @@ final class WikiAnswers(wiki: Wiki[Identity]):
       category: CategoryName,
       kind: Option[CategoryMembersParams.Type]
   ): Map[Long, PageRecord] =
-    val all = CategoryMembersParams().title(category)
+    val all = CategoryMembersParams(PageRef.category(category))
     byId(
       wiki
         .pager(CategoryMembers(kind.fold(all)(all.`type`(_))))

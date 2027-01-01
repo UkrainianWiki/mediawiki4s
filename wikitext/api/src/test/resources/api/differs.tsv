@@ -34,3 +34,15 @@ parse-own-size-many-text	warnings.parse	what a limit leaves out is told as a war
 parse-own-size-asked-missing	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
 parse-own-size-asked-missing-first	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
 parse-own-size-asked-itself	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
+formula-error	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+formula-error-qid	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+formula-error-native	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+formula-gallery-before	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+formula-gallery-after	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+formula-in-gallery	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+formula-thumbnail	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+formula-thumbnail-before	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+formula-ref-after	parse.modules	MediaWiki names modules in the order in which the page needs them first
+formula-ref-after	parse.modulestyles	MediaWiki names modules in the order in which the page needs them first
+formula-gallery-after	parse.modulestyles	MediaWiki names modules in the order in which the page needs them first
+formula-in-gallery	parse.modulestyles	MediaWiki names modules in the order in which the page needs them first

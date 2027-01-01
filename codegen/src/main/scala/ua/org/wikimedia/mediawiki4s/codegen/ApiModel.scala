@@ -211,6 +211,9 @@ final case class ApiParam(
   *   the addresses of its documentation, as the help gives them (none checked)
   * @param examples
   *   its examples: the query string and its text
+  * @param groups
+  *   its groups of parameters that exclude each other, as the set's `groups.json` recorded them;
+  *   `None` when the set has no such file or the file has no entry for the module
   */
 final case class ApiModule(
     path: String,
@@ -232,7 +235,8 @@ final case class ApiModule(
     licenseTag: Option[String],
     licenseLink: Option[String],
     helpUrls: Vector[String],
-    examples: Vector[ApiExample]
+    examples: Vector[ApiExample],
+    groups: Option[ModuleGroups] = None
 ):
 
   /** Plain parameters, then templated ones, each by index. */

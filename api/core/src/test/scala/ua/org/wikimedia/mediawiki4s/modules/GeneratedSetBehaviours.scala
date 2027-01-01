@@ -213,7 +213,11 @@ abstract class GeneratedSetBehaviours(
       withClue(m.path) {
         // an optional token is a setter either way: only a required one shows the role
         token.required shouldBe true
-        val arguments = m.parameters.count(argumentKind)
+        // an `only` sum is one argument in place of its members
+        val sums = examples.find(_.path == m.path).toVector.flatMap(_.sums).filter(_.only)
+        val members = sums.flatMap(_.members).toSet
+        val arguments =
+          m.parameters.count(p => argumentKind(p) && !members(p.wireName)) + sums.size
         width shouldBe (if sessionActions(m.name) then arguments else arguments - 1)
       }
     }
@@ -256,13 +260,19 @@ abstract class GeneratedSetBehaviours(
       val ps = parametersOf(i)
       val up = uploads(i)
       val quiet = ps.filter(silent)
-      val sent = example.params()
+      val built = example.params() +: example.extra.map(_())
+      val sent = built.flatten
+      val members = example.sums.flatMap(_.members).toSet
       withClue(example.path) {
-        sent.map((name, _) => name).toSet shouldBe (ps.toSet -- up -- quiet).map(wireName(i, _))
-        sent.map((name, _) => name).distinct shouldBe sent.map((name, _) => name)
+        sent.map((name, _) => name).toSet shouldBe
+          (ps.toSet -- up -- quiet).map(wireName(i, _)) -- example.uncased
+        built.foreach { one =>
+          one.map((name, _) => name).distinct shouldBe one.map((name, _) => name)
+        }
         example.files().toSet shouldBe up.map(wireName(i, _)).toSet
         val byName = (ps.toSet -- up -- quiet).map(p => wireName(i, p) -> p).toMap
-        sent.foreach { (name, value) =>
+        // a member's value is its case's, which the sum's own example checks
+        sent.filterNot((name, _) => members(name)).foreach { (name, value) =>
           val p = byName(name)
           withClue(name) {
             p.`type` match
@@ -275,6 +285,15 @@ abstract class GeneratedSetBehaviours(
               case _ => value shouldBe expected(example.path, p)
           }
         }
+      }
+    }
+  }
+
+  it should "send only the last case when a sum's setter is called twice" in {
+    examples.flatMap(_.sums).foreach { sum =>
+      withClue(s"${sum.path} ${sum.setter}") {
+        val members = sum.members.toSet
+        sum.twice().filter((name, _) => members(name)).toSet shouldBe sum.second.toSet
       }
     }
   }

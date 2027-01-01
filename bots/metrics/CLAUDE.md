@@ -105,7 +105,7 @@ Only the page gives a `RunControl`. By it a person skips an activity, puts it of
 
 ## The published report
 
-The package `published` ([design](../../docs/superpowers/specs/2026-12-26-metrics-published-design.md)) reads what an affiliate published for a year and compares it with the count, for the page alone. No count reads any of it. Under it, `workbook` has an .xlsx file's cells, `sheet` a programme's sheet, `fund` the tables of a wiki page, and `findings` the pairs and the checks.
+The package `published` ([design](../../docs/superpowers/specs/2026-12-26-metrics-published-design.md)) reads what an affiliate published for a year and compares it with the count, for the page alone. No count reads what was published; of the code, `ContestPage` alone uses a part, `PageTables`, to read its own page. Under it, `workbook` has an .xlsx file's cells, `sheet` a sheet with a row for each programme (`budget.form` reads a workbook by its `SheetView` too), `fund` the tables of a wiki page, and `findings` the pairs and the checks.
 
 - What is not certain is told (`NotRead`, with a `Reason`), never guessed. A `PublishedForm` finds tables, rows and columns by their names, and only the one form that fits reads.
 - Its files are listed [in the README](README.md#the-files): `PublishedTable`, `ReadingFile` (which tells a table that a person edited), `Pairs` and `Explained`, whose reasons hold while both figures stay the same.

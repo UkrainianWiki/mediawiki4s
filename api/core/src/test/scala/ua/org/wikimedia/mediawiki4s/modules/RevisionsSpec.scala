@@ -343,12 +343,12 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     // paraminfo marks these single-page only (`singlepageonly`); `rvtag` is not, so it passes.
     val at = Instant.parse("2026-01-01T00:00:00Z")
     val singlePage = Seq(
-      "rvstart" -> RevisionsParams().start(at),
-      "rvend" -> RevisionsParams().end(at),
-      "rvstartid" -> RevisionsParams().startid(RevisionId(1)),
-      "rvendid" -> RevisionsParams().endid(RevisionId(1)),
-      "rvuser" -> RevisionsParams().user(UserName("ExampleUser")),
-      "rvexcludeuser" -> RevisionsParams().excludeuser(UserName("ExampleUser"))
+      "rvstart" -> RevisionsParams().start(RevisionsParams.Start.At(at)),
+      "rvend" -> RevisionsParams().end(RevisionsParams.End.At(at)),
+      "rvstartid" -> RevisionsParams().start(RevisionsParams.Start.From(RevisionId(1))),
+      "rvendid" -> RevisionsParams().end(RevisionsParams.End.To(RevisionId(1))),
+      "rvuser" -> RevisionsParams().users(UserFilter.Only(UserName("ExampleUser"))),
+      "rvexcludeuser" -> RevisionsParams().users(UserFilter.Except(UserName("ExampleUser")))
     )
     val (backend, wiki) = setup()
     singlePage.foreach { (name, params) =>
