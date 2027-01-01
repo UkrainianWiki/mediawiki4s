@@ -1,6 +1,6 @@
 # Broken markup reported, step 1 Implementation Plan
 
-> **For agentic workers:** use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax.
+> **For agentic workers:** use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [x]`) syntax.
 
 **Goal:** `Document.faults` tells what is broken in the calls, links, tags and parameters of a page, and where.
 
@@ -53,39 +53,39 @@ lazy val faults: Vector[Fault]
 
 The rule: the texts of one list of siblings are read from left to right with a stack of runs of `{` and one of `[`. An end takes from the innermost run, single brackets too. Left at the end are the unclosed runs of two or more; an end that finds nothing and has two characters is stray. A `|}` that begins a line takes its `}` with it. Each name, value, label, heading, and content of a tag is a list of its own.
 
-- [ ] Failing tests, each `faults` as `(kind, text of the span)`:
+- [x] Failing tests, each `faults` as `(kind, text of the span)`:
   `{{a|b` → UnclosedCall `{{`; `{{{a` → UnclosedCall `{{{`; `[[a` → UnclosedLink `[[`; `a}}` → StrayEnd `}}`; `a]]` → StrayEnd `]]`; `{{a|[[b}}` → UnclosedLink and UnclosedCall, as the `[[` keeps the call open; and none for the five lines of Review Focus, `{{a}}`, `[[a]]`, `{a}`, `[a]`, `{{{1|}}}`, `-{a}-`.
-- [ ] See them fail; write the finder; see them pass.
-- [ ] `faults` of every text in `HostileInputSpec`'s `inputs`, in its time.
-- [ ] `sbt wikitextCore/test`, scalafmt, scalafix; commit.
+- [x] See them fail; write the finder; see them pass.
+- [x] `faults` of every text in `HostileInputSpec`'s `inputs`, in its time.
+- [x] `sbt wikitextCore/test`, scalafmt, scalafix; commit.
 
 ### Task 2: tags and comments
 
 **Consumes:** `TreeReader.isTag`, the opening and closing patterns of `Surroundings` (moved to a file of their own, `TagMarks.scala`, and used by both).
 
-- [ ] Failing tests: `<ref>a` → UnclosedTag("ref") `<ref>`; `<ref name="a"` → the same with the span to the line's end; `a</ref>` → StrayEnd `</ref>`; `<!-- a` → UnclosedComment `<!--`; `a -->` → StrayEnd `-->`; `<ref name="a">b <ref>c</ref>` → UnclosedTag("ref") at the **first** tag, whose content has an opening of its own name; none for `<ref name="a" />`, `<br>`, `<nowiki><ref></nowiki>`, `{{#tag:ref|a}}`, `-->` in an arrow of `<math>`.
-- [ ] `<noinclude>`, `<includeonly>` and `<onlyinclude>` give none: a template may open one and never end it.
-- [ ] Implement, all green; commit.
+- [x] Failing tests: `<ref>a` → UnclosedTag("ref") `<ref>`; `<ref name="a"` → the same with the span to the line's end; `a</ref>` → StrayEnd `</ref>`; `<!-- a` → UnclosedComment `<!--`; `a -->` → StrayEnd `-->`; `<ref name="a">b <ref>c</ref>` → UnclosedTag("ref") at the **first** tag, whose content has an opening of its own name; none for `<ref name="a" />`, `<br>`, `<nowiki><ref></nowiki>`, `{{#tag:ref|a}}`, `-->` in an arrow of `<math>`.
+- [x] `<noinclude>`, `<includeonly>` and `<onlyinclude>` give none: a template may open one and never end it.
+- [x] Implement, all green; commit.
 
 ### Task 3: swallowed calls and doubled parameters
 
 **Consumes:** `TemplateCall.title`, `Surroundings.holdsCallOf`, `HiddenCalls`.
 
-- [ ] Failing tests:
+- [x] Failing tests:
   `{{Row|a=<ref name="x">b}}\n{{Row|a=<ref>c</ref>}}` → SwallowedCalls at `<ref name="x">` with the second `{{` in `related`, and UnclosedTag("ref") at the same place;
   a `{{Row}}` in `<nowiki>` and one that rightly stands in a `{{Row}}` → none;
   `{{a|b=1|b=2}}` → DoubledParameter("b", false) at the second, `related` the first; `{{a|b|1=b}}` → DoubledParameter("1", true); `{{#switch:a|b=1|b=2}}` and `{{a|{{{x}}}=1|{{{x}}}=2}}` → none.
-- [ ] Only the tags that stand right in an argument's value are asked, so that the time grows with the page.
-- [ ] Implement, all green; commit.
+- [x] Only the tags that stand right in an argument's value are asked, so that the time grows with the page.
+- [x] Implement, all green; commit.
 
 ### Task 4: what it finds on real pages
 
 **Files:** `CountFaults` in `wikitext/tools` (reads a dump as `MarkupCount` does; writes the number of pages and faults by kind, and a sample drawn with a fixed seed); the note `docs/research/{date}-broken-markup.md`; data and scripts in `~/.cache/mediawiki4s/perf/{date}-faults/`.
 
-- [ ] A part of each dump of ukwiki, enwiki, dewiki and frwikisource, 100,000 pages in all, articles only: pages with a fault, by kind.
-- [ ] 100 faults of each kind drawn from ukwiki are read by hand with MediaWiki's HTML of the page: real or false, and why. A kind above 1 in 10 is mended by a rule, or left out with its numbers in the note.
-- [ ] The 2,510 broken old versions of the monument lists: the editor's `found` (`unclosed`, `unbalanced`, `stray-close`, `duplicate-param`, `swallowed`) against ours, page by page. Each kind of difference gets a reason; a fault of ours gets a test.
-- [ ] The time of `faults` beside that of `links`, on 1,000 articles.
-- [ ] `DECISIONS.md`: "No report" becomes what is reported and what is not; `README.md` gets a compiled example. `DocSnippetsSpec`, `DocumentsSpec`; commit.
+- [x] A part of each dump of ukwiki, enwiki, dewiki and frwikisource, 100,000 pages in all, articles only: pages with a fault, by kind.
+- [x] 100 faults of each kind drawn from ukwiki are read by hand with MediaWiki's HTML of the page: real or false, and why. A kind above 1 in 10 is mended by a rule, or left out with its numbers in the note.
+- [x] The 2,510 broken old versions of the monument lists: the editor's `found` (`unclosed`, `unbalanced`, `stray-close`, `duplicate-param`, `swallowed`) against ours, page by page. Each kind of difference gets a reason; a fault of ours gets a test.
+- [x] The time of `faults` beside that of `links`, on 1,000 articles.
+- [x] `DECISIONS.md`: "No report" becomes what is reported and what is not; `README.md` gets a compiled example. `DocSnippetsSpec`, `DocumentsSpec`; commit.
 
 **One pull request**, reviewed by a fresh reader. The comparison of parsers gets no row for it: no other has been asked.

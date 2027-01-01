@@ -75,10 +75,7 @@ private final class FaultFinder(page: Document):
     val at = nextMark(from, end)
     if at < end && chars(at) == ']' && runEnd(']', at, end) - at == Pair then at + Pair else -1
 
-  @tailrec
-  private def nextMark(at: Int, end: Int): Int =
-    if at >= end || (chars(at) < Marks.length && Marks(chars(at))) then at
-    else nextMark(at + 1, end)
+  private def nextMark(at: Int, end: Int): Int = markIn(chars, Marks, at, end)
 
   @tailrec
   private def runEnd(bracket: Char, at: Int, end: Int): Int =
@@ -114,11 +111,12 @@ private final class FaultFinder(page: Document):
       await(argument.value.nodes, None)
 
   private def await(nodes: Vector[Node], within: Option[Node.Extension]): Unit =
-    nodes match
-      // Nearly every name and value is one text, which needs no place in the queue.
-      case Vector(Node.Text(span)) => keep(read(span, span.start, brackets.none).faults, within)
-      case Vector()                => ()
-      case _                       => waiting.push(Row(nodes, within)): Unit
+    if nodes.sizeIs == 1 then
+      nodes.head match
+        // Nearly every name and value is one text, which needs no place in the queue.
+        case Node.Text(span) => keep(read(span, span.start, brackets.none).faults, within)
+        case _               => waiting.push(Row(nodes, within)): Unit
+    else if nodes.nonEmpty then waiting.push(Row(nodes, within)): Unit
 
 private[wikitext] object FaultFinder:
 
@@ -133,6 +131,16 @@ private[wikitext] object FaultFinder:
   /** By the character: whether anything that may be broken has it. */
   private val Marks: Array[Boolean] =
     (0 to '}').map(char => "{}[]<>".indexOf(char) >= 0).toArray
+
+  /** The first of `marks` in `chars` from `at` on, or `end`. Most of the work is here, so it reads
+    * no field for each character.
+    */
+  @tailrec
+  private def markIn(chars: Array[Char], marks: Array[Boolean], at: Int, end: Int): Int =
+    if at >= end then end
+    else
+      val char = chars(at)
+      if char < marks.length && marks(char) then at else markIn(chars, marks, at + 1, end)
 
   /** So many brackets a link has at each end. */
   private val Pair = 2

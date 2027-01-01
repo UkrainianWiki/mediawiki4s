@@ -294,7 +294,18 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   template, unless they are given `Swallowed.Drop`. A template that rightly stands in itself needs that too.
 - **What this does not see:** a call without a `title` (a template or a character by its name in the name, a page of another wiki), one whose name is
   followed by a comment with the closing tag in it (`{{Row <!-- </ref> -->`), and one after a `<!--` that never ends.
-- **No report:** nothing tells a caller that a page is broken. A parameter given twice or a tag that does not close is edited or refused without a word of it.
+- **What is told:** `Document.faults` has the calls, links, tags of extensions and comments without their other end, the calls that a tag made a part of a
+  value, and the parameters given twice, with their places. Edits do not ask for it: a broken page is edited or refused as before. How often each is there,
+  and how often it is a false alarm, is in [the note on broken markup](../../docs/research/2027-01-01-broken-markup.md).
+- **Told though it is meant so:** a single bracket in the label of a link (`[[Interval|[0,1)]]`), a `]]` whose `[[` is in `<nowiki>`, and `|=` twice in a
+  call, which MediaWiki counts as a parameter without a name. Each is rare, and a rule for it would hide mistakes of the same form.
+- **Not told:** a single brace or bracket (`{{a|b}`, when a `}}` follows later, is a call without an end and no more); a `-->` in the middle of a line, which
+  is an arrow more often than what is left of a comment; the brackets in a tag that took the end of another, until that is mended; tables, HTML tags
+  and the marks of bold and italic; a `<noinclude>` or its kin without an end, since a page may do that. Calls that a tag swallowed are not told where
+  `HiddenCalls` does not see them, as above.
+- **Not told either:** a call that lost its `}}` and is closed by one too many further down. It is a call that holds the ones between, as a template may
+  rightly stand in itself; who knows that it never does can look for calls of one title in its values.
+- **Templates:** the source of a template is read as a page, so a template that begins a call or a link which another one ends has faults that are none.
 
 ## How this is checked
 

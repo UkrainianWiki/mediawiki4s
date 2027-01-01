@@ -16,10 +16,12 @@ enum FaultKind:
     */
   case UnclosedCall
 
-  /** `[[` without its `]]`. */
+  /** `[[` without its `]]`, or with single ones only, as in `[[a]b]`. */
   case UnclosedLink
 
-  /** An end without a beginning: `}}`, `]]`, `</ref>` and its like, or `-->`. */
+  /** An end without a beginning, or with a half of one, as in `[a]]`: `}}`, `]]`, `</ref>` and its
+    * like, or `-->`. A `-->` with a text before and behind it in its line is an arrow, and none.
+    */
   case StrayEnd
 
   /** A tag of an extension, such as `<ref>`, without its closing one or without its own `>`. It may

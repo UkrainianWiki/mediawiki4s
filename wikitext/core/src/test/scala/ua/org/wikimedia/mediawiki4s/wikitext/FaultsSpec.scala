@@ -57,6 +57,19 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
     faults("<ref>[[a</ref> b]]") shouldBe Vector(UnclosedLink -> "[[", StrayEnd -> "]]")
   }
 
+  it should "be told where the lists of monuments have them" in {
+    faults("{{Row|photo=A.jpg|100px]]}}") shouldBe Vector(StrayEnd -> "]]")
+    faults("{{Row{{Row|a=b}}") shouldBe Vector(UnclosedCall -> "{{")
+    faults("{{Row|a=b}}\n|gallery=\n}}") shouldBe Vector(StrayEnd -> "}}")
+    // A call may hold its like, so only who knows that rows never do can tell this one.
+    sound("{{Row|a=b\n{{Row|a=c}}\n}}")
+  }
+
+  it should "be told for a bracket that is meant to be alone" in {
+    faults("[[a|[0, 1)]]") shouldBe Vector(UnclosedLink -> "[[")
+    faults("<nowiki>[[</nowiki>1, 2]]") shouldBe Vector(StrayEnd -> "]]")
+  }
+
   it should "be told in the order of the text" in {
     faults("a]] {{b|c]]}} [[d") shouldBe
       Vector(StrayEnd -> "]]", StrayEnd -> "]]", UnclosedLink -> "[[")
