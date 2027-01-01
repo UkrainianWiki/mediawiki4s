@@ -10,11 +10,11 @@ import Document.*
   * it. Two documents are equal only when they are the same one.
   *
   * It reads the source when it is first asked, and only as far as it has to: finding calls, their
-  * values and changing them seldom needs the links. They are read for a call with a `[` or a
-  * heading's line in its name, and for some changes: beside a `<`, or in a page with thousands of
-  * brackets. Asking for [[nodes]], [[all]], [[links]], [[categories]] or a call's `node` as well
-  * reads the page a second time, and both readings are kept as long as the document. Several
-  * threads may ask one document.
+  * values and changing them seldom needs the links. They are read for a call whose name has a
+  * heading's line, or a `[` and another call, and for some changes: beside a `<`, or in a page with
+  * thousands of brackets. Asking for [[nodes]], [[all]], [[links]], [[categories]] or a call's
+  * `node` as well reads the page a second time, and both readings are kept as long as the document.
+  * Several threads may ask one document.
   */
 final class Document private[wikitext] (
     val source: String,
@@ -172,6 +172,20 @@ final class Document private[wikitext] (
   /** Where the apostrophes stand that make these. */
   private[wikitext] lazy val marks: Places = EmphasisReader.marksIn(this)
 
+  /** What is broken in the page, in the order of the text, as [[FaultKind]] has it; `text` of a
+    * fault's `span` is the piece to show. They are looked for when they are first asked for.
+    *
+    * MediaWiki shows any text, so a fault is no error, and nothing here changes the page. They are
+    * told as MediaWiki reads the page: where a tag without its end took the rest of a table into
+    * one value, the ends in it stand alone. The source of a template may rightly begin what another
+    * one ends, so there a fault is often none.
+    *
+    * In `<nowiki>`, `<math>` and the other tags whose content is no wikitext here it only looks for
+    * signs that the tag lacks its own end, and nowhere at a tag of HTML, a table or a mark of bold
+    * or italic.
+    */
+  lazy val faults: Vector[Fault] = FaultFinder.in(this)
+
   /** What `link`, one of this page's, leads to, as MediaWiki reads it: without comments, and with
     * its characters that are written as codes decoded ([[CharacterReferences.decodedInTarget]]).
     * Blanks, a `:` at its beginning and a part after `#` stay, and so does a call in it, as it is
@@ -244,10 +258,18 @@ final class Document private[wikitext] (
   private[wikitext] def calledBy(call: Node.Template): CalledName =
     def called = TemplateNames.of(source, call, syntax)
     if TemplateNames.mayHoldLinks(source, call.name) then
-      TemplateNames.of(source, withLinks(call), syntax)
+      TemplateNames.of(source, withLinksInName(call), syntax)
     else if TemplateNames.isText(call.name) then
       calledNames.getOrElseUpdate(WrittenName(kept(call.name), call.arguments.isEmpty), called)
     else called
+
+  /** `call` with the links in its name read. A name that is nothing but text holds no other list of
+    * siblings, so it is read alone, and not the whole page again.
+    */
+  private def withLinksInName(call: Node.Template): Node.Template =
+    if TemplateNames.isText(call.name) then
+      call.copy(name = call.name.copy(nodes = LinkReader.read(source, call.name.nodes, syntax)))
+    else withLinks(call)
 
   /** The source of `part`, whose links are still text, without what MediaWiki removes from a text:
     * comments, and what is no text in this reading of the page. An extension's tag keeps all that
@@ -270,7 +292,24 @@ final class Document private[wikitext] (
     starts.zip(ends).foreach((from, until) => out.underlying.append(source, from, until))
     out.result()
 
+  /** The letters of [[kept]], read as they are asked for: values stand in one another, and the
+    * first letters of two mostly tell them apart. What stands before a node has no other one in it
+    * that is still to come.
+    */
+  private[wikitext] def keptLetters(part: Part): Iterator[Char] =
+    val end = Node.Comment(Span(part.span.end, part.span.end))
+    (Walk(part.nodes, insideKept) ++ Iterator.single(end))
+      .scanLeft(Piece(Span(part.span.start, part.span.start), part.span.start)):
+        case (Piece(_, from), gone: (Node.Comment | Node.Ignored)) =>
+          Piece(Span(from, gone.span.start), gone.span.end)
+        case (Piece(_, from), node) => Piece(Span(from, node.span.start), node.span.start)
+      .flatMap(piece => (piece.kept.start until piece.kept.end).iterator)
+      .map(source.charAt)
+
 object Document:
+
+  /** A piece that is `kept`, and the place where the `next` one begins. */
+  private final case class Piece(kept: Span, next: Int)
 
   /** Stands for one document. Two are never equal. */
   private[wikitext] final class Mark
