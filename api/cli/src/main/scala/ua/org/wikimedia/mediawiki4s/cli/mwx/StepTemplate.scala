@@ -538,8 +538,10 @@ private[mediawiki4s] object StepTemplate:
                   Left(UsageError(s"{$path} cannot fill $name: it holds a ${kindName(kind)}"))
           case _ => Right(written)
 
-  /** A page's title at `path` for a user parameter. The `ns` of a row is that of its `title`; a
-    * title of another name (`redirecttitle`) has none, and a user's page could not be told.
+  /** A page's title at `path` for a user parameter. A row's `ns` is that of its `title`, if the
+    * module sends one (`list=proofreadpagesinindex` does not, so each of its rows is left out); a
+    * title of another name (`redirecttitle`) never has one and is refused here, since a user's page
+    * could not be told.
     */
   private def userPage(
       name: String,

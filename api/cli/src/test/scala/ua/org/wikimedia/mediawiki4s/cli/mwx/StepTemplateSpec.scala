@@ -652,3 +652,26 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
     toLog("User:192.0.2.1") shouldBe Some(Vector("192.0.2.1"))
     toLog("User:192.0.2.xxx") shouldBe None
   }
+
+  it should "leave out a name that the wiki would read as another user's, its prefix doubled" in {
+    val doubled = Vector(
+      "User:User:Example",
+      "User:user : Example",
+      "User:USER_:Example",
+      "Benutzer:Benutzer:Example",
+      "Benutzer:benutzer:Example",
+      "Benutzer:User:Example",
+      "Example wiki user:Example_wiki  user:Example"
+    )
+    val own = Vector("User:Users: Example" -> "Users: Example", "User:User" -> "User")
+    for title <- doubled do
+      withClue(title)(
+        sent(rowsOf("allpages"), "list=users", "ususers={title}")(titled(2, title)) shouldBe
+          Vector(None)
+      )
+    for (title, name) <- own do
+      withClue(title)(
+        sent(rowsOf("allpages"), "list=users", "ususers={title}")(titled(2, title)) shouldBe
+          Vector(Some(Vector(name)))
+      )
+  }

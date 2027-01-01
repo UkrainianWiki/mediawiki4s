@@ -110,7 +110,10 @@ stops an IP address from being sent where an account is needed.
   prefix some consumers read it wrong: `UserDef` asks `isTemp` of the text as it stands, and
   AbuseFilter `IPUtils::isIPAddress`. `getCanonical`, which `ususers` and `gususers` use, reads both.
 - **The forms hold:** `User:192.0.2.1` is an address, left out of a parameter for accounts only. A
-  page of a name that no account can have (`User:Talk:Example`) is sent, and the wiki refuses it.
+  page of a name in another namespace (`User:Talk:Example`) is sent, and the wiki refuses it.
+- **The prefix doubled** (`User:User:Example`, `Benutzer:Benutzer:Example`) is left out: the wiki
+  would take the second one off too and read the user "Example", whose page this is not. Another
+  alias of the namespace there is a known gap.
 
 ### What changes for a user of `mwx`
 

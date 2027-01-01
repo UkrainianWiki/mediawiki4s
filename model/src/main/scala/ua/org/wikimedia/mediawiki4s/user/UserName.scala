@@ -71,6 +71,9 @@ object UserName:
   private val MaxBytes = 85
   private val Dots = Set(".", "..")
 
+  /** An address as `UserNameUtils::IPV4_ADDRESS` reads one, its end hidden or not. */
+  private val Ipv4Like = """\d{1,3}(?:\.\d{1,3}){2}\.(?:xxx|\d{1,3})"""
+
   /** What no valid name holds: `#`, `/`, a colon, the characters and sequences that no title holds,
     * and the blanks, control and private characters that `isValid` refuses; an IPv4 range with a
     * dash.
@@ -78,7 +81,7 @@ object UserName:
   private val NeverInName: Regex =
     ("[#/:<>\\[\\]{|}\\x{00}-\\x{1F}\\x{7F}-\\x{A0}\\x{2000}-\\x{200F}\\x{2028}-\\x{202F}" +
       "\\x{3000}\\x{E000}-\\x{F8FF}\\x{FFFD}]|%[0-9A-Fa-f]{2}|&[A-Za-z0-9\\x{80}-\\x{10FFFF}]+;|~~~|" +
-      "^[\\d.]+(?:xxx)?-[\\d.]+(?:xxx)?$").r
+      s"^$Ipv4Like-$Ipv4Like$$").r
 
   extension (name: UserName)
     def value: String = name

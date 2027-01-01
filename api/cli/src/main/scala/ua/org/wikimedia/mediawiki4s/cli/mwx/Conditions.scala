@@ -57,13 +57,26 @@ private[mediawiki4s] object Conditions:
     * the address, without the namespace, which stands before the first colon in any language. The
     * name alone is sent, since MediaWiki tells a temporary account (`UserDef`) and an address
     * (AbuseFilter's `afluser`) by the whole text. Another namespace's page and a subpage are left
-    * out: `Example` is an article and not the user `Example`.
+    * out: `Example` is an article and not the user `Example`. So is a name that begins with the
+    * namespace again (`User:User:Example`): MediaWiki would take it off and read another user.
     */
   def userOfPage(condition: Option[LinkCondition], title: String, ns: Option[Int]): Outcome =
     val isUserPage = ns.contains(Namespace.User.value) && title.contains(Colon) &&
-      !title.contains(Subpage)
+      !title.contains(Subpage) && !prefixedAgain(title)
     if isUserPage then apply(condition, AnswerKind.Actor, cut(title), Beside.Nothing)
     else Outcome.LeftOut
+
+  /** Whether the title without its prefix begins with `User:` or with the same prefix, as the wiki
+    * reads one: in any case, its spaces and underscores as one.
+    */
+  private def prefixedAgain(title: String): Boolean =
+    title.split(Colon, -1).toVector.map(Blanks.replaceAllIn(_, " ").trim) match
+      case own +: again +: rest =>
+        rest.nonEmpty && Vector(own, UserPrefix).exists(_.equalsIgnoreCase(again))
+      case _ => false
+
+  private val Blanks = "[ _]+".r
+  private val UserPrefix = Namespace.CanonicalNames(Namespace.User)
 
   /** Whether a key of this kind holds a user. */
   def isUser(kind: AnswerKind): Boolean =
