@@ -30,7 +30,7 @@ enum OwnProject:
   * @param topic
   *   the topic's category
   * @param marks
-  *   its own `link` lines, each a [[Mark.Link]]
+  *   its own `link` lines, each a [[Mark.OfLink]]
   * @param project
   *   its `project` line
   * @param beside

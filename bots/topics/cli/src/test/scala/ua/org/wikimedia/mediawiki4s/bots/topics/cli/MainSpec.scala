@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import java.io.ByteArrayOutputStream
 import java.net.ConnectException
-import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
@@ -133,7 +133,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     /** Keeps the graph and the statements of the day `date`. */
     def keep(date: LocalDate): Unit =
       kept.keep(graph, Checking.Checked): Unit
-      Statements.write(statements(date), kept.statementsFile(Wiki, date))
+      StatementsCopy.keep(statements(date), kept.statementsFile(Wiki, date))
 
     def run(network: UserAgent => Network, args: String*): ExitStatus =
       runOver((userAgent, _) => network(userAgent), args*)
@@ -257,6 +257,19 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "the kept statements lack P106, the wiki's pages: fetching all of them again"
       )
       online.asked.count(_.contains("wdt:P106 ")) shouldBe 2
+  }
+
+  it should "remove what rules selected from statements that are gone, and say so" in fixture {
+    fx =>
+      def selections = files(fx.kept.folder).keySet.count(_.contains("selection-"))
+      fx.offline("status") shouldBe ExitStatus.Ok
+      selections shouldBe 1
+      Files.delete(fx.kept.statementsFile(Wiki, Today))
+      MadeRun.write(fx.folder, "20261201", MadeRun.whole)
+      fx.offline("prepare", "--folder", fx.folder.toString) shouldBe ExitStatus.Ok
+      fx.told.last shouldBe "removed 1 kept selection of rules, 0.0 MB: the graph or the statements " +
+        "they are of are not kept any more"
+      selections shouldBe 0
   }
 
   private def besides(project: String): Map[String, String] =
@@ -387,6 +400,51 @@ class MainSpec extends AnyFlatSpec with Matchers:
       "statements left as they are, since --folder asks nothing of the network: those of 20260101"
     )
     fx.told.last should include("the statements are 334 days from the run")
+  }
+
+  it should "make a graph alone, without a rulebook or statements" in temporary { folder =>
+    val fx = Fixture(folder, Contact)
+    val online = Online("20261101", "20261201")
+    val command = Vector("prepare", "--graph-only", "--wiki", Wiki)
+    fx.run(online.network, command*) shouldBe ExitStatus.Ok
+    fx.kept.graphs(Wiki) shouldBe Vector(Day)
+    fx.told.last should startWith("graph of ")
+    fx.run(online.network, (command ++ Vector("--run", "20261101"))*) shouldBe ExitStatus.Ok
+    fx.kept.graphs(Wiki) shouldBe Vector(Day, LocalDate.of(2026, 11, 1))
+    online.asked shouldBe empty
+    fx.kept.statements(Wiki) shouldBe empty
+    // Without the option the rulebook is needed.
+    fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Usage
+    fx.told.last should startWith("no rulebook in ")
+  }
+
+  it should "make a graph alone of a folder, and need a contact for the network" in temporary {
+    folder =>
+      val fx = Fixture(folder, Map("MEDIAWIKI4S_USER_AGENT" -> "Example/1.0"))
+      fx.offline("prepare", "--graph-only") shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector("set MEDIAWIKI4S_USER_AGENT with an operator contact")
+      fx.offline("prepare", "--graph-only", "--folder", folder.toString) shouldBe
+        ExitStatus.Usage
+      fx.told.last should endWith(s"run: topics prepare --wiki $Wiki --graph-only")
+      MadeRun.write(folder, "20261201", MadeRun.whole)
+      fx.offline("prepare", "--graph-only", "--folder", folder.toString) shouldBe ExitStatus.Ok
+      fx.kept.graphs(Wiki) shouldBe Vector(Day)
+      fx.told.last should startWith("graph of ")
+  }
+
+  it should "not look for the replicas for a graph alone" in temporary { folder =>
+    val fx = Fixture(folder, Contact)
+    val online = Online("20261201")
+    val unread = Map("MEDIAWIKI4S_REPLICA_TUNNEL" -> "example")
+    val command = Vector("prepare", "--wiki", Wiki, "--graph-only")
+    fx.runReading(unread)(
+      (userAgent, _, access) =>
+        access shouldBe None
+        online.network(userAgent)
+      ,
+      command*
+    ) shouldBe ExitStatus.Ok
+    fx.kept.graphs(Wiki) shouldBe Vector(Day)
   }
 
   /** A network whose dumps can be asked, but not Wikidata's service. */
@@ -780,6 +838,15 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Vector("explain", "--topic", "Physics", "--article", "Atom")
   )
 
+  private val Question = "is optics physics? https://example.org/talk"
+  private val AskLine = s"link\tdiscuss\tCategory:Physics\tCategory:Optics\t$Question\n"
+
+  /** Asks whether Optics, of which nothing is decided, is a part of Physics. */
+  private def ask(fx: Fixture): Unit =
+    fx.write(
+      Map("marks.tsv" -> (book("marks.tsv") + AskLine), "subjects.tsv" -> "general\tPhysics\n")
+    )
+
   // status
 
   "status" should "count the links by state and by entry, and give the notes" in fixture { fx =>
@@ -791,13 +858,15 @@ class MainSpec extends AnyFlatSpec with Matchers:
          |run         20261201: 6 categories, 7 articles, 4 links
          |statements  20261224, from Wikidata's query service
          |rulebook    $version
+         |cache       1 kept selection of rules, 0.0 MB
          |
-         |links                count   share
-         |-------------------  -----  ------
-         |followed                 1  25.00%
-         |stopped                  1  25.00%
-         |  of them contested      0   0.00%
-         |undecided                2  50.00%
+         |links                 count   share
+         |--------------------  -----  ------
+         |followed                  1  25.00%
+         |stopped                   1  25.00%
+         |  of them contested       0   0.00%
+         |  of them to discuss      0   0.00%
+         |undecided                 2  50.00%
          |
          |entry                             says    selects  decides
          |--------------------------------  ------  -------  -------
@@ -808,6 +877,16 @@ class MainSpec extends AnyFlatSpec with Matchers:
          |  marks.tsv:1: no category Gone
          |""".stripMargin
     fx.told shouldBe empty
+  }
+
+  it should "count the links to discuss" in fixture { fx =>
+    ask(fx)
+    fx.offline("status") shouldBe ExitStatus.Ok
+    val lines = fx.stdout.toString.linesIterator.toVector
+    lines should contain("stopped                   2  50.00%")
+    lines should contain("  of them to discuss      1  25.00%")
+    lines.filter(_.startsWith("link discuss")).map(_.split(" {2,}").toVector) shouldBe
+      Vector(Vector("link discuss Physics > Optics", "discuss", "1", "1"))
   }
 
   it should "note what the topics' files ask for and the statements lack" in fixture { fx =>
@@ -883,6 +962,45 @@ class MainSpec extends AnyFlatSpec with Matchers:
       "page_id\ttitle\titem\tpart\tway\tentries\tquality\timportance\tratings\n" +
       "103\tLens\t\tundecided\tPhysics > Optics\tundecided\t\t\t\n"
     fx.told.last should not include "--undecided"
+  }
+
+  /** Every file under `folder` with its text. */
+  private def files(folder: Path): Map[String, String] =
+    Using.resource(Files.walk(folder)) { all =>
+      all.iterator.asScala
+        .filter(Files.isRegularFile(_))
+        .map(file =>
+          folder.relativize(file).toString -> String(Files.readAllBytes(file), ISO_8859_1)
+        )
+        .toMap
+    }
+
+  it should "stop at the links to discuss, and look past them when asked" in fixture { fx =>
+    ask(fx)
+    val args = Vector("--topic", "Physics", "--out", fx.path("f"), "--undecided", fx.path("u"))
+    fx.offline("list", args*) shouldBe ExitStatus.Ok
+    val about = Files.readString(fx.folder.resolve("f.about.txt"))
+    about should include("articles    3 certain, 0 undecided (0 of them contradictory), 1 left out")
+    Files.readString(fx.folder.resolve("f")) should not include "Lens"
+    Files.readString(fx.folder.resolve("u")) should not include "Lens"
+    val before = files(fx.rules)
+    fx.offline("list", (args :+ "--past-discussed")*) shouldBe ExitStatus.Ok
+    Files.readString(fx.folder.resolve("f")) should include(
+      "103\tLens\t\tcertain\tPhysics > Optics\tlink discuss Physics > Optics\t\t\t\n"
+    )
+    val past = Files.readString(fx.folder.resolve("f.about.txt"))
+    past should include("articles    4 certain")
+    past should include("to discuss  the links to discuss are followed in this list\n")
+    files(fx.rules) shouldBe before
+    // Without such a link neither is spoken of.
+    fx.write(book)
+    fx.offline("list", args*) shouldBe ExitStatus.Ok
+    Files.readString(fx.folder.resolve("f.about.txt")) should not include "discuss"
+    fx.offline("list", (args :+ "--past-discussed")*) shouldBe ExitStatus.Ok
+    Files.readString(fx.folder.resolve("f.about.txt")) should include(
+      "to discuss  the rulebook has no link to discuss for this topic: --past-discussed changes " +
+        "nothing\n"
+    )
   }
 
   private val Theirs = ProjectName("yy.wikipedia", "Physics")
@@ -1279,6 +1397,13 @@ class MainSpec extends AnyFlatSpec with Matchers:
     explained(fx, "Rock") shouldBe "Rock is not below Physics: no links lead to it from there\n"
     explained(fx, "Quantum chess") shouldBe
       "Quantum chess is certain in Physics: taken in by inside P641 Q2 (a game of physics)\n"
+  }
+
+  it should "name a link to discuss as what stops the way" in fixture { fx =>
+    ask(fx)
+    explained(fx, "Lens") should include(
+      "  Physics > Optics: stopped by link discuss Physics > Optics\n"
+    )
   }
 
   it should "tell the notes, those of the rulebook too" in fixture { fx =>

@@ -20,12 +20,16 @@ import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
   *   the category from which every article should be reached
   * @param references
   *   the wikis whose trees vote
+  * @param split
+  *   the word that splits a category in its subcategories' titles, "за" in "X за країною", as a
+  *   title keeps it; `None` when the file names none
   */
 final case class WikiFile(
     wiki: String,
     prefix: String,
     root: CategoryName,
-    references: Vector[String]
+    references: Vector[String],
+    split: Option[String]
 ):
 
   /** The category `text` names: in NFC, a no-break space as a space, without the marks of the
@@ -71,7 +75,7 @@ object WikiFile:
   private val NoBreakSpace = '\u00a0'
   private val DirectionMarks = Set('\u200e', '\u200f')
 
-  private def joined(text: String): String =
+  private[book] def joined(text: String): String =
     Normalizer
       .normalize(text, Normalizer.Form.NFC)
       .filterNot(DirectionMarks.contains)
@@ -92,7 +96,9 @@ enum Entered:
   case OfProject(topic: CategoryName)
   case OfExcept(topic: CategoryName, except: Except)
   case OfSubject(category: CategoryName)
+  case OfMain(category: CategoryName)
   case OfForeign(pair: ForeignPair)
+  case OfConcept(concept: Concept)
 
 /** Where an entry stands: its file, as a path inside the folder, and its line. */
 final case class Place(file: String, line: Option[Long])
@@ -106,9 +112,15 @@ final case class Place(file: String, line: Option[Long])
   * @param topics
   *   the files of `topics/`, by the files' names
   * @param subjects
-  *   the topics the metrics are measured on, in the order of `subjects.tsv`
+  *   the topics the metrics are measured on, the `general` and `local` lines of `subjects.tsv` in
+  *   their order
+  * @param main
+  *   the main subjects, the `main` lines of `subjects.tsv`: under one of them every article should
+  *   be. A category may be both
   * @param foreign
   *   the lines of `foreign.tsv`
+  * @param concepts
+  *   the lines of `concepts.tsv`
   * @param local
   *   the `subjects` that are `local`; the others are `general`
   * @param ratings
@@ -125,7 +137,9 @@ final case class Rulebook(
     marks: Vector[Mark],
     topics: Vector[TopicFile],
     subjects: Vector[CategoryName],
+    main: Vector[CategoryName],
     foreign: Vector[ForeignPair],
+    concepts: Vector[Concept],
     local: Set[CategoryName],
     ratings: Option[RatingNames],
     version: String,
@@ -151,9 +165,15 @@ final case class Rulebook(
       if marks.contains(mark) then this
       else copy(marks = marks.filterNot(Rulebook.subject(_) == Rulebook.subject(mark)) :+ mark)
 
-  /** The rulebook without `entry`, equal to this one when it is not there. */
+  /** Where `entered` stands; what no file has stands in the rulebook. */
+  private[book] def placed(entered: Entered): Place =
+    places.getOrElse(entered, Place("the rulebook", None))
+
+  /** The rulebook without `entry`, equal to this one when it is not there: without the rule of its
+    * name, whatever that says, or without that very mark.
+    */
   def without(entry: Entry): Rulebook = entry match
-    case Entry.OfRule(rule) => copy(rules = rules.filterNot(_ == rule))
+    case Entry.OfRule(rule) => copy(rules = rules.filterNot(_.name == rule.name))
     case Entry.OfMark(mark) => copy(marks = marks.filterNot(_ == mark))
 
 object Rulebook:
@@ -162,11 +182,12 @@ object Rulebook:
   private[topics] val Folders: Vector[String] =
     Vector(BookReader.RulesFolder, BookReader.TopicsFolder)
 
-  /** What a mark speaks of, of which a book has one mark: a link whatever its direction, a pair of
+  /** What a mark speaks of, of which a book has one mark: a link whatever is said of it, a pair of
     * categories whatever is said of it, else what the mark's name says.
     */
   private def subject(mark: Mark): Vector[String] = mark match
     case Mark.Link(_, parent, child, _) => Vector(Word.Link, parent.value, child.value)
+    case Mark.Discuss(parent, child, _) => Vector(Word.Link, parent.value, child.value)
     case Mark.Share(a, b, _, _)         => pair(a, b)
     case Mark.Nested(inner, outer, _)   => pair(inner, outer)
     case other                          => Vector(other.name)

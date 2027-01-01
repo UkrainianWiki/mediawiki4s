@@ -10,6 +10,8 @@ import scala.util.control.NonFatal
 
 import sttp.client4.SttpClientException
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.project.{
   ProjectName,
@@ -17,6 +19,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.project.{
   TheirArticle,
   TheirProject
 }
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{KeptSelections, Selections}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleRatings, CategoryGraph, RatingNames}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpRun}
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
@@ -123,6 +126,14 @@ enum Preparing:
   case StatementsLack(file: Path, lacking: Vector[Wanted])
   case Fetching(progress: Progress)
   case StatementsMade(file: Path)
+
+  /** Kept selections were removed, whose graph or statements are not kept any more. */
+  case SelectionsRemoved(size: KeptSelections.Size)
+
+  /** So many of them could not be removed, the first of them for the reason `why`; no command reads
+    * them, so nothing else fails.
+    */
+  case SelectionsLeft(files: Int, why: IOException)
 
   /** The statements of this day that are kept are of a dump that was cut short, so all are taken
     * again.
@@ -250,11 +261,11 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
           read(name, rest)
 
   /** Fetches what the rules may ask of `wiki` and the statements with `properties`, which the
-    * topics' files name and the rules beside, unless a file of the same day and origin that has
-    * them all is kept: of `today`, or of the dump's day. One that lacks some is fetched again
-    * whole, with what it has beside, which another rulebook may need, and so is one of a dump that
-    * was cut short. One of the other origin is put aside first ([[Kept.putAside]]), since the
-    * service's of a past day cannot be fetched again; the day has a file all the time.
+    * topics' files name and the rules beside, each set once, unless a file of the same day and
+    * origin that has them all is kept: of `today`, or of the dump's day. One that lacks some is
+    * fetched again whole, with what it has beside, which another rulebook may need, and so is one
+    * of a dump that was cut short. One of the other origin is put aside first ([[Kept.putAside]]),
+    * since the service's of a past day cannot be fetched again; the day has a file all the time.
     */
   def statements(
       wiki: String,
@@ -264,19 +275,21 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
   ): Unit =
     val day = source.day(today)
     val file = kept.statementsFile(wiki, day)
-    val wanted = StatementSource.forRules(wiki) ++ StatementSource.forTopics(wiki, properties)
+    val wanted = StatementSource.once(
+      StatementSource.forRules(wiki) ++ StatementSource.forTopics(wiki, properties)
+    )
     def fetch(sets: Vector[Wanted], aside: Option[StatementOrigin]): Unit =
       val fetched =
         source.fetch(wiki, sets, today, progress => tell(Preparing.Fetching(progress)))
       aside.foreach(origin => tell(Preparing.StatementsAside(kept.putAside(wiki, day, origin))))
-      Statements.write(fetched, file)
+      StatementsCopy.keep(fetched, file)
       tell(Preparing.StatementsMade(file))
     held(file, wiki) match
       case None                                                      => fetch(wanted, None)
       case Some(own) if Preparation.other(own.origin, source.origin) =>
         fetch(wanted, Some(own.origin))
       case Some(own) =>
-        val lacking = wanted.diff(own.sets)
+        val lacking = wanted.filterNot(set => own.sets.exists(_.covers(set)))
         // What there is less of than there could be is not kept
         val cut = own.origin == StatementOrigin.Dump(isWhole = false)
         if lacking.isEmpty && !cut then tell(Preparing.StatementsKept(file, own.origin, day))
@@ -285,19 +298,32 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
           else tell(Preparing.StatementsLack(file, lacking))
           // The whole ones stay when the source has only those of a cut dump
           val aside = Option.when(!cut && own.origin != source.origin)(own.origin)
-          fetch(wanted ++ own.sets.diff(wanted), aside)
+          fetch(StatementSource.once(wanted ++ own.sets), aside)
     kept
       .statements(wiki)
       .headOption
       .filter(_.isAfter(day))
       .foreach(newest => tell(Preparing.StatementsNewer(file, newest)))
 
+  /** Removes the kept selections of rules whose graph or statements are not there any more, and
+    * tells of those that cannot be removed.
+    */
+  def selections(wiki: String): Unit =
+    val cleaned = KeptSelections.clean(
+      kept.folder,
+      wiki,
+      kept.graphs(wiki).map(kept.graphFile(wiki, _)),
+      kept.statements(wiki).map(kept.statementsFile(wiki, _))
+    )
+    if cleaned.removed.files > 0 then tell(Preparing.SelectionsRemoved(cleaned.removed))
+    cleaned.left.headOption.foreach(why => tell(Preparing.SelectionsLeft(cleaned.left.size, why)))
+
   /** What the file of statements for `wiki` has, if it is there and can be read; not the
     * statements, which would take their room while others are fetched.
     */
   private def held(file: Path, wiki: String): Option[Preparation.Held] =
     Option
-      .when(Files.isRegularFile(file))(Statements.read(file))
+      .when(Files.isRegularFile(file))(StatementsCopy.read(file))
       .flatMap(_.toOption)
       .filter(_.wiki == wiki)
       .map(read => Preparation.Held(read.origin, read.fetched))
@@ -334,8 +360,20 @@ private[topics] object Preparation:
   *
   * @param checking
   *   what is known of the files that the graph is made of, now or when it was kept
+  * @param selections
+  *   what rules select from them, as far as it is kept; none for a run that is read from a folder
   */
-final case class Prepared(graph: CategoryGraph, statements: Statements, checking: Checking):
+final case class Prepared(
+    graph: CategoryGraph,
+    statements: Statements,
+    checking: Checking,
+    selections: Option[KeptSelections]
+):
+
+  /** The decider of `book`, which runs only the rules whose links are not kept. */
+  def decider(book: Rulebook): Decider =
+    val facts = Facts(graph, statements)
+    Decider(facts, book, selections.fold(Selections.of(facts))(Selections.of(facts, _)))
 
   /** How many days the statements are from the run, when that is more than [[Prepared.Near]]. */
   def apart: Option[Long] = Prepared.apart(graph.date, statements.date)
@@ -365,17 +403,39 @@ object Prepared:
       statements: Option[Path],
       kept: Kept
   ): Prepared =
-    // The statements first: a folder's run takes long to read.
-    val facts = statements.fold(newest(wiki, kept))(asked(wiki, _))
+    def facts = statements.fold(newest(wiki, kept))(asked(wiki, _))
     folder.map(Runs.in) match
       case Some(runs) =>
+        // The statements first: a folder's run takes long to read.
+        val held = facts
         val found = run match
           case None      => runs.newest(wiki).getOrElse(throw PrepareError.NoRuns(wiki))
           case Some(day) => finished(runs, wiki, day)
-        Prepared(read(runs, found), facts, runs.checking(found))
+        Prepared(read(runs, found), held, runs.checking(found), None)
       case None =>
-        val graph = keptGraph(wiki, run, kept)
-        Prepared(graph, facts, kept.checking(wiki, graph.date))
+        def sources = for
+          day <- run.orElse(kept.graphs(wiki).headOption)
+          file <- statements.orElse(
+            kept.statements(wiki).headOption.map(kept.statementsFile(wiki, _))
+          )
+        yield KeptSelections.Sources(kept.graphFile(wiki, day), file)
+        val (read, selections) = KeptSelections.beside(kept.folder, wiki, sources) {
+          AtOnce.both(facts, graph(wiki, run, kept))
+        }
+        val (held, found) = read
+        Prepared(found, held, kept.checking(wiki, found.date), selections)
+
+  /** The kept graph of `wiki` alone, of the run of the day `run`, else of the newest one: for a
+    * wiki without statements or a rulebook. [[Kept.checking]] tells what is known of its run's
+    * files.
+    */
+  def graph(wiki: String, run: Option[LocalDate], kept: Kept): CategoryGraph =
+    val day = run.orElse(kept.graphs(wiki).headOption)
+    val file = day.map(kept.graphFile(wiki, _)).filter(Files.isRegularFile(_))
+    file match
+      case None        => throw PrepareError.NoGraph(wiki, run, false)
+      case Some(found) =>
+        CategoryGraph.load(found).getOrElse(throw PrepareError.NoGraph(wiki, day, true))
 
   /** The ratings of the articles of `graph`, by `names`, the rulebook's: those that are kept, or
     * with a `folder` those of its run.
@@ -430,13 +490,13 @@ object Prepared:
   private def asked(wiki: String, file: Path): Statements =
     if !Files.isRegularFile(file) then throw PrepareError.NoFile(file)
     val statements =
-      Statements.read(file).fold(error => throw PrepareError.Unreadable(error.text), identity)
+      StatementsCopy.read(file).fold(error => throw PrepareError.Unreadable(error.text), identity)
     if statements.wiki != wiki then throw PrepareError.OtherWiki(file, statements.wiki, wiki)
     statements
 
   private def newest(wiki: String, kept: Kept): Statements =
     val day = kept.statements(wiki).headOption
-    val read = day.map(at => at -> Statements.read(kept.statementsFile(wiki, at)))
+    val read = day.map(at => at -> StatementsCopy.read(kept.statementsFile(wiki, at)))
     read match
       case Some((at, Right(statements))) =>
         if statements.wiki != wiki then
@@ -448,14 +508,6 @@ object Prepared:
         val why = s"the kept statements of ${Kept.stamp(at)} cannot be read: ${error.message}"
         throw PrepareError.NoStatements(wiki, Some(why))
       case None => throw PrepareError.NoStatements(wiki, None)
-
-  private def keptGraph(wiki: String, run: Option[LocalDate], kept: Kept): CategoryGraph =
-    val day = run.orElse(kept.graphs(wiki).headOption)
-    val file = day.map(kept.graphFile(wiki, _)).filter(Files.isRegularFile(_))
-    file match
-      case None        => throw PrepareError.NoGraph(wiki, run, false)
-      case Some(found) =>
-        CategoryGraph.load(found).getOrElse(throw PrepareError.NoGraph(wiki, day, true))
 
   /** The run of `day` when it has the tables that every graph is read from. */
   private[topics] def finished(runs: Runs, wiki: String, day: LocalDate): DumpRun =

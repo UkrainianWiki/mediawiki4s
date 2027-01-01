@@ -18,6 +18,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{
   Rule,
   RuleEngine,
   RuleParser,
+  Selections,
   Specificity
 }
 import ua.org.wikimedia.mediawiki4s.bots.topics.{SmallCategory, SmallLink, SmallWiki}
@@ -84,10 +85,12 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
 
   private def book(rules: Vector[Rule], marks: Vector[Mark], topics: Vector[TopicFile]): Rulebook =
     Rulebook(
-      WikiFile("en.example", "Category", CategoryName("Root"), Vector.empty),
+      WikiFile("en.example", "Category", CategoryName("Root"), Vector.empty, None),
       rules,
       marks,
       topics,
+      Vector.empty,
+      Vector.empty,
       Vector.empty,
       Vector.empty,
       Set.empty,
@@ -147,7 +150,54 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     decisions.state(link("Physics", "Vague")) shouldBe State.Undecided
   }
 
-  it should "not be held by a lock on the topic itself" in {
+  private def discuss(parent: String, child: String): Mark.Discuss =
+    Mark.Discuss(CategoryName(parent), CategoryName(child), "a question")
+
+  it should "be stopped while it is to be discussed, whatever the rules and locks say" in {
+    val marks = Vector(Lock, discuss(OfScience, "Physics"), discuss("Vague", "Thing"))
+    val decisions = decider(Vector(split), marks, Vector.empty).wiki
+    val physics = link(OfScience, "Physics")
+    decisions.state(physics) shouldBe State.Stopped
+    decisions.by(physics) shouldBe Some(By("link discuss Science by field > Physics", false))
+    decisions.by(link("Vague", "Thing")) shouldBe Some(By("link discuss Vague > Thing", false))
+    decisions.contested.size shouldBe 0
+    decisions.discussed shouldBe
+      Map(physics -> marks(1), link("Vague", "Thing") -> marks(2))
+  }
+
+  it should "be decided by the topic's own link, not by the wiki's one to discuss" in {
+    val physics = link(OfScience, "Physics")
+    val follow = linkMark(Direction.Follow, OfScience, "Physics")
+    val own = topicFile(OfScience, Vector.empty, Vector(follow))
+    val asking =
+      decider(Vector.empty, Vector(discuss(OfScience, "Physics")), Vector(own))
+    asking.topic(node(OfScience)).state(physics) shouldBe State.Followed
+    asking.topic(node(OfScience)).discussed shouldBe empty
+    asking.wiki.discussed.keySet shouldBe Set(physics)
+    // The other way round too.
+    val question = topicFile(OfScience, Vector.empty, Vector(discuss(OfScience, "Physics")))
+    val turned = decider(Vector.empty, Vector(follow), Vector(question))
+    turned.topic(node(OfScience)).state(physics) shouldBe State.Stopped
+    turned.topic(node(OfScience)).discussed.keySet shouldBe Set(physics)
+    turned.wiki.state(physics) shouldBe State.Followed
+  }
+
+  "The decisions past what is to be discussed" should "follow those links, and change no other" in {
+    val marks = Vector(
+      discuss(OfScience, "Physics"),
+      linkMark(Direction.Stop, "Physics", "Optics")
+    )
+    val decisions = decider(Vector(split), marks, Vector.empty).wiki
+    val past = decisions.pastDiscussed
+    val physics = link(OfScience, "Physics")
+    past.state(physics) shouldBe State.Followed
+    past.by(physics) shouldBe Some(By("link discuss Science by field > Physics", false))
+    past.discussed shouldBe empty
+    past.stopped shouldBe decisions.stopped - LinkSet.of(facts.graph.links, Vector(physics))
+    past.followed.size shouldBe decisions.followed.size + 1
+  }
+
+  "A link" should "not be held by a lock on the topic itself" in {
     val decisions = decider(Vector.empty, Vector(Lock), Vector.empty).topic(node("Vague"))
     decisions.state(link("Vague", "Thing")) shouldBe State.Undecided
   }
@@ -424,6 +474,8 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     whole.withEntry(Entry.OfRule(old)).without(Entry.OfRule(old)) shouldBe whole
     val again = rule("split-follow", "stop", Link, ParentName, Split)
     whole.withEntry(Entry.OfRule(again)).rules shouldBe Vector(again)
+    // A rule is known by its name, whatever its file says by now.
+    whole.without(Entry.OfRule(again)).rules shouldBe Vector.empty
     val stop = linkMark(Direction.Stop, OfScience, "Physics")
     val follow = linkMark(Direction.Follow, OfScience, "Physics")
     whole.withEntry(Entry.OfMark(stop)).withEntry(Entry.OfMark(follow)).marks shouldBe
@@ -446,12 +498,19 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
       made.add(rule.name -> topic): Unit
       engine.run(rule, topic)
 
+    /** What runs rules by `run`, a topic's part judged by the engine. */
+    def by(run: (Rule, Option[CategoryNode]) => LinkSet): Selections =
+      Selections(facts, run, engine.holds)
+
     def all: Vector[(String, Option[CategoryNode])] = made.asScala.toVector
 
-  it should "run each rule once, a topic's rule once for each topic" in {
+  it should "run each rule once, once for each topic when the topic is joined to the link" in {
+    val joined = rule("joined-stop", "stop", Link, "FILTER(?topic = ?child)")
     val topical = rule("topical-stop", "stop", Link, ChildName, Old, Topical)
     val runs = Runs()
-    val decider = Decider(facts, book(Vector(split, topical), Vector.empty, Vector.empty), runs.run)
+    val rules = Vector(split, topical, joined)
+    val decider =
+      Decider(facts, book(rules, Vector.empty, Vector.empty), runs.by(runs.run))
     val physics = node("Physics")
     decider.wiki: Unit
     decider.topic(physics): Unit
@@ -464,7 +523,8 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     runs.all shouldBe Vector(
       "split-follow" -> None,
       "topical-stop" -> None,
-      "topical-stop" -> Some(physics)
+      "joined-stop" -> None,
+      "joined-stop" -> Some(physics)
     )
   }
 
@@ -526,9 +586,10 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     val decider = Decider(
       facts,
       book(Vector(split), Vector.empty, Vector.empty),
-      (rule, topic) =>
+      runs.by { (rule, topic) =>
         if failures.add(rule.name) && failures.size == 1 then throw IllegalStateException("once")
         else runs.run(rule, topic)
+      }
     )
     an[IllegalStateException] shouldBe thrownBy(decider.wiki)
     decider.wiki.followed.size shouldBe 2
@@ -541,10 +602,11 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     val decider = Decider(
       facts,
       book(Vector(split), Vector.empty, Vector.empty),
-      (rule, topic) =>
+      runs.by { (rule, topic) =>
         started.countDown()
         finish.await(10, TimeUnit.SECONDS) shouldBe true
         runs.run(rule, topic)
+      }
     )
     val results = ConcurrentLinkedQueue[Int]()
     def ask(): Thread =

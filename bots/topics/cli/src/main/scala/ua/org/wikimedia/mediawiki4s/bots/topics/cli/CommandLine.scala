@@ -32,14 +32,16 @@ enum Invocation:
 
   /** Make the graph and fetch the statements; read the projects of other wikis from the `replicas`,
     * when they can be reached, and the statements from the folder `wikidata`, when one is named.
+    * With `graphOnly` make the graph alone.
     */
-  case Prepare(common: Common, replicas: Boolean, wikidata: Option[Path])
+  case Prepare(common: Common, graphOnly: Boolean, replicas: Boolean, wikidata: Option[Path])
 
   /** Count the links by state and by entry. */
   case Status(common: Common, statements: Option[Path])
 
   /** Write a topic's articles to `out`; when they are given, the undecided ones to `undecided` and
-    * the project of another wiki that the topic's file names to `beside`.
+    * the project of another wiki that the topic's file names to `beside`. With `pastDiscussed` as
+    * if the links to discuss were followed.
     */
   case ListOf(
       common: Common,
@@ -47,7 +49,8 @@ enum Invocation:
       topic: String,
       out: Path,
       undecided: Option[Path],
-      beside: Option[Path]
+      beside: Option[Path],
+      pastDiscussed: Boolean
   )
 
   /** Give at most `most` ways from the topic to the article. */
@@ -112,6 +115,11 @@ object CommandLine:
   private val topic: Opts[String] =
     Opts.option[String]("topic", "the topic: any category of the wiki", metavar = "category")
 
+  private val graphOnly: Opts[Boolean] =
+    Opts
+      .flag("graph-only", "make the graph alone: no statements, and no rulebook is needed")
+      .orFalse
+
   private val replicas: Opts[Boolean] =
     Opts
       .flag("no-replicas", "ask the API of other wikis alone, not their replicas on Toolforge")
@@ -132,12 +140,25 @@ object CommandLine:
       "prepare",
       "read the category graph of a run of the dumps and fetch Wikidata's statements, once; the " +
         "other commands use what it keeps"
-    )((common, replicas, wikidata).mapN(Invocation.Prepare(_, _, _)))
+    )(
+      (common, graphOnly, replicas, wikidata)
+        .mapN(new Invocation.Prepare(_, _, _, _))
+        .mapValidated { asked =>
+          if asked.graphOnly && asked.wikidata.isDefined then
+            "--graph-only takes no statements, so --wikidata has nothing to give".invalidNel
+          else asked.validNel
+        }
+    )
 
   private val status: Opts[Invocation] =
     Opts.subcommand("status", "how many links are followed, stopped and undecided, and by what")(
       (common, statements).mapN(Invocation.Status(_, _))
     )
+
+  private val pastDiscussed: Opts[Boolean] =
+    Opts
+      .flag("past-discussed", "follow the links to discuss, as if the wiki had decided so")
+      .orFalse
 
   private val list: Opts[Invocation] =
     Opts.subcommand("list", "write the articles of a topic")(
@@ -151,8 +172,9 @@ object CommandLine:
           "beside",
           "write where the articles of the project of another wiki, which the topic's file names, " +
             "stand in the topic"
-        ).orNone
-      ).mapN(new Invocation.ListOf(_, _, _, _, _, _)).mapValidated(ofTheirOwn)
+        ).orNone,
+        pastDiscussed
+      ).mapN(new Invocation.ListOf(_, _, _, _, _, _, _)).mapValidated(ofTheirOwn)
     )
 
   /** The option `name` of a file to write; a root such as `/` has no name that a file could have.

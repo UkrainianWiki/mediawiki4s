@@ -64,8 +64,10 @@ final case class Placed(
   * @param linksFollowed
   *   the followed links from the categories reached; so also [[linksStopped]] and
   *   [[linksUndecided]]
-  * @param settle
-  *   the undecided links that would settle the most articles
+  * @param settling
+  *   what [[settle]] gives; two summaries are compared without it. It holds the arrays of the whole
+  *   list, also once it is worked out, so whoever wants only numbers copies them and lets the
+  *   summary go
   */
 final case class TopicSummary(
     certain: Int,
@@ -76,9 +78,11 @@ final case class TopicSummary(
     categoriesReached: Int,
     linksFollowed: Int,
     linksStopped: Int,
-    linksUndecided: Int,
-    settle: Vector[Settling]
-)
+    linksUndecided: Int
+)(settling: => Vector[Settling]):
+
+  /** The undecided links that would settle the most articles, worked out when first asked for. */
+  lazy val settle: Vector[Settling] = settling
 
 /** The articles of a topic ([[TopicList.of]]): those certainly of it and those that only an
   * undecided link brings, never mixed, each in the order of their page ids. A part holds its
@@ -233,7 +237,8 @@ object TopicList:
         else if reached(article) then undecided += article
       }
       val leftOut =
-        all.count(article => isOutside(article) && !isInside(article) && reached(article))
+        if outsideLines.isEmpty then 0
+        else all.count(article => isOutside(article) && !isInside(article) && reached(article))
       val sure = certain.result()
       val open = undecided.result()
       val both = contradictory.result()
@@ -301,7 +306,8 @@ object TopicList:
         reachedCategories.size,
         states(State.Followed),
         states(State.Stopped),
-        states(State.Undecided),
+        states(State.Undecided)
+      )(
         Settling.most(
           graph,
           decisions,

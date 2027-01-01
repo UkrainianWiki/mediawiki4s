@@ -84,6 +84,12 @@ object Clause:
   private[rule] def variables(clauses: Vector[Clause]): Set[String] =
     all(clauses).flatMap(own).toSet
 
+  /** The names of the variables that the triples of `clauses` themselves bind, which clauses share.
+    * A variable that stands only in an `EXISTS` is of that alone.
+    */
+  private[rule] def shared(clauses: Vector[Clause]): Set[String] =
+    clauses.collect { case triple: Clause.Triple => triple }.flatMap(own).toSet
+
   /** The names of the variables of one clause, those of its `EXISTS` left out. */
   private def own(clause: Clause): Vector[String] = clause match
     case Clause.Triple(s, _, o) => Vector(s, o).collect { case Term.Variable(name) => name }

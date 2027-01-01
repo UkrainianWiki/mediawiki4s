@@ -72,7 +72,7 @@ class ComparisonSpec extends AnyFlatSpec with Matchers:
 
   private val undecided: Decisions =
     val none = LinkSet.empty(graph.links)
-    Decisions(none, none, none, _ => fail("nothing decides a link"))
+    Decisions(none, none, none, Map.empty, _ => fail("nothing decides a link"))
 
   private def article(
       title: String,

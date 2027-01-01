@@ -120,6 +120,22 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  "StatementSource.forJudging" should "ask for what the rules do not, whole where chains need it" in {
+    val pages = Scope.PagesOf(Wiki)
+    StatementSource.forJudging(Wiki) shouldBe Vector(
+      Wanted(Property.PartOf, Scope.Whole),
+      Wanted(Property.FacetOf, Scope.Whole),
+      Wanted(Property.StudiedBy, Scope.Whole),
+      Wanted(Property.Occupation, pages),
+      Wanted(Property.FieldOfWork, pages),
+      Wanted(Property.Genre, pages),
+      Wanted(Property.MainSubject, pages),
+      Wanted(Property.Sport, pages)
+    )
+    val asked = StatementSource.forJudging(Wiki).map(_.property.text)
+    asked shouldBe Vector("P361", "P1269", "P2579", "P106", "P101", "P136", "P921", "P641")
+  }
+
   "StatementSource.forTopics" should "ask for the wiki's pages, but what the rules ask already" in {
     val others = Vector("P17", "P276").flatMap(Property.parse)
     StatementSource.forTopics(Wiki, others.reverse.toSet + Property.InstanceOf) shouldBe
@@ -132,6 +148,16 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
       Wanted(Property.PartOf, Scope.PagesOf(Wiki)),
       Wanted(Property.PartOf, Scope.TopicsOf(Wiki))
     )
+  }
+
+  "The sets of a rulebook" should "be asked once, none that a larger one has" in {
+    val named = Set(Property.PartOf, Property.Sport, Property.parse("P17").get)
+    val judging = StatementSource.forJudging(Wiki)
+    // P361 is there whole already, and P641 of the same pages.
+    StatementSource.once(judging ++ StatementSource.forTopics(Wiki, named)) shouldBe
+      judging :+ Wanted(Property.parse("P17").get, Scope.PagesOf(Wiki))
+    val pages = StatementSource.forTopics(Wiki, Set(Property.PartOf))
+    StatementSource.once(pages) shouldBe pages
   }
 
   "StatementSource" should "be at the service's new engine" in {
@@ -333,6 +359,7 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
         (the[IllegalArgumentException] thrownBy StatementSource.forRules(name)).getMessage should
           include("{language}.{project}")
         an[IllegalArgumentException] should be thrownBy StatementSource.forTopics(name, countries)
+        an[IllegalArgumentException] should be thrownBy StatementSource.forJudging(name)
       }
     }
     Vector("xx.wikipedia", "zh-min-nan.wiktionary", "be-x-old.wikipedia", "x1.Wikipedia").foreach {

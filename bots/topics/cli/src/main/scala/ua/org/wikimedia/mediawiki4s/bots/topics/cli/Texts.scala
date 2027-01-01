@@ -3,7 +3,6 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 import java.time.LocalDate
 import java.util.Locale
 
-import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Statement}
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decisions, EntryCount, State}
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
@@ -22,7 +21,8 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{
   Preparing
 }
 import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectName, TheirProject}
-import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, KeptSelections}
+import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleRatings, CategoryGraph, LinkId}
 import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTable}
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
@@ -31,6 +31,7 @@ import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 private[cli] object Words:
 
   private val LabelWidth = 12
+  private val Megabyte = 1e6
 
   /** `1,062,849`. */
   def number(count: Long): String = String.format(Locale.ROOT, "%,d", count)
@@ -38,6 +39,11 @@ private[cli] object Words:
   /** `count` of `one`, or of `one` with an `s`. */
   def counted(count: Int, one: String): String =
     s"${number(count)} $one${if count == 1 then "" else "s"}"
+
+  /** `18 kept selections of rules, 2.4 MB`. */
+  def selections(size: KeptSelections.Size): String =
+    val megabytes = String.format(Locale.ROOT, "%.1f", size.bytes / Megabyte)
+    s"${counted(size.files, "kept selection")} of rules, $megabytes MB"
 
   /** A line of a label and what it says, the says of all lines under each other. */
   def line(label: String, says: String): String = label.padTo(LabelWidth, ' ') + says
@@ -176,6 +182,12 @@ private[cli] object PrepareText:
     case Preparing.StatementsNewer(file, newest) =>
       s"the other commands take the newer statements of ${Kept.stamp(newest)}; to have them take " +
         s"these, give each: --statements ${Shell.quoted(file.toString)}"
+    case Preparing.SelectionsRemoved(size) =>
+      s"removed ${Words.selections(size)}: the graph or the statements they are of are not kept " +
+        "any more"
+    case Preparing.SelectionsLeft(count, why) =>
+      s"${Words.counted(count, "file")} of selected links that nothing reads any more could not be " +
+        s"removed (${SafeError.describe(why)}); they can be deleted by hand"
 
   private def set(wanted: Wanted): String = s"${wanted.property.text}, ${scope(wanted.scope)}"
 
@@ -266,6 +278,7 @@ private[cli] object StatusText:
       prepared: Prepared,
       ratings: Option[String],
       version: String,
+      selections: KeptSelections.Size,
       decisions: Decisions,
       entries: Vector[EntryCount],
       notes: Vector[Note]
@@ -278,7 +291,8 @@ private[cli] object StatusText:
       Words.line("run", run)
     ) ++ ratings ++ Vector(
       Words.line("statements", Words.dayOf(prepared.statements)),
-      Words.line("rulebook", version)
+      Words.line("rulebook", version),
+      Words.line("cache", Words.selections(selections))
     )
     val followed = decisions.followed.size
     val stopped = decisions.stopped.size
@@ -286,6 +300,7 @@ private[cli] object StatusText:
       Share("followed", followed),
       Share("stopped", stopped),
       Share("  of them contested", decisions.contested.size),
+      Share("  of them to discuss", decisions.discussed.size),
       Share("undecided", graph.links - followed - stopped)
     )
     val table = TextTable(None)
@@ -313,9 +328,10 @@ private[cli] object StatusText:
   private def right[R](header: String)(text: R => String): Column[R] =
     Column.cell(header, Align.Right)(row => Cell.Text(text(row)))
 
-  private def says(direction: Direction): String = direction match
-    case Direction.Follow => "follow"
-    case Direction.Stop   => "stop"
+  private def says(direction: Option[Direction]): String = direction match
+    case Some(Direction.Follow) => "follow"
+    case Some(Direction.Stop)   => "stop"
+    case None                   => "discuss"
 
   private def percent(part: Int, whole: Int): String =
     val share = if whole == 0 then 0.0 else Percent * part / whole
@@ -339,11 +355,15 @@ private[cli] object ListText:
       s"  ${parts.mkString(", ")}"
     ) ++ Option.unless(compared.comparison.hasImportance)("  their project gives no importance")
 
+  /** @param pastDiscussed
+    *   how many links to discuss are followed, as was asked for; `None` when they stop
+    */
   def apply(
       prepared: Prepared,
       version: String,
       topic: String,
       list: TopicList,
+      pastDiscussed: Option[Int],
       compared: Option[Compared],
       name: LinkId => String,
       notes: Vector[Note],
@@ -367,7 +387,8 @@ private[cli] object ListText:
         s"${number(summary.certain)} certain, ${number(summary.undecided)} undecided " +
           s"(${number(summary.contradictory)} of them contradictory), " +
           s"${number(summary.outside)} left out by outside"
-      ),
+      )
+    ) ++ pastDiscussed.map(links => Words.line("to discuss", discussed(links))) ++ Vector(
       Words.line(
         "categories",
         s"${number(summary.categoriesFollowed)} over followed links, " +
@@ -387,6 +408,12 @@ private[cli] object ListText:
         prepared,
         ofRatings ++ compared.flatMap(one => Warnings.apart(prepared.graph.date, one.project))
       )
+
+  /** What a list says that follows `links` links to discuss. */
+  private def discussed(links: Int): String =
+    if links == 0 then
+      "the rulebook has no link to discuss for this topic: --past-discussed changes nothing"
+    else "the links to discuss are followed in this list"
 
   private def warnings(prepared: Prepared, others: Iterable[String]): Vector[String] =
     val warnings = Warnings.of(prepared) ++ others

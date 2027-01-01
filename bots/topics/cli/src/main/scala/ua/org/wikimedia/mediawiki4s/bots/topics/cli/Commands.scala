@@ -15,7 +15,6 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.{
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, EntryCount, Lacking}
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
   DumpStatements,
-  Facts,
   Property,
   StatementAnswers,
   Statements
@@ -23,6 +22,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
 import ua.org.wikimedia.mediawiki4s.bots.topics.list.{Comparison, Explain, Part, TopicList}
 import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectName, TheirProject}
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.KeptSelections
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
@@ -83,10 +83,12 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   private def prepare(asked: Invocation.Prepare): Unit =
     val common = asked.common
+    // A graph alone takes nothing from the replicas.
+    def access = if asked.replicas && !asked.graphOnly then reached() else None
     // First of all, so that a wrong one is told whatever else is wrong.
-    val online =
-      common.folder.toLeft(Asked(chosen(), if asked.replicas then reached() else None))
-    val book = rulebook(common)
+    val online = common.folder.toLeft(Asked(chosen(), access))
+    // None is read for a graph alone.
+    val book = Option.when(!asked.graphOnly)(rulebook(common))
     Files.createDirectories(kept.folder): Unit
     Outputs.writable(kept.folder)
     val links = asked.wikidata.map(folder => DumpStatements(ItemLinks.open(existing(folder))))
@@ -95,6 +97,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     online match
       case Left(folder) => prepareIn(common, book, existing(folder), links, preparation)
       case Right(from)  => prepareFrom(common, book, from, links, preparation)
+    preparation.selections(common.wiki)
 
   /** Where the dumps are read from by the environment. */
   private def chosen(): DumpSource =
@@ -110,27 +113,30 @@ private[cli] final class Commands(wiring: Main.Wiring):
         identity
       )
 
-  /** Makes the graph of the run in `--folder`, and takes the statements from `links` when there are
-    * some.
+  /** Makes the graph of the run in `--folder`, and takes what `book` needs beside it, the
+    * statements from `links` when there are some.
     */
   private def prepareIn(
       common: Common,
-      book: Rulebook,
+      book: Option[Rulebook],
       folder: Path,
       links: Option[DumpStatements],
       preparation: Preparation
   ): Unit =
-    val run = inFolder(common)(preparation.graph(common.wiki, common.run, Runs.in(folder)))
-    book.ratings.foreach(preparation.ratings(common.wiki, run, Runs.in(folder), _))
-    links match
-      case Some(from) => take(common, book, run, from, preparation)
-      case None       => leave(common, run)
-    if besides(book).nonEmpty then wiring.tell("projects of other wikis left as they are too")
+    val run =
+      inFolder(common, book.isEmpty)(preparation.graph(common.wiki, common.run, Runs.in(folder)))
+    book.foreach { wanted =>
+      wanted.ratings.foreach(preparation.ratings(common.wiki, run, Runs.in(folder), _))
+      links match
+        case Some(from) => take(common, wanted, run, from, preparation)
+        case None       => leave(common, run)
+      if besides(wanted).nonEmpty then wiring.tell("projects of other wikis left as they are too")
+    }
 
   /** Tells that the kept statements stay as they are. */
   private def leave(common: Common, run: LocalDate): Unit =
     val held = kept.statements(common.wiki).headOption
-    val those = held.fold(s"none are kept, so run: ${command(common, None)}") { day =>
+    val those = held.fold(s"none are kept, so run: ${command(common, None, false)}") { day =>
       s"those of ${Kept.stamp(day)}"
     }
     wiring.tell(s"statements left as they are, since --folder asks nothing of the network: $those")
@@ -150,12 +156,12 @@ private[cli] final class Commands(wiring: Main.Wiring):
     preparation.statements(common.wiki, named(book), source, today)
     Warnings.apart(run, source.day(today)).foreach(wiring.tell)
 
-  /** Makes the graph of the run in the dumps of `from` and takes the statements, from `links` when
-    * there are some, else from the service.
+  /** Makes the graph of the run in the dumps of `from` and takes what `book` needs beside it, the
+    * statements from `links` when there are some, else from the service.
     */
   private def prepareFrom(
       common: Common,
-      book: Rulebook,
+      book: Option[Rulebook],
       from: Asked,
       links: Option[DumpStatements],
       preparation: Preparation
@@ -167,9 +173,11 @@ private[cli] final class Commands(wiring: Main.Wiring):
     Using.resource(wiring.network(userAgent, from.dumps, from.access)) { network =>
       wiring.tell(s"looking for the run; source: ${from.dumps.line}${downloads(from.dumps)}")
       val run = preparation.graph(common.wiki, common.run, network.runs)
-      book.ratings.foreach(preparation.ratings(common.wiki, run, network.runs, _))
-      preparation.projects(besides(book), network.projects, wiring.today())
-      take(common, book, run, links.getOrElse(network.statements), preparation)
+      book.foreach { wanted =>
+        wanted.ratings.foreach(preparation.ratings(common.wiki, run, network.runs, _))
+        preparation.projects(besides(wanted), network.projects, wiring.today())
+        take(common, wanted, run, links.getOrElse(network.statements), preparation)
+      }
     }
 
   private def downloads(source: DumpSource): String = source match
@@ -190,14 +198,14 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   /** What `read` gives; a folder without a run that it could use is told with the files it needs.
     */
-  private def inFolder[A](common: Common)(read: => A): A =
+  private def inFolder[A](common: Common, graphOnly: Boolean)(read: => A): A =
     def needs: String =
       val database = DatabaseDumps.database(common.wiki)
       val start = s"$database/{yyyymmdd}/$database-{yyyymmdd}-"
       val always = Vector(PageTable, CategoryLinksTable, PagePropsTable, LinkTargetTable)
       val files = always.map(table => s"$start${table.tableName}.sql.gz").mkString(", ")
       s"$files (the last one not for an older run, which --run names); without such a folder, run: " +
-        command(common, common.run)
+        command(common, common.run, graphOnly)
     try read
     catch
       case error: (PrepareError.NoRuns | PrepareError.NoRun) =>
@@ -213,13 +221,14 @@ private[cli] final class Commands(wiring: Main.Wiring):
             )
           case _ => throw error
 
-  /** The command that prepares the graph of `run`, else of the newest one, and the statements,
-    * without a `--folder`.
+  /** The command that prepares the graph of `run`, else of the newest one, and, but with
+    * `graphOnly`, the statements, without a `--folder`.
     */
-  private def command(common: Common, run: Option[LocalDate]): String =
+  private def command(common: Common, run: Option[LocalDate], graphOnly: Boolean): String =
     val options = Vector("--wiki", common.wiki) ++
       run.toVector.flatMap(day => Vector("--run", Kept.stamp(day))) ++
-      common.rules.toVector.flatMap(rules => Vector("--rules", rules.toString))
+      common.rules.toVector.flatMap(rules => Vector("--rules", rules.toString)) ++
+      Option.when(graphOnly)("--graph-only")
     s"${wiring.program} prepare ${options.map(Shell.quoted).mkString(" ")}"
 
   // What the other commands work on
@@ -238,16 +247,16 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val prepared: Prepared =
       common.folder.foreach(folder => wiring.tell(s"reading the run in ${folder.toString}"))
       try
-        inFolder(common) {
+        inFolder(common, false) {
           Prepared.open(common.wiki, common.run, common.folder.map(existing), file, kept)
         }
       catch
         case error: (PrepareError.NoGraph | PrepareError.NoStatements | PrepareError.Unreadable) =>
-          throw UsageError(s"${error.getMessage}; run: ${command(common, runToPrepare)}")
+          throw UsageError(s"${error.getMessage}; run: ${command(common, runToPrepare, false)}")
 
     val graph: CategoryGraph = prepared.graph
     val statements: Statements = prepared.statements
-    val decider: Decider = Decider(Facts(graph, statements), book)
+    val decider: Decider = prepared.decider(book)
 
     def warn(warnings: Prepared => Vector[String]): Unit =
       warnings(prepared).foreach(wiring.tell)
@@ -264,7 +273,9 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
     /** The project of another wiki that the file of `topic` names, as it was kept last. */
     def theirs(topic: CategoryNode): TheirProject =
-      def prepared(what: String) = UsageError(s"$what; run: ${command(common, runToPrepare)}")
+      def prepared(what: String) = UsageError(
+        s"$what; run: ${command(common, runToPrepare, false)}"
+      )
       val name = file(topic).flatMap(_.beside).getOrElse {
         throw UsageError(
           s"no project of another wiki to compare ${this.name(topic)} with: its file in topics/ " +
@@ -295,7 +306,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
         case Left(none) =>
           RatingText
             .why(graph.date, none)
-            .map(why => RatingText.warning(why, command(common, Some(graph.date))))
+            .map(why => RatingText.warning(why, command(common, Some(graph.date), false)))
         case Right(_) => RatingText.noProject(list.project)
 
     /** That the project of `topic` has rated nothing. */
@@ -319,13 +330,17 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   private def status(work: Work): Unit =
     work.warn(Warnings.ofStatus)
+    val decisions = work.decider.wiki
+    val entries = EntryCount.all(work.graph, work.decider)
     wiring.stdout(
       StatusText(
         work.prepared,
         RatingText.counts(work.graph.date, work.ratings),
         work.book.version,
-        work.decider.wiki,
-        EntryCount.all(work.graph, work.decider),
+        // Those that this command has kept are among them.
+        KeptSelections.size(kept.folder, work.graph.wiki),
+        decisions,
+        entries,
         work.decider.notes ++ Lacking.notes(work.statements, work.book)
       )
     )
@@ -347,7 +362,8 @@ private[cli] final class Commands(wiring: Main.Wiring):
     )
     val work = Work(asked.common, book, asked.statements)
     val topic = work.topic(asked.topic)
-    val decisions = work.decider.topic(topic)
+    val decided = work.decider.topic(topic)
+    val decisions = if asked.pastDiscussed then decided.pastDiscussed else decided
     val file = work.file(topic)
     // Before the ratings, which take time, so that a project that is not there is told at once.
     val theirs = asked.beside.map(at => at -> work.theirs(topic))
@@ -362,6 +378,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
       work.book.version,
       work.name(topic),
       list,
+      Option.when(asked.pastDiscussed)(decided.discussed.size),
       beside,
       LinkText(work.graph, decisions).name,
       work.notes(list) ++ file.flatMap(work.noteOfProject(_, ratings)),
