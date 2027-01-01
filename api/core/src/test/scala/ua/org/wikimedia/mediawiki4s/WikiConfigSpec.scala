@@ -33,12 +33,19 @@ class WikiConfigSpec extends AnyFlatSpec with Matchers:
     c.endpoint.toString shouldBe "https://example.org/w/api.php"
     (c.maxLag, c.maxConcurrent, c.writeInterval, c.dryRun) shouldBe (Some(5), 1, 10.seconds, false)
     c.retry shouldBe RetryPolicy(10, 5.seconds, 120.seconds, 5.seconds)
+    c.readTimeout shouldBe 1.minute
   }
 
   "WikiConfig" should "reject maxConcurrent outside 1 to 3" in {
     val c = WikiConfig.forHost("example.org")
     an[IllegalArgumentException] should be thrownBy c.copy(maxConcurrent = 0)
     an[IllegalArgumentException] should be thrownBy c.copy(maxConcurrent = 4)
+  }
+
+  it should "reject a readTimeout that is not positive" in {
+    val c = WikiConfig.forHost("example.org")
+    an[IllegalArgumentException] should be thrownBy c.copy(readTimeout = 0.seconds)
+    an[IllegalArgumentException] should be thrownBy c.copy(readTimeout = (-1).second)
   }
 
   "isWikimediaHost" should "match the listed domains and their subdomains only" in {
