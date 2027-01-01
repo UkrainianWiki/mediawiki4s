@@ -327,7 +327,10 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
     sound(
       "{{Row|a=<nowiki>{{Row|b=1}}</nowiki>}}",
       "{{Row|a=<ref>{{Row|b=1}}</ref>}}",
-      "{{Row|a={{Row|b=1}}}}"
+      "{{Row|a={{Row|b=1}}}}",
+      // The braces of a formula end no call.
+      "{{Row|a=<math>\\frac{a}{b^{c}}</math> {{Row|b=1}}}}",
+      "{{Row|a={{c|<nowiki>}}</nowiki>}} {{Row|b=1}}}}"
     )
   }
 

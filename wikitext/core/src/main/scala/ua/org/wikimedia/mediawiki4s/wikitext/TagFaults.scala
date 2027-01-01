@@ -43,16 +43,18 @@ private[wikitext] final class TagFaults(
   private val unclosed: Vector[Node.Extension] =
     extensions.filter(tag => lacksAngle(tag) || (!ShowsMarkup(tag.tag) && holdsItsOwn(tag)))
 
-  /** Those that may be meant so, unless they took calls: a tag that shows markup, and one with an
-    * end of a call that may be that of the call it stands in.
+  /** Tags that show markup and have one of their own name in it. They may be meant so, unless they
+    * took calls.
     */
-  private val doubtful: Vector[Node.Extension] =
-    (endingCalls ++ extensions.filter(tag => mayShowItsOwn(tag) || mayEndCall(tag)))
-      .filterNot(isUnclosed)
-      .distinct
+  private val showing: Vector[Node.Extension] =
+    extensions.filter(tag => ShowsMarkup(tag.tag) && !isUnclosed(tag) && holdsItsOwn(tag))
 
-  private def mayShowItsOwn(tag: Node.Extension): Boolean =
-    ShowsMarkup(tag.tag) && holdsItsOwn(tag)
+  /** Tags with an end of a call that may be that of the call they stand in, or only of a formula.
+    */
+  private val ending: Vector[Node.Extension] =
+    (endingCalls ++ extensions.filter(mayEndCall)).filterNot(isUnclosed)
+
+  private val doubtful: Vector[Node.Extension] = (showing ++ ending).distinct
 
   private def mayEndCall(tag: Node.Extension): Boolean =
     !WikiSyntax.WikitextTags(tag.tag) && tag.content.exists: content =>
@@ -64,7 +66,8 @@ private[wikitext] final class TagFaults(
   def isUnclosed(tag: Node.Extension): Boolean = unclosedStarts(tag.span.start)
 
   def faults: Vector[Fault] =
-    val swallowed = SwallowedCallFaults(page, takers).byTag
+    val likely = (unclosed ++ showing ++ endingCalls).map(_.span) ++ opened.map(_.span)
+    val swallowed = SwallowedCallFaults(page, takers, likely.map(_.start).toSet).byTag
     val asText = opened.filter(tag => !isTaken(tag) || swallowed.contains(tag.span.start))
     val told = unclosed ++ doubtful.filter(tag => swallowed.contains(tag.span.start))
     val ofTags = told.map(tag => Broken(tag.tag, pieceOf(tag))) ++

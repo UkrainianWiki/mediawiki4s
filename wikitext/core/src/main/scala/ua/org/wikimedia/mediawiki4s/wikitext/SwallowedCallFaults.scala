@@ -16,14 +16,23 @@ import SwallowedCallFaults.*
   *
   * @param takers
   *   the tags that may have taken calls, each from its `<` to its end, in the order of the text
+  * @param likely
+  *   where those of them begin that most likely lack their end. What is behind another one is not
+  *   asked: the `}}` in it may be that of a formula.
   */
-private[wikitext] final class SwallowedCallFaults(page: Document, takers: Vector[Span]):
+private[wikitext] final class SwallowedCallFaults(
+    page: Document,
+    takers: Vector[Span],
+    likely: Set[Int]
+):
 
   private val starts = takers.map(_.start).toArray
 
   /** Where those begin that took the end of a call. */
-  private val endTakers =
-    takers.filter(tag => TagMarks.endsCall(page.text(tag))).map(_.start).toArray
+  private val endTakers = takers
+    .filter(tag => likely(tag.start) && TagMarks.endsCall(page.text(tag)))
+    .map(_.start)
+    .toArray
 
   /** The braces of the calls that each of `takers` took, by the place where it begins. */
   def byTag: Map[Int, Vector[Span]] =
