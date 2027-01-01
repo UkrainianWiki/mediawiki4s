@@ -43,6 +43,8 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
   gives `abc`, and a title given by `-{T|…}-` is not told. The problem `ScriptConversion` tells where such a text stands ([decided for the expansion](../expand/DECISIONS.md)).
 - **The hint of a link for editing a section** (`editsectionhint`) has the heading in it as often as the wiki's own message has `$1`, without a bound, as in MediaWiki. It is written after the page is made, by the view of a skin
   (`PageViews`), where no problem can be told any more. Only a message with very many `$1`, which the wiki's administrators write, makes it long.
+- **A heading with a code or a `<pre>` of several lines in it** (`<pre>`, `<nowiki>`, `<poem>`, `<syntaxhighlight>`) keeps the tag `mw:editsection` with the heading's
+  text where that text makes a list or a paragraph, as in `== a <pre>x\n* b</pre> ==`. MediaWiki has nothing there, or the link for editing. The text is escaped.
 
 ## Links to pages, categories and other wikis
 
@@ -126,7 +128,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **The code has no colours.** MediaWiki runs Pygments, a program in Python, for them. A code in a language that it knows stands here in the same frame as it is written, with the problem `NoHighlighting` and the language's name in Pygments: without the numbers of its lines (`line`, `start`), the links to them (`linelinks`) and the marked lines (`highlight`) too, which Pygments writes as well. `lang="text"` is such a language, though it has no colours. Colours by another highlighter's tables are [designed](../../docs/superpowers/specs/2027-01-01-code-highlighting-design.md).
 - **Where MediaWiki gives no colours, it is as SyntaxHighlight of MediaWiki 1.47 makes it**, without a problem: no language or an unknown one, more than 102,400 bytes, or the text `x-pygments-tokens`. 122 of 124 saved cases are the same to the byte, and so was the HTML of 5,986 of 6,000 random pages, about half of whose pieces were codes and what stands around them.
 - **Each code that could have colours counts as a question for `expensive`**, as in MediaWiki. Past that limit it is plain there too, so the problem is `OverLimit` and not `NoHighlighting`.
-- **A mark that MediaWiki leaves in the page** is not here, by which the other 2 cases and 14 pages differ. A mark in an attribute that `{{#tag:}}` gives is left out (`call-19`), and a code within a code shows its text (`call-22`), for which MediaWiki shows a mark.
+- **A mark that MediaWiki leaves in the page** is not here, by which the other 2 cases and 14 pages differ. A mark in an attribute that `{{#tag:}}` gives is left out (`call-19`), and a code within a code (`call-22`) or in the text of a link shows its text, for which MediaWiki shows a mark.
 - **Two footnotes of one name with codes** are compared by how the codes are written, as with formulas: `lang=c` and `lang="c"` are two.
 - **The languages** are those of 1.47, in `highlight/languages.tsv`. A wiki with a newer Pygments knows a few more, whose code has here neither the class of its language nor a problem.
 - **The style sheet** (`ext.pygments`) and the script of the copy button (`ext.pygments.view`) are named by the API and are not in `Rendered` but for `scripts`.

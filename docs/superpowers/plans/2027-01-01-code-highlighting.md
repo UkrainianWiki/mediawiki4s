@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - No new library and no new artifact; `wikitext-html` gets no JSON in its main code.
-- The answers of the cases come from `scripts/wikitext-truth.sh` only, with `"highlight":true` in each case, whose wiki alone has the extension.
+- The answers of the cases come from `scripts/wikitext-truth.sh` only, whose wiki has the extension.
 - Tracking categories are not told, as elsewhere.
 
 ## Review Focus
