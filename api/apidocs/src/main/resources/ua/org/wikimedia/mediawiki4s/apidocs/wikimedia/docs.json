@@ -2,6 +2,7 @@
  "mediawiki": "1.48.0-wmf.8",
  "modules": [
   {
+   "answerKeys": [],
    "className": "AbuseFilterCheckMatchParams",
    "description": null,
    "dynamicParameters": false,
@@ -152,6 +153,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AbuseFilterCheckSyntaxParams",
    "description": null,
    "dynamicParameters": false,
@@ -203,6 +205,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AbuseFilterEvalExpressionParams",
    "description": null,
    "dynamicParameters": false,
@@ -287,6 +290,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AbuseFilterUnblockAutopromoteParams",
    "description": null,
    "dynamicParameters": false,
@@ -373,6 +377,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AbuseLogPrivateDetailsParams",
    "description": null,
    "dynamicParameters": false,
@@ -490,6 +495,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "CentralAuthTokenParams",
    "description": null,
    "dynamicParameters": false,
@@ -507,6 +513,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "CreateLocalAccountParams",
    "description": null,
    "dynamicParameters": false,
@@ -624,6 +631,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "DeleteGlobalAccountParams",
    "description": null,
    "dynamicParameters": false,
@@ -741,6 +749,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "GlobalUserRightsParams",
    "description": null,
    "dynamicParameters": false,
@@ -1026,6 +1035,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "AbuseFiltersParams",
    "description": null,
    "dynamicParameters": false,
@@ -1422,6 +1432,16 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "AbuseLogId",
+     "path": "id"
+    },
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "AbuseLogParams",
    "description": null,
    "dynamicParameters": false,
@@ -1854,6 +1874,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "CoordinatesParams",
    "description": null,
    "dynamicParameters": false,
@@ -2136,6 +2157,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "ExtractsParams",
    "description": null,
    "dynamicParameters": false,
@@ -2409,6 +2431,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "GeoSearchParams",
    "description": null,
    "dynamicParameters": false,
@@ -2937,6 +2960,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "GlobalAllUsersParams",
    "description": null,
    "dynamicParameters": false,
@@ -3327,6 +3351,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "GlobalGroupsParams",
    "description": null,
    "dynamicParameters": false,
@@ -3390,6 +3415,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "GlobalRenameQueueParams",
    "description": null,
    "dynamicParameters": false,
@@ -3756,6 +3782,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "GlobalRenameStatusParams",
    "description": null,
    "dynamicParameters": false,
@@ -3813,6 +3840,12 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "PageTitle",
+     "path": "title"
+    }
+   ],
    "className": "GlobalUsageParams",
    "description": null,
    "dynamicParameters": false,
@@ -4053,6 +4086,16 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "GlobalUserId",
+     "path": "id"
+    },
+    {
+     "kind": "UserId",
+     "path": "merged[].id"
+    }
+   ],
    "className": "GlobalUserInfoParams",
    "description": null,
    "dynamicParameters": false,
@@ -4210,6 +4253,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "GlobalUsersParams",
    "description": null,
    "dynamicParameters": false,
@@ -4408,6 +4452,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "MostViewedParams",
    "description": null,
    "dynamicParameters": false,
@@ -4537,6 +4582,12 @@
    "sums": []
   },
   {
+   "answerKeys": [
+    {
+     "kind": "FileName",
+     "path": "pageimage"
+    }
+   ],
    "className": "PageImagesParams",
    "description": null,
    "dynamicParameters": false,
@@ -4795,6 +4846,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "PageViewsParams",
    "description": null,
    "dynamicParameters": false,
@@ -4924,6 +4976,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "SiteViewsParams",
    "description": null,
    "dynamicParameters": false,
@@ -5026,6 +5079,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "WikiSetsParams",
    "description": null,
    "dynamicParameters": false,
@@ -5200,6 +5254,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "SetGlobalAccountStatusParams",
    "description": null,
    "dynamicParameters": false,
@@ -5464,6 +5519,7 @@
    "sums": []
   },
   {
+   "answerKeys": [],
    "className": "SiteMatrixParams",
    "description": null,
    "dynamicParameters": false,
@@ -5807,5 +5863,35 @@
   }
  ],
  "package": "ua.org.wikimedia.mediawiki4s.wikimedia.generated",
- "set": "wikimedia"
+ "set": "wikimedia",
+ "sharedAnswerKeys": [
+  {
+   "kind": "RevisionId",
+   "path": "lastrevid"
+  },
+  {
+   "kind": "LogId",
+   "path": "logid"
+  },
+  {
+   "kind": "Namespace",
+   "path": "ns"
+  },
+  {
+   "kind": "PageId",
+   "path": "pageid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "parentid"
+  },
+  {
+   "kind": "RevisionId",
+   "path": "revid"
+  },
+  {
+   "kind": "UserId",
+   "path": "userid"
+  }
+ ]
 }

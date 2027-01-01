@@ -249,6 +249,17 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
       Vector(IdKeys.Rule("*", "ns", "Namespace"))
   }
 
+  it should "name a line whose module no set generates" in {
+    IdKeys
+      .parse("*\tns\tNamespace\nnosuch\tid\tPageId\n")
+      .moduleProblems(Vector(TestModules.sample)) shouldBe
+      Vector("nosuch\tid\tPageId: no set generates nosuch")
+  }
+
+  it should "name only modules that the repository's sets generate" in {
+    IdKeys.load().moduleProblems(allSets) shouldBe empty
+  }
+
   "IdParams" should "read a module line and a `*` line" in {
     val ids = IdParams.parse("*\tpageids\tPageId\nquery+revisions\tstartid\tRevisionId\n")
     ids.kindOf("query", "pageids") shouldBe Some(IdKind.Page)

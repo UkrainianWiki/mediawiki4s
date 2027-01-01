@@ -305,11 +305,21 @@ object TitleParams:
 /** The response keys that hold an id of the shared model, a namespace or a title, by module path
   * (or `*`, every module) and key path in the answer object a selection reads (`merged[].id` for a
   * key of the objects of an array): `id-keys.tsv`. Its kinds are `id-params.tsv`'s type names,
-  * `Namespace` and the title types (`TitleKinds`). The generator does not read it; core's test
-  * `IdKeyCheck` compares it with the bindings' fields, and this loader is what refuses a malformed
-  * line.
+  * `Namespace` and the title types (`TitleKinds`). The generator writes its lines into each set's
+  * docs resource as the answer keys (`DocsResource`); core's test `IdKeyCheck` compares it with the
+  * bindings' fields, and this loader is what refuses a malformed line.
   */
-final class IdKeys(val rules: Vector[IdKeys.Rule])
+final class IdKeys(val rules: Vector[IdKeys.Rule]):
+
+  /** A line whose module no set of `sets` generates, each as `{line}: no set generates {module}`:
+    * its keys would be written nowhere.
+    */
+  def moduleProblems(sets: Seq[SnapshotSet]): Vector[String] =
+    val generated = sets.flatMap(_.modules.filter(ApiModel.isGenerated).map(_.path)).toSet
+    rules.collect {
+      case rule if rule.module != IdKeys.AnyModule && !generated(rule.module) =>
+        s"${rule.line}: no set generates ${rule.module}"
+    }
 
 object IdKeys:
 
@@ -318,6 +328,9 @@ object IdKeys:
 
   /** The module field of a line that applies to every module. */
   val AnyModule: String = "*"
+
+  /** No line. */
+  val Empty: IdKeys = IdKeys(Vector.empty)
 
   /** The kind of a namespace key, beside the id types' names. */
   val NamespaceKind: String = "Namespace"
