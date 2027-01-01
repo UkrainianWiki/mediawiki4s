@@ -8,12 +8,15 @@ package ua.org.wikimedia.mediawiki4s.codegen
   * Its contract, every object's keys written sorted:
   *
   *   - the file: `generatedBy`, `set`, `mediawiki` (the version the snapshot was recorded from),
-  *     `package` (of the generated classes) and `modules`, in path order;
+  *     `package` (of the generated classes), `modules`, in path order, and `sharedAnswerKeys`, the
+  *     keys every module's answer may have (`id-keys.tsv`'s `*` lines), each `path` and `kind`;
   *   - a module: `path`, `name`, `prefix`, `group` (`main`, `action`, `prop`, `list`, `meta` or the
   *     snapshot's own group), `generator`, `dynamicParameters` (the module takes parameters its
   *     metadata does not list, `dynamicparameters` of the module file), `className`, `licenseTag`,
   *     `licenseLink`, `helpUrls`, `description`, `examples` (`query` and `description`),
-  *     `parameters`, in the class's order, `groups` and `sums`;
+  *     `parameters`, in the class's order, `groups`, `sums` and `answerKeys` (its own lines of
+  *     `id-keys.tsv`, in the table's order, each `path` and `kind`: an id type's name, `Namespace`
+  *     or a title type's name);
   *   - a group: `check` (`only`, `max`, `least` or `conflict`), `members` and `trigger` (wire
   *     names, `trigger` `null` for none), `recorded` (`true` for a group of `groups.json` or of a
   *     `php` line of `sum-params.tsv`, which come first in that order, `false` for an `alone` group
