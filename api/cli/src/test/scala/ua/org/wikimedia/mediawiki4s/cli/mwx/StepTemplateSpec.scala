@@ -1,4 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -72,6 +73,17 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
     info.request(units).params should contain(
       ("titles", ParamValue.Multi(Vector("Kyiv", "File:A.jpg", "File:B.jpg")))
     )
+  }
+
+  "StepTemplate.capacity" should "hold a parameter to its own limit on values" in {
+    val block = step("block", "user=ExampleUser", "pagerestrictions={}")
+    block.capacity(UserInfo.MultiValueLimit) shouldBe 10
+    block.capacity(UserInfo.HighMultiValueLimit) shouldBe 10
+  }
+
+  it should "keep the session's limit for a parameter without a lower one" in {
+    step("query", "prop=info", "titles={}").capacity(UserInfo.HighMultiValueLimit) shouldBe
+      UserInfo.HighMultiValueLimit
   }
 
   "StepTemplate.fill" should "render a field into its value, and the whole line into {}" in {

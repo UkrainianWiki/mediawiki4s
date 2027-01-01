@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.apidocs.{
   ParamKind
 }
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** A row that feeds a step: a line of stdin, or a JSON object (of stdin or of the step before),
   * with its number in the step's input, counted from 1.
@@ -36,6 +37,9 @@ private[mediawiki4s] enum Fill:
   * it is filled, and, in a parameter of several values, the place of its value among them.
   */
 private[mediawiki4s] final case class Hole(param: String, multi: Boolean, fill: Fill, element: Int)
+
+/** A parameter's own limits on its values, from paraminfo: without and with `apihighlimits`. */
+private[mediawiki4s] final case class ValueLimits(low: Int, high: Int)
 
 /** One row's value for each hole of a step, in the order of the holes. */
 private[mediawiki4s] final case class Filled(values: Vector[String])
@@ -71,15 +75,17 @@ private[mediawiki4s] final case class StepTemplate(
     built: Built,
     holes: Vector[Hole],
     facts: Facts,
-    samples: Vector[String]
+    samples: Vector[String],
+    limits: Map[String, ValueLimits]
 ):
 
   /** One request per row: a hole is in a parameter of one value. */
   def perRow: Boolean = holes.exists(!_.multi)
 
   /** How many rows' units a request of the step holds within `limit` values a parameter: one when a
-    * hole is in a parameter of one value; else, in each parameter with holes, what the limit leaves
-    * beside its literal values, shared by its holes (at least one).
+    * hole is in a parameter of one value; else, in each parameter with holes, what the limit (or
+    * the parameter's own lower one, [[ValueLimits]]) leaves beside its literal values, shared by
+    * its holes (at least one).
     */
   def capacity(limit: Int): Int =
     if perRow then 1
@@ -89,7 +95,10 @@ private[mediawiki4s] final case class StepTemplate(
           all.size
         }
         val literals = elements.getOrElse(inside.size) - inside.size
-        (limit - literals) / inside.size
+        val own = limits.get(name).fold(limit) { values =>
+          limit.min(if limit >= UserInfo.HighMultiValueLimit then values.high else values.low)
+        }
+        (own - literals) / inside.size
       }
       byParam.minOption.getOrElse(limit).max(1)
 
@@ -278,7 +287,8 @@ private[mediawiki4s] object StepTemplate:
         unescaped(built, holes, layout),
         holes,
         facts,
-        holes.map(sample(_, layout))
+        holes.map(sample(_, layout)),
+        limitsOf(holes, layout)
       )
       _ <- Either.cond(
         !(step.wholeLines && step.templates.exists(_.fields.nonEmpty)),
@@ -314,6 +324,20 @@ private[mediawiki4s] object StepTemplate:
   /** The value `--check` and `--explain` fill a hole with: one of its parameter's kind (the first
     * of an enumeration's values), in its written value.
     */
+  /** The own limits on values of the parameters with holes that paraminfo gives both of. */
+  private def limitsOf(holes: Vector[Hole], layout: Layout): Map[String, ValueLimits] =
+    holes
+      .map(_.param)
+      .distinct
+      .flatMap(name =>
+        layout
+          .lookup(name)
+          .map(_.doc)
+          .flatMap(doc => doc.lowLimit.zip(doc.highLimit))
+          .map((low, high) => name -> ValueLimits(low, high))
+      )
+      .toMap
+
   private def sample(hole: Hole, layout: Layout): String =
     val base = layout.lookup(hole.param).map(_.doc).fold(SampleId) { doc =>
       doc.kind match
