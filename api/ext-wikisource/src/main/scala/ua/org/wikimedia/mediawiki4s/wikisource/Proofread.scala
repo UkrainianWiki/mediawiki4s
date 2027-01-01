@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikisource
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
-import ua.org.wikimedia.mediawiki4s.query.PropModule
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, PropModule}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 import ua.org.wikimedia.mediawiki4s.wikisource.model.PageStatus
 
@@ -34,6 +34,9 @@ export generated.ProofreadParams
   */
 object Proofread:
 
+  private[mediawiki4s] val CategoryKey: DeclaredKey[CategoryName] =
+    DeclaredKey[CategoryName]("proofread.quality_text")
+
   def apply(): PropModule["proofread", Option[PageStatus], Option[PageStatus]] =
     Prop(ProofreadParams())
 
@@ -52,7 +55,7 @@ object Proofread:
         val status = objectOf(value, name)
         PageStatus(
           requiredKey[PageLevel](status, name, "quality"),
-          requiredKey[CategoryName](status, name, "quality_text")
+          CategoryKey.required(status)
         )
       }
 

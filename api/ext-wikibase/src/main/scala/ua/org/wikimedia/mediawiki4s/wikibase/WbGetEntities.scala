@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, optional, required}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate, RowOf}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo.HighMultiValueLimit
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikibase.model.EntityLookup
@@ -43,6 +43,10 @@ export generated.WbGetEntitiesParams
   * }}}
   */
 object WbGetEntities:
+
+  /** The title that was asked for and not found. */
+  private[mediawiki4s] val MissingTitleKey: DeclaredKey[PageTitle] =
+    DeclaredKey[PageTitle]("title")
 
   private val meta = WbGetEntitiesParams.meta
 
@@ -185,6 +189,6 @@ object WbGetEntities:
           case None     =>
             EntityLookup.MissingTitle(
               requiredKey[String](entity, "entities", "site"),
-              requiredKey[PageTitle](entity, "entities", "title")
+              MissingTitleKey.required(entity)
             )
     }.toVector
