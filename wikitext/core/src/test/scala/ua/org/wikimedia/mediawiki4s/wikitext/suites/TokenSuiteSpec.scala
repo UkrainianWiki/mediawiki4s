@@ -48,7 +48,8 @@ class TokenSuiteSpec extends AnyFlatSpec with Matchers with WholeTexts:
       headings = Vector(Heading(2, " a ")),
       links = Vector(Link("h", Some("i"))),
       tags = Vector(Tag("ref", Some("k"))),
-      tables = Vector.empty
+      tables = Vector.empty,
+      webLinks = Vector.empty
     )
     Constructs.of(Wikitext.parse(one.input, syntax)) shouldBe one.constructs(syntax)
     both.last.input shouldBe "[[a]]"

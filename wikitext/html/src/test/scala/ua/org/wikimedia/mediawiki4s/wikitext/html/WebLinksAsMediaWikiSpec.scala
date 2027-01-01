@@ -28,6 +28,7 @@ class WebLinksAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     "m27" -> InLabel,
     "m28" -> InLabel,
     "w50" -> "the words have those of a footnote's mark, and the label ends before it there",
+    "n6" -> "only the last text of a file is its caption, which the parser does not tell",
     "w48" -> "a caption of a gallery is not read as wikitext"
   )
 
@@ -58,7 +59,7 @@ class WebLinksAsMediaWikiSpec extends AnyFlatSpec with Matchers:
       .flatMap: text =>
         val page = PageCase("random", "A", text, pages)
         val html = cases.ours(page, hasMagicLinks = false).html
-        val (ours, theirs) = (read(page).map(_.target), ofHtml(html).map(_.target))
+        val (ours, theirs) = (targets(read(page)), targets(ofHtml(html)))
         Option.when(ours != theirs)(
           s"${text.replace("\n", "⏎")}\n  ours      $ours\n  renderer  $theirs"
         )
@@ -76,6 +77,15 @@ private object WebLinksAsMediaWikiSpec:
 
   /** Where a link leads to, and its words unless it is bare or shown as a number. */
   final case class Shown(target: String, words: Option[String])
+
+  /** One for those of the same target in a row: the repair of the tags parts a link in two at a
+    * bold text that begins before it and ends in it.
+    */
+  private def targets(links: Vector[Shown]): Vector[String] =
+    links
+      .map(_.target)
+      .foldLeft(Vector.empty[String]): (found, target) =>
+        if found.lastOption.contains(target) then found else found :+ target
 
   private val InLabel = "MediaWiki ends the label before a link to a page, and ours tells all of it"
 

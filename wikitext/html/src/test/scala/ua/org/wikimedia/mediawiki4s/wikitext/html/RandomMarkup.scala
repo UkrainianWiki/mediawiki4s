@@ -223,7 +223,20 @@ object RandomMarkup:
       ) ++
       Vector("<b>", "</b>", "<br />", "<span title=\"]\">", "</span>", "<nowiki>]</nowiki>") ++
       Vector("<!--c-->", "{{T|", "{{T| h", "}}", "}}", "[[i]]", "[[i|j]]", "\n", "\n* ", "\n; ") ++
-      Vector(" : ", "\n== ", " ==\n", "\n{|\n| ", "||", "\n|-\n| ", "\n|}\n", "\u3000", "\t", "\"")
+      Vector(
+        " : ",
+        "\n== ",
+        " ==\n",
+        "\n==",
+        "==\n",
+        "\n{|\n| ",
+        "||",
+        "\n|-\n| ",
+        "\n|}\n",
+        "\u3000",
+        "\t",
+        "\""
+      )
 
   /** `count` texts of links to the web. */
   def webLinks(seed: Long, count: Int): Vector[String] =

@@ -504,6 +504,10 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "a cell for each address" -> ("{|" + times("\n| https://a/b||c") + "\n|}", Times),
     "calls in calls" -> (deep("{{t|https://a ", "}}"), DeepTimes),
     "tags in tags" -> (times("<ref>https://a ") + times("</ref>"), Times),
+    "parts of a file" -> ("[[File:a" + times("|https://a") + "]]", Times),
+    "parts of a file with a bracket each" -> ("[[File:a" + times("|[https://a b") + "]]", Times),
+    "options of a file" -> ("[[File:a" + times("|[https://a b]|link=c") + "]]", Times),
+    "headings" -> (times("\n==https://a=="), Times),
     "captions in captions" -> (times("[[File:a|https://a ") + times("]]"), Times)
   )
 

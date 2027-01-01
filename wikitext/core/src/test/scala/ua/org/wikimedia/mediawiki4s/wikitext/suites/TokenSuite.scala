@@ -77,7 +77,10 @@ object TokenSuite:
         .map(it => Tag(tagName(text, it), content(text, it))),
       tables = expected.elements
         .filter(it => isOfTable(it) && (nameOf(text, it) != "tr" || hasCell(expected, it)))
-        .map(tablePart(text, _))
+        .map(tablePart(text, _)),
+      webLinks = all("ExternalLinkOpen"): it =>
+        val (address, label) = twoParts(text, it, if it.opening.flag("brackets") then "[" else "")
+        Link(address, label.map(_.trim).filter(_.nonEmpty))
     )
 
   // Tables
@@ -157,8 +160,8 @@ object TokenSuite:
   /** The stage that reads the element, `None` for one that is read already. */
   private def stageOf(text: String, it: Element, syntax: WikiSyntax): Option[Int] =
     it.opening.name match
-      case "ExternalLinkOpen" | "HTMLEntityStart" => Some(Inline)
-      case "TagOpenOpen"                          =>
+      case "HTMLEntityStart" => Some(Inline)
+      case "TagOpenOpen"     =>
         markup(it) match
           case Some(quotes) if quotes.startsWith("''") => Some(Inline)
           case Some(mark) if TableMarks(mark)          => None

@@ -3,7 +3,7 @@ nopkg-basic/block-list-1	stage 3		a list
 nopkg-basic/block-list-2	stage 3		a list	
 nopkg-basic/block-list-deflist-inline-1	stage 3		a list	
 nopkg-basic/block-list-deflist-inline-2	stage 3		a list	
-nopkg-basic/block-list-deflist-inline-3	stage 3		a tag, attributes, a web link, a list	
+nopkg-basic/block-list-deflist-inline-3	stage 3		a tag, attributes, a list	
 nopkg-basic/block-list-deflist-inline-4	stage 3		a tag, bold or italic text, a list	
 nopkg-basic/block-list-deflist-inline-5	stage 3		a list	
 nopkg-basic/block-section	stage 3		a list	
@@ -19,30 +19,19 @@ nopkg-basic/block-table-indented-2	stage 3		attributes, a table, a list
 nopkg-basic/block-table-indented-3	stage 3		a table, a list	
 nopkg-basic/block-table-indented-4	stage 3		a list	
 nopkg-basic/funny-codepoints	stage 2		bold or italic text	
-nopkg-basic/img-link	stage 2		a web link	
-nopkg-basic/inline-external-link-1	stage 2		a web link	
-nopkg-basic/inline-external-link-2	stage 2		a web link	
-nopkg-basic/inline-external-link-3	stage 2		a web link	
 nopkg-basic/inline-internal-link-2	exception	links:1	a link with an empty label	text
-nopkg-basic/inline-mix	stage 3		an entity, bold or italic text, a web link, preformatted lines	
-nopkg-basic/inline-plain-external-link-1	stage 2		a web link	
-nopkg-basic/inline-plain-external-link-2	stage 3		a web link, a rule	
+nopkg-basic/inline-mix	stage 3		an entity, bold or italic text, preformatted lines	
+nopkg-basic/inline-plain-external-link-2	stage 3		a rule	
 nopkg-basic/inline-signature	stage 3		a list	
 nopkg-basic/inline-xmlref	stage 2		an entity	
-nopkg-basic/int-ext-link-1	stage 2		a web link	
-nopkg-basic/int-ext-link-2	stage 2		a web link	
-nopkg-basic/lct-content-13	stage 2		a web link	
-nopkg-basic/lct-content-16	stage 2		a web link	
 nopkg-basic/lct-content-4	stage 3		a list	
 nopkg-basic/lct-content-5	stage 3		a table	
 nopkg-basic/lct-content-6	stage 3		a rule	
-nopkg-basic/lct-content-7	stage 2		a web link	
 nopkg-basic/lct-content-8	stage 2		bold or italic text	
 nopkg-basic/lct-scope-2	stage 3		a table	
 nopkg-basic/nested-list	stage 3		bold or italic text, a list	
 nopkg-basic/nesting-11	stage 3		a tag, attributes, a table	
-nopkg-basic/nesting-3	stage 2		a tag, a web link	
-nopkg-basic/nesting-4	stage 2		a web link	
+nopkg-basic/nesting-3	stage 2		a tag	
 nopkg-basic/nesting-5	stage 3		a list	
 nopkg-basic/nesting-6	stage 3		a table	
 nopkg-basic/nesting-7	exception	links:1	a link that goes over the end of a heading's line	a link. Of the headings the preprocessor reads the second alone, which the parser follows by design; the page shows the first alone
@@ -61,25 +50,23 @@ nopkg-basic/tbody	stage 2		a tag
 nopkg-basic/ticks-2	stage 3		bold or italic text, a list, preformatted lines	
 nopkg-basic/ticks-3	stage 2		bold or italic text	
 nopkg-basic/tmpl-in-link-title-1	exception	links:1	a template as the target of a link	a link
-nopkg-basic/url-delim-2	stage 2		a web link	
-nopkg-basic/url-delim	stage 2		a web link	
 nopkg-basic/xml-attr-with-parser-entity-1	stage 2		a tag, attributes	
 nopkg-basic/xml-attr-with-parser-entity-2	stage 2		a tag, attributes	
 nopkg-basic/xml-attr-with-parser-entity-3	stage 2		a tag	
-nopkg-complex/page-1	stage 3		a tag, attributes, an entity, bold or italic text, a web link, a table, a list, preformatted lines	
-nopkg-complex/page-2	stage 3		a tag, attributes, an entity, bold or italic text, a web link, a table, a list	
+nopkg-complex/page-1	stage 3		a tag, attributes, an entity, bold or italic text, a table, a list, preformatted lines	
+nopkg-complex/page-2	stage 3		a tag, attributes, an entity, bold or italic text, a table, a list	
 nopkg-complex/page-3	stage 3		bold or italic text, a list	
-nopkg-complex/page-4	stage 3		a tag, attributes, an entity, bold or italic text, a web link, a table, a list	
-nopkg-complex/page-5	stage 3		a tag, attributes, an entity, bold or italic text, a web link, a table, a list	
-nopkg-complex/page-6	stage 3		a tag, bold or italic text, a web link, a list	
+nopkg-complex/page-4	stage 3		a tag, attributes, an entity, bold or italic text, a table, a list	
+nopkg-complex/page-5	stage 3		a tag, attributes, an entity, bold or italic text, a table, a list	
+nopkg-complex/page-6	stage 3		a tag, bold or italic text, a list	
 nopkg-complex/page-7	stage 3		a tag, attributes	
 nopkg-complex/page-8	exception	templates:2	comments on lines of their own, one of them of two lines	each comment takes its line's end with it
-nopkg-complex/page-9	stage 3		a tag, attributes, an entity, bold or italic text, a web link, a list, a rule, preformatted lines	
+nopkg-complex/page-9	stage 3		a tag, attributes, an entity, bold or italic text, a list, a rule, preformatted lines	
 nopkg-complex/page-10	exception	headings:2	headings with <noinclude> before and </noinclude> after them on their line	the preprocessor reads none, which the parser follows by design; the page shows them, without an edit link
 nopkg-regression/beware-text	stage 2		a tag	
 nopkg-regression/cpp	stage 2		a tag	
 nopkg-regression/def_list-1	stage 3		a list	
-nopkg-regression/issue-35-1	stage 3		a tag, attributes, a web link, preformatted lines	
+nopkg-regression/issue-35-1	exception	addresses:1	an address in the attribute of an <a>	no tag of wikitext: its source is shown as text, with the address in it as a link too
 nopkg-regression/issue-35-2	stage 2		a tag	
 nopkg-regression/issue-91-adjacent-ticks	stage 2		bold or italic text	
 nopkg-regression/issue-91-attribute-quotes	stage 3		a tag, attributes, a table	
@@ -139,7 +126,7 @@ nopkg-tree/horrible-1b	stage 2		bold or italic text
 nopkg-tree/horrible-2	stage 2		a tag, attributes, bold or italic text	
 nopkg-tree/horrible-3	stage 2		a tag, attributes, bold or italic text	
 nopkg-tree/horrible-4	stage 2		a tag, bold or italic text	
-nopkg-tree/ignore_throws_exception	stage 3		a tag, attributes, an entity, bold or italic text, a web link, a table, a list	
+nopkg-tree/ignore_throws_exception	stage 3		a tag, attributes, an entity, bold or italic text, a table, a list	
 nopkg-tree/ignored_stuff-02	stage 3		preformatted lines	
 nopkg-tree/ignored_stuff-03	stage 3		preformatted lines	
 nopkg-tree/ilink_test-02	stage 2		a tag	

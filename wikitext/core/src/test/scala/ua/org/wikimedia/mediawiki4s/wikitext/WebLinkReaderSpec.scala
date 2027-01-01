@@ -107,6 +107,20 @@ class WebLinkReaderSpec extends AnyFlatSpec with Matchers:
     found(s"[[File:c.jpg|thumb|$A b [$B c]]]") shouldBe Vector(A, s"[$B c]")
   }
 
+  it should "be read in a file before the text is parted" in {
+    links(s"[[File:c.jpg|thumb|a [$A|b c] d]]") shouldBe Vector(Vector(s"[$A|b c]", s"$A|b", "c"))
+    links(s"[[File:c.jpg|[$A b|c] $B|d]]").map(_.head) shouldBe Vector(s"[$A b|c]", B)
+    found(s"[[File:c.jpg|link=[$A b]|c [$B|d]]") shouldBe Vector(B)
+    found(s"[[File:c.jpg|[$A {{t|$B}}|c]]]") shouldBe Vector(s"[$A {{t|$B}}|c]", B)
+  }
+
+  it should "not go over the end of a heading" in {
+    found(s"==$A/a==") shouldBe Vector(s"$A/a")
+    found(s"==$A/a=== <!--c--> \n=$B=") shouldBe Vector(s"$A/a=", B)
+    found(s"==[$A b==\n$B/c==") shouldBe Vector(A, s"$B/c==")
+    found(s"{{t|\n==$A==\n}}") shouldBe Vector(A)
+  }
+
   it should "not go over the border of a cell, nor be among its attributes" in {
     found(s"{|\n| $A/a || b\n|}") shouldBe Vector(s"$A/a")
     found(s"{|\n| $A/a||b\n|}") shouldBe Vector(s"$A/a")

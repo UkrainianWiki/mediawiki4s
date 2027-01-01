@@ -14,18 +14,19 @@ import WebLinkReader.*
   * @param borders
   *   what ends a link in a table
   */
-private final class WebLinkReader(document: Document, nodes: Vector[Node], borders: Borders):
+private final class WebLinkReader(document: Document, nodes: Vector[Node], borders: Places):
 
   private val lines = SourceLines(document.source, nodes, document.syntax)
   private lazy val source = CellSource(document, SourceLines.flat(nodes))
 
   /** The text of the lines with a mark for each `''`, and an end of a line for what stands in a
-    * table and in no cell of it.
+    * table and in no cell of it, and for what ends a heading.
     */
   private val text: String =
     val quotes = Words.Quotes.findAllMatchIn(lines.text).toVector
     val cuts = if nodes.isEmpty then Vector.empty else borders.in(nodes.head.span.start, lines.end)
-    if quotes.isEmpty && cuts.isEmpty then lines.text
+    val headings = headingsIn(nodes)
+    if quotes.isEmpty && cuts.isEmpty && headings.isEmpty then lines.text
     else
       val chars = lines.text.toCharArray
       quotes.foreach: run =>
@@ -36,6 +37,10 @@ private final class WebLinkReader(document: Document, nodes: Vector[Node], borde
         // One that stands in a tag is cut when that is read.
         if start < chars.length && lines.place(start) == cut.start then
           (start until lines.at(cut.end)).foreach(chars(_) = '\n')
+      headings.foreach: heading =>
+        val end = lines.beforeBlanks(0, lines.at(heading.span.end))
+        val start = (end - heading.level).max(0)
+        (start until end).filter(chars(_) == '=').foreach(chars(_) = '\n')
       String(chars)
 
   def read(): Vector[WebLink] =
@@ -91,12 +96,21 @@ private final class WebLinkReader(document: Document, nodes: Vector[Node], borde
 
 private[wikitext] object WebLinkReader:
 
-  /** What ends a link within a table: its marks and attributes, in the order of the text. */
-  final class Borders(spans: Vector[Span]):
+  /** Places that do not overlap, in the order of the text. */
+  final class Places(spans: Vector[Span]):
     private val starts = spans.map(_.start).toArray
 
     def in(from: Int, until: Int): Vector[Span] =
       spans.slice(NodeRow.lastUpTo(starts, from - 1) + 1, NodeRow.lastUpTo(starts, until - 1) + 1)
+
+    /** Whether `span` stands in one of them. */
+    def hold(span: Span): Boolean =
+      spans.lift(NodeRow.lastUpTo(starts, span.start)).exists(_.end >= span.end)
+
+  private val Nowhere = Places(Vector.empty)
+
+  /** Siblings whose links are to be read, but for those within `wider` ones. */
+  private final case class Row(nodes: Vector[Node], wider: Places)
 
   /** The group of [[pattern]] that is the protocol of a bare address. */
   private val Protocol = 1
@@ -122,11 +136,25 @@ private[wikitext] object WebLinkReader:
     else
       val borders = bordersOf(document.tables)
       val found = Vector.newBuilder[WebLink]
-      val left = mutable.Stack(document.nodes)
+      val left = mutable.Stack(Row(document.nodes, Nowhere))
       while left.nonEmpty do
-        val nodes = left.pop()
-        found ++= WebLinkReader(document, nodes, borders).read()
-        SourceLines.flat(nodes).foreach(inside(document, _).foreach(left.push(_): Unit))
+        val row = left.pop()
+        found ++= WebLinkReader(document, row.nodes, borders)
+          .read()
+          .filterNot(link => row.wider.hold(link.span))
+        SourceLines
+          .flat(row.nodes)
+          .foreach:
+            case link: Node.Link if isFile(document, link) =>
+              val options = link.parts.filter(isOption(document, _))
+              val wide = acrossParts(document, link, Places(options.map(_.span)), borders)
+              found ++= wide
+              val places = Places(wide.map(_.span))
+              link.parts
+                .filterNot(isOption(document, _))
+                .foreach(part => left.push(Row(part.nodes, places)): Unit)
+            case node =>
+              inside(document, node).foreach(nodes => left.push(Row(nodes, Nowhere)): Unit)
       found.result().sortBy(_.span.start)
 
   /** The lists of nodes in `node` whose text the page may show. */
@@ -134,11 +162,9 @@ private[wikitext] object WebLinkReader:
     case call: Node.Template =>
       val isFunction = TemplateNames.isFunction(document.source, call, document.syntax)
       call.arguments.map(shown(_, isFunction))
-    case Node.Parameter(_, _, defaults)            => defaults.take(1).map(shown(_, isWhole = true))
-    case Node.Extension(_, _, _, children)         => Vector(children)
-    case link: Node.Link if isFile(document, link) =>
-      link.parts.filterNot(isOption(document, _)).map(_.nodes)
-    case _ => Vector.empty
+    case Node.Parameter(_, _, defaults)    => defaults.take(1).map(shown(_, isWhole = true))
+    case Node.Extension(_, _, _, children) => Vector(children)
+    case _                                 => Vector.empty
 
   /** The value of an argument; a function and a parameter take it with its name when it `isWhole`.
     */
@@ -148,6 +174,27 @@ private[wikitext] object WebLinkReader:
         val equals = Node.Text(Span(name.span.end, argument.value.span.start))
         (name.nodes :+ equals) ++ argument.value.nodes
       case None => argument.value.nodes
+
+  /** The links in brackets of the whole text of `file` that begin in none of its `options`:
+    * MediaWiki reads them before it parts the text at each `|`, and bare addresses later.
+    */
+  private def acrossParts(
+      document: Document,
+      file: Node.Link,
+      options: Places,
+      borders: Places
+  ): Vector[WebLink] =
+    val pairs = file.parts.zip(file.parts.drop(1))
+    val hasBracket = pairs.nonEmpty && file.parts.exists(_.nodes.exists:
+      case Node.Text(span) => span.in(document.source).contains('[')
+      case _               => false)
+    if !hasBracket then Vector.empty
+    else
+      val nodes = file.parts.head.nodes ++ pairs.flatMap: (part, next) =>
+        Node.Text(Span(part.span.end, next.span.start)) +: next.nodes
+      WebLinkReader(document, nodes, borders)
+        .read()
+        .filterNot(link => link.isBare || options.hold(Span(link.span.start, link.span.start)))
 
   private def isFile(document: Document, link: Node.Link): Boolean =
     val target = Siblings(document.source, link.target.nodes).text
@@ -161,8 +208,22 @@ private[wikitext] object WebLinkReader:
 
   private val Options = Map("img_link" -> "link=", "img_alt" -> "alt=")
 
+  /** The headings whose lines [[SourceLines.flat]] gives. No depth takes stack. */
+  private def headingsIn(nodes: Vector[Node]): Vector[Node.Heading] =
+    val found = Vector.newBuilder[Node.Heading]
+    val left = mutable.Stack(nodes)
+    while left.nonEmpty do
+      left
+        .pop()
+        .foreach:
+          case heading: Node.Heading =>
+            found += heading
+            left.push(heading.children): Unit
+          case _ => ()
+    found.result()
+
   /** In the order of the text. No depth of tables takes stack. */
-  private def bordersOf(tables: Vector[Table]): Borders =
+  private def bordersOf(tables: Vector[Table]): Places =
     val found = Vector.newBuilder[Span]
     val left = mutable.Stack.from(tables)
     while left.nonEmpty do
@@ -172,4 +233,4 @@ private[wikitext] object WebLinkReader:
       found ++= table.rows.map(_.attributes)
       found ++= cells.map(cell => Span(cell.span.start, cell.content.start))
       left.pushAll(cells.flatMap(_.tables)): Unit
-    Borders(found.result().filter(span => span.start < span.end).sortBy(_.start))
+    Places(found.result().filter(span => span.start < span.end).sortBy(_.start))
