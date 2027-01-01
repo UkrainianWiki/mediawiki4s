@@ -115,6 +115,28 @@ class ChainSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "end complete when the input ends at a full batch" in {
+    val all = numbered(Limit)
+    val backend = ScriptedBackend.sync(info(all))
+    run(backend, lines(all), Extent.FirstAnswer).result.end shouldBe ChainEnd.Complete
+    backend.assertExhausted()
+  }
+
+  it should "say cut when a line follows a full batch, without sending it" in {
+    val all = numbered(Limit + 1)
+    val backend = ScriptedBackend.sync(info(all.take(Limit)))
+    run(backend, lines(all), Extent.FirstAnswer).result.end shouldBe ChainEnd.Cut
+    backend.assertExhausted()
+  }
+
+  it should "take blank lines after a full batch as no more" in {
+    val all = numbered(Limit)
+    val backend = ScriptedBackend.sync(info(all))
+    val input = Run.stdinRows((all ++ Vector(" ", "")).iterator, whole = true)
+    run(backend, input, Extent.FirstAnswer).result.end shouldBe ChainEnd.Complete
+    backend.assertExhausted()
+  }
+
   it should "read stdin only as far as the batch it fills" in {
     val all = numbered(Plenty)
     var taken = 0 // scalafix:ok DisableSyntax.var

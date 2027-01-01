@@ -58,6 +58,17 @@ private[mediawiki4s] object Run:
   /** The line on stderr after the rows of a read: how many there were. */
   def rowCount(n: Int): String = if n == 1 then "1 row" else s"$n rows"
 
+  /** The nonblank lines of stdin as rows, numbered by their line: as they are with `whole`, else
+    * each a JSON value (a line that does not read as one kept as a line, which a field refuses).
+    */
+  private[mwx] def stdinRows(lines: Iterator[String], whole: Boolean): Iterator[Row] =
+    lines.zipWithIndex.collect {
+      case (line, index) if line.strip.nonEmpty =>
+        val number = index + 1
+        if whole then Row.Line(line, number)
+        else Try(ujson.read(line)).toOption.fold(Row.Line(line, number))(Row.Json(_, number))
+    }
+
   /** Said on stderr when a chain stopped at its bound before its end. */
   val ChainCut: String =
     s"the chain stopped at its bound: --${Options.All.long} reads all of it"
@@ -514,17 +525,6 @@ private[mediawiki4s] object Run:
             case ChainEnd.BadRow(step, problem) =>
               io.err(problemLine(step, problem))
               ExitStatus.Failed
-
-    /** The nonblank lines of stdin as rows, numbered by their line: as they are with `whole`, else
-      * each a JSON value (a line that does not read as one kept as a line, which a field refuses).
-      */
-    private def stdinRows(lines: Iterator[String], whole: Boolean): Iterator[Row] =
-      lines.zipWithIndex.collect {
-        case (line, index) if line.strip.nonEmpty =>
-          val number = index + 1
-          if whole then Row.Line(line, number)
-          else Try(ujson.read(line)).toOption.fold(Row.Line(line, number))(Row.Json(_, number))
-      }
 
     /** `whoami`: logs in when credentials are set (else says so on stderr) and prints the account
       * the session is ([[WhoAmI]]) on stdout. It always asks a wiki, so `--check` and
