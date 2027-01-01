@@ -80,6 +80,12 @@ class WebLinkReaderSpec extends AnyFlatSpec with Matchers:
     found(s"$A|b") shouldBe Vector(s"$A|b")
   }
 
+  it should "have the apostrophe of a bold mark that means italic" in {
+    found(s"''b $A/a''' c") shouldBe Vector(s"$A/a'")
+    found(s"'''b''' $A/a''' c") shouldBe Vector(s"$A/a")
+    found(s"''b\n$A/a''' c") shouldBe Vector(s"$A/a")
+  }
+
   it should "begin with a protocol by name and behind no letter" in {
     found(s"//a.example x$A 1$A _$A https://") shouldBe empty
     found(s"HTTPS://a.example mailto:a@example.org") shouldBe
