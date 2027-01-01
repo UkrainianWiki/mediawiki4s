@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import java.util.HashSet
 
-/** Finds the parameters that a template is given more than once. A function may get one name for
+/** Finds the parameters that a template is given more than once, also one of another wiki or one
+  * that is known only by the page which calls it, as in `{{/a}}`. A function may get one name for
   * several values, as `{{#switch:}}` does, and what a name with a call in it is only the wiki
   * knows.
   *
@@ -15,7 +16,7 @@ private[wikitext] object DoubledParameterFaults:
     for
       call <- page.templates
       arguments = call.plain.arguments
-      if arguments.sizeIs > 1 && mayRepeat(page, arguments) && call.title.nonEmpty
+      if arguments.sizeIs > 1 && mayRepeat(page, arguments) && isOfTemplate(call)
       (name, all) <- byName(page, arguments)
       if all.sizeIs > 1
     yield Fault(
@@ -23,6 +24,10 @@ private[wikitext] object DoubledParameterFaults:
       spanOf(all.last),
       all.init.map(spanOf)
     )
+
+  private def isOfTemplate(call: TemplateCall): Boolean = call.called match
+    case _: CalledName.Page | CalledName.Elsewhere                       => true
+    case CalledName.Function | CalledName.Unread | CalledName.Impossible => false
 
   /** Whether two names may be the same: told fast, since few calls repeat one. The number of an
     * argument without a name may be that of a name which begins with a digit.

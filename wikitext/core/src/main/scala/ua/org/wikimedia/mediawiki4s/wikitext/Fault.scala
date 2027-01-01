@@ -80,8 +80,8 @@ enum FaultKind:
     */
   case SwallowedCalls
 
-  /** A parameter that a template is given more than once. The last one counts, and `related` are
-    * the earlier ones, each with its name.
+  /** A parameter that a template, also one of another wiki, is given more than once. The last one
+    * counts, and `related` are the earlier ones, each with its name.
     *
     * @param name
     *   the parameter's, a number for one without a name

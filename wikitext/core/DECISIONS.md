@@ -311,6 +311,7 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   is an arrow more often than what is left of a comment; the brackets in a tag that took the end of another, until that is mended; tables, HTML tags
   and the marks of bold and italic; a `<noinclude>` or its kin without an end, since a page may do that. Calls that a tag swallowed are not told where
   `HiddenCalls` does not see them, as above.
+- **A parameter given twice is told for any template:** also for one of another wiki (`{{w:a}}`) and for a subpage (`{{/a}}`), which have no `title` here.
 - **Not told for a name that only the wiki knows:** a parameter given twice to `{{#invoke:}}`, which is a function here, to a call whose name has a call in
   it, and one whose own name has a call in it. MediaWiki counts them once the names are expanded.
 - **Not told in captions of `<gallery>`:** they are wikitext for MediaWiki, but the content of the tag is none here, so a `[[` or `<ref>` without its end

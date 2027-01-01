@@ -361,6 +361,13 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
       Vector(DoubledParameter("c", isSame = true) -> "c=1")
   }
 
+  it should "be told in a call of a page that is known only on the wiki" in {
+    Vector("{{/a|b=1|b=2}}", "{{../a|b=1|b=2}}", "{{w:a|b=1|b=2}}", "{{a#[[c]]|b=1|b=2}}").foreach:
+      source =>
+        withClue(source):
+          faults(source) shouldBe Vector(DoubledParameter("b", isSame = false) -> "b=2")
+  }
+
   it should "be told for each name" in {
     faults("{{a|b=1|c=1|c=2|b=1}}") shouldBe Vector(
       DoubledParameter("c", isSame = false) -> "c=2",
@@ -375,6 +382,8 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
       "{{#switch:a|b=1|b=2}}",
       "{{a|{{{x}}}=1|{{{x}}}=2}}",
       "{{a|{{b}}=1|{{b}}=2}}",
-      "{{a{{b}}|c=1|c=2}}"
+      "{{a{{b}}|c=1|c=2}}",
+      "{{/a{{b}}|c=1|c=2}}",
+      "{{#a|c=1|c=2}}"
     )
   }
