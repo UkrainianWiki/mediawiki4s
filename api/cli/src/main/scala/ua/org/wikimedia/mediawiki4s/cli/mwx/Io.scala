@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.io.*
 import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Paths}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
@@ -22,6 +23,9 @@ private[mediawiki4s] trait Io:
 
   /** Whether the process runs in a terminal. */
   def terminal: Boolean
+
+  /** Whether stdin is a terminal, so that a read of it would wait for typing. */
+  def stdinTerminal: Boolean = false
 
   /** The width the text is laid out to. */
   def width: Int
@@ -49,15 +53,38 @@ private[mediawiki4s] object Io:
 
   /** The process's streams, in UTF-8 whatever the locale, the width from `COLUMNS`. */
   def system(env: Map[String, String]): Io =
-    streams(
+    val console = terminal(Option(System.console()), classOf[Console])
+    val io = streams(
       PrintStream(FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8),
       PrintStream(FileOutputStream(FileDescriptor.err), true, StandardCharsets.UTF_8),
       BufferedReader(InputStreamReader(System.in, StandardCharsets.UTF_8))
         .lines()
         .iterator()
         .asScala,
-      terminal(Option(System.console()), classOf[Console]),
+      console,
       width(env)
+    )
+    val typed = console || stdinIsTty
+    new Io:
+      def out(line: String): Unit = io.out(line)
+      def err(line: String): Unit = io.err(line)
+      def stdin: Iterator[String] = io.stdin
+      def terminal: Boolean = io.terminal
+      def width: Int = io.width
+      override def stdinTerminal: Boolean = typed
+      override def outFailed: Boolean = io.outFailed
+      override def errFailed: Boolean = io.errFailed
+
+  /** Where Linux shows what stdin is: a link to a terminal's device when it is one. */
+  private val StdinLink = Paths.get("/proc/self/fd/0")
+  private val TerminalDevices = Vector("/dev/pts/", "/dev/tty")
+
+  /** Whether stdin is a terminal's device, where the system shows it; false where it does not. A
+    * console that is a terminal says so too, but only when stdout is one as well.
+    */
+  private def stdinIsTty: Boolean =
+    Try(Files.readSymbolicLink(StdinLink).toString).toOption.exists(target =>
+      TerminalDevices.exists(target.startsWith)
     )
 
   /** The streams `outStream` and `errStream`, which flush each line, and `input`, read on first
