@@ -990,16 +990,21 @@ class MainSpec extends AnyFlatSpec with Matchers:
     )
     val past = Files.readString(fx.folder.resolve("f.about.txt"))
     past should include("articles    4 certain")
-    past should include("to discuss  the links to discuss are followed in this list\n")
+    past should include("to discuss  1 link below this topic, followed in this list\n")
     files(fx.rules) shouldBe before
+    // The link is not below another topic.
+    val lone = Vector("--topic", "Lone", "--out", fx.path("l"), "--past-discussed")
+    fx.offline("list", lone*) shouldBe ExitStatus.Ok
+    Files.readString(fx.folder.resolve("l.about.txt")) should include(
+      "to discuss  no link below this topic: --past-discussed changes nothing\n"
+    )
     // Without such a link neither is spoken of.
     fx.write(book)
     fx.offline("list", args*) shouldBe ExitStatus.Ok
     Files.readString(fx.folder.resolve("f.about.txt")) should not include "discuss"
     fx.offline("list", (args :+ "--past-discussed")*) shouldBe ExitStatus.Ok
     Files.readString(fx.folder.resolve("f.about.txt")) should include(
-      "to discuss  the rulebook has no link to discuss for this topic: --past-discussed changes " +
-        "nothing\n"
+      "to discuss  no link below this topic: --past-discussed changes nothing\n"
     )
   }
 

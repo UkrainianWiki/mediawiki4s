@@ -69,6 +69,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     refusal("status" +: "--graph-only" +: Wiki*) should include("--graph-only")
     refusal("prepare" +: "--graph-only" +: (Wiki ++ Vector("--wikidata", "links"))*) should
       include("--graph-only takes no statements, so --wikidata has nothing to give")
+    refusal("prepare" +: "--graph-only" +: (Wiki ++ Vector("--rules", "book"))*) should
+      include("--graph-only reads no rulebook, so --rules has nothing to give")
     refusal("list" +: (Wiki ++ Vector("--topic", "Фізика"))*) should include("--out")
     val explain = Wiki ++ Vector("--topic", "Фізика", "--article", "Атом", "--most", "0")
     refusal("explain" +: explain*) should include("--most is at least 1")

@@ -108,11 +108,16 @@ final class TopicList private (
     val notes: Vector[Note],
     val project: TopicProject,
     rowsOf: () => Iterator[TopicList.Row],
-    placedOf: ArticleNode => Placed
+    placedOf: ArticleNode => Placed,
+    reachesOf: CategoryNode => Boolean
 ):
 
   /** Where `article`, any of the graph's, stands. */
   def placed(article: ArticleNode): Placed = placedOf(article)
+
+  /** Whether links that are not stopped lead from the topic to `category`; its own it reaches too.
+    */
+  def reaches(category: CategoryNode): Boolean = reachesOf(category)
 
   /** The rows of [[TopicList.columns]]: the certain articles, then the undecided, then the
     * contradictory. Made as they are read.
@@ -260,7 +265,8 @@ object TopicList:
         ),
         project,
         () => rows(sure, open, both, project.used),
-        article => placed(article.value)
+        article => placed(article.value),
+        walk.reached
       )
 
     private def placed(article: Int): Placed =

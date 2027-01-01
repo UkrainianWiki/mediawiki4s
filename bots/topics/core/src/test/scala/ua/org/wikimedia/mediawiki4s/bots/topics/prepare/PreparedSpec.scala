@@ -743,10 +743,31 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     a[PrepareError.NoGraph] should be thrownBy Prepared.graph(Wiki, other, fx.kept)
   }
 
+  it should "tell of missing statements before the graph is loaded" in temporary { folder =>
+    val fx = Fixture(folder)
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    fx.preparation.graph(Wiki, None, Runs.in(folder)): Unit
+    // What is loaded at once is loaded by other threads, whose errors do not come from here.
+    def here(error: PrepareError) = error.getStackTrace.map(_.getClassName) should
+      contain(classOf[PreparedSpec].getName)
+    val none =
+      the[PrepareError.NoStatements] thrownBy Prepared.open(Wiki, None, None, None, fx.kept)
+    none should have message "no statements are kept for xx.wikipedia"
+    here(none)
+    val no = folder.resolve("no")
+    val file = the[PrepareError.NoFile] thrownBy
+      Prepared.open(Wiki, None, None, Some(no), fx.kept)
+    file should have message s"no such file: $no"
+    here(file)
+  }
+
   it should "tell what is not kept" in temporary { folder =>
     val fx = Fixture(folder)
     def open(run: Option[LocalDate]) = Prepared.open(Wiki, run, None, None, fx.kept)
+    // The graph is not there either, and the statements are told first.
     a[PrepareError.NoStatements] should be thrownBy open(None)
+    a[PrepareError.NoFile] should be thrownBy
+      Prepared.open(Wiki, None, None, Some(folder.resolve("no")), fx.kept)
     val file = fx.keepStatements(Today)
     the[PrepareError.NoGraph] thrownBy open(None) should have message
       "no graph of xx.wikipedia is kept"

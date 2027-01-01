@@ -403,11 +403,19 @@ object Prepared:
       statements: Option[Path],
       kept: Kept
   ): Prepared =
-    def facts = statements.fold(newest(wiki, kept))(asked(wiki, _))
+    // Missing statements are told at once, before anything is loaded.
+    val facts: () => Statements = statements match
+      case Some(file) =>
+        if !Files.isRegularFile(file) then throw PrepareError.NoFile(file)
+        () => asked(wiki, file)
+      case None =>
+        val day = kept.statements(wiki).headOption
+        val newest = day.getOrElse(throw PrepareError.NoStatements(wiki, None))
+        () => keptOf(wiki, newest, kept)
     folder.map(Runs.in) match
       case Some(runs) =>
         // The statements first: a folder's run takes long to read.
-        val held = facts
+        val held = facts()
         val found = run match
           case None      => runs.newest(wiki).getOrElse(throw PrepareError.NoRuns(wiki))
           case Some(day) => finished(runs, wiki, day)
@@ -420,7 +428,7 @@ object Prepared:
           )
         yield KeptSelections.Sources(kept.graphFile(wiki, day), file)
         val (read, selections) = KeptSelections.beside(kept.folder, wiki, sources) {
-          AtOnce.both(facts, graph(wiki, run, kept))
+          AtOnce.both(facts(), graph(wiki, run, kept))
         }
         val (held, found) = read
         Prepared(found, held, kept.checking(wiki, found.date), selections)
@@ -488,26 +496,23 @@ object Prepared:
       case _ => None
 
   private def asked(wiki: String, file: Path): Statements =
-    if !Files.isRegularFile(file) then throw PrepareError.NoFile(file)
     val statements =
       StatementsCopy.read(file).fold(error => throw PrepareError.Unreadable(error.text), identity)
     if statements.wiki != wiki then throw PrepareError.OtherWiki(file, statements.wiki, wiki)
     statements
 
-  private def newest(wiki: String, kept: Kept): Statements =
-    val day = kept.statements(wiki).headOption
-    val read = day.map(at => at -> StatementsCopy.read(kept.statementsFile(wiki, at)))
-    read match
-      case Some((at, Right(statements))) =>
+  /** The statements that are kept of the day `at`. */
+  private def keptOf(wiki: String, at: LocalDate, kept: Kept): Statements =
+    StatementsCopy.read(kept.statementsFile(wiki, at)) match
+      case Right(statements) =>
         if statements.wiki != wiki then
           val why =
             s"the kept statements of ${Kept.stamp(at)} are for ${statements.wiki}, not for $wiki"
           throw PrepareError.NoStatements(wiki, Some(why))
         statements
-      case Some((at, Left(error))) =>
+      case Left(error) =>
         val why = s"the kept statements of ${Kept.stamp(at)} cannot be read: ${error.message}"
         throw PrepareError.NoStatements(wiki, Some(why))
-      case None => throw PrepareError.NoStatements(wiki, None)
 
   /** The run of `day` when it has the tables that every graph is read from. */
   private[topics] def finished(runs: Runs, wiki: String, day: LocalDate): DumpRun =

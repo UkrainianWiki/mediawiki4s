@@ -370,6 +370,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val ratings = work.ratings
     val list =
       TopicList.of(work.graph, work.statements, decisions, topic, file, ratings.toOption)
+    def followed = decided.discussed.keys.count(link => list.reaches(work.graph.parent(link)))
     val beside = theirs.map { (at, project) =>
       Compared(at, project, Comparison.of(work.graph, list, ratings.toOption, project))
     }
@@ -378,7 +379,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
       work.book.version,
       work.name(topic),
       list,
-      Option.when(asked.pastDiscussed)(decided.discussed.size),
+      Option.when(asked.pastDiscussed)(followed),
       beside,
       LinkText(work.graph, decisions).name,
       work.notes(list) ++ file.flatMap(work.noteOfProject(_, ratings)),

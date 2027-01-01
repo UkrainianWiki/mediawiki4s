@@ -146,6 +146,8 @@ object CommandLine:
         .mapValidated { asked =>
           if asked.graphOnly && asked.wikidata.isDefined then
             "--graph-only takes no statements, so --wikidata has nothing to give".invalidNel
+          else if asked.graphOnly && asked.common.rules.isDefined then
+            "--graph-only reads no rulebook, so --rules has nothing to give".invalidNel
           else asked.validNel
         }
     )

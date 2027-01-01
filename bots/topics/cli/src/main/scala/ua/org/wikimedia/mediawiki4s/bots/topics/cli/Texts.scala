@@ -356,7 +356,8 @@ private[cli] object ListText:
     ) ++ Option.unless(compared.comparison.hasImportance)("  their project gives no importance")
 
   /** @param pastDiscussed
-    *   how many links to discuss are followed, as was asked for; `None` when they stop
+    *   how many links to discuss the list comes to and follows, as was asked for; `None` when they
+    *   stop
     */
   def apply(
       prepared: Prepared,
@@ -409,11 +410,10 @@ private[cli] object ListText:
         ofRatings ++ compared.flatMap(one => Warnings.apart(prepared.graph.date, one.project))
       )
 
-  /** What a list says that follows `links` links to discuss. */
+  /** What a list says that comes to `links` links to discuss and follows them. */
   private def discussed(links: Int): String =
-    if links == 0 then
-      "the rulebook has no link to discuss for this topic: --past-discussed changes nothing"
-    else "the links to discuss are followed in this list"
+    if links == 0 then "no link below this topic: --past-discussed changes nothing"
+    else s"${Words.counted(links, "link")} below this topic, followed in this list"
 
   private def warnings(prepared: Prepared, others: Iterable[String]): Vector[String] =
     val warnings = Warnings.of(prepared) ++ others

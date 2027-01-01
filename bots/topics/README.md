@@ -125,7 +125,7 @@ says which wiki it is for and what was fetched: when the rulebook has come to ne
 day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
 
 With `--graph-only` it stops after the graph, for a wiki that has no rulebook. It asks nothing of Wikidata, the
-replicas or the API of a wiki, so `--wikidata` cannot stand beside it:
+replicas or the API of a wiki and reads no rulebook, so neither `--wikidata` nor `--rules` can stand beside it:
 
 ```bash
 java -Xmx4g -jar "$JAR" prepare --graph-only --wiki pl.wikipedia
@@ -246,7 +246,7 @@ the topic's. An article that nobody has rated has three empty cells; when all ar
 because no ratings are kept, `list` says so.
 
 With `--past-discussed` the list is the wider one that it would be if the [links to discuss](#links-to-discuss)
-were followed, and a line `to discuss` says so, or that the rulebook has no such link for the topic.
+were followed, and a line `to discuss` says how many of them are below the topic, or that none is.
 
 A file that is there already is replaced whole or not at all. The undecided part of a topic can be
 large: that of "Фізика" takes over 700 MB, for each row has its way. An
