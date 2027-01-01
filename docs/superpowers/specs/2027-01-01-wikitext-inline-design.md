@@ -1,6 +1,6 @@
 # Lists in HTML, links to the web, tags, bold and italic
 
-Proposed 2027-01-01.
+Approved 2027-01-01, links to the web first.
 
 What the parser does not read yet, but for rules (`----`) and preformatted lines. It finishes stage 2 of [the parser's design](2026-12-26-wikitext-parser-design.md#stages), and the lists of stage 3.
 
@@ -25,7 +25,7 @@ How often the markup is used, counted by patterns:
 
 | | For | Against |
 | --- | --- | --- |
-| **1. Readings beside the tree, each made when it is asked for** (proposed) | as `tables` and `lists` are; the nodes, their places and every program that goes over them stay as they are; who asks for none pays nothing | four more members of `Document`; what stands in what is told by places, not by children |
+| **1. Readings beside the tree, each made when it is asked for** (chosen) | as `tables` and `lists` are; the nodes, their places and every program that goes over them stay as they are; who asks for none pays nothing | four more members of `Document`; what stands in what is told by places, not by children |
 | 2. New kinds of `Node` | one tree for all, as mwparserfromhell has it | a text is cut into many more nodes for everybody; bold text and tags cross the borders of links and calls, so they fit no tree; MediaWiki's own tree, which ours is checked against, has none of them |
 | 3. Out of the finished HTML | all rules are there | no places in the source, and it needs the renderer, which stands on the parser |
 
