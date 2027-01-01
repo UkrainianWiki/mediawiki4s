@@ -22,6 +22,9 @@ final class OurRuns(wiki: Answers):
         case "tree"             => answer("tree") = elements(page, page.nodes)
         case "tables"           => answer("tables") = tables(expanded(line))
         case "lists"            => answer("lists") = lists(expanded(line))
+        case "weblinks"         => answer("weblinks") = webLinks(expanded(line))
+        case "tags"             => answer("tags") = tags(expanded(line))
+        case "emphasis"         => answer("emphasis") = emphasis(expanded(line))
         case "read"             => answer("value") = read(callOf(page, line), line("name").str)
         case "change" | "stays" => answer("text") = edited(page, line)
         case row                => answer("cannot") = row
@@ -70,6 +73,22 @@ final class OurRuns(wiki: Answers):
     case ListKind.Bullets     => "ul"
     case ListKind.Numbers     => "ol"
     case ListKind.Definitions => if item.isTerm then "dt" else "dd"
+
+  private def webLinks(page: Document): ujson.Value =
+    ujson.Arr.from(page.webLinks.map: link =>
+      ujson.Arr(link.target, link.words.fold(ujson.Null)(ujson.Str(_))))
+
+  private def tags(page: Document): ujson.Value =
+    def of(tag: HtmlTag) =
+      ujson.Obj.from(tag.attributes.map((name, value) => name -> ujson.Str(value)))
+    ujson.Arr.from(page.tags.filterNot(_.isEnd).map(tag => ujson.Arr(tag.name, of(tag))))
+
+  /** Each text as the page writes it, twice where it is both. */
+  private def emphasis(page: Document): ujson.Value =
+    def of(one: Emphasis) =
+      Vector("bold" -> one.isBold, "italic" -> one.isItalic).collect:
+        case (kind, true) => ujson.Arr(kind, page.text(one.content))
+    ujson.Arr.from(page.emphasis.flatMap(of))
 
   private def elements(page: Document, nodes: Vector[Node]): ujson.Arr =
     ujson.Arr.from(nodes.flatMap(element(page, _)))
