@@ -3,7 +3,13 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{
+  MarkupWords,
+  Namespace,
+  NamespaceInfo,
+  SiteInfo,
+  TitleCodec
+}
 
 /** The links to the web that a page's source has. */
 class WebLinkReaderSpec extends AnyFlatSpec with Matchers:
@@ -144,4 +150,23 @@ class WebLinkReaderSpec extends AnyFlatSpec with Matchers:
   it should "be read in a page that is transcluded" in {
     val text = s"<noinclude>$A</noinclude><includeonly>$B</includeonly>"
     Wikitext.parseTranscluded(text, syntax).webLinks.map(_.target) shouldBe Vector(B)
+  }
+
+  it should "be told from other links by the wiki's own names" in {
+    val file = NamespaceInfo(Namespace.File, "Файл", Some("File"), NamespaceInfo.Case.FirstLetter)
+    val titles =
+      TitleCodec(Vector(file), Vector(SiteInfo.NamespaceAlias(Namespace.File, "Зображення")))
+    val options = Map("img_link" -> Set(MarkupWords.Word("посилання=$1", caseSensitive = true)))
+    val words = MarkupWords(Set.empty, Map.empty, Map.empty, options, Vector("https://"), Set.empty)
+    val wiki = WikiSyntax.of(titles, words)
+    def read(text: String, syntax: WikiSyntax) =
+      val page = Wikitext.parse(text, syntax)
+      page.webLinks.map(link => page.text(link.span))
+
+    for name <- Vector("Файл", "файл", "Зображення", "File") do
+      withClue(name):
+        read(s"[[$name:c.jpg|[$A b] c]]", wiki) shouldBe Vector(s"[$A b]")
+        read(s"[[$name:c.jpg|посилання=$A|$B]]", wiki) shouldBe Vector(B)
+    // Without such a namespace it is a link to a page, and its words hold no other link.
+    read(s"[[Файл:c.jpg|[$A b] c]]", syntax) shouldBe empty
   }

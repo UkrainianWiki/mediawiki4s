@@ -2,10 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.files
 
 import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
 import ua.org.wikimedia.mediawiki4s.title.*
-import ua.org.wikimedia.mediawiki4s.wikitext.AddressRules
-import ua.org.wikimedia.mediawiki4s.wikitext.Escapes
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{LinkHolders, LinkHtml, WebLinks}
+import ua.org.wikimedia.mediawiki4s.wikitext.{AddressRules, Escapes}
 
 /** The files of a page as it shows them. `unmarked` puts back what stands behind marks. */
 final private[html] class Pictures(

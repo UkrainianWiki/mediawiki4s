@@ -87,7 +87,20 @@ println(city.lists(1).items.map(item => item.isTerm -> item.words))
 
 A line without a mark ends a list, an empty one and a call alone on its line too. A template may make items, and unlike a table's `loose` nothing here tells of it: for a page with such calls read the lists of the expanded text. Lists written as HTML are not read.
 
-Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
+`webLinks` gives the links to the web, `[https://example.org words]` and bare addresses, at any depth: also those in footnotes and in the values of calls. `target` is the address as MediaWiki links it, and `words` what a reader sees of the label:
+
+```scala
+val cited = Wikitext.parse(
+  "Old.<ref>[https://example.org/a The ''report'']</ref> New.<ref>{{cite web|url=https://example.org/b}}</ref>",
+  syntax
+)
+println(cited.webLinks.map(link => link.target -> link.words))
+// Vector((https://example.org/a,Some(The report)), (https://example.org/b,None))
+```
+
+Whether an address in a call becomes a link only the call knows, and a call that stands in an address or right behind a bare one is a part of it, `https://example.org{{dead link}}`: for what the page links to as a whole read the links of the expanded text. An address in the name of an argument is not found: in `{{cite|https://example.org?a=b}}` the name is `https://example.org?a`, for MediaWiki too, and in such a page the template gets no address.
+
+Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). HTML tags, bold and italic are still text, and links to the web are among the nodes. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
 
 ## Parameters and rows as values of your own
 
