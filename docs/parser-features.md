@@ -187,7 +187,7 @@ A half is left only where nobody counted: wikitextprocessor (plain text); Sweble
 - **wikitextprocessor**, HTML: one lack is behind the "no": its `node_to_html` leaves the marks of wikitext (`'''`, `==`, `[[`, `{|`) as they are, as a comment in its code says. Its strength is the expansion of templates and modules.
 - **Classic**, tree: the tree of its preprocessor has calls, parameters, tags, comments and headings; links are a list beside the page, and bold text and tables are only in its HTML.
 - **Parsoid**, tree: a call in a value of another call, and a comment there, are only text in its HTML (`data-mw`); a program can have that text read again.
-- **mediawiki4s**, tree: bold text and tables are no elements of its tree; tables and lists have functions of their own.
+- **mediawiki4s**, tree: bold text and tables are no elements of its tree; tables, lists and bold text have functions of their own.
 - **XOWA**, tree: it reads a page in two steps, first the calls and then the page that they were expanded in, so a page that asks for calls and links at once has no right tree.
 - **Bliki**, tree: it expands the calls before it makes its tree, so only pages without a call are right.
 - **Sweble**, tree: the inside of `<ref>` is one text for it; a program can have that text read again.

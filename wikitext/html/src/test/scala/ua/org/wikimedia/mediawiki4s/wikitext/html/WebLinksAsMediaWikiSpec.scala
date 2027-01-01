@@ -52,7 +52,7 @@ class WebLinksAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     val pages = cases.pages.head.page.pages
     val texts = RandomMarkup
       .webLinks(20270101, 4000)
-      .filterNot(text => isUneven(text) || hasNoteInNote(text) || hasOpenHeading(text))
+      .filterNot(text => hasNoteInNote(text) || hasOpenHeading(text))
       .take(3000)
     texts should have size 3000
     val wrong = texts
@@ -69,11 +69,6 @@ class WebLinksAsMediaWikiSpec extends AnyFlatSpec with Matchers:
   }
 
 private[html] object WebLinksAsMediaWikiSpec:
-
-  /** Whether an apostrophe of a bold mark may be text, which the parser does not tell. */
-  private def isUneven(text: String): Boolean =
-    val lengths = "''++".r.findAllIn(text).map(_.length).toSet
-    lengths.exists(Set(3, 4)) && lengths.exists(length => length == 2 || length > 4)
 
   /** Whether a footnote holds another, for which the page shows an error and none of its text. */
   private def hasNoteInNote(text: String): Boolean =

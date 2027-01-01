@@ -85,8 +85,18 @@ object TokenSuite:
       elements = expected.elements
         .filter(it => isTag(it) && markup(it).isEmpty && !isExtension(text, it, syntax))
         .filterNot(_.opening.flag("invalid"))
-        .map(it => HtmlElement(tagName(text, it), attributes(text, it)))
+        .map(it => HtmlElement(tagName(text, it), attributes(text, it))),
+      emphasis = expected.elements
+        .filter(isQuotes)
+        .map(it => Emphasised(isBold = markup(it).exists(_.length > 2), contentOf(text, it)))
     )
+
+  /** Whether `''` or `'''` makes the element. */
+  private def isQuotes(it: Element): Boolean = isTag(it) && markup(it).exists(_.startsWith("''"))
+
+  private def contentOf(text: String, it: Element): Option[String] =
+    val from = it.marks.find(_.token.name == "TagCloseOpen").fold(it.start)(_.end)
+    Some(text.substring(from, it.contentEnd))
 
   // Tables
 
@@ -182,10 +192,9 @@ object TokenSuite:
       case "HTMLEntityStart" => Some(Inline)
       case "TagOpenOpen"     =>
         markup(it) match
-          case Some(quotes) if quotes.startsWith("''") => Some(Inline)
-          case Some(mark) if TableMarks(mark)          => None
-          case Some(_)                                 => Some(Blocks)
-          case None                                    =>
+          case Some(mark) if TableMarks(mark) || isQuotes(it) => None
+          case Some(_)                                        => Some(Blocks)
+          case None                                           =>
             // Those of an extension's tag are not read yet.
             val hasAttributes = it.marks.exists(_.token.name == "TagAttrStart")
             Option.when(hasAttributes && isExtension(text, it, syntax))(Inline)

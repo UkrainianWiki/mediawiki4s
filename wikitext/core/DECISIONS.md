@@ -160,7 +160,6 @@ Known gaps:
 
 Known gaps:
 
-- `'''` right behind an address ends it, also in a line where MediaWiki takes the first `'` for text, since the line has an uneven number of both `''` and `'''`: until bold and italic are read.
 - An address in a tag that holds no wikitext here, such as a caption of `<gallery>`, is not found.
 - An address that only a call begins (`{{{scheme}}}://example.org`) is not found.
 - One right behind a link to another language (`[[de:A]]https://example.org`) or behind a switch (`__TOC__https://example.org`) is not found. Nor is one behind a link to a page on a wiki whose language adds no letters to links, as Chinese: `WikiSyntax` does not know that.
@@ -182,6 +181,27 @@ Known gaps:
 
 - `<meta>` and `<link>`, which MediaWiki allows with some attributes (`itemprop`), are not given.
 - A tag in the name of a template or of its argument is not found, nor one in a tag that holds no wikitext here, such as a caption of `<gallery>`.
+
+### Bold and italic (`Document.emphasis`)
+
+[The design](../../docs/superpowers/specs/2027-01-01-wikitext-inline-design.md); [checked against MediaWiki](../../docs/research/2027-01-01-wikitext-emphasis.md).
+
+- **Which apostrophes count** is decided once (`Quotes.marksOf`), for these texts, for the links to the web (`Document.marks`) and for the renderer's HTML: in a line with an uneven number of both `''` and `'''` one `'''` is an apostrophe and a `''`, chosen as MediaWiki chooses it.
+- **A text goes to its own mark, also over others:** `'''a ''b''' c''` are two that cross. HTML has no such thing, so MediaWiki ends the italic one at the `'''` and begins it again; each character looks the same.
+- **`'''''a'''''` is one text** that is both bold and italic. Where the five end at two places they are two texts, and the one that ends last is the outer one.
+- **A mark without an end** is given, to the end of its line. Many are empty, as the second of `''a⏎b''`. The HTML ends it earlier where the repair of the page does, at a `</td>` or `</span>`.
+- **A line is what MediaWiki has as one** when it looks for the marks: a cell of a table made with marks, a heading, a footnote, a value of a call and the label of a link are read by themselves, and cells in HTML are not. In a label and in a file an end of a line is a blank.
+- **Of a file** all texts are read as one line, before the links in them, so a text may end in the label of a link there (`[[File:a.jpg|thumb|a [[b|''c]] d'' e]]`). What stands in `alt=` and `link=` alone is not given, since the page shows it without marks.
+- **The words** of cells, items and labels take the marks away by their runs as before, and do not ask for these texts.
+
+Known gaps:
+
+- A category goes from the page before the marks are read, so the apostrophes on both sides of it are one mark there and two here: `''[[Category:A]]''`.
+- Four apostrophes in an uneven line, or seven and more, may leave two as text in a label or a file. MediaWiki reads these again with the line around.
+- A behaviour switch (`__NOTOC__`) goes from the page before the marks are read too, and the wiki's words do not tell it from text: in `'__NOTOC__''b'''` there are two marks here and one there.
+- A heading with a `[[` or `{{` that never closes does not end a text in it: of `== ''a [[b ==` the `==` is in the `content`.
+- MediaWiki loses what stands behind a `'''''` without an end when it is nothing but `0`, and it is given here.
+- A mark in a tag that holds no wikitext here, such as a caption of `<gallery>`, is not found.
 
 ### Parameters and rows as values (`Fields`)
 

@@ -121,7 +121,20 @@ println(texts) // Vector(1650, 1711)
 
 Nothing is mended: a tag is there also where MediaWiki moves it or leaves it out, and an attribute also where MediaWiki drops it. The `end` is looked for in the same text, so not behind the `}}` of a call, and in the same cell of a table; `<br>` has none, and a `<li>` or `<td>` may leave it out. In the name of an argument no tag is found: in `{{note|<b class="a">b</b>}}` the name is `<b class`, for MediaWiki too, and only the `</b>` is a tag. `{{note|1=<b class="a">b</b>}}` has both. Tags of extensions, as `<ref>`, are nodes.
 
-Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). Bold and italic are still text. Among the nodes links to the web and tags of HTML are text too: only `webLinks` and `tags` give them. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
+`emphasis` gives the bold and italic texts that `''`, `'''` and `'''''` make. `span` has the marks and `content` what stands between them. The first bold text of an article is most often the name of what it is about:
+
+```scala
+val mill = Wikitext.parse(
+  "{{Card|name=Mill}}\nThe '''Old mill''' (''Vodianyi mlyn'') is a '''mill'''.",
+  syntax
+)
+val names = mill.emphasis.filter(_.isBold).map(name => mill.text(name.content))
+println(names.headOption) // Some(Old mill)
+```
+
+A text that is both is one, `'''''a'''''`, and the italic one in a bold one is not `isBold` itself. Each line is read by itself, and a mark without an end goes to the end of its line, often with an empty `content`. `<b>` and `<i>` are among the `tags`, and what a call gives is in the expanded text only.
+
+Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). Among the nodes links to the web, tags of HTML and marks of bold and italic are text: only `webLinks`, `tags` and `emphasis` give them. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
 
 ## Parameters and rows as values of your own
 
