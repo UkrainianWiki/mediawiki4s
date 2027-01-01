@@ -1,11 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.javaapi;
 
+import static java.util.Objects.requireNonNull;
+
 import org.jspecify.annotations.Nullable;
 import ua.org.wikimedia.mediawiki4s.wikitext.Document;
 
 /**
- * A part of a page with its place: a {@link Node}, or a {@link Node.Part} or {@link Node.Argument} of
- * one. {@link Page#text(Piece)} gives its text. Only this library makes new kinds.
+ * A part of a page with its place: a {@link Node}, a {@link Node.Part} or {@link Node.Argument} of
+ * one, a {@link Table} or a {@link WikiList} and what they are made of. {@link Page#text(Piece)}
+ * gives its text. Only this library makes new kinds.
  *
  * <p>Two are equal when they are of the same kind and at the same place of the same page: what they
  * hold follows from that, so comparing them takes no stack, however deep a page nests.
@@ -17,7 +20,17 @@ public abstract class Piece {
 
   Piece(Document document, ua.org.wikimedia.mediawiki4s.wikitext.Span span) {
     this.document = document;
-    this.span = new Span(span.start(), span.end());
+    this.span = Span.of(span);
+  }
+
+  /** Whether {@code node} stands in it, for the pieces that are no nodes. */
+  final boolean holds(Node node) {
+    if (requireNonNull(node, "node").document != document) {
+      throw new IllegalArgumentException(
+          "a node is of another page: a text that is parsed again is another one");
+    }
+    Span place = node.span();
+    return place.start() >= span.start() && place.end() <= span.end();
   }
 
   /**

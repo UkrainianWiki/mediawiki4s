@@ -120,6 +120,11 @@ class PageTablesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "have the source of a cell in HTML without its tags" in {
+    val cells = PageTables.read("<table><tr><td>1650</td><td class=x> [[A]] </td></table>")
+    cells.flatMap(_.rows).flatMap(_.cells).map(_.source) shouldBe Vector("1650", "[[A]]")
+  }
+
   it should "tell why it is not laid out" in {
     def reasons(rows: String) = PageTables.read(s"{|\n$rows\n|}").map(_.notLaidOut)
     reasons("|-\n| rowspan=9999 colspan=999 | x || y\n" * 1000) shouldBe Vector(
@@ -129,7 +134,7 @@ class PageTablesSpec extends AnyFlatSpec with Matchers:
     val unknown = Vector(Some(Reason.UnknownCells))
     reasons("| rowspan={{Two}} | a\n|-\n| b") shouldBe unknown
     reasons("| {{Span}} | a\n|-\n| b") shouldBe unknown
-    reasons("| a<td>b</td>\n|-\n| c") shouldBe unknown
+    reasons("| a<td>b</td>\n|-\n| c") shouldBe Vector(None)
     // The rows that lack a cell are told one by one.
     reasons("| a || b || rowspan=2 | c\n|-\n| d\n|-\n| e") shouldBe Vector(None)
   }

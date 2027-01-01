@@ -45,9 +45,14 @@ final class Pieces {
     } else if (node instanceof ua.org.wikimedia.mediawiki4s.wikitext.Node.Ignored ignored) {
       return new Node.Ignored(document, ignored);
     }
-    throw new IllegalStateException(
-        "mediawiki4s-wikitext and mediawiki4s-wikitext-java are of different versions: a node "
-            + node.getClass().getSimpleName()
+    throw ofAnotherVersion("a node " + node.getClass().getSimpleName());
+  }
+
+  /** That the parser gave something that this module does not know. */
+  static IllegalStateException ofAnotherVersion(String what) {
+    return new IllegalStateException(
+        "mediawiki4s-wikitext and mediawiki4s-wikitext-java are of different versions: "
+            + what
             + " is not known here");
   }
 }

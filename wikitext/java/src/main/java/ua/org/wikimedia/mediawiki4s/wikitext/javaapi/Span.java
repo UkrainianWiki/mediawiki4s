@@ -7,4 +7,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.javaapi;
  * @param start where it begins
  * @param end where what follows it begins
  */
-public record Span(int start, int end) {}
+public record Span(int start, int end) {
+
+  static Span of(ua.org.wikimedia.mediawiki4s.wikitext.Span own) {
+    return new Span(own.start(), own.end());
+  }
+}

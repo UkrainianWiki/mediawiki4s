@@ -38,9 +38,14 @@ object MadeLinks:
   )
 
   /** The folder, made anew in `root`; of a dump without its last items when it is `cut`. */
-  def in(root: Path, cut: Boolean = false): Path =
+  def in(root: Path, cut: Boolean = false): Path = in(root, cut, Items)
+
+  /** The folder of the links between `items`, made by [[MadeClaims]]. */
+  def of(root: Path, items: Vector[String]): Path = in(root, false, items)
+
+  private def in(root: Path, cut: Boolean, items: Vector[String]): Path =
     val bytes =
-      if cut then MadeItems.dump(Items.take(4)).dropRight("]\n".length) else MadeItems.dump(Items)
+      if cut then MadeItems.dump(items.take(4)).dropRight("]\n".length) else MadeItems.dump(items)
     val file = Files.write(root.resolve("wikidata-20261221-all.json"), bytes)
     val folder = root.resolve(if cut then "links-cut" else "links")
     ItemLinks.make(ItemDump(file), folder, 1, _ => ()): Unit

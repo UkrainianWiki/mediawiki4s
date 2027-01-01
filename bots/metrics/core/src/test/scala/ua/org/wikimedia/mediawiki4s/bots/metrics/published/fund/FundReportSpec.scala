@@ -351,7 +351,7 @@ class FundReportSpec extends AnyFlatSpec with Matchers:
     results(People + byTemplate + Others).keys.filter(_.startsWith("pages")) shouldBe empty
     told(People + byTemplate + Others) shouldBe Vector(
       "Contributions to Wikimedia Projects" ->
-        "a template or HTML leaves unknown which column its cells are in"
+        "a template leaves unknown which column its cells are in"
     )
   }
 

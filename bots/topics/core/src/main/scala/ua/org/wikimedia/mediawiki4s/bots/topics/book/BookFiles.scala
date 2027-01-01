@@ -27,17 +27,10 @@ private[book] final class BookFile(val path: String, val bytes: Array[Byte]):
 
   /** The lines that say something, with their cells trimmed. */
   def lines: Either[ReadError, Vector[Line]] =
-    text.map { content =>
-      content.split("\n", -1).toVector.zipWithIndex.collect {
-        case (line, at) if line.trim.nonEmpty && !line.trim.startsWith(BookFiles.Comment) =>
-          Line(path, at + 1L, line.split("\t", -1).toVector.map(_.trim))
-      }
-    }
+    text.map(Line.all(path, _))
 
 /** The files a rulebook is read from. */
 private[book] object BookFiles:
-
-  val Comment: String = "#"
 
   private val ByteOrderMark = "\uFEFF".getBytes(UTF_8)
   private val CarriageReturn = '\r'.toByte

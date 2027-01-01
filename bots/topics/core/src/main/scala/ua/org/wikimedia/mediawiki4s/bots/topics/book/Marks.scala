@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, Rule}
+import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** A whole percentage from 0 to 100, the ceiling of what two subjects may share. An opaque type
@@ -37,6 +38,7 @@ private[book] object Word:
   val Share: String = "share"
   val Nested: String = "nested"
   val Avoid: String = "avoid"
+  val Discuss: String = "discuss"
 
 /** A plain fact of `marks.tsv` (a link also of a topic's file), and why it holds. Categories are
   * named without a prefix.
@@ -54,6 +56,15 @@ enum Mark(val reason: String):
       override val reason: String
   ) extends Mark(reason)
 
+  /** Whether this one link belongs to its parent's subject is to be discussed on the wiki. Until
+    * that is decided it stops, which is no verdict.
+    *
+    * @param reason
+    *   the question, or where it is discussed
+    */
+  case Discuss(parent: CategoryName, child: CategoryName, override val reason: String)
+      extends Mark(reason)
+
   /** The subjects `a` and `b` may hold the same articles, up to `ceiling`. */
   case Share(a: CategoryName, b: CategoryName, ceiling: Percent, override val reason: String)
       extends Mark(reason)
@@ -70,8 +81,9 @@ enum Mark(val reason: String):
     this match
       case Lock(category, _)                 => s"${Word.Lock} ${category.value}"
       case Link(direction, parent, child, _) =>
-        val ends = s"${parent.value} > ${child.value}"
-        s"${Word.Link} ${Mark.word(direction)} $ends"
+        s"${Word.Link} ${Mark.word(direction)} ${Mark.ends(parent, child)}"
+      case Discuss(parent, child, _) =>
+        s"${Word.Link} ${Word.Discuss} ${Mark.ends(parent, child)}"
       case Share(a, b, _, _)       => s"${Word.Share} ${a.value}, ${b.value}"
       case Nested(inner, outer, _) =>
         s"${Word.Nested} ${inner.value} in ${outer.value}"
@@ -85,6 +97,8 @@ enum Mark(val reason: String):
       case Lock(category, _)                 => Vector(Word.Lock, Mark.cell(category))
       case Link(direction, parent, child, _) =>
         Vector(Word.Link, Mark.word(direction), Mark.cell(parent), Mark.cell(child))
+      case Discuss(parent, child, _) =>
+        Vector(Word.Link, Word.Discuss, Mark.cell(parent), Mark.cell(child))
       case Share(a, b, ceiling, _) =>
         Vector(Word.Share, Mark.cell(a), Mark.cell(b), ceiling.text)
       case Nested(inner, outer, _) => Vector(Word.Nested, Mark.cell(inner), Mark.cell(outer))
@@ -92,6 +106,17 @@ enum Mark(val reason: String):
     (cells :+ reason.replaceAll("[\t\r\n]", " ")).mkString("\t")
 
 object Mark:
+
+  /** A `link` line, of `marks.tsv` or of a topic's file. */
+  type OfLink = Mark.Link | Mark.Discuss
+
+  /** The mark that `line`, a line of `marks.tsv` without its break, writes in the rulebook of
+    * `wiki`, or the error that the reader of the file has for it, without a line's number. What
+    * other lines say is not looked at: [[Rulebook.withEntry]] puts the mark in the place of one
+    * that speaks of the same.
+    */
+  def read(line: String, wiki: WikiFile): Either[ReadError, Mark] =
+    MarkLines.alone(wiki, line)
 
   /** The word a file writes for a direction. */
   private def word(direction: Direction): String =
@@ -102,6 +127,9 @@ object Mark:
   /** The directions by the words a file writes for them. */
   private[book] val Directions: Map[String, Direction] =
     Direction.values.map(direction => word(direction) -> direction).toMap
+
+  private def ends(parent: CategoryName, child: CategoryName): String =
+    s"${parent.value} > ${child.value}"
 
   // With the prefix, so that a title that starts with one reads back whole.
   private def cell(category: CategoryName): String =

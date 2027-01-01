@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.list
 
 import java.lang.Long as JavaLong
-import java.util.PriorityQueue
+import java.util.{Arrays, PriorityQueue}
 
 import scala.annotation.tailrec
 
@@ -45,7 +45,8 @@ private[topics] final class Walk private (
     * [[Walk.NoCategory]] when none of its categories is reached.
     */
   def articles: Array[Int] =
-    val best = Array.fill(graph.articles)(Walk.NoCategory)
+    val best = new Array[Int](graph.articles)
+    Arrays.fill(best, Walk.NoCategory)
     graph.allCategories.filter(reached).foreach { node =>
       graph.foreachArticle(node) { article =>
         val held = best(article.value)
@@ -74,8 +75,10 @@ private[topics] object Walk:
 
   /** The walk from `topic` over the links that `decisions` do not stop. */
   def apply(graph: CategoryGraph, decisions: Decisions, topic: CategoryNode): Walk =
-    val costs = Array.fill(graph.categories)(Unreached)
-    val via = Array.fill(graph.categories)(NoLink)
+    val costs = new Array[Long](graph.categories)
+    Arrays.fill(costs, Unreached)
+    val via = new Array[Int](graph.categories)
+    Arrays.fill(via, NoLink)
     val queue = PriorityQueue[Entry]((a, b) => JavaLong.compare(a.cost, b.cost))
     costs(topic.value) = 0
     queue.add(Entry(0, topic.value)): Unit

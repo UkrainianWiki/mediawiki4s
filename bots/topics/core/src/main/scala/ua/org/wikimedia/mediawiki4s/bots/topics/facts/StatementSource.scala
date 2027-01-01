@@ -29,7 +29,11 @@ enum Scope:
   case TopicsOf(wiki: String)
 
 /** The statements with `property` of the items in `scope`. */
-final case class Wanted(property: Property, scope: Scope)
+final case class Wanted(property: Property, scope: Scope):
+
+  /** Whether it has every statement of `other`: it is the same set, or that of every item. */
+  def covers(other: Wanted): Boolean =
+    property == other.property && (scope == Scope.Whole || scope == other.scope)
 
 /** What a fetch tells of a set: its `attempt` (the first is 1) starts when `rows` is `None`, and
   * has given the set whole, in that many rows, when it is `Some`.
@@ -206,10 +210,31 @@ object StatementSource:
       Wanted(Property.InstanceOf, Scope.TopicsOf(wiki))
     )
 
+  /** What judging articles by their statements asks beside what [[forRules]] gives: the chains that
+    * lead to a topic of every item, and of `wiki`'s pages what their own statements say. "Has part"
+    * (P527) is not among them: "part of" is mostly its mirror. A `wiki` as [[forRules]] takes it.
+    */
+  def forJudging(wiki: String): Vector[Wanted] =
+    requireWiki(wiki)
+    val chains = Vector(Property.PartOf, Property.FacetOf, Property.StudiedBy)
+    val own = Vector(
+      Property.Occupation,
+      Property.FieldOfWork,
+      Property.Genre,
+      Property.MainSubject,
+      Property.Sport
+    )
+    chains.map(Wanted(_, Scope.Whole)) ++ own.map(Wanted(_, Scope.PagesOf(wiki)))
+
+  /** `sets` without those that another of them has ([[Wanted.covers]]), each once. */
+  private[topics] def once(sets: Vector[Wanted]): Vector[Wanted] =
+    val each = sets.distinct
+    each.filterNot(set => each.exists(other => other != set && other.covers(set)))
+
   /** The statements of `wiki`'s pages with those of `properties` that [[forRules]] does not give; a
     * `wiki` as [[forRules]] takes it. Those of P361 are taken of the topics of its categories too:
     * a rule asks what a category's main topic is a part of, and that has no page here in one of
-    * four cases.
+    * four cases. [[forJudging]] may have some of these sets, or a larger one ([[once]]).
     */
   def forTopics(wiki: String, properties: Set[Property]): Vector[Wanted] =
     requireWiki(wiki)

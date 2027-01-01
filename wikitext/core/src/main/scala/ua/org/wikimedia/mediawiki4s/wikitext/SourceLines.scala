@@ -4,6 +4,7 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import SourceLines.*
+import TableTag.Kind
 
 /** The text of `nodes`, which stand one after another in `source`, as MediaWiki has it when it
   * looks for tables and lists, line by line. By then comments and ignored marks are gone. A call, a
@@ -33,7 +34,24 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
       .collect { case tag: Node.Extension => tag }
 
   /** The tags of HTML that a table is made of, in their order. */
-  def tableTags: Vector[Tag] = hidden.tableTags
+  def tableTags: Vector[TableTag] = hidden.tableTags.map: (tag, kind) =>
+    val until = tag.end + 1
+    if tag.isEnd then TableTag.End(kind, tag.start, tag.start, until)
+    else
+      val from = tag.start + 1 + tag.name.length
+      val end = if siblings.text.charAt(tag.end - 1) == '/' then tag.end - 1 else tag.end
+      TableTag.Begin(
+        kind,
+        tag.start,
+        tag.start,
+        until,
+        // Its ends are looked for in the page's own text, since this one hides them.
+        trimmedIn(siblings.text, from, end),
+        Covered.of(siblings.text.substring(from, end)),
+        isHtml = true,
+        isFirst = false,
+        line = tag.start
+      )
 
   /** Where in the source the character at `at` stands; behind the last one, where the nodes end. */
   def place(at: Int): Int = if at < text.length then siblings.place(at) else end
@@ -60,19 +78,18 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
   def span(from: Int, until: Int): Span = Span(place(from), place(until))
 
   /** The same without the blanks at its ends; it begins behind the character before `from`. */
-  def trimmed(from: Int, until: Int): Span =
-    val start = afterBlanks(from, until)
+  def trimmed(from: Int, until: Int): Span = trimmedIn(text, from, until)
+
+  private def trimmedIn(text: String, from: Int, until: Int): Span =
+    val start = firstIn(text, from, until)
     if start == until then
       val nowhere = after(from - 1)
       Span(nowhere, nowhere)
-    else Span(place(start), after(beforeBlanks(start, until) - 1))
+    else Span(place(start), after(lastIn(text, start, until) - 1))
 
-  @tailrec def afterBlanks(from: Int, until: Int): Int =
-    if from < until && Blanks.isBlank(text.charAt(from)) then afterBlanks(from + 1, until) else from
+  def afterBlanks(from: Int, until: Int): Int = firstIn(text, from, until)
 
-  @tailrec def beforeBlanks(from: Int, until: Int): Int =
-    if until > from && Blanks.isBlank(text.charAt(until - 1)) then beforeBlanks(from, until - 1)
-    else until
+  def beforeBlanks(from: Int, until: Int): Int = lastIn(text, from, until)
 
   /** Whether the character at `at` stands for a call or a parameter. */
   def isCall(at: Int): Boolean =
@@ -81,12 +98,16 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
       case _                                   => false)
 
   /** Gives `read` each line, from its first character until its end. */
-  def foreach(read: (Int, Int) => Unit): Unit =
+  def foreach(read: (Int, Int) => Unit): Unit = linesIn(0, text.length)(read)
+
+  /** The same of what stands from `start` until `until`. */
+  def linesIn(start: Int, until: Int)(read: (Int, Int) => Unit): Unit =
     @tailrec def from(at: Int): Unit =
       val end = text.indexOf('\n', at)
-      read(at, if end < 0 then text.length else end)
-      if end >= 0 then from(end + 1)
-    from(0)
+      val isLast = end < 0 || end >= until
+      read(at, if isLast then until else end)
+      if !isLast then from(end + 1)
+    from(start)
 
 private[wikitext] object SourceLines:
 
@@ -108,8 +129,21 @@ private[wikitext] object SourceLines:
   final case class Tag(name: String, start: Int, end: Int, isEnd: Boolean)
 
   /** What a table in HTML is made of. */
-  val TableName: String = "table"
-  private val TableNames = Set(TableName, "caption", "tr", "td", "th")
+  private val Parts = Map(
+    "table" -> Kind.Table,
+    "caption" -> Kind.Caption,
+    "tr" -> Kind.Row,
+    "th" -> Kind.Header,
+    "td" -> Kind.Data
+  )
+
+  @tailrec private def firstIn(text: String, from: Int, until: Int): Int =
+    if from < until && Blanks.isBlank(text.charAt(from)) then firstIn(text, from + 1, until)
+    else from
+
+  @tailrec private def lastIn(text: String, from: Int, until: Int): Int =
+    if until > from && Blanks.isBlank(text.charAt(until - 1)) then lastIn(text, from, until - 1)
+    else until
 
   /** `nodes` with those of a heading's line in the place of the heading. No depth takes stack. */
   def flat(nodes: Vector[Node]): Vector[Node] =
@@ -132,20 +166,20 @@ private[wikitext] object SourceLines:
   /** `text` with marks for what its HTML tags hold: MediaWiki has written them anew by now, with
     * codes for what would cut a table and without ends of lines.
     */
-  private final case class Hidden(text: String, tableTags: Vector[Tag])
+  private final case class Hidden(text: String, tableTags: Vector[(Tag, Kind)])
 
   private object Hidden:
 
     def apply(text: String): Hidden =
       if text.indexOf('<') < 0 then Hidden(text, Vector.empty)
       else
-        val tags = Vector.newBuilder[Tag]
+        val tags = Vector.newBuilder[(Tag, Kind)]
         val chars = text.toCharArray
         @tailrec def from(at: Int): Unit =
           if at >= 0 then
             tagAt(text, at) match
               case Some(tag) =>
-                if TableNames(tag.name) then tags += tag
+                Parts.get(tag.name).foreach(kind => tags += tag -> kind)
                 (at + 1 until tag.end).foreach(n => chars(n) = Siblings.Marker)
                 from(text.indexOf('<', tag.end))
               case None => from(text.indexOf('<', at + 1))

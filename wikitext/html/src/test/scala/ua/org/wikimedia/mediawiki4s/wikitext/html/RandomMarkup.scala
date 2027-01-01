@@ -176,4 +176,30 @@ object RandomMarkup:
       val length = 1 + random.nextInt(if random.nextInt(4) == 0 then 40 else 12)
       Vector.fill(length)(one(random, if random.nextInt(4) == 0 then Texts else OfLists)).mkString
 
+  private val OfHtmlTables =
+    Vector("<table>", "<table>", "<table class=\"c\">", "</table>", "</table>", "<tr>", "<tr>") ++
+      Vector(
+        "</tr>",
+        "<td>",
+        "<td>",
+        "<td>",
+        "</td>",
+        "<th>",
+        "</th>",
+        "<caption>",
+        "</caption>"
+      ) ++
+      Vector("<TD\ncolspan=2>", "<td/>", "<table", "<tbody>", "<td title=\"||\">", "x", "y z") ++
+      Vector("\n{|", "\n|}", "\n|-", "\n|", "\n!", "\n|+", "||", "|", "\n", "\n:{|")
+
+  /** `count` texts of tables with marks and with tags of HTML. */
+  def htmlTables(seed: Long, count: Int): Vector[String] =
+    val random = Random(seed)
+    Vector.fill(count):
+      val length = 2 + random.nextInt(if random.nextInt(4) == 0 then 40 else 14)
+      val start = one(random, Vector("\n{|\n|", "\n{|\n|-\n<td>", "<table><tr><td>", ""))
+      start + Vector
+        .fill(length)(one(random, if random.nextInt(6) == 0 then Texts else OfHtmlTables))
+        .mkString
+
   private def one(random: Random, all: Vector[String]): String = all(random.nextInt(all.size))

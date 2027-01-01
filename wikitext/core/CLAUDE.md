@@ -17,10 +17,9 @@
 
 ## Editing
 
-`TemplateCall.set` and `remove` alone make an `Edit`, and `Document.edited` puts edits in and changes nothing else. These are refused with an `IllegalArgumentException` that names no value:
+`TemplateCall.set` and `remove` alone make an `Edit`, and `Document.edited` puts edits in and changes nothing else. A mistake of the program, an edit of another document (of one parsed from the same text too: `Document.Mark`) or of a page read with `parseTranscluded`, is a plain `IllegalArgumentException`. The rest is refused with an `EditRefusedException`, which names no value and whose `EditRefusal` goes by what can be done about it:
 
-- an edit of another document, of one parsed from the same text too (`Document.Mark`);
-- a change after which the page would read otherwise than promised (`Surroundings`; the scaladoc of `set` and `remove` lists the cases), and any on a page read with `parseTranscluded`;
+- a change after which the page would read otherwise than promised (`Surroundings`; the scaladoc of `set` and `remove` lists the cases);
 - edits that overlap;
 - one that would take away other calls of the same template, which a tag that is not closed makes a part of the value (`Surroundings.holdsCallOf`, with `HiddenCalls` and `CallNames` for those that the parser does not read), unless it is given `Swallowed.Drop`. A call without a `title` has no such guard.
 

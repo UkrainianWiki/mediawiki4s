@@ -112,13 +112,14 @@ final class Document private[wikitext] (
   /** Every link at any depth, in the order of the text, a file before the links in its caption. */
   def links: Vector[Node.Link] = all.collect { case link: Node.Link => link }.toVector
 
-  /** The tables that the page writes as `{| … |}`, in the order in which they begin, one in a cell
-    * of another too, cut where MediaWiki cuts them. They are read when they are first asked for.
+  /** The tables of the page, written as `{| … |}` or as `<table>`, in the order in which they
+    * begin, one in a cell of another too, cut where MediaWiki cuts them. They are read when they
+    * are first asked for.
     *
     * What only a call could tell is not here: a table that a template makes, or one in an argument
     * of a call. [[Table.loose]] tells of the calls that may stand for rows. The text of the page
-    * with its templates expanded has these tables too, and is read in the same way. Tables written
-    * as HTML are not read.
+    * with its templates expanded has these tables too, and is read in the same way. Most tables in
+    * HTML are made by templates; [[Table.isHtml]] tells them apart.
     */
   lazy val tables: Vector[Table] = TableReader.read(this)
 
@@ -167,9 +168,9 @@ final class Document private[wikitext] (
     * `IllegalArgumentException`. The page read again is another one, with the same text too: find
     * the calls in it and make the edits anew.
     *
-    * Edits that overlap are refused with an `IllegalArgumentException`: two of one parameter, one
-    * of a call that stands in the name or the value of a parameter which another sets or removes,
-    * and two of parameters without a name when one of them has to write the number of the other.
+    * Edits that overlap are refused with an [[EditRefusedException]]: two of one parameter, one of
+    * a call that stands in the name or the value of a parameter which another sets or removes, and
+    * two of parameters without a name when one of them has to write the number of the other.
     * Setting and removing one parameter is refused only where the call has it: where it lacks it,
     * there is nothing to remove and the parameter is added. Several parameters may be added to one
     * call: they come in the order of the edits, and one name twice is refused.

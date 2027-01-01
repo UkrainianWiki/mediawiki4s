@@ -116,7 +116,7 @@ A half is left only where nobody counted: wikitextprocessor (plain text); Sweble
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Classic** | [yes](#the-probes) | [yes](#the-probes) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8341926) | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/BlockLevelPass.php#L189) | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1285) | [yes](#the-probes) | [partly, 3 of 15](#the-probes) |
 | **Parsoid** | [yes](#the-probes) | [yes](#the-probes) | unknown | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 12 of 15](#the-probes) |
-| mediawiki4s | [yes](#the-probes) | [yes](#the-probes) | [says yes](../wikitext/html/README.md#the-text-of-an-article) | [partly, 12 of 13](#the-probes) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [partly, 9 of 15](#the-probes) |
+| mediawiki4s | [yes](#the-probes) | [yes](#the-probes) | [says yes](../wikitext/html/README.md#the-text-of-an-article) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 9 of 15](#the-probes) |
 | XOWA | [yes](#the-probes) | [yes](#the-probes) | unknown | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 6 of 15](#the-probes) |
 | wikitext&#8203;processor | [yes](#the-probes) | [yes](#the-probes) | [partly, by its source](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L2039-L2046) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [no](#the-probes) | [partly, 13 of 15](#the-probes) |
 | wikiparser-java | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) | [yes](#the-probes) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) | [yes](#the-probes) | [no, by its source](https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58) |
@@ -182,7 +182,7 @@ A half is left only where nobody counted: wikitextprocessor (plain text); Sweble
 - **wikitexthtml**, read a value of a template call: `prepare` leaves a call in its tree when the wiki has no such template, so our program tells it of no templates.
 - **Parsoid**, expanded text: it gives no expanded text, so the words of its page were compared.
 - **WikiOxide**, expanded text: by the words of its plain text: it gives no expanded wikitext.
-- **mediawiki4s**, items of lists, rows and cells of tables: those written in HTML (`<table>`, `<ul>`) are not found.
+- **mediawiki4s**, items of lists: those written in HTML (`<ul>`) are not found.
 - **mwparserfromhell**, items of lists: it has the mark of an item (`*`, `#`) as a tag of its own, without what stands behind it; only a list written in HTML has its items.
 - **wikiapi**, rows and cells of tables: a comment before the first cell is taken for a cell.
 - **wikitextprocessor**, HTML: one lack is behind the "no": its `node_to_html` leaves the marks of wikitext (`'''`, `==`, `[[`, `{|`) as they are, as a comment in its code says. Its strength is the expansion of templates and modules.
@@ -1711,7 +1711,7 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | --- | --- | --- | --- | --- | --- | --- |
 | **Classic** | 3 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | – | – |
 | **Parsoid** | 12 of 15 | 15 of 15 | 15 of 15 | 11 of 13 | 13 of 13 | 13 of 13 |
-| mediawiki4s | 9 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | 12 of 13 | 12 of 13 |
+| mediawiki4s | 9 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | 13 of 13 | 12 of 13 |
 | XOWA | 6 of 15 | 15 of 15 | 15 of 15 | 4 of 13 | 13 of 13 | 13 of 13 |
 | wikitext&#8203;processor | 13 of 15 | 15 of 15 | 15 of 15 | 2 of 13 | 12 of 13 | 13 of 13 |
 | Bliki | 3 of 15 | 14 of 15 | – | – | 11 of 13 | 13 of 13 |
@@ -1807,7 +1807,7 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | `run-tables-9` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | yes | yes | yes | no | – | yes |
 | `run-tables-10` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | yes | yes | no | – | yes |
 | `run-tables-11` | – | yes | yes | yes | no | no | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | no | no | – | yes |
-| `run-tables-12` | – | yes | no | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | yes | no | – | yes |
+| `run-tables-12` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | yes | no | – | yes |
 | `run-tables-13` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | yes | no | – | yes |
 | `run-lists-1` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | yes | yes | no | yes | – | yes |
 | `run-lists-2` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | no | yes | – | yes |
