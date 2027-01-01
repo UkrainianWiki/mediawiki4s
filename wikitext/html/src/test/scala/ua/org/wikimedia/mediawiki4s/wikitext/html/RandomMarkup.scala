@@ -265,4 +265,29 @@ object RandomMarkup:
       val length = 1 + random.nextInt(if random.nextInt(4) == 0 then 30 else 10)
       Vector.fill(length)(one(random, OfWebLinks)).mkString
 
+  private val OfTags =
+    Vector("<b>", "</b>", "<i>", "</i>", "<div>", "</div>", "<SPAN", "<br", "<li/>", "<dd />") ++
+      Vector("<", "</", ">", ">", ">", "/>", "/", "b", "td", "foo", "<a", "<b/", "<th ", "</td") ++
+      Vector(
+        " ",
+        " ",
+        "\n",
+        "\t",
+        " title=",
+        " class = ",
+        "id=",
+        " data-a=",
+        " STYLE=",
+        " title"
+      ) ++
+      Vector("\"", "\"", "\"", "'", "'", "=", "c", "d e", "ї", "&amp;", "&lt;", "&#62;", "&b;") ++
+      Vector("<!--f-->", "<!-- > -->", "{{T}}", "{{T}}", "[[i]]", "[[i|j]]", "|", "\u00a0", "]]")
+
+  /** `count` texts of tags of HTML, in which no call has an argument. */
+  def tags(seed: Long, count: Int): Vector[String] =
+    val random = Random(seed)
+    Vector.fill(count):
+      val length = 2 + random.nextInt(if random.nextInt(4) == 0 then 40 else 14)
+      Vector.fill(length)(one(random, OfTags)).mkString
+
   private def one(random: Random, all: Vector[String]): String = all(random.nextInt(all.size))

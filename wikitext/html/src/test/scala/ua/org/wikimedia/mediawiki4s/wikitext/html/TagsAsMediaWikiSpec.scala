@@ -1,0 +1,127 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html
+
+import scala.annotation.tailrec
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, TagFilter}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, PageCase}
+import ua.org.wikimedia.mediawiki4s.wikitext.{CharacterReferences, Document, HtmlTag, Wikitext}
+
+/** The tags of HTML that the parser reads, against those of MediaWiki's HTML. */
+class TagsAsMediaWikiSpec extends AnyFlatSpec with Matchers:
+
+  import TagsAsMediaWikiSpec.*
+
+  private val cases = HtmlCases.tags
+  private val syntax = cases.wiki.site.syntax
+
+  /** A page in which the templates that it calls are expanded. */
+  private def read(page: PageCase): Document =
+    val text = Expander(cases.wiki.site, page.source(syntax))
+      .expand(PageTitle(page.title), page.text, cases.wiki.at)
+      .text
+    Wikitext.parse(text, syntax)
+
+  /** Where ours is meant to be otherwise, and why. */
+  private val otherwise =
+    Vector("t40", "t41", "t56", "t95", "t96", "t98")
+      .map(_ -> "MediaWiki drops a part of a table outside of one, and ours tells what is written")
+      .toMap ++ Map(
+      "t44" -> "MediaWiki replaces a style that it does not trust",
+      "t124" -> "MediaWiki adds a class to an empty item"
+    )
+
+  "The tags of a page" should "be those that MediaWiki reads" in {
+    cases.pages.size should be >= 120
+    val differing = cases.pages.flatMap: one =>
+      val ours = read(one.page).tags.filterNot(_.isEnd).map(tag => Shown(tag.name, tag.attributes))
+      val theirs = ofHtml(one.html)
+      val lacking = missing(ours, theirs)
+      Option.when(lacking.nonEmpty)(
+        one.page.id -> s"${one.page.text}\n  lacking   $lacking\n  MediaWiki $theirs"
+      )
+    val wrong = differing.filterNot((id, _) => otherwise.contains(id))
+    withClue(wrong.map((id, told) => s"$id: $told").mkString("\n", "\n", "\n"))(
+      wrong shouldBe empty
+    )
+    withClue("no longer needed: ")(
+      otherwise.keySet.diff(differing.map((id, _) => id).toSet) shouldBe empty
+    )
+  }
+
+  "Tags in random texts" should "be those that the renderer lets through" in {
+    val filter = TagFilter(syntax.protocols)
+    def allowed(tag: HtmlTag): Map[String, String] =
+      val written = tag.attributes.toVector.map(Attribute(_, _))
+      filter.attributes.allowed(written, tag.name).map(one => one.name -> one.value).toMap
+    val wrong = RandomMarkup
+      .tags(20270101, 3000)
+      .flatMap: text =>
+        val page = Wikitext.parse(text, syntax)
+        val ours = page.tags.flatMap: tag =>
+          val isPair = TagFilter.isPair(tag.name) && page.text(tag.span).endsWith("/>")
+          val end = s"/${tag.name}" -> Map.empty[String, String]
+          if tag.isEnd then Vector(end)
+          else (tag.name -> allowed(tag)) +: Option.when(isPair)(end).toVector
+        val theirs = Tag
+          .findAllMatchIn(filter.filtered(text))
+          .map: tag =>
+            val isEnd = tag.group(1).nonEmpty
+            s"${tag.group(1)}${tag.group(2)}" ->
+              (if isEnd then Map.empty else attributesIn(tag.group(3)))
+          .filterNot((name, _) => name.startsWith("meta") || name.startsWith("link"))
+          .toVector
+        Option.when(ours != theirs)(
+          s"${text.replace("\n", "⏎")}\n  ours      $ours\n  renderer  $theirs"
+        )
+    withClue(s"${wrong.size} differ" + wrong.sortBy(_.length).take(12).mkString("\n", "\n", "\n"))(
+      wrong shouldBe empty
+    )
+  }
+
+private[html] object TagsAsMediaWikiSpec:
+
+  final case class Shown(name: String, attributes: Map[String, String])
+
+  /** What a page writes and MediaWiki does not pass on. */
+  private val NotPassedOn = Set("onclick", "foo", "hidden", "x:y")
+
+  private val Tag = """<(/?)([a-z][a-z0-9]*)((?:\s[^<>]*)?)/?>""".r
+  private val InTag = """([^\s="/]+)="([^"]*)"""".r
+
+  private def attributesIn(text: String): Map[String, String] =
+    InTag
+      .findAllMatchIn(text)
+      .map(one => one.group(1) -> CharacterReferences.decoded(one.group(2)))
+      .toMap
+
+  /** The tags that begin something in `html`. */
+  def ofHtml(html: String): Vector[Shown] =
+    Tag
+      .findAllMatchIn(html)
+      .filter(_.group(1).isEmpty)
+      .map(tag => Shown(tag.group(2), attributesIn(tag.group(3))))
+      .toVector
+
+  /** Those of `ours` that are not in `theirs`, which has some of its own, in the same order. */
+  @tailrec def missing(
+      ours: Vector[Shown],
+      theirs: Vector[Shown],
+      found: Vector[Shown] = Vector.empty
+  ): Vector[Shown] = ours match
+    case one +: others =>
+      theirs.indexWhere(isOf(one, _)) match
+        case none if none < 0 => missing(others, theirs, found :+ one)
+        case at               => missing(others, theirs.drop(at + 1), found)
+    case _ => found
+
+  /** Whether `shown` is the element of `written`. A heading has an id and a class of its own. */
+  private def isOf(written: Shown, shown: Shown): Boolean =
+    val own = if Heading.matches(written.name) then Set("id", "class") else Set.empty[String]
+    written.name == shown.name &&
+    (shown.attributes -- own) == (written.attributes -- own -- NotPassedOn)
+
+  private val Heading = "h[1-6]".r
