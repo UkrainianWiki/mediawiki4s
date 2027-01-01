@@ -1,11 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.{DecodeError, Wiki}
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
@@ -76,6 +76,26 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
       )
     )
     backend.assertExhausted()
+  }
+
+  it should "read a page id of 0, null or none as no page, and another as the page" in {
+    def pageId(field: String) =
+      AllDeletedRevisions
+        .byUser(UserName("ExampleUser"), Revisions.ids)
+        .decodeBatch(
+          ApiResponse(
+            ujson.read(
+              s"""{"query":{"alldeletedrevisions":[{$field"ns":0,"title":"A","revisions":[]}]}}"""
+            ),
+            Nil,
+            None,
+            true
+          )
+        )
+        .map(_.pageId)
+    for field <- Seq("", """"pageid":0,""", """"pageid":null,""") do
+      withClue(field)(pageId(field) shouldBe Vector(None))
+    pageId(""""pageid":7,""") shouldBe Vector(Some(PageId(7)))
   }
 
   it should "fail with DecodeError when a page lacks its title" in {

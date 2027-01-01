@@ -6,8 +6,12 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.EditResult
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+
+import BindingSupport.answerOf
 
 /** The parameters of `action=edit`, generated from the snapshot, in the order they were set. The
   * token is the session's. https://www.mediawiki.org/wiki/API:Edit
@@ -20,13 +24,20 @@ export generated.EditParams
   */
 object Edit:
 
+  private[mediawiki4s] val PageIdKey: DeclaredKey[PageId] = DeclaredKey[PageId]("pageid")
+  private[mediawiki4s] val TitleKey: DeclaredKey[PageTitle] = DeclaredKey[PageTitle]("title")
+  private[mediawiki4s] val OldRevIdKey: DeclaredKey[RevisionId] =
+    DeclaredKey[RevisionId]("oldrevid")
+  private[mediawiki4s] val NewRevIdKey: DeclaredKey[RevisionId] =
+    DeclaredKey[RevisionId]("newrevid")
+
   def apply(params: EditParams): ApiCall[EditResult] =
     new ApiCall[EditResult]:
       def request: ApiRequest = params.toRequest
 
       def decode(response: ApiResponse): EditResult =
         if response.isDryRun then EditResult.DryRun(request)
-        else read(response.body("edit"))
+        else read(answerOf(response, "edit"))
 
       override def mapError(error: WikiError): WikiError = EditError.from(error, title)
 
@@ -34,21 +45,21 @@ object Edit:
       private def title: Option[String] =
         params.get("title").collect { case Single(t) => t }
 
-  private def read(edit: ujson.Value): EditResult =
+  private def read(edit: ujson.Obj): EditResult =
     edit("result").str match
       case "Success" =>
-        val pageId = PageId(edit("pageid").num.toLong)
-        val title = PageTitle(edit("title").str)
-        if edit.obj.get("nochange").exists(_.boolOpt.contains(true)) then
+        val pageId = PageIdKey.required(edit)
+        val title = TitleKey.required(edit)
+        if edit.value.get("nochange").exists(_.boolOpt.contains(true)) then
           EditResult.Unchanged(pageId, title)
         else
           EditResult.Saved(
             pageId,
             title,
-            edit.obj.get("oldrevid").map(_.num.toLong).filter(_ != 0L).map(RevisionId(_)),
-            RevisionId(edit("newrevid").num.toLong),
+            OldRevIdKey.optionalId(edit),
+            NewRevIdKey.required(edit),
             Instant.parse(edit("newtimestamp").str),
-            edit.obj.get("new").exists(_.boolOpt.contains(true))
+            edit.value.get("new").exists(_.boolOpt.contains(true))
           )
       case other =>
         throw EditError.Other(

@@ -2,10 +2,14 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.util.Locale
 
+import scala.util.Try
+
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.model.{UploadResult, UploadWarning}
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.FileName
 
 /** The parameters of `action=upload`, generated from the snapshot, in the order they were set. The
@@ -39,6 +43,8 @@ final case class UploadOptions(
   * needs.
   */
 object Upload:
+
+  private[mediawiki4s] val FileNameKey: DeclaredKey[FileName] = DeclaredKey[FileName]("filename")
 
   /** The default chunk size, and the size above which `wiki.pages.upload` sends a file in chunks.
     */
@@ -168,7 +174,7 @@ object Upload:
               val info = upload.obj.get("imageinfo").flatMap(_.objOpt)
               def address(key: String) = info.flatMap(_.get(key)).flatMap(_.strOpt)
               UploadResult.Uploaded(
-                FileName(required(upload, "filename", _.strOpt)),
+                fileName(upload),
                 address("url"),
                 address("descriptionurl"),
                 address("sha1"),
@@ -232,6 +238,10 @@ object Upload:
   private def result(upload: ujson.Value): String = required(upload, "result", _.strOpt)
 
   private def fileKey(upload: ujson.Value): String = required(upload, "filekey", _.strOpt)
+
+  private def fileName(upload: ujson.Value): FileName =
+    Try(FileNameKey.required(ujson.Obj(upload.obj)))
+      .getOrElse(malformed(s"the answer has no valid ${FileNameKey.key}"))
 
   private def required[A](upload: ujson.Value, key: String, read: ujson.Value => Option[A]): A =
     upload.obj.get(key).flatMap(read).getOrElse(malformed(s"the answer has no valid $key"))

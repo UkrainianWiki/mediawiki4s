@@ -4,6 +4,9 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
 import ua.org.wikimedia.mediawiki4s.model.BlockResult
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, FieldReader}
+
+import BindingSupport.answerOf
 
 /** The parameters of `action=block`, generated from the snapshot, in the order they were set. The
   * token is the session's. https://www.mediawiki.org/wiki/API:Block
@@ -16,6 +19,22 @@ export generated.BlockParams
   */
 object Block:
 
+  /** An id as a number or as digits; 0 for what stands for none: `""`, and anything else that is
+    * not above 0.
+    */
+  private val idNumber: FieldReader[Long] = value =>
+    val number = value match
+      case ujson.Num(n)    => n.toLong
+      case ujson.Str(text) => text.toLongOption.getOrElse(0L)
+      case _               => 0L
+    number.max(0L)
+
+  private[mediawiki4s] val UserIdKey: DeclaredKey[UserId] =
+    DeclaredKey[UserId]("userID")(using idNumber.map(UserId(_)))
+
+  private[mediawiki4s] val IdKey: DeclaredKey[BlockId] =
+    DeclaredKey[BlockId]("id")(using idNumber.map(BlockId(_)))
+
   def apply(params: BlockParams): ApiCall[BlockResult] =
     new ApiCall[BlockResult]:
       def request: ApiRequest = params.toRequest
@@ -23,26 +42,15 @@ object Block:
       def decode(response: ApiResponse): BlockResult =
         if response.isDryRun then BlockResult.DryRun(request)
         else
-          val block = response.body("block")
+          val block = answerOf(response, "block")
           BlockResult.Blocked(
-            id(block, "userID").map(UserId(_)),
-            id(block, "id").map(BlockId(_)),
-            block.obj.get("expiry").flatMap(_.strOpt).getOrElse(""),
-            block.obj.get("hidename").exists(_.boolOpt.contains(true))
+            UserIdKey.optionalId(block),
+            IdKey.optionalId(block),
+            block.value.get("expiry").flatMap(_.strOpt).getOrElse(""),
+            block.value.get("hidename").exists(_.boolOpt.contains(true))
           )
 
       override def mapError(error: WikiError): WikiError = BlockError.from(error)
-
-  /** An id that the wiki sends as 0 or `""` for none reads as `None`. */
-  private def id(block: ujson.Value, key: String): Option[Long] =
-    block.obj
-      .get(key)
-      .flatMap {
-        case ujson.Num(n) => Some(n.toLong)
-        case ujson.Str(s) => s.toLongOption
-        case _            => None
-      }
-      .filter(_ > 0)
 
 /** What `action=block` can fail with, beyond the errors every request has. Each case keeps the
   * original error as its cause.

@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.UndeleteResult
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 import BindingSupport.*
@@ -23,6 +24,8 @@ export generated.UndeleteParams
   */
 object Undelete:
 
+  private[mediawiki4s] val TitleKey: DeclaredKey[PageTitle] = DeclaredKey[PageTitle]("title")
+
   def apply(params: UndeleteParams): ApiCall[UndeleteResult] =
     new ApiCall[UndeleteResult]:
       def request: ApiRequest = params.toRequest
@@ -39,7 +42,7 @@ object Undelete:
 
   private def read(undelete: ujson.Obj): UndeleteResult =
     UndeleteResult.Restored(
-      requiredKey[PageTitle](undelete, "undelete", "title"),
+      TitleKey.required(undelete),
       requiredKey[Int](undelete, "undelete", "revisions"),
       requiredKey[Int](undelete, "undelete", "fileversions")
     )

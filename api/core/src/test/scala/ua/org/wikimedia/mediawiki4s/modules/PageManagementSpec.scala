@@ -177,8 +177,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   it should "fail loudly, naming the key, on an answer without a required key" in {
     val reply = """{"move":{"from":"Example one","reason":"r","redirectcreated":true}}"""
     val e = intercept[DecodeError](run(mv, mvStep(json(reply))))
-    e.getMessage should include("to")
-    e.getMessage should include("move")
+    e.getMessage should include("key to is absent")
   }
 
   it should "map each API code to its MoveError" in {

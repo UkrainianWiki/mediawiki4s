@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{AppliedProtection, ProtectResult}
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 import BindingSupport.*
@@ -22,6 +23,8 @@ export generated.ProtectParams
   * }}}
   */
 object Protect:
+
+  private[mediawiki4s] val TitleKey: DeclaredKey[PageTitle] = DeclaredKey[PageTitle]("title")
 
   def apply(params: ProtectParams): ApiCall[ProtectResult] =
     new ApiCall[ProtectResult]:
@@ -61,7 +64,7 @@ object Protect:
         throw IllegalArgumentException(
           s"protect: key protections is not an array: ${ApiResponse.shown(protect)}"
         )
-    ProtectResult.Protected(requiredKey[PageTitle](protect, "protect", "title"), protections)
+    ProtectResult.Protected(TitleKey.required(protect), protections)
 
   /** One element of `protections`: `expiry` and one key, the action, whose value is the level
     * (`ApiProtect::execute`), `""` for an unrestricted action.
