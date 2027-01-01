@@ -110,6 +110,14 @@ object BacklinksParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * Title to search. Cannot be used together with `blpageid`.
+    *
+    * `bltitle`: string; title form `page`.
+    *
+    * Page ID to search. Cannot be used together with `bltitle`.
+    *
+    * `blpageid`: integer; a `PageId`.
+    *
     * @param page
     *   sets `bltitle`, `blpageid`: the case given sends its own.
     */

@@ -118,7 +118,14 @@ final class AllDeletedRevisionsParams private (
   def section(value: String): AllDeletedRevisionsParams =
     withParam("adrsection", ParamValue.Single(value))
 
-  /** Sets `adrdiffto`: the case given sends its own, and the others are taken out. */
+  /** Sets `adrdiffto`: the case given sends its own, and the others are taken out.
+    *
+    * Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
+    * performance reasons, if this option is used, `adrlimit` is enforced to 50.
+    *
+    * `adrdiffto`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def diffto(value: DiffTo): AllDeletedRevisionsParams =
     new AllDeletedRevisionsParams(

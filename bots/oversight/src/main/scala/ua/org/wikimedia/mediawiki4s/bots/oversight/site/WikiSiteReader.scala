@@ -28,10 +28,13 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
 
   def operator: UserInfo = wiki.session.userInfo
 
+  /** The members of the group `suppress`, as `list=allusers` selects them. */
+  private val Suppressors = AllUsersParams.Groups.In(Seq(AllUsersParams.Group.Suppress))
+
   /** Members of the group `suppress`, counted from `list=allusers`. */
   def oversighters: Int =
     wiki
-      .pager(AllUsers(AllUsers.identity, AllUsersParams().group(AllUsersParams.Group.Suppress)))
+      .pager(AllUsers(AllUsers.identity, AllUsersParams().groups(Suppressors)))
       .all
       .size
 
@@ -48,7 +51,8 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
       }
 
   def contributions(name: UserName): Vector[Rev] =
-    val params = UserContribsParams().user(name).dir(UserContribsParams.Dir.Newer)
+    val params =
+      UserContribsParams(UserContribsParams.By.Users(Seq(name))).dir(UserContribsParams.Dir.Newer)
     wiki
       .pager(UserContribs(ContribFields, params))
       .all
@@ -77,7 +81,8 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
 
   def logsBy(name: UserName): Vector[Log] = logs(LogEventsParams().user(name))
 
-  def logsAbout(title: PageTitle): Vector[Log] = logs(LogEventsParams().title(title))
+  def logsAbout(title: PageTitle): Vector[Log] =
+    logs(LogEventsParams().page(LogEventsParams.Page.Title(title)))
 
   /** Every change since `since`, folded one answer at a time; a log entry's action hidden from this
     * reader reads with no title, page, log id, type, action or parameters. Recent changes keep only
@@ -197,8 +202,12 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
     */
   def history(pageId: PageId, since: Instant): Vector[Rev] =
     val before =
-      RevisionsParams().dir(RevisionsParams.Dir.Older).start(since).limit(1)
-    val after = RevisionsParams().dir(RevisionsParams.Dir.Newer).start(since)
+      RevisionsParams()
+        .dir(RevisionsParams.Dir.Older)
+        .start(RevisionsParams.Start.At(since))
+        .limit(1)
+    val after =
+      RevisionsParams().dir(RevisionsParams.Dir.Newer).start(RevisionsParams.Start.At(since))
     val first = wiki.pager(Revisions.historyWithPageById(pageId, RevFields, before)).take(1)
     val rest = wiki.pager(Revisions.historyWithPageById(pageId, RevFields, after)).all
     val all = (first ++ rest).flatMap(onPage).distinctBy(_.row.revid).toVector

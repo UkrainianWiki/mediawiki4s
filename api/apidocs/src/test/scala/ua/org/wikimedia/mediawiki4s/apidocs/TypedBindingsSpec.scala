@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.BindingStyle
 import ua.org.wikimedia.mediawiki4s.modules.Revisions
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The hand-kept table of the typed core bindings, checked against the bindings: their files and
   * tiers (through core's `BindingStyle`), their objects' public selections and entry points (by
@@ -291,6 +292,14 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
     "Backlinks" -> (
       () => BacklinksParams(PageRef.page(PageTitle("Example"))),
       "the page is a required argument"
+    ),
+    "UserContribs" -> (
+      () => UserContribsParams(UserContribsParams.By.Users(Seq(UserName("ExampleUser")))),
+      "whose contributions is a required argument"
+    ),
+    "Block" -> (
+      () => BlockParams(BlockParams.Target.User(UserName("ExampleUser"))),
+      "the target is a required argument"
     ),
     "Upload" -> (
       () => UploadParams().filename(FileName("Example.png")).filekey("example-key"),

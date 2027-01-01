@@ -110,6 +110,14 @@ object ImageUsageParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * Title to search. Cannot be used together with iupageid.
+    *
+    * `iutitle`: string; title form `file-title`.
+    *
+    * Page ID to search. Cannot be used together with iutitle.
+    *
+    * `iupageid`: integer; a `PageId`.
+    *
     * @param file
     *   sets `iutitle`, `iupageid`: the case given sends its own.
     */

@@ -56,22 +56,22 @@ final class AllUsersParams private (private val underlying: Vector[(String, Para
   def dir(value: AllUsersParams.Dir): AllUsersParams =
     withParam("audir", ParamValue.Single(value.wire))
 
-  /** Only include users in the given groups. Does not include implicit or auto-promoted groups like
+  /** Sets `augroup`, `auexcludegroup`: the case given sends its own, and the others are taken out.
+    *
+    * Only include users in the given groups. Does not include implicit or auto-promoted groups like
     * &#42;, user, or autoconfirmed.
     *
     * `augroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
-    */
-  @varargs
-  def group(values: (String | AllUsersParams.Group)*): AllUsersParams =
-    withParam("augroup", ParamValue.Multi(values.map(ParamsSupport.wire)))
-
-  /** Exclude users in the given groups.
+    *
+    * Exclude users in the given groups.
     *
     * `auexcludegroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
     */
-  @varargs
-  def excludegroup(values: (String | AllUsersParams.Excludegroup)*): AllUsersParams =
-    withParam("auexcludegroup", ParamValue.Multi(values.map(ParamsSupport.wire)))
+  def groups(value: AllUsersParams.Groups): AllUsersParams =
+    new AllUsersParams(
+      ParamsSupport.dropAll(underlying, Vector("augroup", "auexcludegroup")) ++ AllUsersParams
+        .groupsPairs(value)
+    )
 
   /** Only include users with the given rights. Does not include rights granted by implicit or
     * auto-promoted groups like &#42;, user, or autoconfirmed.
@@ -736,3 +736,18 @@ object AllUsersParams:
         "rights",
         "tempexpired"
       )
+
+  /** What `groups` takes: each case sends its parameters. */
+  enum Groups:
+    /** Sends `augroup`. */
+    case In(group: Seq[String | AllUsersParams.Group])
+
+    /** Sends `auexcludegroup`. */
+    case NotIn(excludegroup: Seq[String | AllUsersParams.Excludegroup])
+
+  /** The parameters each case of `AllUsersParams.Groups` sends. */
+  private def groupsPairs(value: AllUsersParams.Groups): Vector[(String, ParamValue)] = value match
+    case c: Groups.In =>
+      Vector("augroup" -> ParamValue.Multi(c.group.map(v => ParamsSupport.wire(v))))
+    case c: Groups.NotIn =>
+      Vector("auexcludegroup" -> ParamValue.Multi(c.excludegroup.map(v => ParamsSupport.wire(v))))

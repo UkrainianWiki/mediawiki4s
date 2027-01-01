@@ -36,7 +36,14 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
   private def without(name: String): SamplesParams =
     new SamplesParams(ParamsSupport.drop(underlying, name))
 
-  /** Sets `smtitle`, `smpageid`: the case given sends its own, and the others are taken out. */
+  /** Sets `smtitle`, `smpageid`: the case given sends its own, and the others are taken out.
+    *
+    * The title to start from.
+    *
+    * `smtitle`: string; at most 255 bytes; title form `page`.
+    *
+    * `smpageid`: integer; at least 1; a `PageId`.
+    */
   def page(value: PageRef[PageTitle]): SamplesParams =
     new SamplesParams(ParamsSupport.dropAll(underlying, Vector("smtitle", "smpageid")) ++ SamplesParams.pagePairs(value))
 

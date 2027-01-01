@@ -120,7 +120,14 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   def section(value: String): DeletedRevisionsParams =
     withParam("drvsection", ParamValue.Single(value))
 
-  /** Sets `drvdiffto`: the case given sends its own, and the others are taken out. */
+  /** Sets `drvdiffto`: the case given sends its own, and the others are taken out.
+    *
+    * Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
+    * performance reasons, if this option is used, `drvlimit` is enforced to 50.
+    *
+    * `drvdiffto`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def diffto(value: DiffTo): DeletedRevisionsParams =
     new DeletedRevisionsParams(
@@ -188,19 +195,25 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
     */
   def tag(value: String): DeletedRevisionsParams = withParam("drvtag", ParamValue.Single(value))
 
-  /** Only list revisions by this user.
+  /** Sets `drvuser`, `drvexcludeuser`: the case given sends its own, and the others are taken out.
+    *
+    * Only list revisions by this user.
     *
     * `drvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
-    */
-  def user(value: UserName | UserTarget.Actor | UserTarget.Id): DeletedRevisionsParams =
-    withParam("drvuser", ParamValue.Single(UserTarget.wire(value)))
-
-  /** Don't list revisions by this user.
+    *
+    * Don't list revisions by this user.
     *
     * `drvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
     */
-  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): DeletedRevisionsParams =
-    withParam("drvexcludeuser", ParamValue.Single(UserTarget.wire(value)))
+  def users(
+      value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]
+  ): DeletedRevisionsParams =
+    new DeletedRevisionsParams(
+      ParamsSupport.dropAll(
+        underlying,
+        Vector("drvuser", "drvexcludeuser")
+      ) ++ DeletedRevisionsParams.usersPairs(value)
+    )
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -571,3 +584,12 @@ object DeletedRevisionsParams:
     case DiffTo.Prev         => Vector("drvdiffto" -> ParamValue.Single("prev"))
     case DiffTo.Next         => Vector("drvdiffto" -> ParamValue.Single("next"))
     case DiffTo.Cur          => Vector("drvdiffto" -> ParamValue.Single("cur"))
+
+  /** The parameters each case of `UserFilter[UserName | UserTarget.Actor | UserTarget.Id]` sends.
+    */
+  private def usersPairs(
+      value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]
+  ): Vector[(String, ParamValue)] = value match
+    case UserFilter.Only(user)   => Vector("drvuser" -> ParamValue.Single(UserTarget.wire(user)))
+    case UserFilter.Except(user) =>
+      Vector("drvexcludeuser" -> ParamValue.Single(UserTarget.wire(user)))

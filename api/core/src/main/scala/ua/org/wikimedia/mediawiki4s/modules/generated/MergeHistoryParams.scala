@@ -74,6 +74,22 @@ object MergeHistoryParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * Title of the page from which history will be merged. Cannot be used together with `fromid`.
+    *
+    * `from`: string; title form `page`.
+    *
+    * Page ID of the page from which history will be merged. Cannot be used together with `from`.
+    *
+    * `fromid`: integer; a `PageId`.
+    *
+    * Title of the page to which history will be merged. Cannot be used together with `toid`.
+    *
+    * `to`: string; title form `page`.
+    *
+    * Page ID of the page to which history will be merged. Cannot be used together with `to`.
+    *
+    * `toid`: integer; a `PageId`.
+    *
     * @param from
     *   sets `from`, `fromid`: the case given sends its own.
     * @param to
