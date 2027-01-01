@@ -27,7 +27,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A heading that the page or a template writes at the start of a line, outside every call, has a mark** (`Marks.heading`), as in MediaWiki: by it the
   section has its number and its link for editing, and the template's page where it is one of a template (`T-1`). A heading written as HTML, or in a call,
   has neither. `Node.Heading.number` has the numbers; headings in calls are counted too.
-- **Extensions stand behind one interface of their own** (`tags.TagExtension`), which is private and may change: poems, timelines, image maps, maps, formulas and highlighted code. `<ref>`, `<references>`, `<gallery>`,
+- **Extensions stand behind one interface of their own** (`tags.TagExtension`), which is private and may change: poems, timelines, image maps, maps, formulas, highlighted code and the names of parts. `<ref>`, `<references>`, `<gallery>`,
   `<templatestyles>` and `<indicator>` stay in `PageTags`, since the page depends on them: its lists, links, styles and what stands beside its title. An extension gets
   an artifact of its own only when it brings a library of somebody else or more than about 1 MB.
 - **What a skin adds is put in by a call of its own**, `HtmlRenderer.viewed`: the contents box, the links for editing and the `<div>` around the page.
@@ -132,6 +132,11 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **Two footnotes of one name with codes** are compared by how the codes are written, as with formulas: `lang=c` and `lang="c"` are two.
 - **The languages** are those of 1.47, in `highlight/languages.tsv`. A wiki with a newer Pygments knows a few more, whose code has here neither the class of its language nor a problem.
 - **The style sheet** (`ext.pygments`) and the script of the copy button (`ext.pygments.view`) are named by the API and are not in `Rendered` but for `scripts`.
+
+## Names of parts (`<section>`)
+
+- **`<section begin=a/>` shows nothing, nor does what such a tag holds** (`<section begin=a>text</section>`), as in MediaWiki. [`{{#lst:}}`](../expand/DECISIONS.md#parts-of-pages-lst-lstx-lsth) puts the part in.
+- **It has a second name in a German, a Hebrew and a Portuguese wiki** (`<abschnitt>`, `<קטע>`, `<trecho>`). In a wiki of another language that name is a tag that is not supported, with the problem `NoTag`, if the wiki lists it.
 
 ## Timelines (`<timeline>`)
 
@@ -274,9 +279,9 @@ What one formula becomes is [the module of formulas'](../math/DECISIONS.md) matt
 
 ## MediaWiki's own tests of its parser
 
-- **`ParserTestsSpec` runs the 1,803 of 2,231** that show a page of an English wiki, those of its extensions Cite, Kartographer, ImageMap, Poem and SyntaxHighlight with them. The others are of another language, of something else than a page (a section, a
+- **`ParserTestsSpec` runs the 1,849 of 2,280** that show a page of an English wiki, those of its extensions Cite, Kartographer, ImageMap, Poem, SyntaxHighlight and LabeledSectionTransclusion with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,681 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 48 a call that
+- **1,727 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 48 a call that
   needs the wiki and is told as a problem, one has the list of a map's errors, 6 have a code in colours, and 5 have a reason of their own.
 - **The indicators of a page** are compared where a test shows them (`showindicators`).
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.

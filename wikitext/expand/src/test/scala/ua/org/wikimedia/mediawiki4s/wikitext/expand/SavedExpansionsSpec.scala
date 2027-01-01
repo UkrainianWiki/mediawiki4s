@@ -44,6 +44,7 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
       "Ukrainian" -> Answers.savedSections,
       "German" -> Answers.savedSectionsInGerman,
       "Hebrew" -> Answers.savedSectionsInHebrew,
+      "Portuguese" -> Answers.savedSectionsInPortuguese,
       "English" -> Answers.savedSectionsInEnglish
     )
     byGroup = answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))

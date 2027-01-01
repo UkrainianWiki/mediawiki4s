@@ -95,11 +95,12 @@ object Answers:
   /** Of a Ukrainian wiki: pages with the addresses of files. */
   lazy val savedFileAddresses: Answers = savedIn("/expansions/file-paths.jsonl")
 
-  /** Of wikis in four languages with LabeledSectionTransclusion: pages that put in parts of others.
+  /** Of wikis in five languages with LabeledSectionTransclusion: pages that put in parts of others.
     */
   lazy val savedSections: Answers = savedIn("/expansions/sections.jsonl")
   lazy val savedSectionsInGerman: Answers = savedIn("/expansions/sections-de.jsonl")
   lazy val savedSectionsInHebrew: Answers = savedIn("/expansions/sections-he.jsonl")
+  lazy val savedSectionsInPortuguese: Answers = savedIn("/expansions/sections-pt.jsonl")
   lazy val savedSectionsInEnglish: Answers = savedIn("/expansions/sections-en.jsonl")
 
   /** The settings of the wiki of `scripts/wikitext-truth.sh`. Its page for uploads has a name in

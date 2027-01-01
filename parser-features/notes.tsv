@@ -35,3 +35,5 @@ tag	maplink	An error in the data of a map stands without the list of what is wro
 library	mw.wikibase	A statement whose own datatype is not that of its property: mediawiki4s believes the statement, Wikibase asks the property.
 tag	syntaxhighlight	The code stands in the same frame without its colours, its numbered and its marked lines, when the wiki knows its language; that is told.
 tag	source	The code stands in the same frame without its colours, when the wiki knows its language; that is told.
+tag	abschnitt	A wiki in German alone has it. The pages of our tests are of such a wiki; the made-up case is of a Ukrainian one, where it is told.
+tag	קטע	A wiki in Hebrew alone has it. The pages of our tests are of such a wiki; the made-up case is of a Ukrainian one, where it is told.

@@ -43,7 +43,7 @@
 {"id":"tag-quiz-1","problems":["NoTag:quiz"]}
 {"id":"tag-rss-1","problems":["NoTag:rss"]}
 {"id":"tag-score-1","problems":["NoTag:score"]}
-{"id":"tag-section-1","problems":["NoTag:section"]}
+{"id":"tag-section-1","problems":[]}
 {"id":"tag-source-1","same":false,"given":{"html":"<div class=\"mw-highlight mw-highlight-lang-php mw-content-ltr\" dir=\"ltr\"><pre>$a = 1;</pre></div>"},"problems":["NoHighlighting:php"]}
 {"id":"tag-source-2","same":true,"problems":[]}
 {"id":"tag-source-3","same":true,"problems":[]}
@@ -343,9 +343,9 @@
 {"id":"call-localyear-3","same":true,"problems":[]}
 {"id":"call-localyear-4","same":true,"problems":[]}
 {"id":"call-lqtpagelimit-1","problems":["NoFunction:lqtpagelimit"]}
-{"id":"call-lst-1","problems":["NoFunction:lst"]}
-{"id":"call-lsth-1","problems":["NoFunction:lsth"]}
-{"id":"call-lstx-1","problems":["NoFunction:lstx"]}
+{"id":"call-lst-1","problems":[]}
+{"id":"call-lsth-1","problems":[]}
+{"id":"call-lstx-1","problems":[]}
 {"id":"call-mentor-1","problems":["NoFunction:mentor"]}
 {"id":"call-namespace-1","same":true,"problems":[]}
 {"id":"call-namespace-2","same":true,"problems":[]}
