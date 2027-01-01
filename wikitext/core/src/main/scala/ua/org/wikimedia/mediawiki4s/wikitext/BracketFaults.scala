@@ -16,7 +16,7 @@ import TagMarks.{CommentEnd, CommentStart}
 private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
 
   /** What is open where a list begins. */
-  val none: Open = Open(Nil, Nil, None, Vector.empty)
+  val none: Open = Open(OpenRuns(Nil, 0), OpenRuns(Nil, 0), None, Vector.empty)
 
   /** What is open after `run`, all the equal brackets that stand together there. */
   def after(open: Open, bracket: Char, run: Span): Open = bracket match
@@ -66,24 +66,40 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
     /** Whether a single bracket closed one of the two that a link begins with. */
     def isHalf: Boolean = left < Shortest && beginsLink(span)
 
-    def lacksEnd: Boolean = left >= Shortest || isHalf
+    def lacksEnd: Boolean = isWhole || isHalf
 
-  /** The `braces` and `squares` that are open, the innermost first, and the faults `found`. `held`
-    * are ends of links before a comment: MediaWiki leaves that out before it reads links, so those
-    * behind it may belong to them.
+    /** Whether as many are left as a call or a link begins with. */
+    def isWhole: Boolean = left >= Shortest
+
+  /** Brackets that are open, the innermost first, and how many of these runs are `whole`: that is
+    * asked at every call, so it is not looked for among them.
+    */
+  final case class OpenRuns(runs: List[Run], whole: Int):
+
+    def and(run: Run): OpenRuns = OpenRuns(run :: runs, whole + wholeIn(run))
+
+    /** `this` without `inner`, its first one, before the `rest`. */
+    def without(inner: Run, rest: List[Run]): OpenRuns = OpenRuns(rest, whole - wholeIn(inner))
+
+    private def wholeIn(run: Run): Int = if run.isWhole then 1 else 0
+
+  /** The `braces` and `squares` that are open, and the faults `found`. `held` are ends of links
+    * before a comment: MediaWiki leaves that out before it reads links, so those behind it may
+    * belong to them.
     */
   final case class Open(
-      braces: List[Run],
-      squares: List[Run],
+      braces: OpenRuns,
+      squares: OpenRuns,
       held: Option[Run],
       found: Vector[Fault]
   ):
 
     def withBraces(run: Span): Open =
-      val added = copy(braces = Run(run, run.length) :: braces)
+      val added = copy(braces = braces.and(Run(run, run.length)))
       if run.length >= Shortest then added.and(FaultKind.UnclosedCall, run) else added
 
-    def hasLink: Boolean = released.squares.exists(_.left >= Shortest)
+    /** Whether the beginning of a link is open. What is [[held]] has to be [[released]] before. */
+    def hasLink: Boolean = squares.whole > 0
 
     /** With the braces of the call in `span` as text, which never close and close nothing. */
     def withCallAsText(span: Span): Open =
@@ -101,7 +117,7 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
       .fold((released, run)): ends =>
         (copy(held = None), Run(Span(ends.span.start, run.span.end), ends.left + run.left))
 
-    def withSquares(run: Run): Open = copy(squares = run :: squares)
+    def withSquares(run: Run): Open = copy(squares = squares.and(run))
 
     def withoutBraces(run: Span): Open =
       val closed = Closing(braces, run.length, Vector.empty).done
@@ -114,9 +130,9 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
         .strayed(PairedMark.Link, run, closed.left)
 
     def faults: Vector[Fault] =
-      if held.nonEmpty then released.faults else if squares.isEmpty then found else unclosed
+      if held.nonEmpty then released.faults else if squares.runs.isEmpty then found else unclosed
 
-    private def unclosed: Vector[Fault] = squares
+    private def unclosed: Vector[Fault] = squares.runs
       .filter(_.lacksEnd)
       .foldLeft(this)((open, run) => open.and(FaultKind.UnclosedLink, run.span))
       .found
@@ -138,17 +154,18 @@ private[wikitext] final class BracketFaults(source: String, syntax: WikiSyntax):
   /** What is still `open` while brackets close, how many of these are `left`, and the links that
     * only single ones closed.
     */
-  private case class Closing(open: List[Run], left: Int, halves: Vector[Span]):
+  private case class Closing(open: OpenRuns, left: Int, halves: Vector[Span]):
 
     @tailrec
-    final def done: Closing = open match
+    final def done: Closing = open.runs match
       case inner :: rest if left > 0 =>
         // In `[[a|(0; 1] b]]` the single one belongs to the label.
         val needed = if inner.isHalf && left >= Shortest then Shortest else inner.left
-        if left < needed then Closing(inner.copy(left = inner.left - left) :: rest, 0, halves)
+        val outer = open.without(inner, rest)
+        if left < needed then Closing(outer.and(inner.copy(left = inner.left - left)), 0, halves)
         else
           val found = if inner.isHalf && left < Shortest then halves :+ inner.span else halves
-          Closing(rest, left - needed, found).done
+          Closing(outer, left - needed, found).done
       case _ => this
 
 private[wikitext] object BracketFaults:

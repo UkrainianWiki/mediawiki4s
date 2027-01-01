@@ -186,7 +186,11 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "openings in one tag without wikitext" -> ("<math>" + times("<mat ") * 2 + "</math>"),
     "names that end links" -> times("[[a|{{b]]}}"),
     "ends of links between comments" -> (times("[[a") + times("]<!--c-->") + times("]<!--c")),
-    "quotes in tags with a < in each" -> times("<ref a=\"<b\" '<c'>d</ref>")
+    "quotes in tags with a < in each" -> times("<ref a=\"<b\" '<c'>d</ref>"),
+    "calls behind open brackets" -> (times("[ ") + times("{{x}}")),
+    "names with the end of a link behind open brackets" -> (times("[ ") + times("{{a]]}}")),
+    "calls behind many ends of links and a comment" ->
+      (times("[[a ") + times("]]") + "<!--c-->" + times("{{x}}"))
   )
 
   behavior of "Document.faults"

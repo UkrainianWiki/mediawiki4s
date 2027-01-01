@@ -49,19 +49,25 @@ private final class FaultFinder(page: Document):
 
   private def look(nodes: Vector[Node], within: Option[Node.Extension]): Unit =
     val open = nodes.foldLeft(brackets.none):
-      case (open, Node.Text(span))                             => read(span, span.start, open)
-      case (open, call: Node.Template) if endsLink(call, open) => readAsText(call, open)
-      case (open, node)                                        =>
+      case (open, Node.Text(span))     => read(span, span.start, open)
+      case (open, call: Node.Template) => afterCall(call, open.released)
+      case (open, node)                =>
         enter(node)
         open
     keep(open.faults, within)
+
+  private def afterCall(call: Node.Template, open: brackets.Open): brackets.Open =
+    if endsLink(call, open) then readAsText(call, open)
+    else
+      enter(call)
+      open
 
   /** Whether the name of `call` has the end of a link that is `open`. No page can have such a name,
     * so MediaWiki shows the call as text, which the link ends in.
     */
   private def endsLink(call: Node.Template, open: brackets.Open): Boolean =
-    open.hasLink && page.text(call.name.span).contains("]]") &&
-      TemplateNames.isText(call.name) && page.calledBy(call) == CalledName.Impossible
+    open.hasLink && TemplateNames.isText(call.name) &&
+      page.text(call.name.span).contains("]]") && page.calledBy(call) == CalledName.Impossible
 
   private def readAsText(call: Node.Template, open: brackets.Open): brackets.Open =
     call.arguments.foreach(await)
