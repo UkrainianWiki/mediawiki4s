@@ -68,6 +68,12 @@ object UserInfo:
 
   private[mediawiki4s] val IdKey: DeclaredKey[UserId] = DeclaredKey[UserId]("id")
 
+  /** An account's name, or the client's address for an anonymous session: `anon` and `temp` beside
+    * it tell which ([[decode]]).
+    */
+  private[mediawiki4s] val NameKey: DeclaredKey[UserTarget.Actor] =
+    DeclaredKey[UserTarget.Actor]("name")(using BindingSupport.actorText)
+
   /** Reads `query.userinfo`. `id` and `name` are required (an `id` of 0 reads as `None`); absent
     * groups or rights are empty; rate limits that are not an object are none, and a limit without
     * numeric `hits` and `seconds` is skipped.
@@ -105,7 +111,7 @@ object UserInfo:
     UserInfo(
       id = id,
       user = BindingSupport.actorOf(
-        info.get("name").flatMap(_.strOpt).getOrElse(missing("name")),
+        Try(NameKey.required(held).wire).getOrElse(missing("name")),
         anon = BindingSupport.flagSet(info.get("anon")),
         temp = BindingSupport.flagSet(info.get("temp"))
       ),

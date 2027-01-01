@@ -1,4 +1,4 @@
-# {module path or *}<TAB>{key path in the answer object a selection reads}<TAB>{type}, sorted. The response keys that hold an id of the shared model, a namespace or a title (its kind a title type of the shared model: PageTitle, FileTitle, CategoryTitle, FileName, CategoryName, TitleText); read by codegen's IdKeys loader and core's test IdKeyCheck.
+# {module path or *}<TAB>{key path in the answer object a selection reads}<TAB>{type}, sorted. The response keys that hold an id of the shared model, a namespace, a title (its kind a title type of the shared model: PageTitle, FileTitle, CategoryTitle, FileName, CategoryName, TitleText) or a user (UserName an account's name, Actor whoever did something, an account or not); read by codegen's IdKeys loader and core's test IdKeyCheck.
 *	lastrevid	RevisionId
 *	logid	LogId
 *	ns	Namespace
@@ -12,6 +12,7 @@ compare	fromid	PageId
 compare	fromns	Namespace
 compare	fromrevid	RevisionId
 compare	fromtitle	PageTitle
+compare	fromuser	Actor
 compare	fromuserid	UserId
 compare	next	RevisionId
 compare	prev	RevisionId
@@ -19,6 +20,7 @@ compare	toid	PageId
 compare	tons	Namespace
 compare	torevid	RevisionId
 compare	totitle	PageTitle
+compare	touser	Actor
 compare	touserid	UserId
 delete	title	PageTitle
 edit	newrevid	RevisionId
@@ -46,22 +48,30 @@ protect	title	PageTitle
 purge	title	PageTitle
 query+abuselog	id	AbuseLogId
 query+abuselog	title	PageTitle
+query+abuselog	user	Actor
 query+allcategories	category	CategoryName
+query+alldeletedrevisions	revisions[].user	Actor
 query+alldeletedrevisions	title	PageTitle
 query+allfileusages	title	FileTitle
 query+allimages	name	FileName
 query+allimages	title	FileTitle
+query+allimages	user	Actor
 query+alllinks	title	PageTitle
 query+allpages	title	PageTitle
 query+allredirects	fromid	PageId
 query+allredirects	title	PageTitle
+query+allrevisions	revisions[].user	Actor
 query+allrevisions	title	PageTitle
 query+alltransclusions	title	PageTitle
+query+allusers	blockedby	Actor
 query+allusers	blockid	BlockId
+query+allusers	name	UserName
 query+backlinks	redirlinks[].ns	Namespace
 query+backlinks	redirlinks[].pageid	PageId
 query+backlinks	redirlinks[].title	PageTitle
 query+backlinks	title	PageTitle
+query+blocks	by	Actor
+query+blocks	user	Actor
 query+categories	title	CategoryTitle
 query+categorymembers	title	PageTitle
 query+deletedrevs	title	PageTitle
@@ -69,11 +79,14 @@ query+embeddedin	title	PageTitle
 query+exturlusage	title	PageTitle
 query+filearchive	name	FileName
 query+filearchive	title	FileTitle
+query+filearchive	user	Actor
 query+geosearch	title	PageTitle
 query+globalusage	title	PageTitle
 query+globaluserinfo	id	GlobalUserId
 query+globaluserinfo	merged[].id	UserId
+query+globaluserinfo	name	UserName
 query+imageinfo	canonicaltitle	FileTitle
+query+imageinfo	user	Actor
 query+images	title	FileTitle
 query+imageusage	title	PageTitle
 query+info	protection[].source	PageTitle
@@ -84,6 +97,7 @@ query+langlinks	title	PageTitle
 query+links	title	PageTitle
 query+logevents	logpage	PageId
 query+logevents	title	PageTitle
+query+logevents	user	Actor
 query+mostviewed	title	PageTitle
 query+pageimages	pageimage	FileName
 query+pageswithprop	title	PageTitle
@@ -95,12 +109,15 @@ query+proofreadinfo	proofreadnamespaces.page.id	Namespace
 query+proofreadinfo	proofreadqualitylevels[].category	CategoryName
 query+proofreadpagesinindex	title	PageTitle
 query+protectedtitles	title	PageTitle
+query+protectedtitles	user	UserName
 query+querypage	results[].title	PageTitle
 query+random	title	PageTitle
 query+recentchanges	old_revid	RevisionId
 query+recentchanges	rcid	RecentChangeId
 query+recentchanges	title	PageTitle
+query+recentchanges	user	Actor
 query+redirects	title	PageTitle
+query+revisions	user	Actor
 query+search	redirecttitle	PageTitle
 query+search	title	PageTitle
 query+siteinfo	general.mainpage	PageTitle
@@ -109,9 +126,14 @@ query+siteinfo	namespacealiases[].id	Namespace
 query+siteinfo	namespaces.*.id	Namespace
 query+templates	title	PageTitle
 query+usercontribs	title	PageTitle
+query+usercontribs	user	Actor
 query+userinfo	id	UserId
+query+userinfo	name	Actor
+query+users	blockedby	Actor
 query+users	blockid	BlockId
+query+users	name	UserName
 query+watchlist	title	PageTitle
+query+watchlist	user	Actor
 query+watchlistraw	title	PageTitle
 undelete	title	PageTitle
 upload	filename	FileName

@@ -56,7 +56,9 @@ stops an IP address from being sent where an account is needed.
   `users`, `allusers`, `userinfo` and `globaluserinfo`. `IdKeyCheck` then holds them both ways.
 - Lines for lists without a binding whose rows name a user, for the chains: `blocks`,
   `watchlist`, `allimages`, `filearchive`, `protectedtitles`. The builder checks each key in
-  MediaWiki's source.
+  MediaWiki's source. `protectedtitles`' is a `UserName`, since it comes from the `user` table.
+- `blockedby` of `users` and `allusers` is an `Actor`: a suppressed global account is blocked by a
+  user of another wiki.
 - `allrevisions` and `alldeletedrevisions` hold theirs at `revisions[].user`.
 - `user` is not made a key of every answer: it is not known to name a user in each.
 

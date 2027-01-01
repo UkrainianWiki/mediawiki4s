@@ -10,20 +10,21 @@ import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields}
   * (`codegen/src/main/resources/id-keys.tsv`, on the test classpath), both ways.
   *
   * A field records the kind of value it reads where it is built (`Fields.Spec.kind`: the name of an
-  * id type or of a title type, or `Namespace`), and so does a declared key (`DeclaredKey.kind`), by
-  * its whole path; the table gives the kind each key holds, per module path or for every module
-  * (`*`). A binding's selections are its public zero-argument methods that return a `Fields`, its
-  * declared keys those that return a `DeclaredKey` or a `Vector` of them (`private[mediawiki4s]` is
-  * public in the class file); a member that holds one in another way (a private one, another
-  * collection, a nested object) fails, since the check could not read it. A key that a binding
-  * takes from `PageKeys`, or that a model it names reads, is no member of it: [[DeclaredKeyUses]]
-  * finds those in the sources, and its text says which others a review must find. A field or key
-  * whose kind differs from its key's, one that reads an id-like key (`id`, or a name ending in `id`
-  * or `ids`) or a title-like key (`title`, or a name ending in `title`) as no kind without a line
-  * or an entry of [[LeftOut]], and a line nothing reads all fail. Core and the packs each run it on
-  * their own binding objects, through [[BindingStyle]]; the `*` lines are checked by core's run.
-  * What a computed field or a decoder reads without a declared key, and a key made inside a method,
-  * are outside it: the scalafix rule `NoHandReadId` refuses the second and the usual forms of the
+  * id type, of a title type or of a user type, or `Namespace`), and so does a declared key
+  * (`DeclaredKey.kind`), by its whole path; the table gives the kind each key holds, per module
+  * path or for every module (`*`). A binding's selections are its public zero-argument methods that
+  * return a `Fields`, its declared keys those that return a `DeclaredKey` or a `Vector` of them
+  * (`private[mediawiki4s]` is public in the class file); a member that holds one in another way (a
+  * private one, another collection, a nested object) fails, since the check could not read it. A
+  * key that a binding takes from `PageKeys`, or that a model it names reads, is no member of it:
+  * [[DeclaredKeyUses]] finds those in the sources, and its text says which others a review must
+  * find. A field or key whose kind differs from its key's, one that reads an id-like key (`id`, or
+  * a name ending in `id` or `ids`), a title-like key (`title`, or a name ending in `title`) or a
+  * user-like key (`user`, or a name ending in `user`) as no kind without a line or an entry of
+  * [[LeftOut]], and a line nothing reads all fail. Core and the packs each run it on their own
+  * binding objects, through [[BindingStyle]]; the `*` lines are checked by core's run. What a
+  * computed field or a decoder reads without a declared key, and a key made inside a method, are
+  * outside it: the scalafix rule `NoHandReadId` refuses the second and the usual forms of the
   * first. That a declared key is read at all is not checked.
   */
 object IdKeyCheck:
@@ -152,9 +153,10 @@ object IdKeyCheck:
   /** Every field of the public zero-argument methods of `binding` that return a `Fields` (its
     * selections; one taking arguments or a private one is not walked), each once: a computed field,
     * which names no key, is left out. A field that reads several keys (a user read from its name
-    * and flags or id, `BindingSupport.actorByFlags`) gives none of them its kind: one of no kind is
-    * left out when each id-like key among them is read by a field of one key of the same module,
-    * which the table then checks, and fails naming it otherwise; one with a kind fails, naming it.
+    * and flags or id, `BindingSupport.actorByFlags`) is given by the first when it has a kind,
+    * which is that key's, and left out when it has none. Each other id-like key of it must be read
+    * by a field of one key of the same module, which the table then checks: it fails naming the
+    * field otherwise.
     */
   def keyed(module: String, binding: AnyRef): Vector[Keyed] =
     val specs = binding.getClass.getMethods.toVector
@@ -171,20 +173,20 @@ object IdKeyCheck:
     severalKeys(module, specs)
     specs.flatMap { spec =>
       spec.keys match
-        case Vector(key) => Some(Keyed(module, spec.label, key, spec.kind))
-        case _           => None
+        case Vector(key)                       => Some(Keyed(module, spec.label, key, spec.kind))
+        case first +: _ if spec.kind.isDefined => Some(Keyed(module, spec.label, first, spec.kind))
+        case _                                 => None
     }.distinct
 
-  /** Fails for a field of several keys that has a kind, or one of whose id-like keys no field of
-    * one key among `specs` reads.
+  /** Fails for a field of several keys one of whose id-like keys, the first of a field with a kind
+    * left out, no field of one key among `specs` reads.
     */
   def severalKeys(module: String, specs: Seq[Fields.Spec]): Unit =
     val single = specs.collect { case spec if spec.keys.size == 1 => spec.keys.head }.toSet
     specs.filter(_.keys.size > 1).foreach { spec =>
       val keys = spec.keys.mkString(", ")
-      if spec.kind.isDefined then
-        throw IllegalStateException(s"$module: ${spec.label} reads several keys ($keys)")
-      spec.keys.filter(key => idLike(key) && !single(key)).foreach { key =>
+      val beside = if spec.kind.isDefined then spec.keys.drop(1) else spec.keys
+      beside.filter(key => idLike(key) && !single(key)).foreach { key =>
         throw IllegalStateException(
           s"$module: ${spec.label} reads several keys ($keys), and no field of one key reads $key"
         )
@@ -204,8 +206,11 @@ object IdKeyCheck:
   /** A key named `title` or ending in it (`fromtitle`, `redirecttitle`). */
   private def titleLike(key: String): Boolean = key.endsWith("title")
 
-  /** Each field whose kind is not its key's, and each id-like key read as no kind that no line
-    * gives a kind and `leftOut` (module, key, reason) does not hold.
+  /** A key named `user` or ending in it (`fromuser`). */
+  private def userLike(key: String): Boolean = key.endsWith("user")
+
+  /** Each field whose kind is not its key's, and each id-, title- or user-like key read as no kind
+    * that no line gives a kind and `leftOut` (module, key, reason) does not hold.
     */
   def mismatches(
       fields: Seq[Keyed],
@@ -231,6 +236,12 @@ object IdKeyCheck:
           s"${f.module}: ${f.label} reads ${f.key}, which looks like a title, as a plain " +
             "value; give it a line of id-keys.tsv (PageTitle or another title kind) or an entry " +
             "of IdKeyCheck.LeftOut with its reason"
+        )
+      else if f.kind.isEmpty && userLike(f.key) && !held((f.module, f.key)) then
+        Some(
+          s"${f.module}: ${f.label} reads ${f.key}, which looks like a user, as a plain " +
+            "value; give it a line of id-keys.tsv (UserName or Actor) or an entry of " +
+            "IdKeyCheck.LeftOut with its reason"
         )
       else None
     }.distinct
@@ -279,7 +290,7 @@ object IdKeyCheck:
         s"$module $key ($reason): no field reads it"
     }
 
-  /** The id-like and title-like keys read as plain values, with the reason (the kinds the opaque
+  /** The id-, title- and user-like keys read as plain values, with the reason (the kinds the opaque
     * ids leave out, as `NameFilesSpec`'s `LeftOut` does on the request side).
     */
   val LeftOut: Vector[(String, String, String)] =
@@ -301,20 +312,36 @@ object IdKeyCheck:
       case (module, path, _) if !held((module, path)) => s"$module $path: no line of id-keys.tsv"
     }
 
-  /** The lines of id-keys.tsv that no binding reads, for the answers of modules that have none yet:
-    * only `apidocs`' link graph (`mwx`'s chains) reads them: (module, path, why).
+  /** The lines of id-keys.tsv that no binding reads, for the answers of modules that have none yet
+    * and for the revisions of the lists whose binding reads them by the caller's own selection
+    * (`Revisions`' fields): only `apidocs`' link graph (`mwx`'s chains) reads them: (module, path,
+    * why).
     */
   val ReadOutside: Vector[(String, String, String)] = Vector(
     ("query+allcategories", "category", "no binding yet: apidocs' link graph (mwx's chains)"),
+    (
+      "query+alldeletedrevisions",
+      "revisions[].user",
+      "the caller's Revisions fields: apidocs' link graph (mwx's chains)"
+    ),
     ("query+allfileusages", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+allimages", "name", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+allimages", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+allimages", "user", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+alllinks", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    (
+      "query+allrevisions",
+      "revisions[].user",
+      "the caller's Revisions fields: apidocs' link graph (mwx's chains)"
+    ),
     ("query+alltransclusions", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+blocks", "by", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+blocks", "user", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+deletedrevs", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+exturlusage", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+filearchive", "name", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+filearchive", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+filearchive", "user", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+geosearch", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+imageusage", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+iwbacklinks", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
@@ -323,8 +350,10 @@ object IdKeyCheck:
     ("query+pageswithprop", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+prefixsearch", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+protectedtitles", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+protectedtitles", "user", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+querypage", "results[].title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+random", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+watchlist", "title", "no binding yet: apidocs' link graph (mwx's chains)"),
+    ("query+watchlist", "user", "no binding yet: apidocs' link graph (mwx's chains)"),
     ("query+watchlistraw", "title", "no binding yet: apidocs' link graph (mwx's chains)")
   )

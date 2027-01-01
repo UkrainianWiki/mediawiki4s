@@ -189,19 +189,20 @@ described under [The dump tables](#the-dump-tables); the others are:
   neither in the file nor in its `TitleLeftOut` table with the reason (a user, a message name, a
   section's heading), or for an entry of that table that no parameter needs.
 - `id-keys.tsv`: `{module path or *}<TAB>{key path}<TAB>{type}`, the response side's table, the
-  type one of `id-params.tsv`'s, `Namespace` or a title type (`PageTitle`, `FileTitle`,
-  `CategoryTitle`, `FileName`, `CategoryName`, `TitleText`): the key a binding's selection reads in the answer
-  object it decodes (`parentid`; `merged[].id` for a key of an array's objects) and the kind it
+  type one of `id-params.tsv`'s, `Namespace`, a title type (`PageTitle`, `FileTitle`,
+  `CategoryTitle`, `FileName`, `CategoryName`, `TitleText`) or a user type (`UserName`, an
+  account's name; `Actor`, whoever did something, an account or not): the key a binding's selection
+  reads in the answer object it decodes (`parentid`; `merged[].id` for a key of an array's objects) and the kind it
   holds. The generator writes its lines into each set's `docs.json` as the answer keys, and
 `NameFilesSpec` fails for a line whose module no set generates; codegen's `IdKeys` refuses a malformed line, an unknown
   kind, a module pattern and two lines that would give one key path its kind by their order, and
   core's test `IdKeyCheck` (run by core and the packs on their own bindings) fails for a selection
   field or a decoder's `DeclaredKey` whose kind (recorded from `query.ValueKind` where it is built) is
-  not its key's, for an id-like key (`id`, or a name ending in `id` or `ids`) or a title-like one
-  (a name ending in `title`) read as a plain value
+  not its key's, for an id-like key (`id`, or a name ending in `id` or `ids`), a title-like or a
+  user-like one (a name ending in `title` or `user`) read as a plain value
   that is neither in the file nor in its `LeftOut` table, and for a line that neither reads,
-  unless `ReadOutside` lists it as one of a module without a binding. A new id, namespace or title
-  that a binding reads gets a line here.
+  unless `ReadOutside` lists it as one of a module without a binding. A new id, namespace, title
+  or user that a binding reads gets a line here.
 
 ### MediaWiki added or changed a parameter
 

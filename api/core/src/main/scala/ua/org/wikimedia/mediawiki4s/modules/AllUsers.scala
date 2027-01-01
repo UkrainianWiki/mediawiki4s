@@ -28,7 +28,8 @@ export generated.AllUsersParams
 object AllUsers:
 
   /** Of the block, which [[Users]] reads. */
-  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = Vector(Users.BlockIdKey)
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =
+    Vector(Users.BlockIdKey, Users.BlockedByKey)
 
   val identity: Users.identity.type = Users.identity
   val editcount: Users.editcount.type = Users.editcount

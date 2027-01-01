@@ -309,6 +309,17 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
     ApiDocs().sharedAnswerKeys.map(_.path) shouldBe shared
   }
 
+  it should "read an account's name and whoever did something as kinds of their own" in {
+    AnswerKind.of("UserName") shouldBe AnswerKind.UserName
+    AnswerKind.of("Actor") shouldBe AnswerKind.Actor
+    docs.module("query+users").get.answerKeys should contain(
+      AnswerKey("name", AnswerKind.UserName)
+    )
+    docs.module("query+recentchanges").get.answerKeys should contain(
+      AnswerKey("user", AnswerKind.Actor)
+    )
+  }
+
   it should "read a resource without answer keys as none" in {
     val text = Source.fromResource(s"$Package/$Bare/docs.json", getClass.getClassLoader).mkString
     val read = DocsReader.set(Bare, ujson.read(text))

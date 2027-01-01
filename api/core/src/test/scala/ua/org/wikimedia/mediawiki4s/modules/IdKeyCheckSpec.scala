@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo as SessionUserInfo
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** Binding-like objects that the check must refuse or read in full. */
 object IdKeyCheckSamples:
@@ -21,10 +22,10 @@ object IdKeyCheckSamples:
     val both: Fields[Tuple, Tuple] =
       new Fields(Vector(Fields.Spec("both", Gate.Always, _ => 0, Vector("a", "b"), None)))
 
-  /** A field that reads two keys and has a kind. */
-  object TwoKeysWithKind:
-    val both: Fields[Tuple, Tuple] =
-      new Fields(Vector(Fields.Spec("both", Gate.Always, _ => 0, Vector("a", "b"), Some("PageId"))))
+  /** A user read from its name and its flags. */
+  object ActorWithFlags:
+    val user: Fields["user" *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
+      BindingSupport.actorByFlags("user", Gate.anyOf("user"))
 
   /** A user read from its name and its id, beside a field that reads the id alone. */
   object ActorWithId:
@@ -235,11 +236,27 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
       Vector(IdKeyCheck.Keyed("query+usercontribs", "userid", "userid", Some("UserId")))
   }
 
-  it should "refuse a field of several keys with a kind, or with an id-like key no field reads" in {
-    (the[IllegalStateException] thrownBy IdKeyCheck.keyed(
-      "compare",
-      IdKeyCheckSamples.TwoKeysWithKind
-    )).getMessage should (include("compare") and include("both"))
+  it should "give a field of several keys by its first, which its kind is of" in {
+    val user = IdKeyCheck.Keyed("query+revisions", "user", "user", Some("Actor"))
+    IdKeyCheck.keyed("query+revisions", IdKeyCheckSamples.ActorWithFlags) shouldBe Vector(user)
+    val line = IdKeyCheck.Line("query+revisions", "user", "Actor")
+    IdKeyCheck.mismatches(Vector(user), Vector(line), Vector.empty) shouldBe empty
+    IdKeyCheck.mismatches(Vector(user), Vector.empty, Vector.empty).head should
+      (include("query+revisions") and include("user") and include("Actor"))
+  }
+
+  it should "find a user read as a plain value" in {
+    val plain = Vector(IdKeyCheck.Keyed("compare", "fromuser", "fromuser", None))
+    IdKeyCheck.mismatches(plain, table, Vector.empty).head should
+      (include("fromuser") and include("looks like a user"))
+    IdKeyCheck.mismatches(
+      plain,
+      table,
+      Vector(("compare", "fromuser", "a reason"))
+    ) shouldBe empty
+  }
+
+  it should "refuse a field of several keys with an id-like key no field reads" in {
     (the[IllegalStateException] thrownBy IdKeyCheck.keyed(
       "query+usercontribs",
       IdKeyCheckSamples.ActorAlone

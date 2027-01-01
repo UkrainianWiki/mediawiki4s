@@ -265,6 +265,15 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
       Left("{title} cannot fill revids: it holds a PageTitle")
   }
 
+  it should "refuse a user alone into a title or an id, and take it within a value" in {
+    def refused(texts: String*) = later(afterRecentChanges, texts*).left.map(_.render)
+    refused("prop=info", "titles={user}") shouldBe
+      Left("{user} cannot fill titles: it holds a user")
+    refused("prop=info", "pageids={user}") shouldBe
+      Left("{user} cannot fill pageids: it holds a user")
+    later(afterRecentChanges, "prop=info", "titles=User:{user}").isRight shouldBe true
+  }
+
   it should "take a path no key names on trust" in {
     later(afterRecentChanges, "prop=info", "revids={comment}").isRight shouldBe true
   }
