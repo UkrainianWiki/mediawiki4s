@@ -27,7 +27,7 @@ A write is a dry run without `--confirm`. An action that the docs lack is taken 
 ## Chains
 
 - An action whose words hold a placeholder (`StepTemplate`, `Placeholder`) runs as a chain (`Chain`): stdin's rows fill it, in batches of the wiki's multi-value limit (a request per row for a parameter of one value), each value once (`SentValues`, compact: a value is kept as a number or as its bytes, never as a `String`).
-- `CommandLine` splits the line at each `--then` before decline reads the first part (`Command.Chain`); a later step is an action and its words, with no option of its own, and needs a `{field}` (not `{}`).
+- `CommandLine` splits the line at each `--then` before decline reads the first part (`Command.Chain`); a later step is an action and its words, with no option of its own, and needs a `{field}` (not `{}`) or a bare parameter: `RowSource` gives the keys of the step before's rows (by `apidocs`' answer keys, mapped onto the row mode), `StepTemplate` picks one by `Links.fedBy` (matched by kind) into a `Fill.Linked`, and `Conditions` applies its link's condition.
 - The last step's bound paces the chain, so stdin and the steps above it are read only as far as it needs; an exception (`Chain.Ended`) unwinds them. Stdin is never read to its end first.
 
 ## Secrets

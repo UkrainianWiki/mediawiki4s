@@ -248,6 +248,57 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.io.outText.mkString("\n") should include("rcprop")
   }
 
+  private val oneMissing =
+    """{"batchcomplete":true,"query":{"pages":[{"pageid":1,"ns":0,"title":"A",""" +
+      """"revisions":[{"revid":5}]},{"ns":0,"title":"B","missing":true}]}}"""
+
+  it should "leave out a missing page's row for a bare parameter and count it" in {
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "query", "prop" -> "revisions", "titles" -> "A|B", "maxlag" -> "5")(
+        Reply.json(oneMissing)
+      ),
+      Step.api("action" -> "query", "prop" -> "info", "revids" -> "5", "maxlag" -> "5")(
+        Reply.json(twoPages)
+      )
+    )
+    val ran =
+      run(
+        anonymous,
+        backend,
+        "query",
+        "prop=revisions",
+        "titles=A|B",
+        "--then",
+        "query",
+        "prop=info",
+        "revids"
+      )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText should contain("step 2 (query): 1 request, 2 rows, 1 left out")
+  }
+
+  it should "stop at a named field a row lacks, naming the row and the field" in {
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "query", "prop" -> "revisions", "titles" -> "A|B", "maxlag" -> "5")(
+        Reply.json(oneMissing)
+      )
+    )
+    val ran = run(
+      anonymous,
+      backend,
+      "query",
+      "prop=revisions",
+      "titles=A|B",
+      "--then",
+      "query",
+      "prop=info",
+      "revids={revisions[].revid}"
+    )
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText.mkString should include("step 2: row 2 has no field revisions[].revid")
+  }
+
   it should "refuse a later step without a placeholder" in {
     val ran =
       run(

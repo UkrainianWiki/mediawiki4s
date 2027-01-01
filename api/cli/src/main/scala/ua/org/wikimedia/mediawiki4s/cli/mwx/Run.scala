@@ -65,6 +65,10 @@ private[mediawiki4s] object Run:
     */
   private val SampleValue = "1"
 
+  /** The request of `step` with each hole filled by [[SampleValue]]. */
+  private def sampleOf(step: StepTemplate): ApiRequest =
+    step.request(Vector(Filled(Vector.fill(step.holes.size)(SampleValue))))
+
   /** The line on stderr of what a step of a chain did. */
   def stepLine(count: StepCount): String =
     val requests = if count.requests == 1 then "1 request" else s"${count.requests} requests"
@@ -195,7 +199,11 @@ private[mediawiki4s] object Run:
           ) { case (sofar, (Command.Action(name, words), index)) =>
             for
               done <- sofar
-              step <- StepTemplate.of(name, words, facts, env, options.unknown)
+              source = done.lastOption.map { before =>
+                val sample = sampleOf(before)
+                RowSource.of(sample, Rows.mode(sample, options.raw), facts)
+              }
+              step <- StepTemplate.of(name, words, facts, env, options.unknown, source)
               _ <- laterRefusal(step, index)
             yield done :+ step
           }
@@ -396,8 +404,7 @@ private[mediawiki4s] object Run:
           step.built.copy(params = step.built.params.filterNot((name, _) => name == MaxLagName))
         )
       )
-      val samples =
-        plain.map(step => step.request(Vector(Filled(Vector.fill(step.holes.size)(SampleValue)))))
+      val samples = plain.map(sampleOf)
       val first = plain.head
       val writing = plain.zip(samples).collectFirst { case (step, sample) if sample.write => step }
       if options.resume.isDefined then
