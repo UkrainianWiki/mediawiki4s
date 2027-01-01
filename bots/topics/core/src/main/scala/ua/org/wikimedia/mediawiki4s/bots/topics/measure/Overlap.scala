@@ -73,7 +73,7 @@ object Overlap:
       PairOverlap(a.subject, b.subject, shared, share, ceiling)
     }
     val held = union(subjects.map(_.articles))
-    val inTwo = union(counted.map((a, b) => a.articles & b.articles))
+    val inTwo = union(counted.iterator.map((a, b) => a.articles & b.articles))
     OverlapResult(
       held.zip(inTwo).fold(0.0)((all, two) => Shares.of(two.size, all.size)),
       inTwo.fold(0.0)(two => Shares.of(two.size, two.articles)),
@@ -90,4 +90,6 @@ object Overlap:
     val compared = lists.filterNot(list => book.local(list.topic))
     of(compared.map(list => Held(list.topic, articles(list))), book.shares, book.nested)
 
-  private def union(sets: Vector[ArticleSet]): Option[ArticleSet] = sets.reduceOption(_ | _)
+  /** All of `sets`, of which an iterator's are held one at a time. */
+  private def union(sets: IterableOnce[ArticleSet]): Option[ArticleSet] =
+    sets.iterator.reduceOption(_ | _)

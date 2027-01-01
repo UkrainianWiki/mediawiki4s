@@ -15,10 +15,12 @@ final case class Interval(low: Double, high: Double)
 final case class Change(mean: Double, interval: Option[Interval]):
 
   /** Whether the mean is lower by [[Change.Least]] or more, and the whole interval below 0. */
-  def falls: Boolean = mean <= -Change.Least && interval.exists(_.high < 0)
+  def falls: Boolean =
+    Limit.isReached(-mean, Change.Least) && interval.exists(ends => Limit.isOver(-ends.high, 0))
 
   /** Whether the mean is higher by [[Change.Least]] or more, and the whole interval above 0. */
-  def rises: Boolean = mean >= Change.Least && interval.exists(_.low > 0)
+  def rises: Boolean =
+    Limit.isReached(mean, Change.Least) && interval.exists(ends => Limit.isOver(ends.low, 0))
 
 object Change:
 

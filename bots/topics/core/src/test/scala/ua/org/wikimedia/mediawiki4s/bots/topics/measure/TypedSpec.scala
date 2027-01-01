@@ -231,6 +231,40 @@ class TypedSpec extends AnyFlatSpec with Matchers:
       widest.updated(0, widest.head.copy(articles = 5))
   }
 
+  they should "have a concept that a longer way reached first, by the one step that joins it" in {
+    // Stone is a kind of a kind of physics and a facet of it; the assayer, a kind of it in the same
+    // way, works in it.
+    val direct = MadeSubjects(
+      Vector("Physics" -> Some(Physics)),
+      Vector(100L, 101L, 102L),
+      Vector(
+        MadeStatement(SubclassOf, Matter, Physics),
+        MadeStatement(SubclassOf, Stone, Matter),
+        MadeStatement(SubclassOf, Assayer, Matter),
+        MadeStatement(FacetOf, Stone, Physics),
+        MadeStatement(FieldOfOccupation, Assayer, Physics),
+        MadeStatement(InstanceOf, 100, Stone),
+        MadeStatement(Occupation, 101, Assayer),
+        MadeStatement(InstanceOf, 102, Matter)
+      ),
+      Set.empty
+    )
+    val judge = direct.typed(Vector.empty, Vector.empty)
+    judge.widest(0, 3) shouldBe Vector(
+      Wide(ItemId(Matter), Step.KindOf, 3, 1),
+      Wide(ItemId(Assayer), Step.WorksIn, 1, 0),
+      Wide(ItemId(Stone), Step.FacetOf, 1, 0)
+    )
+    def reason(item: Long) = judge.said(0, direct.article(item)) match
+      case Said.In(why) => why.text(name)
+      case other        => other.toString
+    Vector(100L, 101L, 102L).map(reason) shouldBe Vector(
+      "class: stone, facet of physics",
+      "occupation: assayer, works in physics",
+      "class: matter, kind of physics"
+    )
+  }
+
   they should "count only the articles that are in the topic" in {
     // The article about a concept taken from the topic names organic chemistry.
     val taken = wiki.typed(

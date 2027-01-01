@@ -140,6 +140,9 @@ class ChecksSpec extends AnyFlatSpec with Matchers:
     of(20, 0) shouldBe empty
     of(30, 10) shouldBe empty
     of(31, 10) should have size 1
+    // Just three times, though 3 * 0.3 is a little under 0.9 as a Double.
+    of(90, 30) shouldBe empty
+    of(91, 30) should have size 1
   }
 
   it should "take the usual of a kind as the middle of an even number's two" in {

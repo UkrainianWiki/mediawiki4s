@@ -29,9 +29,11 @@ final case class ChainLink(concept: ItemId, step: Step)
 /** The concepts of one topic, each with how it was reached.
   *
   * @param items
-  *   the concepts, in the order in which they were reached
+  *   the concepts, in the order in which they were reached first
   * @param next
-  *   for each, the place of the one it leads to; its own when the chain ends with it
+  *   for each, the place of the one it leads to; its own when the chain ends with it. One that a
+  *   step joins to what the topic is about leads there, though a longer way may have reached it
+  *   first
   * @param steps
   *   for each, how it leads there
   * @param locked
@@ -139,16 +141,25 @@ private[measure] object Concepts:
     private val items = LongSet()
     private val next = mutable.ArrayBuilder.ofInt()
     private val steps = mutable.ArrayBuilder.make[Step]
+    // The places of what the topic is about, and the steps that lead there from concepts that were
+    // reached already, each with the two places.
+    private val about = mutable.HashSet.empty[Int]
+    private val joined = mutable.ArrayBuffer.empty[Joined]
 
     def size: Int = items.size
 
     /** Adds a concept with which a chain ends. */
-    def end(item: ItemId, step: Step): Unit = add(item, step, size)
+    def end(item: ItemId, step: Step): Unit =
+      add(item, step, size)
+      if step == Step.Topic then items.place(item.value).foreach(about += _)
 
     private def add(item: ItemId, step: Step, to: Int): Unit =
-      if !without(item) && items.add(item.value) then
-        next += to
-        steps += step
+      if !without(item) then
+        if items.add(item.value) then
+          next += to
+          steps += step
+        else if about(to) then
+          items.place(item.value).foreach(place => joined += Joined(place, step, to))
 
     /** Adds the items that name one of the concepts at `places` with `property`. */
     def below(places: Range, property: Property, step: Step): Unit = places.foreach { place =>
@@ -166,4 +177,15 @@ private[measure] object Concepts:
     /** Adds the occupations that work in one of the concepts. */
     def occupations(): Unit = below(0 until size, Property.FieldOfOccupation, Step.WorksIn)
 
-    def result(): Concepts = Concepts(items, next.result(), steps.result(), locked)
+    def result(): Concepts =
+      val (to, by) = (next.result(), steps.result())
+      // A chain that ends, or is one step long, stays as it was found.
+      joined.filterNot(found => to(found.place) == found.place || about(to(found.place))).foreach {
+        found =>
+          to(found.place) = found.to
+          by(found.place) = found.step
+      }
+      Concepts(items, to, by, locked)
+
+  /** That the concept at `place` leads by `step` to the one at `to`. */
+  private final case class Joined(place: Int, step: Step, to: Int)

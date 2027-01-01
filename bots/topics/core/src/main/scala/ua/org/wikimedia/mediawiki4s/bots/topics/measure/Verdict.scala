@@ -116,8 +116,8 @@ object Verdict:
 
     private def follow: Verdict =
       val broken = text.broken
-      val rises = compared.reachCertain.exists(_ > Comparison.Step)
-      val falls = compared.reachCertain.exists(_ < -Comparison.Step)
+      val rises = compared.reachCertain.exists(Limit.isOver(_, Comparison.Step))
+      val falls = compared.reachCertain.exists(change => Limit.isOver(-change, Comparison.Step))
       val numbers = text.certain
       if broken.nonEmpty then Refuse(broken.mkString("; "), numbers)
       else if falls && !rises then Reject("certain reach falls", numbers, warning)
@@ -133,15 +133,17 @@ object Verdict:
       val gained = -compared.overlapPossible
       val most = gained * Cost
       val numbers = text.possible
-      if gained < -Comparison.Step then Reject("possible overlap rises", numbers, warning)
+      if Limit.isOver(-gained, Comparison.Step) then
+        Reject("possible overlap rises", numbers, warning)
       else
         weighed(numbers, cuts) {
-          if gained <= Comparison.Step then
-            val harmless = compared.reachLost <= 0 && compared.keptLost <= 0 && !rightFalls
+          if !Limit.isOver(gained, Comparison.Step) then
+            val harmless = !Limit.isOver(compared.reachLost, 0) &&
+              !Limit.isOver(compared.keptLost, 0) && !rightFalls
             settles(harmless, "possible overlap does not fall")
-          else if compared.reachLost >= most then
+          else if Limit.isReached(compared.reachLost, most) then
             Left("possible reach loses a tenth or more of what the overlap loses")
-          else if compared.keptLost >= most then
+          else if Limit.isReached(compared.keptLost, most) then
             Left("kept loses a tenth or more of what the overlap loses")
           else Right(Gain("possible overlap falls and hardly anything is lost", None))
         }
@@ -169,7 +171,7 @@ object Verdict:
       * enough links, else left out for the reason `why`.
       */
     private def settles(harmless: Boolean, why: String): Either[String, Gain] =
-      if harmless && compared.settled >= Comparison.SettledStep then
+      if harmless && Limit.isReached(compared.settled, Comparison.SettledStep) then
         Right(Gain("more links are settled and nothing is harmed", Some(SettlesOnly)))
       else Left(why)
 

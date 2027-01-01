@@ -13,6 +13,7 @@ A new decision or gap goes here.
 - **P361 (part of) is fetched once, of every item**, since the judges follow it from part to whole. A rule that names it reads the same set, so it sees more than the wiki's pages.
 - **A dump of Wikidata is asked the judges' sets too, as the service is**, so that the statements of an older day can judge a rulebook.
 - **A topic with no judged certain article before an entry counts as 0% clearly wrong** (`Comparison.wrongCertain`, `Comparison.spoiled`), so an entry that brings its first judged articles may be left out for the wrong ones among them. This errs on the careful side. Of `right` such a topic is left out, for there 0 would count as a gain.
+- **A number at a limit is at it, though a `Double` has it a little beside** (`measure.Limit`, `Climb.isReached`). Shares of two counts are compared as counts (`Part`) or need nothing; differences and means have a tolerance of a billionth, and the climb, whose rounds end a little under the solved chance in a loop, one of a hundred-millionth at the cut of a tenth. Of the four references of ukwiki's vote of 2026-12-01 some 67 chances were a rounding under the cut, and four were truly under it by two to ten millionths, so the tolerance must not be wider.
 
 ## Known gaps
 

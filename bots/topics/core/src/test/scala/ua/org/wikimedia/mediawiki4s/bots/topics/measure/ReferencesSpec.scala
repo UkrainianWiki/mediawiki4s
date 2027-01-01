@@ -87,6 +87,25 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     Files.exists(fx.kept.folder.resolve(voteFile)) shouldBe false
   }
 
+  it should "be each counted once, though the rulebook names it twice" in fixture { fx =>
+    fx.keep("de.example", Day)
+    def vote(wikis: String*) =
+      val (vote, notes) =
+        References.vote(wiki.graph, topics, Set.empty, wikis.toVector, fx.kept)
+      (vote.map(_.references.map(_.wiki)), notes.map(_.text))
+    vote("de.example", "de.example") shouldBe ((
+      None,
+      Vector(
+        "vote: there is no vote: graphs of 1 reference wikis are kept, and two are needed"
+      )
+    ))
+    fx.keep("ru.example", Day)
+    vote("ru.example", "de.example", "ru.example") shouldBe
+      ((Some(Vector("ru.example", "de.example")), Vector.empty))
+    val (_, missing) = References.find(Vector("fr.example", "fr.example"), Day, fx.kept)
+    missing should have size 1
+  }
+
   it should "be noted when nothing says that their files were checked" in fixture { fx =>
     fx.keep("de.example", Day)
     // Nothing can be done about a mounted copy.
