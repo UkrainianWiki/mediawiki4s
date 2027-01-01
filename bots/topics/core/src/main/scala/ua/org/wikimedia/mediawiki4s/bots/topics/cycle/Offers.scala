@@ -19,9 +19,12 @@ enum NoLine:
   /** These topics would get articles, and no judge speaks of them. */
   case NoJudge(topics: Vector[CategoryNode])
 
-  /** Alone the stop takes away nothing of what it is for: links told before it must be stopped too.
+  /** Alone the stop takes no clearly wrong article away: links told before it must be stopped too.
     */
   case NeedsStops
+
+  /** Alone the stop ends no sharing of the two topics: links told before it must be stopped too. */
+  case SharesStay
 
   /** The topic would lose more that belongs than it is rid of clearly wrong articles. */
   case LosesMore

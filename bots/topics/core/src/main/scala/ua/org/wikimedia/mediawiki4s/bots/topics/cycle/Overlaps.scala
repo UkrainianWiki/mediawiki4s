@@ -353,7 +353,7 @@ object Overlaps:
         from,
         alone,
         turned.way,
-        if alone.shared == 0 then Left(NoLine.NeedsStops)
+        if alone.shared == 0 then Left(NoLine.SharesStay)
         else Right(Lines.link(graph, Direction.Stop, link, why)),
         (from ++ alone.from)
           .map(_.topic)

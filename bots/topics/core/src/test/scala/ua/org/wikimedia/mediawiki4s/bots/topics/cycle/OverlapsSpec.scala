@@ -165,7 +165,7 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
     )
     val both = found(made).findings.head.possible.get.links
     both.map(of => (of.shared, of.alone.shared, of.stop.left.toOption)) shouldBe
-      Vector((20, 20, None), (10, 0, Some(NoLine.NeedsStops)))
+      Vector((20, 20, None), (10, 0, Some(NoLine.SharesStay)))
   }
 
   it should "name the lines that decide its link for the two already" in {

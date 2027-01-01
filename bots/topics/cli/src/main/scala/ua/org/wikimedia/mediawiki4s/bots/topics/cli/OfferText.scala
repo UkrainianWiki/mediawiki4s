@@ -65,7 +65,10 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
         val more = Findings.more(topics.size - Named, "topic", "").fold("")(" " + _)
         s"no judge speaks of ${topics.take(Named).map(names.title).mkString(", ")}$more"
       case NoLine.NeedsStops =>
-        "alone it takes none of them away, only when links told before it are stopped too"
+        "alone it takes no clearly wrong article away, only when links told before it are stopped " +
+          "too"
+      case NoLine.SharesStay =>
+        "alone it takes none of the shared ones away, only when links told before it are stopped too"
       case NoLine.LosesMore => "more that belongs would leave than is clearly wrong"
     s"no line is offered: $says"
 

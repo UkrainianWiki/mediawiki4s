@@ -68,7 +68,7 @@ class FindingTextsSpec extends AnyFlatSpec with Matchers:
   it should "list the marked links that bring nothing alone" in {
     val text = wrongs(made.decider(), Many)
     text should include(
-      "1 marked link brings nothing alone with those above stopped, since what lies behind comes by other ways too: the " +
+      "1 marked link brings nothing alone with finding 1 of the first list stopped, since what lies behind comes by other ways too: the " +
         "2 places behind hold 37 clearly wrong articles of their own"
     )
     text should include("1. Topic > Power\n    2 places behind it with 37 clearly wrong articles")

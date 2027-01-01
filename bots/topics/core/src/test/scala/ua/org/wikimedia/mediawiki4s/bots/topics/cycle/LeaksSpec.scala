@@ -51,7 +51,7 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be gone after the lock that it offers" in {
-    val lock = found(made).findings.head.lock.fold(no => fail(no.reason), identity)
+    val lock = found(made).findings.head.lock.fold(no => fail(no.reason), _.mark)
     lock.line shouldBe
       "lock\tCategory:Notions\t3 ways lead through it to categories foreign to 3 subjects"
     found(made, lock) shouldBe Leaks(Vector.empty, 0, 0, 3, Vector.empty)
@@ -84,6 +84,31 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
   "Of a short and a long way the short one" should "be read" in {
     titlesOf(twoWays, Leaks.of(twoSubjects.decider(twoWays), Many)) shouldBe
       Vector(("Teams", 2, 2))
+  }
+
+  private def locksOf(of: MadeGraph, leaks: Leaks): Map[String, Either[NoLock, Int]] =
+    leaks.findings
+      .map(leak => of.graph.name(leak.category).value -> leak.lock.map(_.ends))
+      .toMap
+
+  "A lock that alone ends no leak" should "not be offered" in {
+    // Each subject still comes to Ranks by Notions.
+    locksOf(twoWays, Leaks.of(twoSubjects.decider(twoWays), Many)) shouldBe
+      Map("Teams" -> Left(NoLock.EndsNone))
+  }
+
+  it should "be told when a person's line to follow wins over it" in {
+    val follow = MadeTopic.marks(Direction.Follow, Vector("Notions" -> "Order"))
+    val locks = locksOf(made, found(made, follow*))
+    locks("Notions") shouldBe Left(NoLock.EndsNone)
+    locks("Order") shouldBe Right(3)
+  }
+
+  "An offered lock" should "come with how many of the leaks it alone ends" in {
+    val stop = MadeTopic.marks(Direction.Stop, Vector("Biology" -> "Notions"))
+    val leaks = Leaks.of(twoSubjects.copy(marks = stop).decider(twoWays), Many)
+    titlesOf(twoWays, leaks) shouldBe Vector(("Teams", 2, 2))
+    locksOf(twoWays, leaks) shouldBe Map("Teams" -> Right(1))
   }
 
   "A stop in a subject's own file" should "turn the way of that subject alone" in {
@@ -136,7 +161,7 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
         other <- one.categories.drop(3).takeRight(4)
       yield ForeignPair(CategoryName(name), CategoryName(other))
       val book =
-        MadeBook.of(names, random.locks(one) ++ random.stops(one)).copy(foreign = pairs)
+        MadeBook.of(names, random.locks(one) ++ random.marks(one)).copy(foreign = pairs)
       val decider = book.decider(one)
       val every = (0 until graph.links).toVector.map(LinkId(_))
 
@@ -155,6 +180,21 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
               (graph.parent(last), last +: below)
             } match { case (_, links) => links }
         }
+
+      /** Whether a lock on `at`, and nothing else, leaves `from` a way to `to`. */
+      def reachedWith(at: CategoryNode, from: CategoryNode, to: CategoryNode): Boolean =
+        val followed = decider.book.links.collect {
+          case (link, mark: Mark.Link) if mark.direction == Direction.Follow => link
+        }.toSet
+        val open = every.filterNot { link =>
+          decider.topic(from).stopped.contains(link) ||
+          (graph.parent(link) == at && at != from && !followed(link))
+        }
+        Vector
+          .iterate(Set(from), one.categories.size) { in =>
+            in ++ open.filter(link => in(graph.parent(link))).map(graph.child(_))
+          }
+          .last(to)
 
       val found = pairs.flatMap { pair =>
         val subject = one.named(pair.subject)
@@ -178,12 +218,28 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
           found.map((_, links) => links) should contain(leak.example)
           leak.example.dropRight(1).map(graph.child(_)) should contain(leak.category)
         }
+        leaks.findings.foreach { leak =>
+          val through = found.filter { (_, links) =>
+            links.dropRight(1).map(graph.child(_)).contains(leak.category)
+          }
+          val ends = through.count { (subject, links) =>
+            !reachedWith(leak.category, subject, graph.child(links.last))
+          }
+          leak.lock.map(_.ends) shouldBe {
+            if decider.book.subjects.contains(leak.category) then Left(NoLock.IsSubject)
+            else if leak.subjects == 1 then Left(NoLock.OneSubject)
+            else if ends == 0 then Left(NoLock.EndsNone)
+            else Right(ends)
+          }
+        }
         val order = leaks.findings.map(l => (-l.ways, -l.subjects, -l.example.size))
         order shouldBe order.sorted
       }
-      leaks.findings.size
+      leaks
     }
-    ways.count(_ > 1) should be > 10
+    ways.count(_.findings.sizeIs > 1) should be > 10
+    val locks = ways.flatMap(_.findings).map(leak => leak.lock.map(_.ends == leak.ways))
+    locks.toSet should contain allOf (Left(NoLock.EndsNone), Right(true), Right(false))
   }
 
   they should "not depend on the order of the input" in {

@@ -123,7 +123,10 @@ private[cli] object WrongsText:
 
     /** What is said of numbers that are counted after the findings. */
     private def stopped: String =
-      if wrongs.findings.isEmpty then "" else " with those above stopped"
+      wrongs.findings.size match
+        case 0     => ""
+        case 1     => " with finding 1 of the first list stopped"
+        case count => s" with findings 1 to ${count.toString} of the first list stopped"
 
     private def effect(of: Judged): String =
       s"brings ${Words.counted(of.wrong, "clearly wrong article")}; ${loses(of.belong)}; with " +

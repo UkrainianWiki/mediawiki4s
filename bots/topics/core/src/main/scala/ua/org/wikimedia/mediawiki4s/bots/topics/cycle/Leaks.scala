@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Walks
@@ -17,6 +17,20 @@ enum NoLock(val reason: String):
     */
   case OneSubject extends NoLock("it leads one subject only astray: stop a link of its way")
 
+  /** Every pair whose way leads through it is reached all the same with the lock: by another way,
+    * or over a `link` line to follow, which wins over a lock.
+    */
+  case EndsNone
+      extends NoLock("alone it ends none of them: each foreign category can still be reached")
+
+/** A lock that is offered.
+  *
+  * @param ends
+  *   how many of the pairs whose ways lead through the category are reached no more when this lock
+  *   is added and nothing else is changed: one at least
+  */
+final case class OfferedLock(mark: Mark.Lock, ends: Int)
+
 /** A category that subjects leak through.
   *
   * @param ways
@@ -26,15 +40,16 @@ enum NoLock(val reason: String):
   * @param example
   *   the longest of those ways, from its subject to the foreign category
   * @param lock
-  *   the entry that stops all below it, or why none is offered. It is for a category that is vague;
-  *   one that is sound and leaks all the same is better served by the stop of a link below it
+  *   the entry that stops all below it, with what it does alone, or why none is offered. It is for
+  *   a category that is vague; one that is sound and leaks all the same is better served by the
+  *   stop of a link below it
   */
 final case class Leak(
     category: CategoryNode,
     ways: Int,
     subjects: Int,
     example: Vector[LinkId],
-    lock: Either[NoLock, Mark.Lock]
+    lock: Either[NoLock, OfferedLock]
 )
 
 /** What was found of the foreign pairs ([[Leaks.of]]).
@@ -67,8 +82,9 @@ final case class Leaks(
   * two on as many ways the one with the more subjects comes first, then the one with the longer
   * example, then the one nearer to the subjects, where the ways come together.
   *
-  * Only one way of each pair is read, so a lock on a category may turn the ways to others: the
-  * findings are looked at again after each entry.
+  * Only one way of each pair is read, so a lock on a category may turn the ways to others. What a
+  * lock alone ends is therefore counted by a walk with it ([[OfferedLock]]), and none is offered
+  * that ends nothing. The findings are looked at again after each entry.
   */
 object Leaks:
 
@@ -89,10 +105,10 @@ object Leaks:
     val places = through
       .groupMap((category, _) => category)((_, through) => through)
       .toVector
-      .map((category, of) => place(decider, category, of))
-      .sortBy(place => (place.order, place.leak.category.value))
+      .map(Place(_, _))
+      .sortBy(place => (place.order, place.category.value))
     Leaks(
-      places.take(count).map(_.leak),
+      AtOnce(places.take(count))(offered(decider, walks, _)),
       places.drop(count).size,
       found.size,
       pairs.map((_, foreign) => foreign.size).sum,
@@ -105,31 +121,39 @@ object Leaks:
   /** A way that leads through a category, which is `steps` links below the subject. */
   private final case class Through(way: Way, steps: Int)
 
-  /** A leak and what it is ranked by, the lowest first. */
-  private final case class Place(leak: Leak, order: (Int, Int, Int, Int))
+  /** A category with the ways that lead through it, which are sorted. */
+  private final case class Place(category: CategoryNode, through: Vector[Through]):
 
-  private def place(
-      decider: Decider,
-      category: CategoryNode,
-      through: Vector[Through]
-  ): Place =
-    val subjects = through.map(_.way.subject).distinct.size
-    // The first of several as long: the ways are sorted.
-    val example = through.map(_.way.links).maxBy(_.size)
-    val name = decider.facts.graph.name(category)
-    val told = s"${through.size.toString} ways lead through it to categories " +
-      s"foreign to ${subjects.toString} subjects"
-    val lock: Either[NoLock, Mark.Lock] =
-      if decider.book.subjects.contains(category) then Left(NoLock.IsSubject)
-      else if subjects == 1 then Left(NoLock.OneSubject)
-      else Right(Mark.Lock(name, told))
-    Place(
-      Leak(
-        category,
-        through.size,
-        subjects,
-        example,
-        lock
-      ),
+    val subjects: Int = through.map(_.way.subject).distinct.size
+
+    /** The first of several as long. */
+    val example: Vector[LinkId] = through.map(_.way.links).maxBy(_.size)
+
+    /** What it is ranked by, the lowest first. */
+    val order: (Int, Int, Int, Int) =
       (-through.size, -subjects, -example.size, through.map(_.steps).sum)
-    )
+
+  private def offered(decider: Decider, walks: Walks, place: Place): Leak =
+    val ways = place.through.size
+    val lock =
+      if decider.book.subjects.contains(place.category) then Left(NoLock.IsSubject)
+      else if place.subjects == 1 then Left(NoLock.OneSubject)
+      else
+        val told = s"${ways.toString} ways lead through it to categories " +
+          s"foreign to ${place.subjects.toString} subjects"
+        val lock: Mark.Lock = Mark.Lock(decider.facts.graph.name(place.category), told)
+        val ends = ended(decider.withEntry(Entry.OfMark(lock)), walks, place.through.map(_.way))
+        if ends == 0 then Left(NoLock.EndsNone) else Right(OfferedLock(lock, ends))
+    Leak(place.category, ways, place.subjects, place.example, lock)
+
+  /** How many of the pairs that `ways` join are reached no more by what `decider` decides. */
+  private def ended(decider: Decider, walks: Walks, ways: Vector[Way]): Int =
+    val graph = decider.facts.graph
+    val every = LinkSet.all(graph.links)
+    ways
+      .groupMap(_.subject)(_.links)
+      .map { (subject, of) =>
+        val walked = walks.walk(subject, every - decider.topic(subject).stopped)
+        of.flatMap(_.lastOption).count(last => !walked.reaches(graph.child(last)))
+      }
+      .sum

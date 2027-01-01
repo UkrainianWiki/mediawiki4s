@@ -1775,6 +1775,31 @@ class MainSpec extends AnyFlatSpec with Matchers:
       )
   }
 
+  it should "say of which articles none are lost by a link that alone does nothing" in fixture {
+    fx =>
+      def text(files: (String, String)*): String =
+        judged(fx, "Physics" -> "Hall", "Physics" -> "Side")(
+          Made(100, 0, 0, "Physics"),
+          Made(20, 0, 0, "Hall", "Side", "Art"),
+          Made(5, 0, 0, "Hall", "Art")
+        )(files*)
+        answer(fx, "overlaps")
+      def nothing(articles: String) =
+        s"without stopping the links before it: 0 shared; neither loses $articles\n"
+      val why =
+        "no line is offered: alone it takes none of the shared ones away, only when links told"
+      val undecided = text()
+      undecided should include(nothing("an article"))
+      undecided should include(why)
+      val certain = text(
+        "marks.tsv" -> Vector("Hall", "Side")
+          .map(title => s"link\tfollow\tCategory:Physics\tCategory:$title\ta person\n")
+          .mkString
+      )
+      certain should include(nothing("a certain article"))
+      certain should include(why)
+  }
+
   it should "say that what leaves the certain articles may stay undecided" in fixture { fx =>
     // The twenty are undecided by Side whatever is done to Hall.
     judged(fx, "Physics" -> "Hall", "Physics" -> "Side")(
@@ -1911,7 +1936,9 @@ class MainSpec extends AnyFlatSpec with Matchers:
       sharing(fx)
       val idle = answer(fx, "wrongs", "Physics")
       offered(idle) should have size 1
-      idle should include("no line is offered: alone it takes none of them away, only when links")
+      idle should include(
+        "no line is offered: alone it takes no clearly wrong article away, only when"
+      )
     }
 
   it should "say of what the links below and the further ones are counted" in fixture { fx =>
@@ -1925,7 +1952,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
       "or cut lower, in its place, with the links before it stopped:\n"
     )
     answer(fx, "wrongs", "Physics", "--most", "1") should include(
-      "and 1 further link would take clearly wrong articles away with those above stopped, not shown"
+      "and 1 further link would take clearly wrong articles away with finding 1 of the first list " +
+        "stopped, not shown"
     )
   }
 
@@ -1982,6 +2010,36 @@ class MainSpec extends AnyFlatSpec with Matchers:
     answer(fx, "leaks") shouldBe
       "none of the 1 foreign pair of foreign.tsv that was looked for is reached\n" +
       "1 further pair names a category that the run does not have, and was not looked for\n"
+  }
+
+  it should "say how many leaks a lock alone ends, and offer none that ends none" in fixture { fx =>
+    // Both come to Ranks by Teams; Physics by Order too, and so do both after the second call.
+    val links = Vector(
+      "Physics" -> "Teams",
+      "Art" -> "Teams",
+      "Teams" -> "Ranks",
+      "Physics" -> "Notions",
+      "Notions" -> "Order",
+      "Order" -> "Ranks"
+    )
+    val foreign = "foreign.tsv" -> "Physics\tCategory:Ranks\nArt\tCategory:Ranks\n"
+    judged(fx, links*)(Made(100, 0, 0, "Ranks"))(foreign)
+    val some = answer(fx, "leaks")
+    some should include(
+      "a lock on it alone ends 1 of these 2 leaks; for the other 1 the foreign category " +
+        "can still be reached\n"
+    )
+    offered(some) shouldBe Vector(
+      "lock\tCategory:Teams\t2 ways lead through it to categories foreign to 2 subjects"
+    )
+    judged(fx, (links :+ ("Art" -> "Notions"))*)(Made(100, 0, 0, "Ranks"))(foreign)
+    val none = answer(fx, "leaks")
+    offered(none) shouldBe empty
+    none should include(
+      "no lock is offered: alone it ends none of them: each foreign category can still be reached\n"
+    )
+    judged(fx, links.take(3)*)(Made(100, 0, 0, "Ranks"))(foreign)
+    answer(fx, "leaks") should include("a lock on it alone ends all 2 of these leaks\n")
   }
 
   "discuss --wikitext" should "tell beside the table what it leaves out, and that there is none" in

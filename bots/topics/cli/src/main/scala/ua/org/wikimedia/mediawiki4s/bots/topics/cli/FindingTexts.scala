@@ -36,15 +36,24 @@ private[cli] object LeaksText:
       case Left(why)   => Vector(s"no lock is offered: ${why.reason}")
       case Right(lock) =>
         Vector(
+          ends(leak.ways, lock.ends),
           "if its members have nothing in common, a lock for every topic, in marks.tsv (what " +
             "the topics lose by it was not counted):",
-          lock.line
+          lock.mark.line
         )
     Vector(
       names.title(leak.category),
       s"on ${Words.counted(leak.ways, "way")} of ${Words.counted(leak.subjects, "subject")}",
       s"the longest: ${names.way(leak.example)}"
     ) ++ lock
+
+  /** What a lock alone does to the `ways` through its category, of which it ends so many. */
+  private def ends(ways: Int, ended: Int): String =
+    val left = ways - ended
+    if left == 0 then s"a lock on it alone ends all ${Words.number(ways)} of these leaks"
+    else
+      s"a lock on it alone ends ${Words.number(ended)} of these ${Words.number(ways)} leaks; " +
+        s"for the other ${Words.number(left)} the foreign category can still be reached"
 
   private def direct(names: Names, leaks: Leaks): Vector[String] =
     if leaks.direct.isEmpty then Vector.empty
@@ -130,17 +139,18 @@ private[cli] object GapsText:
 /** What `overlaps` prints. */
 private[cli] object OverlapsText:
 
-  /** The two parts of the lists that are compared: what it is called, what its losses are called,
-    * and what becomes of them.
+  /** The two parts of the lists that are compared: what it is called, what one of it is called,
+    * what its losses are called, and what becomes of them.
     */
-  private enum Part(val name: String, val lost: String, val stays: String):
+  private enum Part(val name: String, val one: String, val lost: String, val stays: String):
     case Certain
         extends Part(
           "certain",
+          "a certain article",
           " certain articles",
           "; what leaves the certain articles may stay as undecided"
         )
-    case Whole extends Part("certain and undecided", "", "")
+    case Whole extends Part("certain and undecided", "an article", "", "")
 
   def apply(names: Names, offers: OfferText, overlaps: Overlaps): Vector[String] =
     val count = overlaps.findings.size + overlaps.leftOut
@@ -202,7 +212,7 @@ private[cli] object OverlapsText:
       )
 
   private def losing(names: Names, part: Part, from: Vector[Losing]): String =
-    if from.isEmpty then "neither loses an article"
+    if from.isEmpty then s"neither loses ${part.one}"
     else
       from
         .map { of =>
