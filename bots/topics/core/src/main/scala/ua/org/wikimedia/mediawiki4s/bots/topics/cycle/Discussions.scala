@@ -1,8 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.AtOnce
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judge, Judges, SubjectList, Subjects}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
 /** What is behind a link to discuss in one topic ([[measure.Behind]]).

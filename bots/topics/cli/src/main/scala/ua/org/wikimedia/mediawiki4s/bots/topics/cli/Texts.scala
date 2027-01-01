@@ -3,11 +3,35 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 import java.time.LocalDate
 import java.util.Locale
 
-import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Statement}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decisions, EntryCount, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
+  Progress,
+  Scope,
+  StatementOrigin,
+  Statements,
+  Wanted
+}
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.{
+  Beside,
+  Explained,
+  LikelyProject,
+  Part,
+  TopicList,
+  TopicProject,
+  Ways
+}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Behind as BehindArticles, BehindLink}
-import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{
+  Checking,
+  Kept,
+  NoRatings,
+  Prepared,
+  Preparing
+}
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectName, TheirProject}
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, KeptSelections}
+import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleRatings, CategoryGraph, LinkId}
 import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTable}
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}

@@ -2,8 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import java.util.Locale
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 
 /** What the numbers propose for an entry of a rulebook; a person confirms it.

@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Facts, Statements}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.MadeGraph
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Rule, RuleParser}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Decider, Facts, Statements}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** A made-up rulebook. */

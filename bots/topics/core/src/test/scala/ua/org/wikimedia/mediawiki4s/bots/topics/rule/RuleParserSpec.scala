@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Property
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
 class RuleParserSpec extends AnyFlatSpec with Matchers:

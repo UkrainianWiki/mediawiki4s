@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Decider
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Subjects
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 

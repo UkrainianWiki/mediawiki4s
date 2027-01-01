@@ -3,8 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, Rulebook}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judges, Subjects, Trial}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
 

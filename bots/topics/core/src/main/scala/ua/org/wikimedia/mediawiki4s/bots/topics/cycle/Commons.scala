@@ -4,7 +4,7 @@ import java.util.Locale
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Facts, Property}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Facts, Property}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId, LinkId}
 
 /** Finds what the two categories of a link have in common, by what a rule could ask too: the names

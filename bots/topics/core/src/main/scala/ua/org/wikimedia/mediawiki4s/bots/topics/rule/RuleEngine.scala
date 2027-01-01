@@ -8,7 +8,7 @@ import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Facts, LinkSet, Once}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Facts, LinkSet, Once}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 
 /** The rule named `rule` took longer than a rule may, 30 seconds. */

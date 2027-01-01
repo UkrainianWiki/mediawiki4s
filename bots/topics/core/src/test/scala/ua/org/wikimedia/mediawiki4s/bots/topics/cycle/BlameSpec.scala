@@ -6,9 +6,10 @@ import scala.util.Random
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.TopicFile
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{By, Decider, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{ArticleCategories, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, MadeGraph, Walks}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleCategories, By, Decider, LinkSet, State}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 

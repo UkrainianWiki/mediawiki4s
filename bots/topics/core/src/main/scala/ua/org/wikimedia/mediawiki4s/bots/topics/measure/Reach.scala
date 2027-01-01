@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.LinkSet
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** How much of the wiki the tree reaches, each a share of all the articles of the graph.

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.ResolvedNested
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.LinkSet
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode}
 
 /** How long the ways from the subjects to their categories are, in links. */

@@ -4,9 +4,10 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryNode, LinkId}
 
 /** A clearly wrong article, and why it is. */

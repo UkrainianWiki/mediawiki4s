@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.LinkSet
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}

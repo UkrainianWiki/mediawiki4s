@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, LinkSet}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** The numbers of [[Scores]] that the tree and the subjects' lists give without a judge: they are

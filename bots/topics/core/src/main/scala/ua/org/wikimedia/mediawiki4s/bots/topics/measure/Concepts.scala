@@ -4,8 +4,8 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.TopicConcepts
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Property, Statements}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.LongSet
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, Statements}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
 /** How a concept leads to the next one of a chain, in the words of a reason. */

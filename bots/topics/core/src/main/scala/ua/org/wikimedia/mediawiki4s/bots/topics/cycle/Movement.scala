@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{ArticleCategories, AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Walks}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleCategories, AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 
 /** One topic's links before a change and after it.

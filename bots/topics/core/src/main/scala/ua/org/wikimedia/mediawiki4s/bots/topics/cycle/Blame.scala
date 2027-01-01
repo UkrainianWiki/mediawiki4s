@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{By, Decider, Decisions, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, Facts, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
   Shares,
   SubjectList,

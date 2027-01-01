@@ -4,8 +4,8 @@ import java.time.LocalDate
 
 import scala.util.Random
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, Judges, SubjectList, Trial}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}

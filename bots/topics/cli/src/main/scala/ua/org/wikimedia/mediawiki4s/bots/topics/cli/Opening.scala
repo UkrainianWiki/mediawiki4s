@@ -3,7 +3,6 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{
   Entered,
   Note,
@@ -11,7 +10,12 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.{
   ResolvedTopic,
   Rulebook
 }
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, Lacking}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Statements
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.TopicList
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{Kept, NoRatings, PrepareError, Prepared}
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.TheirProject
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.DatabaseDumps
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{

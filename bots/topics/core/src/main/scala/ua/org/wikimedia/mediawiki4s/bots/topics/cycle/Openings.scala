@@ -3,8 +3,8 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 import scala.annotation.tailrec
 import scala.collection.mutable
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Walks
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 
 /** The opening of links. What a link brings is counted by a walk from it into what the topic does

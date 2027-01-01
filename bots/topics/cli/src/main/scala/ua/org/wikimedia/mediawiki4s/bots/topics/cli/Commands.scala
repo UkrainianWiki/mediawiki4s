@@ -5,9 +5,14 @@ import java.time.LocalDate
 
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.RulePairs
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{EntryCount, Lacking}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{DumpStatements, Property, StatementAnswers}
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.{Comparison, Explain, Part, TopicList}
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{Kept, Preparation, Runs}
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectName, TheirProject}
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.KeptSelections
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ArticleNode

@@ -3,8 +3,8 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Rule, RuleParser}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{SmallCategory, SmallLink, SmallWiki}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 

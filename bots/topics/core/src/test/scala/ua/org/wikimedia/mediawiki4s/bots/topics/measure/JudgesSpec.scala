@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.Property.Occupation
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property.Occupation
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ArticleNode
 
 class JudgesSpec extends AnyFlatSpec with Matchers:

@@ -8,8 +8,9 @@ import scala.annotation.tailrec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName

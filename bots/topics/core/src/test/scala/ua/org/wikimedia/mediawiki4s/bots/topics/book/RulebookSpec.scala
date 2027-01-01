@@ -10,14 +10,10 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.ProjectName
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, RuleParser}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{
-  ProjectName,
-  Property,
-  SmallCategory,
-  SmallLink,
-  SmallWiki
-}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{SmallCategory, SmallLink, SmallWiki}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames.{Kind, Level, Weight}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId, RatingNames, Ukrainian}
 import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality}

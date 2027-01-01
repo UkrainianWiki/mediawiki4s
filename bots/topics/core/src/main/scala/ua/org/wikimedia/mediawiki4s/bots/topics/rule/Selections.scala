@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Facts, KeptSelections, LinkSet, Once}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Facts, LinkSet, Once}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** The links that rules select, each worked out when first asked for and kept by the rule's

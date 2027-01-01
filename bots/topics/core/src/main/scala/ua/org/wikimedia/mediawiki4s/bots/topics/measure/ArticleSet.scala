@@ -5,7 +5,7 @@ import java.util.Arrays
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Bits
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Bits
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ArticleNode
 
 /** Some of the articles of one graph, a bit for each article. Nothing changes it: `&`, `|` and `-`

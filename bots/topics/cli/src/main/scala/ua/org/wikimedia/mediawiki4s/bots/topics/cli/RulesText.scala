@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.EntryCount
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{RuleNeed, RulePair, RulePairs}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.EntryCount
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTable}
 

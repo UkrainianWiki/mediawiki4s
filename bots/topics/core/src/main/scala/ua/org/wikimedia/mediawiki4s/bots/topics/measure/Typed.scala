@@ -1,7 +1,16 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedBook, TopicConcepts}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.ArticleStatements
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
+  AtOnce,
+  Facts,
+  Property,
+  Scope,
+  StatementSource,
+  Statements,
+  Wanted
+}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,

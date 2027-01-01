@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.AtOnce
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** What a judge says of a topic's list, or the means of several topics.

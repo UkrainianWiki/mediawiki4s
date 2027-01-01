@@ -5,7 +5,7 @@ import java.util.Arrays
 import scala.annotation.tailrec
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Property, Statements}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, Property, Statements}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, ItemId}
 
 /** The articles of a graph by their items and by what their statements name, whatever the property:

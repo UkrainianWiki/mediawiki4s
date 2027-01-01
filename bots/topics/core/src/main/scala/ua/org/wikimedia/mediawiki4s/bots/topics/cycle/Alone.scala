@@ -4,8 +4,8 @@ import java.util.Arrays
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{ArticleCategories, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.ArticleSet
-import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleCategories, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,

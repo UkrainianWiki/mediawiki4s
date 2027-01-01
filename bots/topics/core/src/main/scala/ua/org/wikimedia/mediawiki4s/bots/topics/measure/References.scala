@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit.DAYS
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Note
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Checking, Kept, Prepared}
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{Checking, Kept, Prepared}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, ItemId}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
@@ -50,7 +50,7 @@ object References:
   private def apart(run: LocalDate, day: LocalDate): Long = math.abs(DAYS.between(run, day))
 
   /** The graphs of `runs`, each read when it is asked for. A kept graph that cannot be read is
-    * [[ua.org.wikimedia.mediawiki4s.bots.topics.PrepareError.NoGraph]].
+    * [[ua.org.wikimedia.mediawiki4s.bots.topics.prepare.PrepareError.NoGraph]].
     */
   def graphs(runs: Vector[ReferenceRun], kept: Kept): Iterator[CategoryGraph] =
     runs.iterator.map(reference => Prepared.graph(reference.wiki, Some(reference.run), kept))

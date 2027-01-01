@@ -7,7 +7,13 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.{
+  SmallCategory,
+  SmallLink,
+  SmallStatement,
+  SmallWiki
+}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 

@@ -7,7 +7,7 @@ import java.util.Arrays
 
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Replacement
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId}
 
 /** The file a [[Vote]] is kept in: a header that says what it was made of, then each reference with

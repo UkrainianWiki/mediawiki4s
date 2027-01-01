@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
   Judges,
   MadeGraph,
@@ -8,7 +9,6 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
   MadeJudges
 }
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.Decider
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 

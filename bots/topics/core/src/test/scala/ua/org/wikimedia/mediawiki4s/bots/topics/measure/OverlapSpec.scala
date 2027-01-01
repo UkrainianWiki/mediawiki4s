@@ -2,8 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Percent, ResolvedNested, ResolvedShare}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.LinkSet
 
 class OverlapSpec extends AnyFlatSpec with Matchers:
 

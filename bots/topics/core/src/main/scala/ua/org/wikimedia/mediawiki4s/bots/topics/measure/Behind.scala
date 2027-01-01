@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Decisions, LinkSet}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decisions
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.LinkSet
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, LinkId}
 
 /** What comes over one link to discuss when all of them are open. An article may come over several.

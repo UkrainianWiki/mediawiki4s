@@ -1,8 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Entry
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, Decisions, EntryCount}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider, Decisions, EntryCount, LinkSet}
 
 /** Two rules of a rulebook that select links in common, without a topic.
   *

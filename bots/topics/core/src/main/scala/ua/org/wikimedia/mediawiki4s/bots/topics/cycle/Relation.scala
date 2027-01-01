@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, Statements}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Property, Statements}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, ItemId, LinkId}
 
 /** What Wikidata says of the main topics of a link's two categories.

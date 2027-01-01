@@ -7,15 +7,17 @@ import org.apache.jena.query.QueryFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, OwnProject, TopicFile}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.MadeGraph
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{
   ComparedWithJena,
   Direction,
   Rule,
   RuleVocabulary
 }
+import ua.org.wikimedia.mediawiki4s.bots.topics.SmallLink
 import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames.{Kind, Level, Weight}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{LinkId, RatingNames}
 import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality}

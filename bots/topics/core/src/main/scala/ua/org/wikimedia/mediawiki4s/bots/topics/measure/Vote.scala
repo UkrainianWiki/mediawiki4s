@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Note
-import ua.org.wikimedia.mediawiki4s.bots.topics.AtOnce
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.AtOnce
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,

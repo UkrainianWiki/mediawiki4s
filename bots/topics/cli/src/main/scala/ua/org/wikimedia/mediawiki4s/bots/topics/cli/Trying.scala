@@ -10,9 +10,10 @@ import scala.concurrent.duration.*
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, MarksText, Rulebook}
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Lacking
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Verdict
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.Kept
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, Lacking}
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 

@@ -11,8 +11,9 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{
   Drawn,
   RuleDifference
 }
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, Lacking, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.Kept
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Decider, Kept, Lacking, State}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
 
 /** One of the two that `diff` compares, as it was typed. */

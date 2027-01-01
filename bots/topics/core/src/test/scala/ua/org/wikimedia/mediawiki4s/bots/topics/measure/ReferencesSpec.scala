@@ -6,8 +6,8 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Checking, Kept, PrepareError}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.VoteWikis.{main, reference, Day}
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{Checking, Kept, PrepareError}
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryNode}
 

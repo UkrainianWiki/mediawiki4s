@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import ua.org.wikimedia.mediawiki4s.bots.Shown
-import ua.org.wikimedia.mediawiki4s.bots.topics.Property
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judges, WhyWrong}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId}
 

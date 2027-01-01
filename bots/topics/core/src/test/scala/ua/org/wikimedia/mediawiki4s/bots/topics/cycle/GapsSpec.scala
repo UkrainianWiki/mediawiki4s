@@ -3,18 +3,16 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, TopicFile}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{LinkSet, Property}
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.TopicList
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.bots.topics.{
-  Decider,
-  LinkSet,
-  Property,
   SmallCategory,
   SmallLink,
   SmallStatement,
-  SmallWiki,
-  State,
-  TopicList
+  SmallWiki
 }
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId, LinkId}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName

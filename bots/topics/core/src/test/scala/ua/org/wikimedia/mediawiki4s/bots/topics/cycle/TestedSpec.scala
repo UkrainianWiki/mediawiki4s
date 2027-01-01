@@ -5,8 +5,8 @@ import java.time.LocalDate
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.State
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.State
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Measured, Trial, Verdict}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.title.CategoryName

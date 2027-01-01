@@ -8,7 +8,13 @@ import java.time.{LocalDate, ZoneOffset}
 import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
+  StatementAnswers,
+  StatementSource,
+  StatementsError
+}
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{PrepareError, Runs}
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectSource, ReplicaProjects}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{RuleFailed, RuleTimeout}
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}

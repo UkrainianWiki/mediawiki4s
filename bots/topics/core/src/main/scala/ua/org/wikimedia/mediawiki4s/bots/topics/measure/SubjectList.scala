@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider, Decisions, LinkSet}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, Decisions}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** A subject's list as numbers: what its links reach, and what the lines of its file make of that.

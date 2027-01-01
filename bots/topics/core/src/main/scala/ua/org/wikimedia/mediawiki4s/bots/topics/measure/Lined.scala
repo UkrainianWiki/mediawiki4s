@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleStatements, Decider}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{ArticleStatements, Decider}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** The articles that the `inside` and the `outside` lines of a topic's file speak of: whether they

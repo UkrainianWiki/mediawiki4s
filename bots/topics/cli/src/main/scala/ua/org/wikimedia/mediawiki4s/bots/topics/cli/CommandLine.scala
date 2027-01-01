@@ -7,7 +7,8 @@ import cats.data.{Validated, ValidatedNel}
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Opts}
 import ua.org.wikimedia.mediawiki4s.bots.Shown
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, StatementSource}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.StatementSource
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.Kept
 
 /** What every command is told.
   *

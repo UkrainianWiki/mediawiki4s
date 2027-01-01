@@ -3,8 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Entry
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.State
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Verdict
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.Kept
 import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTable}
 
 /** What `test`, `accept` and `reject` print of an entry that was tried. */

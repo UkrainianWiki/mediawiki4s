@@ -3,16 +3,13 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Property, Scope, Statements, Wanted}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judges, MadeGraph, WhyWrong}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{
-  Property,
-  Scope,
   SmallCategory,
   SmallLink,
   SmallStatement,
-  SmallWiki,
-  Statements,
-  Wanted
+  SmallWiki
 }
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
 import ua.org.wikimedia.mediawiki4s.title.CategoryName

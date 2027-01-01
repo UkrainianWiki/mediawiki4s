@@ -3,9 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, TopicFile}
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{MadeAtRandom, MadeBook, MadeLines, MadeTopic}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryNode, LinkId}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName

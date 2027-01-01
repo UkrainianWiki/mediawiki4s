@@ -3,9 +3,10 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, Percent}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,

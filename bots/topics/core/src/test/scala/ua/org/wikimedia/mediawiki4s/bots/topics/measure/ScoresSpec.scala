@@ -4,19 +4,11 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.MadeBook
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Decider
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Facts, Property, Scope, Statements, Wanted}
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.TopicList
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{
-  Decider,
-  Facts,
-  Property,
-  Scope,
-  SmallCategory,
-  SmallLink,
-  SmallWiki,
-  Statements,
-  TopicList,
-  Wanted
-}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{SmallCategory, SmallLink, SmallWiki}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 

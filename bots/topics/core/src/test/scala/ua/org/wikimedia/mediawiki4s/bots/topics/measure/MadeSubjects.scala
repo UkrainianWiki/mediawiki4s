@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.{
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
   Facts,
   Property,
   StatementSource,

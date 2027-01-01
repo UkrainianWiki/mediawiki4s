@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cycle
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Statement, TopicFile}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{Facts, Property, StatementSource, Statements}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Filed, FiledArticle, FiledGraph, VoteWikis}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Facts, Property, StatementSource, Statements}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
