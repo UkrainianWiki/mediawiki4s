@@ -4,8 +4,8 @@ import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 
-import scala.util.Try
 import scala.util.control.{ControlThrowable, NonFatal}
+import scala.util.{Try, Using}
 
 import sttp.client4.{Backend, SttpClientException}
 import sttp.model.Uri
@@ -474,22 +474,27 @@ private[mediawiki4s] object Run:
               Extent.Rows(_)
             )
           val sink = Formats.Sink(Formats.chosen(options.output, io), io)
-          val input = Option.when(steps.head.holes.nonEmpty)(stdinRows(steps.head.wholeLines))
+          // Stdin is read on a thread of its own, so a stop ends a chain that waits on it.
+          val feed = StdinFeed(io.stdin, () => stop.requested)
+          val input =
+            Option.when(steps.head.holes.nonEmpty)(stdinRows(feed, steps.head.wholeLines))
           // The rows a format holds are written inside the window too.
-          val (result, count) = stop.duringWrites {
-            val ran = Chain.run(
-              wiki,
-              steps,
-              input,
-              extent,
-              stop,
-              readAs,
-              sink.emit,
-              () => io.outFailed,
-              options.raw
-            )
-            ran -> sink.finish()
-          }
+          val (result, count) = Using.resource(feed)(_ =>
+            stop.duringWrites {
+              val ran = Chain.run(
+                wiki,
+                steps,
+                input,
+                extent,
+                stop,
+                readAs,
+                sink.emit,
+                () => io.outFailed,
+                options.raw
+              )
+              ran -> sink.finish()
+            }
+          )
           result.counts.foreach(counted => io.err(stepLine(counted)))
           io.err(rowCount(count))
           result.end match
@@ -513,8 +518,8 @@ private[mediawiki4s] object Run:
     /** The nonblank lines of stdin as rows, numbered by their line: as they are with `whole`, else
       * each a JSON value (a line that does not read as one kept as a line, which a field refuses).
       */
-    private def stdinRows(whole: Boolean): Iterator[Row] =
-      io.stdin.zipWithIndex.collect {
+    private def stdinRows(lines: Iterator[String], whole: Boolean): Iterator[Row] =
+      lines.zipWithIndex.collect {
         case (line, index) if line.strip.nonEmpty =>
           val number = index + 1
           if whole then Row.Line(line, number)
