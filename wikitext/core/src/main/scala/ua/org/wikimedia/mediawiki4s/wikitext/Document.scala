@@ -10,11 +10,11 @@ import Document.*
   * it. Two documents are equal only when they are the same one.
   *
   * It reads the source when it is first asked, and only as far as it has to: finding calls, their
-  * values and changing them seldom needs the links. They are read for a call with a `[` or a
-  * heading's line in its name, and for some changes: beside a `<`, or in a page with thousands of
-  * brackets. Asking for [[nodes]], [[all]], [[links]], [[categories]] or a call's `node` as well
-  * reads the page a second time, and both readings are kept as long as the document. Several
-  * threads may ask one document.
+  * values and changing them seldom needs the links. They are read for a call whose name has a
+  * heading's line, or a `[` and another call, and for some changes: beside a `<`, or in a page with
+  * thousands of brackets. Asking for [[nodes]], [[all]], [[links]], [[categories]] or a call's
+  * `node` as well reads the page a second time, and both readings are kept as long as the document.
+  * Several threads may ask one document.
   */
 final class Document private[wikitext] (
     val source: String,
@@ -258,10 +258,18 @@ final class Document private[wikitext] (
   private[wikitext] def calledBy(call: Node.Template): CalledName =
     def called = TemplateNames.of(source, call, syntax)
     if TemplateNames.mayHoldLinks(source, call.name) then
-      TemplateNames.of(source, withLinks(call), syntax)
+      TemplateNames.of(source, withLinksInName(call), syntax)
     else if TemplateNames.isText(call.name) then
       calledNames.getOrElseUpdate(WrittenName(kept(call.name), call.arguments.isEmpty), called)
     else called
+
+  /** `call` with the links in its name read. A name that is nothing but text holds no other list of
+    * siblings, so it is read alone, and not the whole page again.
+    */
+  private def withLinksInName(call: Node.Template): Node.Template =
+    if TemplateNames.isText(call.name) then
+      call.copy(name = call.name.copy(nodes = LinkReader.read(source, call.name.nodes, syntax)))
+    else withLinks(call)
 
   /** The source of `part`, whose links are still text, without what MediaWiki removes from a text:
     * comments, and what is no text in this reading of the page. An extension's tag keeps all that

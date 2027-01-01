@@ -190,7 +190,10 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "calls behind open brackets" -> (times("[ ") + times("{{x}}")),
     "names with the end of a link behind open brackets" -> (times("[ ") + times("{{a]]}}")),
     "calls behind many ends of links and a comment" ->
-      (times("[[a ") + times("]]") + "<!--c-->" + times("{{x}}"))
+      (times("[[a ") + times("]]") + "<!--c-->" + times("{{x}}")),
+    "a bracket in each name" -> times("{{a[b|c=1|c=2}}"),
+    "a name of many open links" -> ("{{a" + times("[[b ") + "|c=1|c=2}}"),
+    "a name of many links" -> ("{{a#" + times("[[b]]") + "|c=1|c=2}}")
   )
 
   behavior of "Document.faults"
