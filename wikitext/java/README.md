@@ -125,39 +125,6 @@ for (Template row : sites.templates("Row")) {
 
 Which texts are numbers, and which cells are an error, is told [there](../core/README.md#parameters-and-rows-as-values-of-your-own).
 
-## Parameters and rows as records
-
-`to` reads the parameters of a call, or a row that `records()` gives, into a record of your own. `RecordReader` has what the wiki calls the components, and the readers of types:
-
-```java
-record Site(int id, String name, Optional<BigDecimal> area) {}
-
-static final RecordReader<Site> SITE =
-    RecordReader.of(Site.class)
-        .named("id", "ID")
-        .reading(BigDecimal.class, FieldReader.decimal(',')); // this wiki writes 12,5
-```
-
-```java
-Page sites = wiki.parse("{{Row|ID=101|name=Old mill|area=12,5}} {{Row|ID=new|area=3}}");
-for (Template row : sites.templates("Row")) {
-  FieldsResult<Site> read = row.to(SITE);
-  read.value().ifPresent(System.out::println);
-  // Site[id=101, name=Old mill, area=Optional[12.5]]
-  read.errors().forEach(error -> System.out.println(error.message()));
-  // ID: not a whole number: new
-  // name: no such parameter
-}
-```
-
-- **Types:** `String`, `int`, `long`, `BigDecimal`, `TableCell`, and an `Optional` of any. For others make a reader of a function: `.reading(Year.class, FieldReader.text().map(Year::parse))`. A type with types of its own, such as `List<String>`, cannot be read. In Kotlin a data class needs `@JvmRecord`.
-- **Checks:** what the record's own constructor throws comes out of `to` and ends your loop. Check a value in the function of its reader, so that it is one of the errors.
-- **An absent, empty or blank parameter** is an empty `Optional`, and an error for any other type. All the errors of a call are told at once; `orElseThrow()` makes them an exception.
-- **`over`** puts what the page tells over a record that you have, for the components that `named` names, and `others` gives the parameters that it does not name.
-- **`unseen`** tells the names that no row has, such as a mistyped one, which an `Optional` would hide.
-
-Which texts are numbers, and which cells are an error, is told [there](../core/README.md#parameters-and-rows-as-values-of-your-own).
-
 ## What a wiki decides
 
 Wikis differ in the names of their namespaces and in the words of their functions. `Wiki.english()` knows MediaWiki's own. For any other wiki save, once, what it says of itself, and give that to `Wiki.ofSiteInfo`, which asks no wiki:
