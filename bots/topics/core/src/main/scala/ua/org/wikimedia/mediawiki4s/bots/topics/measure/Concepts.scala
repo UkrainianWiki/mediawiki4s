@@ -23,6 +23,9 @@ enum Step(val text: String):
   /** It is an occupation, and the next is its field. */
   case WorksIn extends Step("works in")
 
+  /** Whether the occupations that work in the concept belong to the topic too. */
+  def brings: Boolean = this != FacetOf && this != WorksIn
+
 /** A concept of a chain, and how it leads to the next. */
 final case class ChainLink(concept: ItemId, step: Step)
 
@@ -31,11 +34,12 @@ final case class ChainLink(concept: ItemId, step: Step)
   * @param items
   *   the concepts, in the order in which they were reached first
   * @param next
-  *   for each, the place of the one it leads to; its own when the chain ends with it. One that a
-  *   step joins to what the topic is about leads there, though a longer way may have reached it
-  *   first
+  *   for each, the place of the one that it was reached from; its own when the chain ends with it
   * @param steps
   *   for each, how it leads there
+  * @param direct
+  *   of those that a longer way reached first, the steps that join them to what the topic is about,
+  *   in the order in which they were found
   * @param locked
   *   those of them below which nothing belongs
   */
@@ -43,6 +47,7 @@ private[measure] final class Concepts private (
     items: LongSet,
     next: Array[Int],
     steps: Array[Step],
+    direct: Map[Int, Vector[Concepts.Joined]],
     locked: Set[ItemId]
 ):
 
@@ -61,18 +66,32 @@ private[measure] final class Concepts private (
       use(item, !locked(item))
     }
 
-  /** The way from `item`, one of the concepts, to what the topic is about. */
+  /** The way from `item`, one of the concepts, to what the topic is about: by the step that joins
+    * one of its concepts to that, though a longer way may have reached it first. An occupation
+    * works in a concept that brings occupations, so its way goes on by no step that brings none.
+    */
   def chain(item: ItemId): Vector[ChainLink] =
-    @tailrec def from(place: Int, before: Vector[ChainLink]): Vector[ChainLink] =
-      val chain = before :+ ChainLink(ItemId(items(place)), steps(place))
-      if next(place) == place then chain else from(next(place), chain)
-    items.place(item.value).fold(Vector.empty)(from(_, Vector.empty))
+    @tailrec def from(
+        place: Int,
+        working: Boolean,
+        before: Vector[ChainLink]
+    ): Vector[ChainLink] =
+      val joined = direct.get(place).flatMap(_.find(by => !working || by.step.brings))
+      val (step, to) = joined.fold((steps(place), next(place)))(by => (by.step, by.to))
+      val chain = before :+ ChainLink(ItemId(items(place)), step)
+      if to == place then chain else from(to, working || step == Step.WorksIn, chain)
+    items.place(item.value).fold(Vector.empty)(from(_, false, Vector.empty))
 
   /** The concepts one step from what the topic is about, and those it is given. */
   private[measure] def oneStep: Vector[ChainLink] =
-    (0 until size).toVector
-      .filter(place => steps(place) == Step.Given || (next(place) != place && ends(next(place))))
-      .map(place => ChainLink(ItemId(items(place)), steps(place)))
+    (0 until size).toVector.flatMap { place =>
+      val found = Option.when(
+        steps(place) == Step.Given || (next(place) != place && ends(next(place)))
+      )(steps(place))
+      found
+        .orElse(direct.get(place).flatMap(_.headOption).map(_.step))
+        .map(ChainLink(ItemId(items(place)), _))
+    }
 
   private def ends(place: Int): Boolean = steps(place) == Step.Topic
 
@@ -124,7 +143,7 @@ private[measure] object Concepts:
     val gathering = Gathering(statements, locked -- about -- own.in, own.out ++ about)
     gathering.end(start.concept, start.step)
     gathering.kinds(0)
-    if start.step != Step.FacetOf && start.step != Step.WorksIn then
+    if start.step.brings then
       val narrow = gathering.size
       gathering.occupations()
       gathering.kinds(narrow)
@@ -180,12 +199,9 @@ private[measure] object Concepts:
     def result(): Concepts =
       val (to, by) = (next.result(), steps.result())
       // A chain that ends, or is one step long, stays as it was found.
-      joined.filterNot(found => to(found.place) == found.place || about(to(found.place))).foreach {
-        found =>
-          to(found.place) = found.to
-          by(found.place) = found.step
-      }
-      Concepts(items, to, by, locked)
+      val longer =
+        joined.filterNot(found => to(found.place) == found.place || about(to(found.place)))
+      Concepts(items, to, by, longer.toVector.groupBy(_.place), locked)
 
   /** That the concept at `place` leads by `step` to the one at `to`. */
-  private final case class Joined(place: Int, step: Step, to: Int)
+  private[measure] final case class Joined(place: Int, step: Step, to: Int)

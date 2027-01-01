@@ -1,9 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import java.io.*
+import java.lang.Long as JLong
+import java.nio.ByteBuffer
 import java.nio.file.{Files, Path}
 import java.time.Instant
 import java.util.Arrays
+import java.util.zip.{CRC32C, CheckedOutputStream}
 
 import scala.util.Using
 
@@ -12,9 +15,9 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId}
 
 /** The file a [[Vote]] is kept in: a header that says what it was made of, then each reference with
   * the articles it has and the topics it has a voice for, then for each topic its voices, the bits
-  * of its three sets, the two counts of every category, a byte each, and the outliers among the
-  * references, and an end mark. A file whose header is not the one that is asked for, or that is
-  * cut or longer than its header says, is not the vote.
+  * of its three sets, and the outliers among the references, the CRC-32C of all the bytes before
+  * it, a Long, and an end mark. A file whose header is not the one that is asked for, or that is
+  * cut, longer than its header says or changed by a byte, is not the vote.
   */
 private[measure] object VoteFile:
 
@@ -35,10 +38,8 @@ private[measure] object VoteFile:
     *   [[Vote.Cut]]
     * @param articles
     *   how many articles the wiki's graph has
-    * @param categories
-    *   how many categories it has
     * @param fingerprint
-    *   a number made of the page ids and items of both, in their order
+    *   a number made of their page ids and items, in their order
     */
   final case class Header(
       references: Vector[ReferenceFile],
@@ -46,15 +47,17 @@ private[measure] object VoteFile:
       local: Vector[Boolean],
       cut: Double,
       articles: Int,
-      categories: Int,
       fingerprint: Long
   )
 
   /** Raised when the layout changes, or how the vote is counted. */
-  private val Format = "mediawiki4s topics vote 7"
+  private val Format = "mediawiki4s topics vote 9"
 
   /** `mw4sVote` in ASCII. */
   private val EndMark = 0x6d773473566f7465L
+
+  /** How long the sum and the end mark are. */
+  private val BytesAtEnd = 2 * JLong.BYTES
 
   private val NoItem = 0L
 
@@ -65,9 +68,15 @@ private[measure] object VoteFile:
     try
       Files.createDirectories(file.toAbsolutePath.getParent): Unit
       Replacement.whole(file) { part =>
-        Using.resource(DataOutputStream(BufferedOutputStream(Files.newOutputStream(part))))(
-          write(vote, header, _)
-        )
+        val sum = CRC32C()
+        val summed = CheckedOutputStream(Files.newOutputStream(part), sum)
+        Using.resource(DataOutputStream(BufferedOutputStream(summed))) { out =>
+          write(vote, header, out)
+          // What is not written yet is not in the sum.
+          out.flush()
+          out.writeLong(sum.getValue)
+          out.writeLong(EndMark)
+        }
       }
     catch case _: IOException => ()
 
@@ -81,8 +90,6 @@ private[measure] object VoteFile:
     vote.topics.foreach { topic =>
       out.writeInt(topic.voices)
       Vector(topic.judged, topic.belonging, topic.wrong).foreach(written(_, out))
-      out.write(IArray.genericWrapArray(topic.categories.voices).toArray)
-      out.write(IArray.genericWrapArray(topic.categories.under).toArray)
       out.writeInt(topic.outliers.size)
       topic.outliers.foreach { reference =>
         out.writeUTF(reference.wiki)
@@ -91,7 +98,6 @@ private[measure] object VoteFile:
         out.writeBoolean(reference.voice)
       }
     }
-    out.writeLong(EndMark)
 
   /** The vote kept in `file`, for `subjects`, the topics whose items `header` has; `None` when
     * there is none there that was made of `header` and can be read.
@@ -100,13 +106,32 @@ private[measure] object VoteFile:
     try
       Using.resource(DataInputStream(BufferedInputStream(Files.newInputStream(file)))) { in =>
         val expected = bytes(header)
-        if Arrays.equals(in.readNBytes(expected.length), expected) then read(in, header, subjects)
+        if Arrays.equals(in.readNBytes(expected.length), expected) then
+          whole(expected, in.readAllBytes()).flatMap(read(_, header, subjects))
         else None
       }
     // Missing, cut, or not to be read: the vote is made again.
     catch case _: IOException => None
 
-  /** What follows the header. */
+  /** What `rest`, all that follows the `header` in a file, has before its sum, when sum and end
+    * mark are right.
+    */
+  private def whole(header: Array[Byte], rest: Array[Byte]): Option[DataInputStream] =
+    val length = rest.length - BytesAtEnd
+    Option.when(length >= 0)(ByteBuffer.wrap(rest)).collect {
+      case held
+          if held.getLong(length) == sum(header, held.slice(0, length)) &&
+            held.getLong(length + JLong.BYTES) == EndMark =>
+        DataInputStream(ByteArrayInputStream(rest, 0, length))
+    }
+
+  private def sum(header: Array[Byte], rest: ByteBuffer): Long =
+    val sum = CRC32C()
+    sum.update(header)
+    sum.update(rest)
+    sum.getValue
+
+  /** What follows the header, before the sum. */
   private def read(
       in: DataInputStream,
       header: Header,
@@ -123,17 +148,15 @@ private[measure] object VoteFile:
       val judged = read(in, header.articles)
       val belonging = read(in, header.articles)
       val wrong = read(in, header.articles)
-      val having = counts(in, header.categories)
-      val categories = Vote.CategoryCounts(having, counts(in, header.categories))
       val outliers = Vector.fill(in.readInt()) {
         val wiki = in.readUTF()
         val share = in.readDouble()
         val usual = in.readDouble()
         Vote.Outlier(wiki, share, usual, in.readBoolean())
       }
-      Vote.OfTopic(voices, judged, belonging, wrong, categories, outliers)
+      Vote.OfTopic(voices, judged, belonging, wrong, outliers)
     }
-    Option.when(in.readLong() == EndMark && in.read() < 0)(Vote(subjects, topics, references))
+    Option.when(in.read() < 0)(Vote(subjects, topics, references))
 
   private def bytes(header: Header): Array[Byte] =
     val held = ByteArrayOutputStream()
@@ -141,7 +164,6 @@ private[measure] object VoteFile:
     out.writeUTF(Format)
     out.writeDouble(header.cut)
     out.writeInt(header.articles)
-    out.writeInt(header.categories)
     out.writeLong(header.fingerprint)
     out.writeInt(header.references.size)
     header.references.foreach { file =>
@@ -159,11 +181,6 @@ private[measure] object VoteFile:
 
   private def written(set: ArticleSet, out: DataOutputStream): Unit =
     (0 until ArticleSet.words(set.articles)).foreach(at => out.writeLong(set.bits(at)))
-
-  private def counts(in: DataInputStream, categories: Int): IArray[Byte] =
-    val found = new Array[Byte](categories)
-    in.readFully(found)
-    IArray.unsafeFromArray(found)
 
   private def read(in: DataInputStream, articles: Int): ArticleSet =
     ArticleSet.ofWords(articles, Array.fill(ArticleSet.words(articles))(in.readLong()))

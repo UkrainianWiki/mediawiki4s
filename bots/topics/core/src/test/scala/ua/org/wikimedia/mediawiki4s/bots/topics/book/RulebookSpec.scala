@@ -12,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
 import ua.org.wikimedia.mediawiki4s.bots.topics.project.ProjectName
-import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, RuleParser}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{SmallCategory, SmallLink, SmallWiki}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames.{Kind, Level, Weight}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId, RatingNames, Ukrainian}
@@ -452,10 +452,12 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     val read = book(Full)
     val stop = read.marks.collectFirst { case link: Mark.Link => link }.get
     val discuss = Entry.OfMark(Mark.Discuss(stop.parent, stop.child, "a question"))
+    read.replaced(discuss) shouldBe Some(Entry.OfMark(stop))
     val asking = read.withEntry(discuss)
     asking.marks should not contain stop
-    asking.marks should contain(Mark.Discuss(stop.parent, stop.child, "a question"))
-    asking.withEntry(Entry.OfMark(stop)).marks should contain theSameElementsAs read.marks
+    asking.replaced(Entry.OfMark(stop)) shouldBe Some(discuss)
+    asking.held(Entry.OfMark(Mark.Discuss(stop.parent, stop.child, "other words"))) shouldBe
+      Some(discuss)
   }
 
   "One line" should "read as the mark that marks.tsv would have" in {
@@ -488,6 +490,31 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       Vector("marks.tsv: the line says nothing")
   }
 
+  "An entry" should "be refused for an avoided property as the files are" in {
+    val made = book(Full)
+    def rule(where: String): Entry =
+      val text = (PlaceRule.take(3) :+ where).mkString("\n")
+      Entry.OfRule(RuleParser.parse("new-stop", text).fold(e => fail(e.message), identity))
+    val poor = rule("?child schema:about/wdt:P31 ?x .")
+    val avoid = Mark.Avoid("P31", "poor data")
+    made.refusals(poor) shouldBe empty
+    made.refusals(Entry.OfMark(made.marks.head)) shouldBe empty
+    made.withEntry(Entry.OfMark(avoid)).refusals(poor).map(_.text) shouldBe
+      Vector("rules/new-stop.rq:4: P31 is avoided: poor data")
+    made.refusals(Entry.OfMark(avoid)).map(_.text) shouldBe
+      Vector("rules/place-stop.rq:4: P31 is avoided: poor data")
+    made.refusals(Entry.OfMark(Mark.Avoid("P641", "x"))).map(_.text) shouldBe
+      Vector("topics/kozatstvo.tsv: P641 is avoided: x")
+  }
+
+  it should "be told of the except lines that name it, a rule or a lock" in {
+    val made = book(Full)
+    made.rules.flatMap(rule => made.excepting(Entry.OfRule(rule))).map(_.text) shouldBe
+      Vector("topics/kozatstvo.tsv:2: except place-stop, the places are the topic")
+    made.marks.flatMap(mark => made.excepting(Entry.OfMark(mark))).map(_.text) shouldBe
+      Vector("topics/kozatstvo.tsv:3: except Абстрактні поняття, its own")
+  }
+
   "The reader" should "give every error of every file, with its file and line" in {
     val found = errors(
       Full ++ Map(
@@ -514,7 +541,9 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
           "link\tsideways\tЧас\tФізика\tx",
           "avoid\tQ47\tx",
           "lock\tЧас\t",
-          "avoid\tP425\tpoor data"
+          "avoid\tP425\tpoor data",
+          "avoid\tP1\tpoor data",
+          "avoid\tP1\ttwice"
         )),
         "topics/kozatstvo.tsv" -> (Cossacks ++ Vector(
           "except\tnone-such\tx",
@@ -528,7 +557,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
         "topics/other.tsv" -> Vector("topic\tКозацтво"),
         "topics/untitled.tsv" -> Vector("except\tplace-stop\tx"),
         "subjects.tsv" -> (Subjects :+ "both\tФізика" :+ "local\tФізика" :+ "main\tБіологія"),
-        "foreign.tsv" -> (Foreign :+ "Біологія\tЧас" :+ "Фізика"),
+        "foreign.tsv" -> (Foreign :+ "Біологія\tЧас" :+ "Фізика" :+ "Фізика\tФізика"),
         "concepts.tsv" -> (Concepts ++ Vector(
           "both\tQ1\tx",
           "lock\tP31\tx",
@@ -554,6 +583,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "concepts.tsv:11: no reason",
       "foreign.tsv:2: Біологія is not a subject",
       "foreign.tsv:3: a line is: subject, category",
+      "foreign.tsv:4: Фізика is foreign to itself",
       "marks.tsv:8: a line is: lock, category, reason",
       "marks.tsv:9: unknown word guess",
       "marks.tsv:10: a second link from Час to Майбутнє, the first at line 4",
@@ -568,6 +598,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "marks.tsv:19: sideways is not follow, stop or discuss",
       "marks.tsv:20: Q47 is not a property",
       "marks.tsv:21: no reason",
+      "marks.tsv:24: a second avoid of P1, the first at line 23",
       "rules/avoided.rq:4: P425 is avoided: poor data",
       "subjects.tsv:6: both is not general, local or main",
       "subjects.tsv:7: a second subject Фізика, the first at line 1",

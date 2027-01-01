@@ -54,6 +54,12 @@ final class LinkSet private (val links: Int, words: Array[Long]):
   /** The links that one of the two holds and the other does not. */
   def apart(other: LinkSet): LinkSet = LinkSet(links, Bits.joined(words, wordsOf(other))(_ ^ _))
 
+  /** The links, in the order of their numbers. */
+  def toVector: Vector[LinkId] =
+    val found = Vector.newBuilder[LinkId]
+    foreach(found += _)
+    found.result()
+
   /** The words of `other`, a set of the same graph. */
   private def wordsOf(other: LinkSet): Array[Long] =
     require(links == other.links, "the sets are of two graphs")

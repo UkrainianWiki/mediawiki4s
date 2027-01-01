@@ -91,12 +91,12 @@ private[book] object MarkLines:
       case _ => Left(line.wrongCells("avoid, property, reason"))
 
   /** The errors of marks that cannot stand together: a second lock, link, share or nested of the
-    * same categories (a share in either order), a pair both shared and nested, and two nested in
-    * each other.
+    * same categories (a share in either order), a second avoid of one property, a pair both shared
+    * and nested, and two nested in each other.
     */
   def clashes(marks: Vector[(Line, Mark)]): Vector[ReadError] =
-    val repeated = Repeated(marks.flatMap((line, mark) => once(mark).map(key => (line, key)))) {
-      (line, what, first) => line.error(s"a second $what, the first at line ${first.toString}")
+    val repeated = Repeated(marks.map((line, mark) => (line, once(mark)))) { (line, what, first) =>
+      line.error(s"a second $what, the first at line ${first.toString}")
     }
     val shares = marks.reverse.collect { case (line, share: Mark.Share) =>
       Set(share.a, share.b) -> line.number
@@ -131,19 +131,20 @@ private[book] object MarkLines:
     Same(Vector(Word.Link, parent.value, child.value), what)
 
   /** What a mark may stand only once for, and how a message names it. */
-  private def once(mark: Mark): Option[Same] =
+  private def once(mark: Mark): Same =
     mark match
       case Mark.Lock(category, _) =>
-        Some(Same(Vector(Word.Lock, category.value), s"lock of ${category.value}"))
-      case link: (Mark.Link | Mark.Discuss) => Some(same(link))
+        Same(Vector(Word.Lock, category.value), s"lock of ${category.value}")
+      case link: (Mark.Link | Mark.Discuss) => same(link)
       case Mark.Share(a, b, _, _)           =>
         val pair = Vector(a, b).sorted.map(_.value)
         val what = s"share of ${pair.mkString(" and ")}"
-        Some(Same(Word.Share +: pair, what))
+        Same(Word.Share +: pair, what)
       case Mark.Nested(inner, outer, _) =>
         val what = s"nested of ${inner.value} in ${outer.value}"
-        Some(Same(Vector(Word.Nested, inner.value, outer.value), what))
-      case Mark.Avoid(_, _) => None
+        Same(Vector(Word.Nested, inner.value, outer.value), what)
+      case Mark.Avoid(property, _) =>
+        Same(Vector(Word.Avoid, property), s"avoid of $property")
 
 /** What may stand only once: its key, and its name in a message. */
 private[book] final case class Same(key: Vector[String], what: String)

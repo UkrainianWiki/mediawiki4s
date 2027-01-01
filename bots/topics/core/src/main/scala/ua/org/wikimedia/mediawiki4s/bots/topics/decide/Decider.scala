@@ -21,8 +21,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
   *
   * A rule is run once, however often it is asked for, and what it says of the topic alone is judged
   * once for each topic; only a rule that joins `?topic` to the link is run again for each. A
-  * decider made by [[withEntry]] or [[without]] shares the runs. The decisions are kept too.
-  * Several threads may ask at once.
+  * decider made by [[withEntry]], [[without]] or [[of]] shares the runs. The decisions are kept
+  * too. Several threads may ask at once.
   */
 final class Decider private[topics] (
     private[topics] val facts: Facts,
@@ -34,6 +34,9 @@ final class Decider private[topics] (
 
   private val graph = facts.graph
   private val (resolved, unresolved) = rulebook.resolve(graph)
+
+  /** The rulebook as its files have it. */
+  private[topics] def entered: Rulebook = rulebook
 
   /** The rulebook with the graph's nodes in the place of titles. */
   def book: ResolvedBook = resolved
@@ -56,6 +59,9 @@ final class Decider private[topics] (
 
   /** A decider of the rulebook with `entry` in it ([[book.Rulebook.withEntry]]). */
   def withEntry(entry: Entry): Decider = Decider(facts, rulebook.withEntry(entry), selected)
+
+  /** A decider of `other`, a rulebook of the same wiki. */
+  def of(other: Rulebook): Decider = Decider(facts, other, selected)
 
   /** A decider of the rulebook without `entry` ([[book.Rulebook.without]]). */
   def without(entry: Entry): Decider = Decider(facts, rulebook.without(entry), selected)
