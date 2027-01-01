@@ -85,6 +85,15 @@ private[cli] object DiscussText:
       .copy(caption = Some(Several), formatnum = numbers.map(_.header).toSet)
     WikiTable(options).text(Columns(columns*), rows(found, most))
 
+  /** What is behind one link, by topic. */
+  def topics(names: Names, of: Discussed): Vector[String] =
+    table(
+      Column.text[DiscussedIn]("topic")(in => names.title(in.topic)) +: counts[DiscussedIn](
+        Some(_)
+      ),
+      of.topics
+    )
+
   private def rows(found: Vector[Discussed], most: Int): Vector[Row] =
     found.flatMap { of =>
       if of.topics.isEmpty then Vector(Row(of, None))

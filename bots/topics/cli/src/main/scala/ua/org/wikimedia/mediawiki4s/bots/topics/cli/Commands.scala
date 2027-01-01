@@ -6,6 +6,7 @@ import java.time.LocalDate
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
+import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.RulePairs
 import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{EntryCount, Lacking}
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{DumpStatements, Property, StatementAnswers}
 import ua.org.wikimedia.mediawiki4s.bots.topics.list.{Comparison, Explain, Part, TopicList}
@@ -28,6 +29,8 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   private val kept = Kept(Kept.folder(wiring.env))
   private val opening = Opening(wiring, kept)
+  private val trying = Trying(wiring.today, wiring.stdout, wiring.tell)
+  private val diff = Diff(opening, wiring.stdout, wiring.tell)
   private val finders = Finders(wiring.stdout, wiring.tell)
 
   import opening.{command, existing, inFolder, opened, rulebook, rulesOf}
@@ -35,6 +38,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
   def run(invocation: Invocation): Unit = invocation match
     case asked: Invocation.Prepare                          => prepare(asked)
     case Invocation.Status(common, statements)              => status(opened(common, statements))
+    case Invocation.Rules(common, statements)               => rules(opened(common, statements))
     case asked: Invocation.ListOf                           => list(asked)
     case asked: Invocation.Explain                          => explain(asked)
     case Invocation.Wrongs(common, statements, topic, most) =>
@@ -45,6 +49,17 @@ private[cli] final class Commands(wiring: Main.Wiring):
       finders.gaps(opened(common, statements), most)
     case Invocation.Overlaps(common, statements, most) =>
       finders.overlaps(opened(common, statements), most)
+    case Invocation.Test(common, statements, Entries.Typed(Vector(entry))) =>
+      trying.test(opened(common, statements), rulesOf(common), entry)
+    case Invocation.Test(common, statements, Entries.Typed(entries)) =>
+      trying.testEach(opened(common, statements), rulesOf(common), entries)
+    case Invocation.Test(common, statements, Entries.OfRulebook) =>
+      trying.testAll(opened(common, statements), rulesOf(common))
+    case Invocation.Accept(common, statements, entry, reason) =>
+      trying.accept(opened(common, statements), rulesOf(common), entry, reason)
+    case Invocation.Reject(common, statements, entry, reason) =>
+      trying.reject(opened(common, statements), rulesOf(common), entry, reason)
+    case asked: Invocation.Diff => diff(opened(asked.common, asked.statements), asked)
     case Invocation.Cuts(common, statements, most) =>
       finders.cuts(opened(common, statements), most)
     case Invocation.Discuss(common, statements, most, wikitext) =>
@@ -184,6 +199,13 @@ private[cli] final class Commands(wiring: Main.Wiring):
         work.decider.notes ++ Lacking.notes(work.statements, work.book)
       )
     )
+
+  // rules
+
+  private def rules(work: Opening#Work): Unit =
+    work.warn()
+    RulesText(RulePairs.of(work.decider)).foreach(line => wiring.stdout(s"$line\n"))
+    Lacking.rules(work.statements, work.book.rules).foreach(note => wiring.tell(note.text))
 
   // list
 

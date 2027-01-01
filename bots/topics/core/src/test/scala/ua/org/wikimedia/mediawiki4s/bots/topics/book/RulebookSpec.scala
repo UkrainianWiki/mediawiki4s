@@ -12,7 +12,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
 import ua.org.wikimedia.mediawiki4s.bots.topics.project.ProjectName
-import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, RuleParser}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{SmallCategory, SmallLink, SmallWiki}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames.{Kind, Level, Weight}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId, RatingNames, Ukrainian}
@@ -452,10 +452,12 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     val read = book(Full)
     val stop = read.marks.collectFirst { case link: Mark.Link => link }.get
     val discuss = Entry.OfMark(Mark.Discuss(stop.parent, stop.child, "a question"))
+    read.replaced(discuss) shouldBe Some(Entry.OfMark(stop))
     val asking = read.withEntry(discuss)
     asking.marks should not contain stop
-    asking.marks should contain(Mark.Discuss(stop.parent, stop.child, "a question"))
-    asking.withEntry(Entry.OfMark(stop)).marks should contain theSameElementsAs read.marks
+    asking.replaced(Entry.OfMark(stop)) shouldBe Some(discuss)
+    asking.held(Entry.OfMark(Mark.Discuss(stop.parent, stop.child, "other words"))) shouldBe
+      Some(discuss)
   }
 
   "One line" should "read as the mark that marks.tsv would have" in {
@@ -486,6 +488,23 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     error("lock\tЧас\tx\nlock\tФізика\tx") shouldBe "marks.tsv: more than one line"
     Vector("", " \t", "# lock\tЧас\tx").map(error).distinct shouldBe
       Vector("marks.tsv: the line says nothing")
+  }
+
+  "An entry" should "be refused for an avoided property as the files are" in {
+    val made = book(Full)
+    def rule(where: String): Entry =
+      val text = (PlaceRule.take(3) :+ where).mkString("\n")
+      Entry.OfRule(RuleParser.parse("new-stop", text).fold(e => fail(e.message), identity))
+    val poor = rule("?child schema:about/wdt:P31 ?x .")
+    val avoid = Mark.Avoid("P31", "poor data")
+    made.refusals(poor) shouldBe empty
+    made.refusals(Entry.OfMark(made.marks.head)) shouldBe empty
+    made.withEntry(Entry.OfMark(avoid)).refusals(poor).map(_.text) shouldBe
+      Vector("rules/new-stop.rq:4: P31 is avoided: poor data")
+    made.refusals(Entry.OfMark(avoid)).map(_.text) shouldBe
+      Vector("rules/place-stop.rq:4: P31 is avoided: poor data")
+    made.refusals(Entry.OfMark(Mark.Avoid("P641", "x"))).map(_.text) shouldBe
+      Vector("topics/kozatstvo.tsv: P641 is avoided: x")
   }
 
   "The reader" should "give every error of every file, with its file and line" in {

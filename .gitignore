@@ -52,6 +52,10 @@ __pycache__/
 ### Local research ###
 research_notes/
 
+### Topics rulebooks ###
+# The lock of accept and reject
+bots/topics/rules/*/.lock
+
 ### The metrics bot's page ###
 node_modules/
 bots/metrics/web/dist/
