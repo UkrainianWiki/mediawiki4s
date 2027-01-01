@@ -147,4 +147,4 @@ object UserContribs:
       user: UserName | UserTarget.Actor,
       fields: Fields[N, V]
   ): ListModule[RowOf[N, V]] =
-    apply(fields, UserContribsParams().user(user))
+    apply(fields, UserContribsParams(UserContribsParams.By.Users(Seq(user))))

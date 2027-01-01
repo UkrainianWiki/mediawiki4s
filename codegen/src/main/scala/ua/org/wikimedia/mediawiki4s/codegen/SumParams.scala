@@ -7,6 +7,8 @@ enum SharedSum(val typeName: String):
   case PageRef extends SharedSum("ua.org.wikimedia.mediawiki4s.title.PageRef")
   case DiffTo extends SharedSum("ua.org.wikimedia.mediawiki4s.modules.DiffTo")
   case CompareSide extends SharedSum("ua.org.wikimedia.mediawiki4s.modules.Compare.Side")
+  case UserFilter extends SharedSum("ua.org.wikimedia.mediawiki4s.modules.UserFilter")
+  case PageSelection extends SharedSum("ua.org.wikimedia.mediawiki4s.modules.PageSelection")
 
   /** The type's own name, its last segment: `PageRef`, `Side`. */
   def simpleName: String = typeName.substring(typeName.lastIndexOf('.') + 1)

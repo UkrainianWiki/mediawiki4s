@@ -110,7 +110,7 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
 
     val entry = LogEvents(
       LogEvents.ids ++ LogEvents.comment ++ LogEvents.visibility,
-      LogEventsParams().title(title).`type`(LogEventsParams.Type.Delete)
+      LogEventsParams().page(LogEventsParams.Page.Title(title)).`type`(LogEventsParams.Type.Delete)
     )
     ContainerWiki.wiki().pager(entry).all.map(r => (r.logid, r.comment, r.commenthidden)) shouldBe
       Vector((logId, None, true))
@@ -237,10 +237,16 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
       .toVector
 
   /** Lifts any block on `ExampleVandal`, whatever state a case left it in. */
+  /** The vandal of the container, as the target of a block. */
+  private val vandal = BlockParams.Target.User(UserName("ExampleVandal"))
+
   private def unblockVandal(wiki: Wiki[Identity]): Unit =
     try
       wiki.request(
-        generated.UnblockParams().user(UserName("ExampleVandal")).reason("test").toRequest
+        generated
+          .UnblockParams(generated.UnblockParams.Target.User(UserName("ExampleVandal")))
+          .reason("test")
+          .toRequest
       )
     catch case _: ApiError => () // not blocked
 
@@ -249,7 +255,7 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     unblockVandal(wiki)
     try
       wiki.call(
-        Block(BlockParams().user(UserName("ExampleVandal")).expiry("infinite").reason("Abuse"))
+        Block(BlockParams(vandal).expiry("infinite").reason("Abuse"))
       ) should matchPattern { case BlockResult.Blocked(Some(_), Some(_), "infinite", false) => }
 
       // The bot password's grants cannot carry `hideuser`, though the account holds the right:
@@ -258,7 +264,9 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
       val refused = intercept[BlockError](
         wiki.call(
           Block(
-            BlockParams().user(UserName("ExampleVandal")).expiry("infinite").hidename().reblock()
+            BlockParams(BlockParams.Target.Reblock(UserName("ExampleVandal")))
+              .expiry("infinite")
+              .hidename()
           )
         )
       )
@@ -270,14 +278,17 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     val wiki = ContainerWiki.loggedIn()
     unblockVandal(wiki)
     try
-      val block = BlockParams().user(UserName("ExampleVandal")).expiry("1 day")
+      val block = BlockParams(vandal).expiry("1 day")
       wiki.call(Block(block)) shouldBe a[BlockResult.Blocked]
       intercept[BlockError](wiki.call(Block(block))) shouldBe a[BlockError.AlreadyBlocked]
-      wiki.call(Block(block.reblock().expiry("infinite"))) should matchPattern {
-        case BlockResult.Blocked(_, _, "infinite", false) =>
+      wiki.call(
+        Block(BlockParams(BlockParams.Target.Reblock(UserName("ExampleVandal"))).expiry("infinite"))
+      ) should matchPattern { case BlockResult.Blocked(_, _, "infinite", false) =>
       }
       intercept[BlockError](
-        wiki.call(Block(BlockParams().user(UserName("ExampleNobodyHere")).expiry("1 day")))
+        wiki.call(
+          Block(BlockParams(BlockParams.Target.User(UserName("ExampleNobodyHere"))).expiry("1 day"))
+        )
       ) shouldBe a[BlockError.NoSuchUser]
     finally unblockVandal(wiki)
   }
@@ -286,7 +297,7 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     val wiki = ContainerWiki.wiki()
     wiki.session.login(ContainerWiki.vandal)
     val error = intercept[BlockError.NotAllowed](
-      wiki.call(Block(BlockParams().user(UserName("ExampleVandal")).expiry("1 day")))
+      wiki.call(Block(BlockParams(vandal).expiry("1 day")))
     )
     error.code shouldBe "permissiondenied"
   }

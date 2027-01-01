@@ -188,19 +188,17 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
     */
   def tag(value: String): DeletedRevisionsParams = withParam("drvtag", ParamValue.Single(value))
 
-  /** Only list revisions by this user.
-    *
-    * `drvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+  /** Sets `drvuser`, `drvexcludeuser`: the case given sends its own, and the others are taken out.
     */
-  def user(value: UserName | UserTarget.Actor | UserTarget.Id): DeletedRevisionsParams =
-    withParam("drvuser", ParamValue.Single(UserTarget.wire(value)))
-
-  /** Don't list revisions by this user.
-    *
-    * `drvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
-    */
-  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): DeletedRevisionsParams =
-    withParam("drvexcludeuser", ParamValue.Single(UserTarget.wire(value)))
+  def users(
+      value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]
+  ): DeletedRevisionsParams =
+    new DeletedRevisionsParams(
+      ParamsSupport.dropAll(
+        underlying,
+        Vector("drvuser", "drvexcludeuser")
+      ) ++ DeletedRevisionsParams.usersPairs(value)
+    )
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -571,3 +569,12 @@ object DeletedRevisionsParams:
     case DiffTo.Prev         => Vector("drvdiffto" -> ParamValue.Single("prev"))
     case DiffTo.Next         => Vector("drvdiffto" -> ParamValue.Single("next"))
     case DiffTo.Cur          => Vector("drvdiffto" -> ParamValue.Single("cur"))
+
+  /** The parameters each case of `UserFilter[UserName | UserTarget.Actor | UserTarget.Id]` sends.
+    */
+  private def usersPairs(
+      value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]
+  ): Vector[(String, ParamValue)] = value match
+    case UserFilter.Only(user)   => Vector("drvuser" -> ParamValue.Single(UserTarget.wire(user)))
+    case UserFilter.Except(user) =>
+      Vector("drvexcludeuser" -> ParamValue.Single(UserTarget.wire(user)))

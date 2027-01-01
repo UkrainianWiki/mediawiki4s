@@ -143,7 +143,7 @@ object Users:
         s"$users has ${names.size} names, at most $HighMultiValueLimit in one request: " +
           "split them over several requests"
       )
-    UsersParams().users(names.map(_.value)*)
+    UsersParams().which(UsersParams.Which.Names(names.map(_.value)))
 
   private def lookup[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],

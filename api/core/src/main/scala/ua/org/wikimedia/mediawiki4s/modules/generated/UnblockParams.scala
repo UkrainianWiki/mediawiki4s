@@ -5,7 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.BlockId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -33,31 +33,6 @@ final class UnblockParams private (private val underlying: Vector[(String, Param
 
   private def without(name: String): UnblockParams =
     new UnblockParams(ParamsSupport.drop(underlying, name))
-
-  /** ID of the block to unblock (obtained through `list=blocks`). Cannot be used together with
-    * `user`.
-    *
-    * `id`: integer; a `BlockId`.
-    */
-  def id(value: BlockId): UnblockParams = withParam("id", ParamValue.Single(value.value.toString))
-
-  /** User to unblock. Cannot be used together with `id`.
-    *
-    * `user`: user; subtypes `name`, `ip`, `temp`, `cidr`, `id`.
-    */
-  def user(
-      value: UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range |
-        UserTarget.Id
-  ): UnblockParams =
-    withParam("user", ParamValue.Single(UserTarget.wire(value)))
-
-  /** Specify `user=#ID` instead.
-    *
-    * `userid`: integer; a `UserId`.
-    */
-  @deprecated("Deprecated in the MediaWiki API.", "")
-  def userid(value: UserId): UnblockParams =
-    withParam("userid", ParamValue.Single(value.value.toString))
 
   /** Reason for unblock.
     *
@@ -107,8 +82,16 @@ final class UnblockParams private (private val underlying: Vector[(String, Param
 
 object UnblockParams:
 
-  /** No parameter set yet. */
-  def apply(): UnblockParams = new UnblockParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param target
+    *   sets `id`, `user`, `userid`: the case given sends its own. `userid`, with no case, can be
+    *   set by `param`.
+    */
+  def apply(target: UnblockParams.Target): UnblockParams =
+    new UnblockParams(
+      targetPairs(target)
+    )
 
   /** What paraminfo says about `unblock`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -146,3 +129,19 @@ object UnblockParams:
       Vector()
     def of(value: String): Tags =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** What `target` takes: each case sends its parameters. */
+  enum Target:
+    /** Sends `id`. */
+    case Change(id: BlockId)
+
+    /** Sends `user`. */
+    case User(
+        user: UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range |
+          UserTarget.Id
+    )
+
+  /** The parameters each case of `UnblockParams.Target` sends. */
+  private def targetPairs(value: UnblockParams.Target): Vector[(String, ParamValue)] = value match
+    case c: Target.Change => Vector("id" -> ParamValue.Single(c.id.value.toString))
+    case c: Target.User   => Vector("user" -> ParamValue.Single(UserTarget.wire(c.user)))

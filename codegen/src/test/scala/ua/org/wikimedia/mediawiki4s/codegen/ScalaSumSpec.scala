@@ -111,6 +111,46 @@ class ScalaSumSpec extends AnyFlatSpec with Matchers:
   private val pair = action("errors", param(0, "title"), param(1, "pageid", "integer"))
   private val onlyPair = Vector(RecordedGroup(GroupCheck.Only, Vector("pageid", "title"), None))
 
+  it should "make a UserFilter of equal unions" in {
+    val sum = only(TestModules.Sums.users)
+    (sum.setter, sum.check, sum.sum) shouldBe
+      ("users", GroupCheck.Max, SumType.Shared(SharedSum.UserFilter))
+    sum.cases.map(c => c.name -> c.sends.flatMap(_.sent).map(_.name)) shouldBe
+      Vector("Only" -> Vector("user"), "Except" -> Vector("excludeuser"))
+  }
+
+  it should "refuse a UserFilter whose members' unions differ" in {
+    val names = TestModules.Sums.users.copy(parameters =
+      TestModules.Sums.users.parameters.map(p =>
+        if p.name == "excludeuser" then p.copy(subtypes = Vector("name")) else p
+      )
+    )
+    refused(
+      names,
+      Vector(RecordedGroup(GroupCheck.Max, Vector("excludeuser", "user"), None)),
+      "sampleusers\tusers\tgroup\tUserFilter user,excludeuser\t-"
+    ) should (include("sampleusers") and include("line 1") and include("excludeuser"))
+  }
+
+  it should "make a PageSelection of titles, page ids and revision ids" in {
+    val sum = only(TestModules.Sums.query)
+    (sum.setter, sum.check, sum.sum) shouldBe
+      ("pages", GroupCheck.Max, SumType.Shared(SharedSum.PageSelection))
+    sum.cases.map(c => c.name -> c.sends.flatMap(_.sent).map(_.name)) shouldBe Vector(
+      "Titles" -> Vector("titles"),
+      "Ids" -> Vector("pageids"),
+      "Revisions" -> Vector("revids")
+    )
+  }
+
+  it should "refuse a PageSelection that lacks one of its members" in {
+    refused(
+      TestModules.Sums.query,
+      Vector(RecordedGroup(GroupCheck.Max, Vector("pageids", "titles"), None)),
+      "samplequery\tpages\tgroup\tPageSelection titles,pageids\t-"
+    ) should (include("samplequery") and include("line 1") and include("revision id"))
+  }
+
   it should "refuse an unknown parameter, naming the module and the line" in {
     refused(pair, onlyPair, "errors\tpage\tgroup\town title,nosuch\t-", "#", "#") should
       (include("errors") and include("line 1") and include("nosuch"))
@@ -182,6 +222,38 @@ class ScalaSumSpec extends AnyFlatSpec with Matchers:
       "samplepage\tpage\tcase\tPage title\t-",
       "samplepage\tpage\tgroup\town title,pageid\t-"
     ) should (include("samplepage") and include("line 1") and include("Page"))
+  }
+
+  private val blockGroups = TestModules.Sums.groups("sampleblock")
+  private val blockGroup = "sampleblock\ttarget\tgroup\town id,user,userid,reblock,newblock\t-"
+
+  it should "refuse a case that sends two members of an only group it covers" in {
+    refused(
+      TestModules.Sums.block,
+      blockGroups,
+      "sampleblock\ttarget\tcase\tBoth user userid\t-",
+      blockGroup
+    ) should (include("sampleblock") and include("line 1") and include("Both") and
+      include("only") and include("user,userid"))
+  }
+
+  it should "refuse a case that may send two members of a max group, by its optional field" in {
+    refused(
+      TestModules.Sums.block,
+      blockGroups,
+      "sampleblock\ttarget\tcase\tAgain user reblock! newblock?\t-",
+      blockGroup
+    ) should (include("line 1") and include("Again") and include("max") and
+      include("newblock,reblock"))
+  }
+
+  it should "refuse a case that sends a conflict's trigger with one of its members" in {
+    refused(
+      TestModules.Sums.block,
+      blockGroups,
+      "sampleblock\ttarget\tcase\tById id reblock!\t-",
+      blockGroup
+    ) should (include("line 1") and include("ById") and include("conflict") and include("id"))
   }
 
   it should "refuse a fixed value outside its member's enumeration" in {

@@ -219,14 +219,14 @@ final class Seeder(
     val accounts = Vector(
       attempts.attempt(Editor.name, Editor)(account(Editor, editor)),
       attempts.attempt(Blocked.name, Blocked)(
-        blockedAccount(Blocked, blocked, page("Blocked account's edit"), BlockParams(), run)
+        blockedAccount(Blocked, blocked, page("Blocked account's edit"), identity, run)
       ),
       attempts.attempt(HiddenUser.name, HiddenUser)(
         blockedAccount(
           HiddenUser,
           hidden,
           page("Hidden account's edit"),
-          BlockParams().hidename(),
+          _.hidename(),
           run
         )
       )
@@ -534,7 +534,9 @@ final class Seeder(
     * oracle reads them (an edit updates them after its answer is sent).
     */
   private def purgeLinks(titles: Vector[String]): Unit =
-    admin.call(Purge(PurgeParams().titles(titles.map(PageTitle(_))*).forcelinkupdate())) match
+    admin.call(
+      Purge(PurgeParams().pages(PageSelection.Titles(titles.map(PageTitle(_)))).forcelinkupdate())
+    ) match
       case PurgeResult.Purged(_) => ()
       case other                 => throw IllegalStateException(s"not purged: $other")
 
@@ -548,7 +550,14 @@ final class Seeder(
     val state = titles(title) match
       case hiding if HidingStates(hiding) => OrdinaryPage
       case other                          => other
-    val ids = admin.pager(LogEvents(LogEvents.ids, LogEventsParams().title(PageTitle(title)))).all
+    val ids = admin
+      .pager(
+        LogEvents(
+          LogEvents.ids,
+          LogEventsParams().page(LogEventsParams.Page.Title(PageTitle(title)))
+        )
+      )
+      .all
     Made(Map.empty, Map.empty, ids.map(_.logid.value -> state).toMap, Map.empty)
 
   /** The run's rows of recentchanges, as the admin sees them, each `rcid` in the state of its
@@ -604,7 +613,7 @@ final class Seeder(
       state: StateId,
       wiki: Wiki[Identity],
       title: String,
-      block: BlockParams,
+      block: BlockParams => BlockParams,
       run: String
   ): Account =
     val name = wiki.session.userInfo.user.wire
@@ -622,7 +631,9 @@ final class Seeder(
       .collectFirst { case Some(saved) => saved }
       .getOrElse(throw IllegalStateException(s"$name stayed blocked: no edit of this run"))
     val edited = Made(Map(title -> state), Map(revision -> state), Map.empty, Map.empty)
-    val reblock = block.user(UserName(name)).expiry(Infinite).reblock().reason(s"$Reason $run")
+    val reblock = block(BlockParams(BlockParams.Target.Reblock(UserName(name))))
+      .expiry(Infinite)
+      .reason(s"$Reason $run")
     try
       admin.call(Block(reblock)) match
         case BlockResult.Blocked(_, _, _, _) => ()
@@ -637,7 +648,10 @@ final class Seeder(
     * time lifted it first).
     */
   private def unblock(name: String): Unit =
-    try admin.request(UnblockParams().user(UserName(name)).reason(Reason).toRequest)
+    try
+      admin.request(
+        UnblockParams(UnblockParams.Target.User(UserName(name))).reason(Reason).toRequest
+      )
     catch case _: ApiError if !isBlocked(name) => ()
 
   /** The newest entry of the user page's logs, which the block just wrote: a block or a suppression
@@ -648,7 +662,7 @@ final class Seeder(
       .pager(
         LogEvents(
           LogEvents.ids ++ LogEvents.`type`,
-          LogEventsParams().title(PageTitle(s"$UserPrefix$name"))
+          LogEventsParams().page(LogEventsParams.Page.Title(PageTitle(s"$UserPrefix$name")))
         )
       )
       .take(1)
