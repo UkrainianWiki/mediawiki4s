@@ -317,3 +317,110 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
     step("query", "prop=info", "pageids=1|2|3", "titles={}").capacity(50) shouldBe 50
     step("query", "list=allpages", "apfrom={}").capacity(50) shouldBe 1
   }
+
+  /** The rows of a list. */
+  private def rowsOf(list: String): RowSource = RowSource.of(
+    ApiRequest("query", "list" -> ParamValue.Single(list)),
+    RowMode.ListItems(list),
+    Facts.default
+  )
+
+  /** What a bare parameter of a read after `source` sends of each row; `None` for one left out. */
+  private def sent(source: RowSource, texts: String*)(
+      rows: String*
+  ): Vector[Option[Vector[String]]] =
+    val made = later(source, texts*).fold(e => fail(e.render), identity)
+    rows.toVector.zipWithIndex.map((text, index) =>
+      made.fill(json(text, index + 1)) match
+        case Right(fills)             => Some(fills.units.flatMap(_.values))
+        case Left(RowProblem.LeftOut) => None
+        case Left(problem)            => fail(problem.toString)
+    )
+
+  private val Changes = Vector(
+    """{"user":"ExampleUser","anon":false,"temp":false}""",
+    """{"user":"192.0.2.1","anon":true}""",
+    """{"user":"en>Example","anon":true}""",
+    """{"userhidden":true}""",
+    """{"user":"~2027-1","temp":true}"""
+  )
+
+  "A bare user parameter" should "send each change's author, and leave out a hidden one" in {
+    sent(afterRecentChanges, "list=usercontribs", "ucuser")(Changes*) shouldBe Vector(
+      Some(Vector("ExampleUser")),
+      Some(Vector("192.0.2.1")),
+      Some(Vector("en>Example")),
+      None,
+      Some(Vector("~2027-1"))
+    )
+  }
+
+  it should "send only the forms that the parameter takes" in {
+    sent(afterRecentChanges, "list=users", "ususers")(Changes*) shouldBe
+      Vector(Some(Vector("ExampleUser")), None, None, None, Some(Vector("~2027-1")))
+  }
+
+  it should "tell an address by its text in a row without flags" in {
+    sent(rowsOf("usercontribs"), "list=users", "ususers")(
+      """{"userid":0,"user":"192.0.2.1"}""",
+      """{"userid":5,"user":"ExampleUser"}"""
+    ) shouldBe Vector(None, Some(Vector("ExampleUser")))
+  }
+
+  it should "take a text only: a watchlist read for ids alone gives the id as user" in {
+    sent(rowsOf("watchlist"), "list=usercontribs", "ucuser")("""{"userid":5,"user":5}""") shouldBe
+      Vector(None)
+  }
+
+  it should "take a user's name after list=users, and not who blocked the user" in {
+    taken(rowsOf("users"), "list=usercontribs", "ucuser") shouldBe Vector("name")
+    taken(rowsOf("allusers"), "list=logevents", "leuser") shouldBe Vector("name")
+  }
+
+  it should "take the blocked user after list=blocks, but no range" in {
+    taken(rowsOf("blocks"), "list=usercontribs", "ucuser") shouldBe Vector("user")
+    sent(rowsOf("blocks"), "list=usercontribs", "ucuser")(
+      """{"user":"ExampleUser","by":"ExampleAdmin"}""",
+      """{"user":"192.0.2.0/24","by":"ExampleAdmin"}""",
+      """{"by":"ExampleAdmin"}"""
+    ) shouldBe Vector(Some(Vector("ExampleUser")), None, None)
+  }
+
+  it should "read each revision's flag beside its own user, and drop a hidden one alone" in {
+    val source = after("revisions")
+    val made = later(source, "list=users", "ususers").fold(e => fail(e.render), identity)
+    val row = """{"title":"A","revisions":[{"user":"ExampleUser"},{"user":"~2027-1","temp":true},
+      {"user":"192.0.2.1","anon":true},{"userhidden":true},{"user":"Example User"}]}"""
+    made.fill(json(row, 1)) shouldBe Right(
+      Fills(
+        Vector("ExampleUser", "~2027-1", "Example User").map(name => Filled(Vector(name))),
+        2
+      )
+    )
+    val hidden = """{"title":"A","revisions":[{"userhidden":true}]}"""
+    made.fill(json(hidden, 2)) shouldBe Left(RowProblem.LeftOut)
+    sent(source, "list=usercontribs", "ucuser")(row) shouldBe
+      Vector(Some(Vector("ExampleUser", "~2027-1", "192.0.2.1", "Example User")))
+  }
+
+  it should "send a name with |, a space or a colon whole, in a batch too" in {
+    val made =
+      later(afterRecentChanges, "list=usercontribs", "ucuser").fold(e => fail(e.render), identity)
+    val names = Vector("Example|User", "Example User", "Example: User")
+    val units = names.zipWithIndex.flatMap((name, index) =>
+      made
+        .fill(json(ujson.write(ujson.Obj("user" -> name)), index + 1))
+        .fold(problem => fail(problem.toString), _.units)
+    )
+    made.request(units).params.toMap.get("ucuser") shouldBe Some(ParamValue.Multi(names))
+  }
+
+  it should "refuse a title or an id written alone, and take an id written as one" in {
+    def refused(text: String) =
+      later(afterRecentChanges, "list=usercontribs", text).left.map(_.render)
+    refused("ucuser={title}") shouldBe
+      Left("{title} cannot fill ucuser: it holds a PageTitle")
+    refused("ucuser={userid}") shouldBe Left("{userid} cannot fill ucuser: it holds a UserId")
+    later(afterRecentChanges, "list=recentchanges", "rcuser=#{userid}").isRight shouldBe true
+    later(afterRecentChanges, "list=usercontribs", "ucuser={user}").isRight shouldBe true
+  }

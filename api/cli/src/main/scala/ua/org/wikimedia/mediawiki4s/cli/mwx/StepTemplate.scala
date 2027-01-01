@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.apidocs.{
   ParamKind
 }
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** A row that feeds a step: a line of stdin, or a JSON object (of stdin or of the step before),
@@ -158,6 +159,46 @@ private[mediawiki4s] final case class StepTemplate(
       fill: Fill.Linked,
       row: ujson.Value
   ): Either[RowProblem, Kept] =
+    if Conditions.isUser(fill.field.field.key.kind) then linkedUsers(fill, row)
+    else linkedOthers(fill, row)
+
+  /** The users of [[linkedValues]]: each object that may hold one is read by itself, the `temp`
+    * beside its own user, so a hidden user (no key) drops its revision and not the page's others. A
+    * user is a text: `list=watchlist` read for the ids alone sends the id under `user` too.
+    */
+  private def linkedUsers(fill: Fill.Linked, row: ujson.Value): Either[RowProblem, Kept] =
+    val found =
+      for
+        path <- fill.field.paths.iterator
+        name <- path.segments.lastOption.map(_.name)
+        holders = FieldPath.holders(path, row)
+        if holders.exists(_.value.contains(name))
+      yield name -> holders
+    found.nextOption().toRight(RowProblem.LeftOut).flatMap { (name, holders) =>
+      val sent =
+        for
+          holder <- holders
+          value <- holder.value.get(name).flatMap(_.strOpt)
+          temp = BindingSupport.flagOf(holder, StepTemplate.Temp)
+          user <- sentOf(fill, value, Conditions.Beside(None, temp))
+        yield user
+      kept(sent, holders.size)
+    }
+
+  private def sentOf(
+      fill: Fill.Linked,
+      value: String,
+      beside: Conditions.Beside
+  ): Option[String] =
+    Conditions(fill.condition, fill.field.field.key.kind, value, beside) match
+      case Conditions.Outcome.Send(text) => Some(text)
+      case Conditions.Outcome.LeftOut    => None
+
+  /** The values sent of `all`, the row left out when none is. */
+  private def kept(sent: Vector[String], all: Int): Either[RowProblem, Kept] =
+    if sent.isEmpty then Left(RowProblem.LeftOut) else Right(Kept(sent, all - sent.size))
+
+  private def linkedOthers(fill: Fill.Linked, row: ujson.Value): Either[RowProblem, Kept] =
     fill.field.paths.iterator
       .map(path => path -> FieldPath.read(path, row))
       .collectFirst { case (path, FieldValue.Values(values)) => path -> values }
@@ -168,13 +209,8 @@ private[mediawiki4s] final case class StepTemplate(
           case _                                                     => values.map(_ => None)
         val sent = values
           .zip(namespaces)
-          .collect(Function.unlift { (value, ns) =>
-            Conditions(fill.condition, fill.field.field.key.kind, value, ns) match
-              case Conditions.Outcome.Send(text) => Some(text)
-              case Conditions.Outcome.LeftOut    => None
-          })
-        if sent.isEmpty then Left(RowProblem.LeftOut)
-        else Right(Kept(sent, values.size - sent.size))
+          .flatMap((value, ns) => sentOf(fill, value, Conditions.Beside(ns, temp = false)))
+        kept(sent, values.size)
       }
 
   /** The values a bare parameter sends from a row, and how many its condition dropped. */
@@ -244,6 +280,12 @@ private[mediawiki4s] object StepTemplate:
   private val BareMark = "\u0000"
 
   private val Ns = "ns"
+  private val Temp = "temp"
+
+  /** The names that a user's key has in a row: beside the parameter's own name, a bare user
+    * parameter takes a key of these.
+    */
+  private val UserNames = Set("user", "name")
   private val Plural = "s"
 
   /** The `ns` beside the value of `path`: in the same object, or in each element of its array. */
@@ -448,10 +490,11 @@ private[mediawiki4s] object StepTemplate:
 
   /** The key of the step before's rows a bare parameter takes: among those linked to it (by kind,
     * but those of another wiki), the one named like it (its module's prefix and a final `s` left
-    * out: `revids` takes `revid`, `cmtitle` `title`), else the one key of a module's own; none, or
-    * several, is refused with the candidates. A key nested in the module's answer (`backlinks`'
-    * `redirlinks[].title`) is no candidate beside one of its kind that is not. A link by a title's
-    * text (`RequestNamespace`) is refused, since the docs do not give its namespace.
+    * out: `revids` takes `revid`, `cmtitle` `title`; a user parameter takes `user` or `name`), else
+    * the one key of a module's own; none, or several, is refused with the candidates. A key nested
+    * in the module's answer (`backlinks`' `redirlinks[].title`) is no candidate beside one of its
+    * kind that is not. A link by a title's text (`RequestNamespace`) is refused, since the docs do
+    * not give its namespace.
     */
   private def linkOf(
       name: String,
@@ -472,7 +515,10 @@ private[mediawiki4s] object StepTemplate:
       .ownerOf(name)
       .fold(name)(owner => owner.local(name).stripPrefix(owner.module.prefix))
       .stripSuffix(Plural)
-    val named = candidates.filter((field, _) => lastName(field.field.key.path) == stem)
+    val named = candidates.filter { (field, _) =>
+      val last = lastName(field.field.key.path)
+      last == stem || (Conditions.isUser(field.field.key.kind) && UserNames(last))
+    }
     val own = candidates.filter((field, _) => field.field.source != AnswerSource.Shared)
     val chosen = named match
       case Vector(one) => Some(one)

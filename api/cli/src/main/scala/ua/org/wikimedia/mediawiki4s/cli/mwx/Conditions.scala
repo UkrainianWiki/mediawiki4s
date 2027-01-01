@@ -1,11 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
-import ua.org.wikimedia.mediawiki4s.apidocs.{AnswerKind, LinkCondition}
+import ua.org.wikimedia.mediawiki4s.apidocs.{AnswerKind, LinkCondition, UserType}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** What a link's condition does with a value a bare parameter takes: sends it (its prefix cut or
   * added as the condition says, with the canonical prefixes, which every wiki takes), or leaves the
-  * row out when the value's namespace (`ns`, the row's) is not the one the condition needs.
+  * row out when the value's namespace is not the one the condition needs, or the value is a user of
+  * a form that the parameter does not take.
   */
 private[mediawiki4s] object Conditions:
 
@@ -13,16 +15,27 @@ private[mediawiki4s] object Conditions:
     case Send(value: String)
     case LeftOut
 
+  /** What stands beside the value in its object: a title's namespace (`ns`), and whether a user is
+    * a temporary account (`temp`).
+    */
+  final case class Beside(ns: Option[Int], temp: Boolean)
+
+  object Beside:
+    val Nothing: Beside = Beside(None, temp = false)
+
   private val Colon = ":"
 
   def apply(
       condition: Option[LinkCondition],
       kind: AnswerKind,
       value: String,
-      ns: Option[Int]
+      beside: Beside
   ): Outcome =
     import LinkCondition as C
+    val ns = beside.ns
     condition match
+      case Some(C.UserForms(takes))               => user(kind, value, beside.temp)(takes)
+      case None if isUser(kind)                   => user(kind, value, beside.temp)(_ => true)
       case None                                   => Outcome.Send(value)
       case Some(C.FileNamespace)                  => within(Namespace.File, ns)(value)
       case Some(C.CategoryNamespace)              => within(Namespace.Category, ns)(value)
@@ -36,6 +49,34 @@ private[mediawiki4s] object Conditions:
           case _                       => Outcome.Send(value)
       // Refused before a row is read (StepTemplate): the docs do not pair the namespace with it.
       case Some(C.RequestNamespace) => Outcome.Send(value)
+
+  /** Whether a key of this kind holds a user. */
+  def isUser(kind: AnswerKind): Boolean =
+    kind == AnswerKind.UserName || kind == AnswerKind.Actor
+
+  /** A user of a form that `takes` holds for; an empty text (a file whose uploader is not known)
+    * and a range (a block's) are no user who did something.
+    */
+  private def user(kind: AnswerKind, value: String, temp: Boolean)(
+      takes: UserType => Boolean
+  ): Outcome =
+    val form = if kind == AnswerKind.UserName then Some(UserType.Name) else formOf(value, temp)
+    if value.nonEmpty && form.exists(takes) then Outcome.Send(value) else Outcome.LeftOut
+
+  /** The form of whoever did something: by the row's `temp`, else by the text, so a temporary
+    * account in a row without `temp` reads as a name. An address as old wikis wrote it
+    * (`192.0.2.xxx`) is no account's name.
+    */
+  private def formOf(value: String, temp: Boolean): Option[UserType] =
+    if temp then Some(UserType.Temp)
+    else
+      UserTarget.parse(value) match
+        case UserTarget.Ip(_)                                  => Some(UserType.Ip)
+        case UserTarget.Name(_) if UserTarget.Ip.isLike(value) => Some(UserType.Ip)
+        case UserTarget.Name(_)                                => Some(UserType.Name)
+        case UserTarget.Temp(_)                                => Some(UserType.Temp)
+        case UserTarget.Interwiki(_)                           => Some(UserType.Interwiki)
+        case UserTarget.Range(_) | UserTarget.Id(_)            => None
 
   private def within(namespace: Namespace, ns: Option[Int])(value: => String): Outcome =
     if ns.contains(namespace.value) then Outcome.Send(value) else Outcome.LeftOut
