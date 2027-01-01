@@ -415,11 +415,9 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
     made.request(units).params.toMap.get("ucuser") shouldBe Some(ParamValue.Multi(names))
   }
 
-  it should "refuse a title or an id written alone, and take an id written as one" in {
+  it should "refuse an id written alone, and take an id written as one" in {
     def refused(text: String) =
       later(afterRecentChanges, "list=usercontribs", text).left.map(_.render)
-    refused("ucuser={title}") shouldBe
-      Left("{title} cannot fill ucuser: it holds a PageTitle")
     refused("ucuser={userid}") shouldBe Left("{userid} cannot fill ucuser: it holds a UserId")
     later(afterRecentChanges, "list=recentchanges", "rcuser=#{userid}").isRight shouldBe true
     later(afterRecentChanges, "list=usercontribs", "ucuser={user}").isRight shouldBe true
@@ -436,14 +434,14 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
     Facts.default
   )
 
-  /** What a bare `afluser` sends of a row of `list`; the docs of `core` do not list `abuselog`, so
+  /** What this `afluser` sends of a row of `list`; the docs of `core` do not list `abuselog`, so
     * the line needs `--unknown`.
     */
-  private def toAbuseLog(list: String, row: ujson.Obj): Option[Vector[String]] =
+  private def toAbuseLog(list: String, afluser: String, row: ujson.Value): Option[Vector[String]] =
     StepTemplate
       .of(
         "query",
-        words("list=abuselog", "afluser"),
+        words("list=abuselog", afluser),
         Facts.default,
         Map.empty,
         unknown = true,
@@ -477,14 +475,16 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
       text <- texts
     do
       withClue(s"$list $text")(
-        toAbuseLog(list, ujson.Obj(key -> text)) shouldBe Option.when(goes)(Vector(text))
+        toAbuseLog(list, "afluser", ujson.Obj(key -> text)) shouldBe Option.when(goes)(Vector(text))
       )
   }
 
   it should "take an address and a temporary account" in {
     for address <- Vector("192.0.2.1", "2001:DB8::1") do
-      toAbuseLog("recentchanges", ujson.Obj("user" -> address)) shouldBe Some(Vector(address))
-    toAbuseLog("recentchanges", ujson.Obj("user" -> "~2027-1", "temp" -> true)) shouldBe
+      toAbuseLog("recentchanges", "afluser", ujson.Obj("user" -> address)) shouldBe Some(
+        Vector(address)
+      )
+    toAbuseLog("recentchanges", "afluser", ujson.Obj("user" -> "~2027-1", "temp" -> true)) shouldBe
       Some(Vector("~2027-1"))
   }
 
@@ -556,4 +556,99 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
           "write one, as ucuser={revisions[].user}"
       )
     later(source, "list=usercontribs", "ucuser={imageinfo[].user}").isRight shouldBe true
+  }
+
+  private def titled(ns: Int, title: String): String =
+    ujson.write(ujson.Obj("pageid" -> 1, "ns" -> ns, "title" -> title))
+
+  "A page's title written into a user parameter" should "send the user of each user page" in {
+    sent(rowsOf("embeddedin"), "list=users", "ususers={title}")(
+      titled(2, "User:ExampleUser"),
+      titled(2, "User:Example User")
+    ) shouldBe Vector(Some(Vector("ExampleUser")), Some(Vector("Example User")))
+  }
+
+  it should "leave out an article, a talk page, a subpage and a range" in {
+    sent(rowsOf("allpages"), "list=usercontribs", "ucuser={title}")(
+      titled(0, "Example"),
+      titled(0, "User:Example"),
+      titled(2, "User:ExampleUser"),
+      titled(3, "User talk:ExampleUser"),
+      titled(2, "User:ExampleUser/sandbox"),
+      titled(2, "User:192.0.2.0/24"),
+      titled(2, "User:192.0.2.1"),
+      """{"title":"User:ExampleUser"}"""
+    ) shouldBe Vector(
+      None,
+      None,
+      Some(Vector("ExampleUser")),
+      None,
+      None,
+      None,
+      Some(Vector("192.0.2.1")),
+      None
+    )
+  }
+
+  it should "send only the forms of user that the parameter takes" in {
+    sent(rowsOf("allpages"), "list=users", "ususers={title}")(
+      titled(2, "User:192.0.2.1"),
+      titled(2, "User:2001:DB8:0:0:0:0:0:1"),
+      titled(2, "User:ExampleUser")
+    ) shouldBe Vector(None, None, Some(Vector("ExampleUser")))
+  }
+
+  it should "cut the prefix in the wiki's own language, and only the first" in {
+    sent(rowsOf("embeddedin"), "list=users", "ususers={title}")(
+      titled(2, "\u041a\u043e\u0440\u0438\u0441\u0442\u0443\u0432\u0430\u0447:ExampleUser"),
+      titled(2, "Benutzer:Example: User")
+    ) shouldBe Vector(Some(Vector("ExampleUser")), Some(Vector("Example: User")))
+  }
+
+  it should "send a batch of several users in one request" in {
+    val made =
+      later(rowsOf("embeddedin"), "list=users", "ususers=ExampleBot|{title}")
+        .fold(e => fail(e.render), identity)
+    val units = Vector("User:ExampleUser", "User:Example Admin", "User:ExampleUser").zipWithIndex
+      .flatMap((title, index) =>
+        made.fill(json(titled(2, title), index + 1)).fold(e => fail(e.toString), _.units)
+      )
+    made.request(units).params.toMap.get("ususers") shouldBe
+      Some(ParamValue.Multi(Vector("ExampleBot", "ExampleUser", "Example Admin")))
+  }
+
+  it should "read the namespace beside each title of an array, and count what it drops" in {
+    val made = later(after("links"), "list=users", "ususers={links[].title}")
+      .fold(e => fail(e.render), identity)
+    val row = """{"ns":0,"title":"X","links":[{"ns":2,"title":"User:ExampleUser"},
+      {"ns":0,"title":"Example"},{"ns":3,"title":"User talk:ExampleUser"}]}"""
+    made.fill(json(row, 1)) shouldBe Right(Fills(Vector(Filled(Vector("ExampleUser"))), 2))
+  }
+
+  it should "stop at a row without the title, as another written field does" in {
+    later(rowsOf("allpages"), "list=users", "ususers={title}")
+      .fold(e => fail(e.render), identity)
+      .fill(json("""{"ns":2}""", 4)) shouldBe Left(RowProblem.NoField(4, path("title")))
+  }
+
+  it should "be refused where its row does not say the title's namespace" in {
+    val search = refusal(rowsOf("search"), "list=users", "ususers={redirecttitle}")
+    search should include("{redirecttitle} cannot fill ususers")
+    search should include("no ns")
+    refusal(after("info"), "list=users", "ususers={protection[].source}") should include("no ns")
+  }
+
+  it should "be no candidate of a bare parameter, and leave the other kinds refused" in {
+    refusal(rowsOf("allpages"), "list=users", "ususers") should include("no field")
+    refusal(rowsOf("allpages"), "list=users", "ususers={pageid}") should include("a PageId")
+    refusal(rowsOf("allpages"), "list=users", "ususers={ns}") should include("a Namespace")
+    refusal(rowsOf("allimages"), "list=users", "ususers={title}") should include("a FileTitle")
+  }
+
+  it should "hold for afluser, of a valid name alone" in {
+    def toLog(title: String) =
+      toAbuseLog("allpages", "afluser={title}", ujson.read(titled(2, title)))
+    toLog("User:ExampleUser") shouldBe Some(Vector("ExampleUser"))
+    toLog("User:192.0.2.1") shouldBe Some(Vector("192.0.2.1"))
+    toLog("User:192.0.2.xxx") shouldBe None
   }

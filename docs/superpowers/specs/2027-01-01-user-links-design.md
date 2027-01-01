@@ -18,8 +18,8 @@ stops an IP address from being sent where an account is needed.
 - `mwx help` and `apidocs`' `Links` show which fields feed a user parameter.
 - A bare parameter sends only the forms of user that it takes: an IP address, a temporary account
   or an imported author (`en>Example`) is left out of `userrights`' kind of parameter and counted.
-- A field of another kind written into a user parameter (`ucuser={title}`) is refused, as it is
-  for ids.
+- A field of another kind written into a user parameter (`ucuser={pageid}`) is refused, as it is
+  for ids; a page's title is taken for user pages alone (see "A page's title").
 
 ## Non-goals
 
@@ -96,6 +96,21 @@ stops an IP address from being sent where an account is needed.
 - **Which field a bare parameter takes:** the rule stays, and for a user parameter `name` counts as
   named like it beside `user`. So after `list=users`, `ucuser` takes `name` and not `blockedby`.
 - **A hidden user** has no `user` key, so its row is left out, as any row without the field.
+
+### A page's title (the owner's decision, 2027-01-02)
+
+- `ususers={title}` after `list=embeddedin einamespace=2` is a real use: the users whose pages have
+  a template. So a page's title written alone into a user parameter is accepted, for user pages
+  only; refusing it, as this design first did, took that away, and sending every title would read the
+  article "Example" as the user "Example".
+- **Which rows:** those with `ns` 2 and a title without `/`. Every other one is left out and
+  counted. A title whose row has no `ns` of its own (`search`'s `redirecttitle`) is refused before
+  anything is sent, with the reason. A bare user parameter still never takes a title.
+- **What is sent:** the name after the first colon, which ends the prefix in any language. With the
+  prefix some consumers read it wrong: `UserDef` asks `isTemp` of the text as it stands, and
+  AbuseFilter `IPUtils::isIPAddress`. `getCanonical`, which `ususers` and `gususers` use, reads both.
+- **The forms hold:** `User:192.0.2.1` is an address, left out of a parameter for accounts only. A
+  page of a name that no account can have (`User:Talk:Example`) is sent, and the wiki refuses it.
 
 ### What changes for a user of `mwx`
 

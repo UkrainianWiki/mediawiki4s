@@ -34,6 +34,11 @@ private[mediawiki4s] enum Fill:
     */
   case Linked(field: SourceField, condition: Option[LinkCondition])
 
+  /** A page's title written alone into a user parameter: the user whose page it is, sent as the
+    * condition of a user's link says ([[Conditions.userOfPage]]).
+    */
+  case UserPage(path: FieldPath, condition: Option[LinkCondition])
+
 /** A placeholder of a step: the parameter it is in, whether the parameter takes several values, how
   * it is filled, and, in a parameter of several values, the place of its value among them.
   */
@@ -111,8 +116,16 @@ private[mediawiki4s] final case class StepTemplate(
       case Fill.Written(template) => template
   }
 
-  private def linked: Vector[(Fill.Linked, Int)] =
-    holes.zipWithIndex.collect { case (Hole(_, _, fill: Fill.Linked, _), index) => fill -> index }
+  /** The holes whose values a condition judges, each with its place. */
+  private def judged: Vector[(Fill.Linked | Fill.UserPage, Int)] =
+    holes.zipWithIndex.collect {
+      case (Hole(_, _, fill: Fill.Linked, _), index)   => fill -> index
+      case (Hole(_, _, fill: Fill.UserPage, _), index) => fill -> index
+    }
+
+  /** The step takes written fields of JSON rows. */
+  private def takesFields: Boolean = templates.exists(_.fields.nonEmpty) ||
+    holes.exists(_.fill.isInstanceOf[Fill.UserPage])
 
   /** The values of `row` for the holes: one [[Filled]] for each value of the one field that gives
     * several (an array path), the other fields' values repeated beside each. A row that sends
@@ -121,7 +134,7 @@ private[mediawiki4s] final case class StepTemplate(
     */
   def fill(row: Row): Either[RowProblem, Fills] = row match
     case Row.Line(text, number) =>
-      if linked.nonEmpty || templates.exists(_.fields.nonEmpty) then
+      if judged.nonEmpty || templates.exists(_.fields.nonEmpty) then
         Left(RowProblem.NotJson(number))
       else Right(Fills(Vector(Filled(templates.map(_.render(Map.empty, text)))), 0))
     case Row.Json(value, number) =>
@@ -136,20 +149,51 @@ private[mediawiki4s] final case class StepTemplate(
           .toLeft(read.collect { case (path, FieldValue.Values(values)) =>
             Source.Named(path) -> values
           })
-        bare <- linked.foldLeft[Either[RowProblem, Vector[(Source, Kept)]]](
+        bare <- judged.foldLeft[Either[RowProblem, Vector[(Source, Kept)]]](
           Right(Vector.empty)
         ) { case (sofar, (fill, index)) =>
           sofar.flatMap(done =>
-            linkedValues(fill, value).map(found => done :+ (Source.Bare(index) -> found))
+            judgedValues(fill, value, number).map(found => done :+ (Source.Bare(index) -> found))
           )
         }
-        sources = paths.map(Source.Named(_)) ++ linked.map((_, index) => Source.Bare(index))
+        sources = paths.map(Source.Named(_)) ++ judged.map((_, index) => Source.Bare(index))
         filled <- units(
           (named ++ bare.map((source, kept) => source -> kept.values)).toMap,
           sources,
           number
         )
       yield Fills(filled, bare.map((_, kept) => kept.dropped).sum)
+
+  private def judgedValues(
+      fill: Fill.Linked | Fill.UserPage,
+      row: ujson.Value,
+      number: Int
+  ): Either[RowProblem, Kept] = fill match
+    case bare: Fill.Linked   => linkedValues(bare, row)
+    case page: Fill.UserPage => usersOfPages(page, row, number)
+
+  /** The users whose pages the titles at the written path are, each by the `ns` beside it; a row
+    * without the field is a problem, as for every written field.
+    */
+  private def usersOfPages(
+      fill: Fill.UserPage,
+      row: ujson.Value,
+      number: Int
+  ): Either[RowProblem, Kept] =
+    FieldPath.read(fill.path, row) match
+      case FieldValue.Missing        => Left(RowProblem.NoField(number, fill.path))
+      case FieldValue.NotAValue      => Left(RowProblem.NotAValue(number, fill.path))
+      case FieldValue.Values(titles) =>
+        val sent = titles.zip(namespacesOf(fill.path, row, titles.size)).flatMap { (title, ns) =>
+          sentBy(Conditions.userOfPage(fill.condition, title, ns))
+        }
+        kept(sent, titles.size)
+
+  /** The `ns` beside each of the `size` values of `path`. */
+  private def namespacesOf(path: FieldPath, row: ujson.Value, size: Int): Vector[Option[Int]] =
+    FieldPath.read(StepTemplate.besideNs(path), row) match
+      case FieldValue.Values(found) if found.size == size => found.map(_.toIntOption)
+      case _                                              => Vector.fill(size)(None)
 
   /** The values a bare parameter takes from `row`: those of the first of its field's paths the row
     * has, each as its link's condition says (by the `ns` beside it); the row is left out when it
@@ -192,7 +236,10 @@ private[mediawiki4s] final case class StepTemplate(
       value: String,
       beside: Conditions.Beside
   ): Option[String] =
-    Conditions(fill.condition, fill.field.field.key.kind, value, beside) match
+    sentBy(Conditions(fill.condition, fill.field.field.key.kind, value, beside))
+
+  private def sentBy(outcome: Conditions.Outcome): Option[String] =
+    outcome match
       case Conditions.Outcome.Send(text) => Some(text)
       case Conditions.Outcome.LeftOut    => None
 
@@ -206,11 +253,8 @@ private[mediawiki4s] final case class StepTemplate(
       .collectFirst { case (path, FieldValue.Values(values)) => path -> values }
       .toRight(RowProblem.LeftOut)
       .flatMap { (path, values) =>
-        val namespaces = FieldPath.read(StepTemplate.besideNs(path), row) match
-          case FieldValue.Values(found) if found.size == values.size => found.map(_.toIntOption)
-          case _                                                     => values.map(_ => None)
         val sent = values
-          .zip(namespaces)
+          .zip(namespacesOf(path, row, values.size))
           .flatMap((value, ns) => sentOf(fill, value, Conditions.Beside(ns, temp = false)))
         kept(sent, values.size)
       }
@@ -229,7 +273,7 @@ private[mediawiki4s] final case class StepTemplate(
       Filled(holes.zipWithIndex.map { (hole, index) =>
         hole.fill match
           case Fill.Written(template) => template.render(named, "")
-          case _: Fill.Linked         => chosen(Source.Bare(index))
+          case _                      => chosen(Source.Bare(index))
       })
     val single = values.collect { case (source, Vector(one)) => source -> one }
     if values.exists((_, found) => found.isEmpty) then Left(RowProblem.LeftOut)
@@ -244,8 +288,9 @@ private[mediawiki4s] final case class StepTemplate(
     case Source.Named(path) => path
     case Source.Bare(index) =>
       holes(index).fill match
-        case Fill.Linked(field, _) => field.paths.head
-        case Fill.Written(_)       => FieldPath(Vector.empty)
+        case Fill.Linked(field, _)  => field.paths.head
+        case Fill.UserPage(path, _) => path
+        case Fill.Written(_)        => FieldPath(Vector.empty)
 
   /** The request of `units`: a hole of a parameter of several values takes every unit's value, each
     * once, in order, beside the parameter's other values; a hole of one value takes the first
@@ -282,6 +327,7 @@ private[mediawiki4s] object StepTemplate:
   private val BareMark = "\u0000"
 
   private val Ns = "ns"
+  private val Title = "title"
   private val Temp = "temp"
   private val Invalid = "invalid"
 
@@ -336,7 +382,7 @@ private[mediawiki4s] object StepTemplate:
         limitsOf(holes, layout)
       )
       _ <- Either.cond(
-        !(step.wholeLines && step.templates.exists(_.fields.nonEmpty)),
+        !(step.wholeLines && step.takesFields),
         (),
         UsageError("{} takes stdin's lines as they are, {field} a field of JSON lines: use one")
       )
@@ -396,7 +442,7 @@ private[mediawiki4s] object StepTemplate:
     hole.fill match
       case Fill.Written(template) =>
         template.render(template.fields.map(_ -> base).toMap, base)
-      case _: Fill.Linked => base
+      case _ => base
 
   /** A bare word of a known parameter that is not a flag, marked as a bare parameter's. */
   private def bare(word: Word, layout: Layout): Word = word match
@@ -424,7 +470,7 @@ private[mediawiki4s] object StepTemplate:
             val template = Template.parse(text)
             Vector(
               checked(name, template, layout, source, facts)
-                .map(_ => Hole(name, multi, Fill.Written(template), place))
+                .map(fill => Hole(name, multi, fill, place))
             ).filterNot(_ => template.plain)
       yield hole
     found.foldLeft[Either[UsageError, Vector[Hole]]](Right(Vector.empty)) { (sofar, hole) =>
@@ -461,7 +507,8 @@ private[mediawiki4s] object StepTemplate:
 
   /** A written value's fields against what the step before's rows hold: a field of another wiki is
     * refused; a value that is one field the source knows must be of a kind linked to the parameter,
-    * when the parameter has links; a path no key names is taken on trust.
+    * when the parameter has links, but that a page's title fills a user's as the user whose page it
+    * is ([[userPage]]); a path no key names is taken on trust.
     */
   private def checked(
       name: String,
@@ -469,7 +516,8 @@ private[mediawiki4s] object StepTemplate:
       layout: Layout,
       source: RowSource,
       facts: Facts
-  ): Either[UsageError, Unit] =
+  ): Either[UsageError, Fill] =
+    val written = Fill.Written(template)
     val known = template.fields.flatMap(path => source.at(path).map(path -> _))
     known.find((_, field) => otherWiki(field, facts)) match
       case Some((path, _)) =>
@@ -477,19 +525,35 @@ private[mediawiki4s] object StepTemplate:
           UsageError(s"{$path} names a thing of another wiki: it fills no parameter of this one")
         )
       case None =>
-        template.parts match
-          case Vector(Part.Field(path)) =>
+        (template.parts, known) match
+          case (Vector(Part.Field(path)), Vector((_, field))) =>
+            val kind = field.field.key.kind
             val links = linksTo(name, layout, facts)
-            known
-              .collectFirst {
-                case (`path`, field)
-                    if links.nonEmpty && !links.exists(_.from.key.kind == field.field.key.kind) =>
-                  UsageError(
-                    s"{$path} cannot fill $name: it holds a ${kindName(field.field.key.kind)}"
-                  )
-              }
-              .toLeft(())
-          case _ => Right(())
+            val user = links.find(_.from.key.kind == AnswerKind.Actor)
+            if links.isEmpty || links.exists(_.from.key.kind == kind) then Right(written)
+            else
+              user.filter(_ => kind == AnswerKind.PageTitle) match
+                case Some(link) => userPage(name, path, link.condition)
+                case None       =>
+                  Left(UsageError(s"{$path} cannot fill $name: it holds a ${kindName(kind)}"))
+          case _ => Right(written)
+
+  /** A page's title at `path` for a user parameter. The `ns` of a row is that of its `title`; a
+    * title of another name (`redirecttitle`) has none, and a user's page could not be told.
+    */
+  private def userPage(
+      name: String,
+      path: FieldPath,
+      condition: Option[LinkCondition]
+  ): Either[UsageError, Fill] =
+    Either.cond(
+      path.segments.lastOption.exists(_.name == Title),
+      Fill.UserPage(path, condition),
+      UsageError(
+        s"{$path} cannot fill $name: it holds a PageTitle with no ns beside it, so a user's page " +
+          "cannot be told from another"
+      )
+    )
 
   /** The key of the step before's rows a bare parameter takes: among those linked to it (by kind,
     * but those of another wiki), the one named like it (its module's prefix and a final `s` left

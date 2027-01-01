@@ -24,6 +24,7 @@ private[mediawiki4s] object Conditions:
     val Nothing: Beside = Beside(None, temp = false)
 
   private val Colon = ":"
+  private val Subpage = "/"
 
   def apply(
       condition: Option[LinkCondition],
@@ -51,6 +52,18 @@ private[mediawiki4s] object Conditions:
           case _                       => Outcome.Send(value)
       // Refused before a row is read (StepTemplate): the docs do not pair the namespace with it.
       case Some(C.RequestNamespace) => Outcome.Send(value)
+
+  /** The user whose page `title` is, for a parameter that takes users on `condition`: the name, or
+    * the address, without the namespace, which stands before the first colon in any language. The
+    * name alone is sent, since MediaWiki tells a temporary account (`UserDef`) and an address
+    * (AbuseFilter's `afluser`) by the whole text. Another namespace's page and a subpage are left
+    * out: `Example` is an article and not the user `Example`.
+    */
+  def userOfPage(condition: Option[LinkCondition], title: String, ns: Option[Int]): Outcome =
+    val isUserPage = ns.contains(Namespace.User.value) && title.contains(Colon) &&
+      !title.contains(Subpage)
+    if isUserPage then apply(condition, AnswerKind.Actor, cut(title), Beside.Nothing)
+    else Outcome.LeftOut
 
   /** Whether a key of this kind holds a user. */
   def isUser(kind: AnswerKind): Boolean =

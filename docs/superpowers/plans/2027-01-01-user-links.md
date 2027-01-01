@@ -117,6 +117,13 @@
 - [x] **Step 3: Check:** `sbt scalafmtAll scalafmtSbt "scalafixAll --check" compatCheck` and the specs of `core`, `apidocs`, `cli`, the packs, `codegen` and `examples`; `sbt generateModules coverageReport` leaves no difference. Expected: all pass. CI runs the full suite.
 - [x] **Step 4: Commit:** `docs: users in the link graph`
 
+### Task 5: a page's title for a user (the owner's decision, 2027-01-02)
+
+- [x] **Step 1: Write the failing tests** in `StepTemplateSpec`: `ususers={title}` after `list=embeddedin`; rows of namespaces 0, 2 and 3, a subpage, a range and an address; a localised prefix; a batch; `{links[].title}`; `{redirecttitle}` refused; a bare parameter unchanged.
+- [x] **Step 2: Implement:** `Fill.UserPage`, chosen in `StepTemplate.checked` for a `PageTitle` in a parameter that an `Actor` feeds, and judged by `Conditions.userOfPage`.
+- [x] **Step 3: Compare the list of Task 3 again:** only the written `{title}` cells of user parameters differ.
+- [x] **Step 4: Write it down** in the design, `api/cli/README.md` and `api/cli/DECISIONS.md`.
+
 ### Before each pull request
 
 A fresh reviewer reads the branch; then it is pushed and opened, and reported when its checks are green.
