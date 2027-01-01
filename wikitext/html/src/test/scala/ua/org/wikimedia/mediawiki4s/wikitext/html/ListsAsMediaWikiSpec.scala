@@ -46,7 +46,6 @@ class ListsAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     "more-tags-28" -> "a list written as HTML",
     "more-lines-5" -> "only a wiki's own words tell a switch from text",
     "ends-5" -> "the words leave out a mark behind a category at the beginning of a line",
-    "ends-17" -> "an address goes on over &lt;",
     "ends-21" -> "a file has no words",
     "ends-22" -> "a file has no words",
     "holes-7" -> "a file has no words",

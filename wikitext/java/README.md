@@ -171,4 +171,4 @@ val years = page.templates("Card").map { it.value("year").getOrNull() }
 check(years == listOf("1650", null)) { "values: $years" }
 ```
 
-Templates are found and not expanded. **HTML tags, links to the web, bold and italic are text here,** and so are tables and lists among the nodes. What it lacks beside the Scala module and where it differs is in [its list of decisions](DECISIONS.md).
+Templates are found and not expanded. **HTML tags, bold and italic are text here,** and so are tables, lists and links to the web among the nodes: `tables()`, `lists()` and `webLinks()` give them. What it lacks beside the Scala module and where it differs is in [its list of decisions](DECISIONS.md).

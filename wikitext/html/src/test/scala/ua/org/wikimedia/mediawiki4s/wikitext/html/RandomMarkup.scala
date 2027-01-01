@@ -202,4 +202,49 @@ object RandomMarkup:
         .fill(length)(one(random, if random.nextInt(6) == 0 then Texts else OfHtmlTables))
         .mkString
 
+  private val OfWebLinks =
+    Vector("[https://a.example ", "[https://a.example/b", "[//a.example c", "[", "]", "]", "]") ++
+      Vector("https://b.example", "https://b.example/c", " https://b.example/(d", "mailto:e@f") ++
+      Vector(
+        " ",
+        " ",
+        " g",
+        "''",
+        "''''",
+        "'",
+        ".",
+        ")",
+        ",",
+        ";",
+        "|",
+        "&lt;",
+        "&amp;",
+        "&nbsp;"
+      ) ++
+      Vector("<b>", "</b>", "<br />", "<span title=\"]\">", "</span>", "<nowiki>]</nowiki>") ++
+      Vector("<!--c-->", "{{T|", "{{T| h", "}}", "}}", "[[i]]", "[[i|j]]", "\n", "\n* ", "\n; ") ++
+      Vector("<ref>", "<ref>", "</ref>", "</ref>", "[[i|k", "[[Файл:C.jpg|thumb|", "|alt=m") ++
+      Vector("{{lc:", "<", ">") ++
+      Vector(
+        " : ",
+        "\n== ",
+        " ==\n",
+        "\n==",
+        "==\n",
+        "\n{|\n| ",
+        "||",
+        "\n|-\n| ",
+        "\n|}\n",
+        "\u3000",
+        "\t",
+        "\""
+      )
+
+  /** `count` texts of links to the web. */
+  def webLinks(seed: Long, count: Int): Vector[String] =
+    val random = Random(seed)
+    Vector.fill(count):
+      val length = 1 + random.nextInt(if random.nextInt(4) == 0 then 30 else 10)
+      Vector.fill(length)(one(random, OfWebLinks)).mkString
+
   private def one(random: Random, all: Vector[String]): String = all(random.nextInt(all.size))

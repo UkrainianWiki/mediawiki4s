@@ -132,9 +132,30 @@ Known gaps:
 - An empty `<references />` ends a list too.
 - In a term that holds a definition (`;: a` with `;; b` under it) MediaWiki's repair of the tags ends the outer term, and here `b` stands beside `a`.
 - `words` leaves out a mark at the beginning of a line inside a link or behind a category.
-- An address in a term goes on over `&lt;`, `&gt;` and `&nbsp;`, where MediaWiki ends it: in `; http://example.org/&lt;a:b : c` the first `:` ends the term there, and here the second does.
 - An address right behind a link is none for MediaWiki, which takes its letters into the link: the `:` of `; [[a]]http://example.org` ends the term there and not here.
 - In `;; a : b` the list of the second mark begins before the item of the `:` that holds it, so their spans overlap.
+
+### Links to the web (`Document.webLinks`)
+
+[The design](../../docs/superpowers/specs/2027-01-01-wikitext-inline-design.md); [checked against MediaWiki](../../docs/research/2027-01-01-wikitext-web-links.md).
+
+- **Beside the tree:** a link to the web is text among the nodes, as tables and lists are, so no reading or edit of calls changed with it.
+- **MediaWiki's order of reading** decides: tables and headings come before links to the web, so an address ends at the border of a cell (`| https://example.org/a||b`) and before the `==` of a heading; links to pages come before them too, so `[[a]]https://example.org` has no address, its letters go on with the link `[[a]]`. A file and a category take no letters.
+- **In a file** the links in brackets are read before the text is parted at each `|`, and bare addresses after that: `[[File:a.jpg|[https://example.org/a|b c]]]` has one link, to `https://example.org/a%7Cb`.
+  All texts of a file are read, though the page shows only the last one that is no option.
+- **In the label of a link to a page,** and in `link=` and `alt=`, the text makes no link. Footnotes and other tags in them are read, since their links stand elsewhere: `[[a|b<ref>https://example.org</ref>]]`.
+- **The label is told whole.** MediaWiki ends it before a link to a page (`[https://example.org a [[b]] c]`) and before a footnote, since HTML has no link in a link.
+- **An address with a call** in it goes over the call, and so does a bare one with a call right behind it: what the call gives is not known. `target` shows the call as it is written.
+- **In calls** each value is read, and for a function what stands behind its `:` and each argument with its name and `=`, since the function shows them so. What the page does not show is given too, such as an address in the condition of an `{{#if:}}`. The name of a template's argument is not, nor are the defaults of a parameter after its first.
+
+Known gaps:
+
+- `'''` right behind an address ends it, also in a line where MediaWiki takes the first `'` for text, since the line has an uneven number of both `''` and `'''`: until bold and italic are read.
+- An address in a tag that holds no wikitext here, such as a caption of `<gallery>`, is not found.
+- An address that only a call begins (`{{{scheme}}}://example.org`) is not found.
+- One right behind a link to another language (`[[de:A]]https://example.org`) or behind a switch (`__TOC__https://example.org`) is not found. Nor is one behind a link to a page on a wiki whose language adds no letters to links, as Chinese: `WikiSyntax` does not know that.
+- A category goes from the page before links are read, so `https://example.org/a[[Category:B]]c` has the address `https://example.org/ac` there and `https://example.org/a` here.
+- A heading with braces or brackets that never close does not end an address in it: `== [[a https://example.org/b=`.
 
 ### Parameters and rows as values (`Fields`)
 

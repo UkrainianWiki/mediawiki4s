@@ -14,10 +14,10 @@ private[wikitext] final class TermColons(protocols: Vector[String]):
   /** An address by itself, with the marks at its end that are none of it. */
   private val freeAddress =
     (s"(?<![\\p{L}\\p{N}_])${anyOf(protocols.filterNot(_.startsWith("/")))}" +
-      s"(?:(?!'')[^$NeverInAddress])++").r
+      s"(?:(?!'')[^${AddressRules.NotInside}])++").r
 
   /** What stands before the label of a link in brackets. */
-  private val bracketBefore = Pattern.compile(s"\\[${anyOf(protocols)}[^$NeverInAddress]")
+  private val bracketBefore = Pattern.compile(s"\\[${anyOf(protocols)}[^${AddressRules.NotInside}]")
 
   /** Where the first `most` of them stand in `line`, in which links are no text any more. `tagAt`
     * tells the tag of HTML that begins at a `<` of it.
@@ -62,9 +62,7 @@ private[wikitext] final class TermColons(protocols: Vector[String]):
     freeAddress
       .findAllMatchIn(String(chars))
       .foreach: found =>
-        val marks = if found.matched.contains('(') then NeverAtEnd else s"$NeverAtEnd)"
-        val behind = found.matched.reverseIterator.takeWhile(marks.contains(_)).size
-        hide(found.start, found.end - behind)
+        hide(found.start, found.start + AddressRules.freeEnd(found.matched))
     String(chars)
 
 private object TermColons:
@@ -72,17 +70,9 @@ private object TermColons:
   /** Stands for a `:` that does not count, and for a `<` that begins no tag. */
   private val Hidden = Siblings.Marker
 
-  /** `\x7F` begins MediaWiki's marks and is ours for a link or an extension's tag. */
-  private val NeverInAddress = "\\]\\[<>\"\\x00-\\x20\\x7F\\p{Zs}\\x{FFFD}"
-
-  /** The marks that end a sentence and not an address, as a `)` does when the address has no `(`
-    * (`Parser::makeFreeExternalLink`).
-    */
-  private val NeverAtEnd = ",;.:!?"
-
   /** Any of `texts` in any case, or what is never there for none. */
   private def anyOf(texts: Vector[String]): String =
-    if texts.isEmpty then "(?!)" else texts.map(Pattern.quote).mkString("(?i:", "|", ")")
+    s"(?i:${AnyOf(texts)})"
 
   /** `line` with the tags as MediaWiki writes them, but for their attributes. */
   private def withTags(line: String, tagAt: Int => Option[SourceLines.Tag]): String =

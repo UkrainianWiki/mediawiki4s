@@ -5,6 +5,8 @@ import java.util.regex.{Matcher, Pattern}
 import scala.annotation.tailrec
 import scala.util.matching.Regex
 
+import ua.org.wikimedia.mediawiki4s.wikitext.AnyOf
+
 /** The protocols that an address may begin with on a wiki, as `mailto:` and `https://`. */
 private[wikitext] final class Protocols(names: Vector[String]):
 
