@@ -161,14 +161,16 @@ jobs:
           node-version-file: bots/metrics/web/.node-version
           cache: npm
           cache-dependency-path: bots/metrics/web/package-lock.json
-      # The popular and the metrics bots', the topics tool's and the wikitext server's jars build and start.
+      # The popular, the metrics and the public domain lists bots', the topics tool's and the wikitext
+      # server's jars build and start.
       # The metrics bot's page is served from its jar, and the bot ends well as its input closes.
       - name: Bot jar
         run: |
-          sbt -Dsbt.color=false botsPopularCli/assembly botsMetricsCli/assembly botsTopicsCli/assembly wikitextServer/assembly
+          sbt -Dsbt.color=false botsPopularCli/assembly botsMetricsCli/assembly botsTopicsCli/assembly botsPublicDomainCli/assembly wikitextServer/assembly
           java -jar bots/popular/cli/target/mediawiki4s-popular.jar --help > /dev/null
           java -jar bots/metrics/cli/target/mediawiki4s-metrics.jar --help > /dev/null
           java -jar bots/topics/cli/target/mediawiki4s-topics.jar --help > /dev/null
+          java -jar bots/public-domain/cli/target/mediawiki4s-public-domain.jar --help > /dev/null
           java -jar wikitext/server/target/mediawiki4s-wikitext-server.jar --help > /dev/null
           for jar in {bots/*/cli,wikitext/server}/target/mediawiki4s-*.jar; do
             if unzip -l "$jar" | grep --quiet '\.tasty$'; then echo "$jar has the compiler's files"; exit 1; fi

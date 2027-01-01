@@ -1261,6 +1261,55 @@ lazy val botsTopicsCli = project
     assembly / assemblyJarName := "mediawiki4s-topics.jar"
   )
 
+// The public domain lists bot: the authors whose works become free on 1 January of a year, under
+// Article 31 of Ukraine's copyright law. It only reads. The engine, without a `main` or console.
+lazy val botsPublicDomain = project
+  .in(file("bots/public-domain/core"))
+  .dependsOn(
+    botsCommon % "compile->compile;test->test",
+    dumpsWikidata % "compile->compile;test->test",
+    extWikibase,
+    pageviews,
+    tablesCore,
+    wikitextCore,
+    testkit % Test
+  )
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-public-domain",
+    publish / skip := true,
+    // As the topics tool's: the specs run in a JVM of their own, started in the locale of sbt's JVM.
+    Test / fork := true,
+    Test / javaOptions ++= Seq("user.language", "user.country")
+      .flatMap(key => sys.props.get(key).map(value => s"-D$key=$value")),
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The public domain lists bot's command line.
+lazy val botsPublicDomainCli = project
+  .in(file("bots/public-domain/cli"))
+  .dependsOn(botsPublicDomain % "compile->compile;runtime->runtime;test->test", cli)
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-public-domain-cli",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.publicdomain.cli.Main"),
+    run / fork := true,
+    libraryDependencies ++= Seq(
+      // sttp's libraries may log through slf4j: nothing is logged, and no line says so.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    ),
+    botJar,
+    assembly / assemblyJarName := "mediawiki4s-public-domain.jar"
+  )
+
 // Benchmarks of the hot paths of the page views and the dumps with JMH (sbt-jmh):
 // `sbt "benchmarks/Jmh/run"`. Not published; the root aggregates it, so it compiles with the code
 // it times.
@@ -1294,7 +1343,9 @@ lazy val bots = project
     botsMetricsUi,
     botsMetricsCli,
     botsTopics,
-    botsTopicsCli
+    botsTopicsCli,
+    botsPublicDomain,
+    botsPublicDomainCli
   )
   .settings(compatNotPublished, publish / skip := true)
 

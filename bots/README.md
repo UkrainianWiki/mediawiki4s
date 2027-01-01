@@ -26,6 +26,9 @@ the site's own layout; the popular bot keeps only [its wiki's parts](popular/REA
 page views. Files that older versions kept side by side in that folder, or in `mediawiki4s/history`, are not
 read any more and never deleted: move those you still need into their places, or delete them.)
 
+(The public domain lists bot, which lists the authors whose works become free in Ukraine in a year,
+has [its own page](public-domain/README.md). It is a command-line program, and writes to no wiki.)
+
 `bots/oversight` (the sbt project `botsOversight`) is a command-line program for one job: an
 account has posted someone's personal data (an address, a real name, an insult) on one wiki or on
 many, and every copy has to go. Given the account and the sensitive strings, the bot finds every
