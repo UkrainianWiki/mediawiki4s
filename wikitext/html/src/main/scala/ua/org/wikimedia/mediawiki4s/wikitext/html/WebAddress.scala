@@ -9,42 +9,9 @@ import scala.annotation.tailrec
 import scala.util.matching.Regex
 
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
-import ua.org.wikimedia.mediawiki4s.wikitext.CharacterReferences
 
 /** The addresses of links to the web. */
 private[html] object WebAddress:
-
-  /** The characters that no address has as it is written on a page. */
-  val NotInside: String = "\\]\\[<>\"\\x00-\\x20\\x7F\\p{Zs}\\x{FFFD}"
-
-  /** What an address has at least after its protocol, and what else follows it. */
-  val Rest: String =
-    s"(?:[0-9.]++|\\[[0-9A-Fa-f:.]++\\]|[^$NotInside])[^$NotInside]*+"
-
-  private val Unsafe = "[\\]\\[<>\"\\x00-\\x20\\x7F|]+".r
-  private val Parts = "(?ds)([^:]+:)(//[^/]+)?(.*)".r
-
-  /** Characters of the name of a host that nobody sees. */
-  private val Unseen =
-    ("[\\s\\p{Z}\\u0085\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F" +
-      "\\u202A-\\u202E\\u2060-\\u206F\\u3164\\uFE00-\\uFE0F\\uFEFF\\uFFA0\\uFFF0-\\uFFF8" +
-      "\\x{1BCA0}-\\x{1BCA3}\\x{1D173}-\\x{1D17A}\\x{E0000}-\\x{E0FFF}]").r
-  private val SixInCodes = "//%5B([0-9A-Fa-f:.]+)%5D((?::[0-9]+)?)".r
-
-  /** The address that a link to `written` has (`Sanitizer::cleanUrl`). */
-  def clean(written: String): String =
-    val decoded = CharacterReferences.decoded(written)
-    val safe = Unsafe.replaceAllIn(
-      decoded,
-      found => Matcher.quoteReplacement(URLEncoder.encode(found.matched, UTF_8))
-    )
-    safe match
-      case Parts(protocol, host, rest) =>
-        val seen = Option(host).fold("")(Unseen.replaceAllIn(_, "")) match
-          case SixInCodes(address, port) => s"//[$address]$port"
-          case other                     => other
-        protocol + seen + rest
-      case _ => safe
 
   private val Six =
     ("(?is)(?:[a-z][a-z0-9+.-]*:)?//(?:(?:[a-z0-9\\-._~!$&'()*+,;=:]|%[0-9a-f]{2})*+@)?" +

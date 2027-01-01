@@ -138,6 +138,16 @@ final class Document private[wikitext] (
     */
   lazy val lists: Vector[WikiList] = ListReader.read(this)
 
+  /** The links to the web, in brackets and bare, at any depth and in the order of the text, as
+    * MediaWiki makes them. They are read when they are first asked for.
+    *
+    * An address in a value of a call, `{{cite web|url=https://example.org}}`, is given though only
+    * the call knows whether it makes a link of it. Not found is one in the name of an argument, as
+    * in `{{a|https://example.org?b=c}}`, whose value is `c`, one that a call begins, and one in a
+    * tag whose content is no wikitext here, such as a caption of `<gallery>`.
+    */
+  lazy val webLinks: Vector[WebLink] = WebLinkReader.read(this)
+
   /** What `link`, one of this page's, leads to, as MediaWiki reads it: without comments, and with
     * its characters that are written as codes decoded ([[CharacterReferences.decodedInTarget]]).
     * Blanks, a `:` at its beginning and a part after `#` stay, and so does a call in it, as it is

@@ -61,6 +61,13 @@ object ReadingWikitext:
     println(city.lists(1).items.map(item => item.isTerm -> item.words))
     // Vector((true,Area), (false,839 km²), (true,Founded), (false,482))
 
+    val cited = Wikitext.parse(
+      "Old.<ref>[https://example.org/a The ''report'']</ref> New.<ref>{{cite web|url=https://example.org/b}}</ref>",
+      syntax
+    )
+    println(cited.webLinks.map(link => link.target -> link.words))
+    // Vector((https://example.org/a,Some(The report)), (https://example.org/b,None))
+
   def fields(): Unit =
     import ua.org.wikimedia.mediawiki4s.title.TitleCodec
     import ua.org.wikimedia.mediawiki4s.wikitext.{FieldNames, FieldReader, WikiSyntax, Wikitext}

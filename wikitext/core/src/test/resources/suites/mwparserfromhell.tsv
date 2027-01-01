@@ -3,66 +3,9 @@ arguments/invalid_braces	exception	parameters:1	a template in the name of a para
 comments/incomplete_blank	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 comments/incomplete_text	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 comments/incomplete_partial_close	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
-external_links/basic	stage 2		a web link	
-external_links/basic_brackets	stage 2		a web link	
-external_links/brackets_space	stage 2		a web link	
-external_links/brackets_title	stage 2		a web link	
-external_links/brackets_multiword_title	stage 2		a web link	
-external_links/brackets_adjacent	stage 2		a web link	
-external_links/brackets_newline_before	stage 2		a web link	
-external_links/brackets_newline_inside	stage 2		a web link	
-external_links/brackets_newline_after	stage 2		a web link	
-external_links/brackets_space_before	stage 2		a web link	
-external_links/brackets_title_like_url	stage 2		a web link	
-external_links/brackets_recursive	stage 2		a web link	
-external_links/brackets_recursive_2	stage 2		a web link	
-external_links/period_after	stage 2		a web link	
-external_links/colons_after	stage 2		a web link	
-external_links/semicolon_then_space_after	stage 2		a web link	
-external_links/exclamation_then_space_after	stage 2		a web link	
-external_links/close_paren_after_excluded	stage 2		a web link	
-external_links/close_paren_after_included	stage 2		a web link	
-external_links/open_bracket_inside	stage 2		a web link	
-external_links/brackets_period_after	stage 2		a web link	
-external_links/brackets_punct_after	stage 2		a web link	
-external_links/brackets_close_paren_after_included	stage 2		a web link	
-external_links/brackets_close_paren_after_included_2	stage 2		a web link	
-external_links/brackets_open_bracket_inside	stage 2		a web link	
-external_links/adjacent_space	stage 2		a web link	
-external_links/adjacent_newline	stage 2		a web link	
-external_links/adjacent_close_bracket	stage 2		a web link	
-external_links/html_entity_in_url	stage 2		a web link, an entity	
-external_links/template_in_url	stage 2		a web link	
-external_links/argument_in_url	stage 2		a web link	
-external_links/wikilink_in_url	stage 2		a web link	
-external_links/external_link_in_url	stage 2		a web link	
-external_links/spaces_padding	stage 2		a web link	
-external_links/text_and_spaces_padding	stage 2		a web link	
-external_links/template_before	stage 2		a web link	
-external_links/spaces_padding_no_slashes	stage 2		a web link	
-external_links/text_and_spaces_padding_no_slashes	stage 2		a web link	
-external_links/template_before_no_slashes	stage 2		a web link	
-external_links/no_slashes	stage 2		a web link	
-external_links/slashes_optional	stage 2		a web link	
-external_links/short	stage 2		a web link	
-external_links/no_slashes_brackets	stage 2		a web link	
-external_links/space_before_no_slashes_brackets	stage 2		a web link	
-external_links/slashes_optional_brackets	stage 2		a web link	
-external_links/short_brackets	stage 2		a web link	
-external_links/protcol_relative	stage 2		a web link	
-external_links/url_preceded_by_non_word_character	stage 2		a web link	
-external_links/url_terminated_by_double_quote	stage 2		a web link	
-external_links/url_not_terminated_by_single_quote	stage 2		a web link	
-external_links/url_terminated_by_two_single_quotes	stage 2		a web link, bold or italic text	
-external_links/url_terminated_by_left_angle	stage 2		a web link	
-external_links/url_terminated_by_right_angle	stage 2		a web link	
-external_links/brackets_terminated_by_double_quote	stage 2		a web link	
-external_links/brackets_not_terminated_by_single_quote	stage 2		a web link	
-external_links/brackets_terminated_by_two_single_quotes	stage 2		a web link, bold or italic text	
-external_links/brackets_terminated_by_left_angle	stage 2		a web link	
-external_links/brackets_terminated_by_right_angle	stage 2		a web link	
-external_links/scheme_case	stage 2		a web link	
-external_links/bracket_scheme_case	stage 2		a web link	
+external_links/html_entity_in_url	exception	addresses:2	the code of a blank in an address	the address ends before &nbsp;
+external_links/url_terminated_by_two_single_quotes	stage 2		bold or italic text	
+external_links/brackets_terminated_by_two_single_quotes	stage 2		bold or italic text	
 headings/text_after	exception	headings:2	text after a heading on its line	no heading, neither in the preprocessor nor on the page
 headings/invalid_newline_end	exception	headings:2	a line of three =	a heading of level 1 with the text =, in the preprocessor and on the page
 html_entities/named	stage 2		an entity	
@@ -75,24 +18,12 @@ html_entities/numeric_zeros	stage 2		an entity
 html_entities/numeric_hex_zeros	stage 2		an entity	
 integration/rich_tags	exception	links:1 templates:7	a template in the attributes of an extension's tag	the attributes are text
 integration/wildcard_redux	stage 2		an entity	
-integration/link_inside_dl	stage 3		a list, a web link	
+integration/link_inside_dl	stage 3		a list	
 integration/link_inside_dl_2	stage 3		a list	
-integration/link_inside_template	stage 2		a web link	
-integration/link_inside_template_2	stage 2		a web link	
-integration/link_inside_template_3	stage 2		a web link	
-integration/link_inside_argument	stage 2		a web link	
-integration/link_inside_heading	stage 2		a web link	
-integration/link_inside_tag_body	stage 2		a web link	
-integration/link_inside_tag_style	stage 2		bold or italic text, a web link	
-integration/style_tag_inside_link	stage 2		a web link, bold or italic text	
-integration/comment_inside_link	stage 2		a web link	
-integration/bracketed_link_inside_template	exception	templates:2	a web link that is not closed in a template	the brackets are text, and the template ends at its braces
-integration/comment_inside_bracketed_link	stage 2		a web link	
-integration/wikilink_inside_external_link	stage 2		a web link	
-integration/external_link_inside_wikilink	stage 2		a web link	
-integration/external_link_inside_wikilink_brackets	stage 2		a web link	
-integration/italics_inside_external_link_inside_incomplete_list	stage 2		a tag, a web link, bold or italic text	
-integration/nodes_inside_external_link_after_punct	stage 2		a web link	
+integration/link_inside_tag_style	stage 2		bold or italic text	
+integration/style_tag_inside_link	stage 2		bold or italic text	
+integration/bracketed_link_inside_template	exception	addresses:2 templates:2	a web link that is not closed in a template	the brackets are text, and the template ends at its braces
+integration/italics_inside_external_link_inside_incomplete_list	stage 2		a tag, bold or italic text	
 integration/newline_and_comment_in_template_name_6	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 integration/tag_in_link_title	stage 2		a tag	
 integration/tag_in_template_name	stage 2		a tag	
@@ -101,10 +32,9 @@ integration/incomplete_comment_in_link_title	exception	comments:1	a comment that
 integration/incomplete_comment_in_link_title_2	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 integration/incomplete_comment_in_link_title_4	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 integration/incomplete_comment_in_link_title_6	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
-integration/wikilink_to_external_link_fallback	stage 2		a web link	
-integration/wikilink_to_external_link_fallback_2	stage 2		a web link	
 integration/tables_in_templates	exception	tables:1 templates:4	a table in a template's value	the table's | divide the values, so no table stands in the page's own text
 integration/nested_templates_and_style_tags	exception	templates:5	bold and italic text over several templates	the quotes are text, and every template is read
+integration/link_inside_template_3	exception	addresses:1	an address in the name of an argument	no link: the template gets the value behind the =
 tables/inline_table	exception	tables:1	a |} behind the {| on its line	the |} is in the table's attributes, and the table goes to the end of the text
 tables/no_table_close_simple	exception	tables:1	a table that is never closed	a table that goes to the end of the text
 tables/no_table_close_newline	exception	tables:1	a table that is never closed	a table that goes to the end of the text
