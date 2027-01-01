@@ -23,17 +23,20 @@ private[wikidata] final class SortedRuns(folder: Path, most: Int) extends AutoCl
   import SortedRuns.*
 
   private val waiting = mutable.LongMap.empty[mutable.ArrayBuilder.ofLong]
-  private var held = 0 // scalafix:ok DisableSyntax.var
+  private var count = 0 // scalafix:ok DisableSyntax.var
   private val runs = mutable.ArrayBuffer.empty[Run]
 
   def add(key: Long, pair: Long): Unit =
     waiting.getOrElseUpdate(key, mutable.ArrayBuilder.ofLong()) += pair
-    held += 1
-    if held == most then end()
+    count += 1
+    if count == most then end()
+
+  /** How many wait. */
+  def held: Int = count
 
   /** Writes what waits, after which all can be [[merged]]. */
   def end(): Unit =
-    if held > 0 then
+    if count > 0 then
       val file = folder.resolve(s"run-${runs.size}")
       val places = writing(file): out =>
         val writer = PairWriter(out, FastLevel)
@@ -49,7 +52,7 @@ private[wikidata] final class SortedRuns(folder: Path, most: Int) extends AutoCl
             key -> Place(from, pairs.length)
         written.toMap
       waiting.clear()
-      held = 0
+      count = 0
       runs += Run(file, RandomAccessFile(file.toFile, "r"), places)
 
   /** The keys that were given, sorted. */
@@ -79,15 +82,15 @@ private[wikidata] final class SortedRuns(folder: Path, most: Int) extends AutoCl
       Files.deleteIfExists(run.file): Unit
     runs.clear()
 
-private object SortedRuns:
+private[wikidata] object SortedRuns:
 
   /** Runs are read once, so they are packed only to spare the disk. */
-  private val FastLevel = 1
+  val FastLevel: Int = 1
 
   /** Gives `write` the new `file`; a run is gone when the program ends, so it is not forced to the
     * disk.
     */
-  private def writing[A](file: Path)(write: BulkOutput => A): A = FolderFiles.naming(file):
+  def writing[A](file: Path)(write: BulkOutput => A): A = FolderFiles.naming(file):
     Using.resource(FileChannel.open(file, WRITE, CREATE_NEW)): channel =>
       val out = BulkOutput(channel)
       val written = write(out)

@@ -26,8 +26,8 @@ private[wikidata] trait LineFound:
   */
 private[wikidata] object LineLinks:
 
-  /** Gives `found` each link of `line` once: the property, the item that is the value, and whether it
-    * is one of the best, those that the query service calls `wdt:`: the preferred ones, or where
+  /** Gives `found` each link of `line` once: the property, the item that is the value, and whether
+    * it is one of the best, those that the query service calls `wdt:`: the preferred ones, or where
     * nothing is preferred, also no value that is no item, the normal ones. A value of both ranks is
     * one of the best. What it gives back is how many statements were left out.
     *
@@ -144,7 +144,7 @@ private[wikidata] object LineLinks:
           case Kind.Value   =>
             time.filter(_.isObject) match
               case Some(value) => readDate(value)
-              case None => datesLeft = datesLeft.copy(unreadable = datesLeft.unreadable + 1)
+              case None        => datesLeft = datesLeft.copy(unreadable = datesLeft.unreadable + 1)
 
     private def readDate(value: JsonWalk): Unit =
       var written = "" // scalafix:ok DisableSyntax.var
