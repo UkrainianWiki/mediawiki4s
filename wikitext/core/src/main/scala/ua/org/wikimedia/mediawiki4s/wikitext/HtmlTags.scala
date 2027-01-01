@@ -11,7 +11,8 @@ private[wikitext] object HtmlTags:
   def beginsAt(text: String, at: Int): Boolean = nameAt(text, at).isDefined
 
   /** What `text`, the attributes of a tag, says by their names in lower case, as
-    * `Sanitizer::decodeTagAttributes` reads it; the last of a name counts.
+    * `Sanitizer::decodeTagAttributes` reads it; the last of a name counts. Unlike [[TagAttributes]]
+    * it gives what is no name too: [[Covered]] is to see a call that stands among them.
     */
   def attributes(text: String): Map[String, String] =
     Attribute
@@ -37,7 +38,7 @@ private[wikitext] object HtmlTags:
 
   private def endsTag(char: Char): Boolean = char == '<' || char == '>'
 
-  private def endsName(char: Char): Boolean = "\t\n\u000b /\u0000".indexOf(char) >= 0
+  private def endsName(char: Char): Boolean = "\t\n\u000b\f\r /\u0000".indexOf(char) >= 0
 
   /** Those of `Sanitizer::getRecognizedTagData` but for `meta` and `link`, which count only with
     * the attributes of microdata.

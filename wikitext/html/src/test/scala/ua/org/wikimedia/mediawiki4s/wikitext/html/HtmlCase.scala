@@ -253,6 +253,9 @@ object HtmlCases:
   /** Pages of links to the web. */
   lazy val webLinks: HtmlCases = savedIn("html/web-links.jsonl")
 
+  /** Pages of tags of HTML. */
+  lazy val tags: HtmlCases = savedIn("html/tags.jsonl")
+
   /** Pages with functions that write nothing. */
   lazy val silent: HtmlCases = savedIn("html/silent.jsonl")
 

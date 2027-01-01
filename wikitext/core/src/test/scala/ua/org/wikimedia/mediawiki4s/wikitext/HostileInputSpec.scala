@@ -498,6 +498,51 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
         nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
     }
 
+  /** Pages with tags of HTML made to be slow, and how many each has. */
+  private val htmlTags = Vector(
+    "tags that never close" -> (times("<b>") * 2, Times * 2),
+    "tags in tags" -> (times("<b>") + times("</b>"), Times * 2),
+    "ends without a beginning" -> (times("</b>") * 2, Times * 2),
+    "tags that cross" -> (times("<b><i>") + times("</b></i>"), Times * 4),
+    "tags that cross one by one" -> (times("<b><i></b></i>"), Times * 4),
+    "items without an end" -> ("<ul>" + times("<li>") + "</ul>", Times + 2),
+    "items without an end, and ends around them" ->
+      ("<li>" + times("<ul><li></ul>"), Times * 3 + 1),
+    "a tag of many attributes" -> ("<b " + times("a=b ") + ">", 1),
+    "a tag of many names" -> ("<b " + times("a") + ">", 1),
+    "an attribute of calls" -> ("<b a=\"" + times("{{t}}") + "\">", 1),
+    "an attribute of <nowiki>" -> ("<b a=\"" + times("<nowiki> </nowiki>c") + "\">", 1),
+    "attributes of calls" -> ("<b " + times("a={{t}} ") + ">", 1),
+    "attributes of <nowiki>, each in a tag" -> (times("<b a=<nowiki>c</nowiki>>"), Times),
+    "an attribute of blanks" -> ("<b a=\"" + times(" \n") + "\">", 1),
+    "quotes that never close" -> ("<b " + times("a=\"") + ">", 1),
+    "tags without their angle" -> (times("<span "), 0),
+    "a tag of comments" -> ("<b" + times("<!--c-->") + ">", 1),
+    "a tag open in each cell" -> ("{|" + times("\n| <div>") + "\n|}", Times),
+    "an end in each cell" -> ("<div>{|" + times("\n| </div>") + "\n|}</div>", Times + 2),
+    "tables of HTML in tables" ->
+      (times("<table><tr><td><b>") + times("</b></td></tr></table>"), Times * 8),
+    "calls in calls" -> (deep("{{t|<b>", "}}"), DeepTimes),
+    "extensions in a row" -> (times("<ref><b></b></ref>"), Times * 2),
+    "headings" -> (times("\n==<b>=="), Times)
+  )
+
+  behavior of "Document.tags"
+
+  htmlTags.foreach:
+    case (what, (text, count)) =>
+      it should s"read $what without looking at the rest again and again" in {
+        val page = SmallStack(Wikitext.parse(text, syntax))
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          page.tags.size shouldBe count
+          page.tags.foreach(tag => (tag.end, tag.attributes): Unit)
+          threads.getCurrentThreadCpuTime - before
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }
+
   /** Pages with links to the web made to be slow, and how many each has. */
   private val webLinks = Vector(
     "brackets that never close" -> (times("[https://a ") * 2, Times * 2),

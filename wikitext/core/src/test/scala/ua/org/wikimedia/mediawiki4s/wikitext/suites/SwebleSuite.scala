@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.suites
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.util.Locale
 
 import ua.org.wikimedia.mediawiki4s.wikitext.*
 
@@ -91,7 +92,21 @@ object SwebleSuite:
       ),
       "addresses" -> nodes
         .filter(it => it.kind == "WtUrl" && !options.contains(it))
-        .map(it => Piece("address", addressOf(it)))
+        .map(it => Piece("address", addressOf(it))),
+      "elements" -> all("WtXmlElement").flatMap(elementOf(_).pieces)
+    )
+
+  private def elementOf(tree: Tree): Constructs.HtmlElement =
+    val attributes = tree.child("xmlAttributes").toVector.collect { case it: Tree => it }
+    Constructs.HtmlElement(
+      tree.child("name").collect { case Text(name) => name.toLowerCase(Locale.ROOT) }.mkString,
+      attributes
+        .flatMap(_.listed)
+        .collect { case it: Tree if it.kind == "WtXmlAttribute" => it }
+        .map: it =>
+          plainText(it.child("name")).mkString.toLowerCase(Locale.ROOT) ->
+            // Sweble keeps the blanks that MediaWiki takes out.
+            plainText(it.child("value")).map(_.trim.replaceAll("\\s+", " "))
     )
 
   private def addressOf(url: Tree): Option[String] =
@@ -148,7 +163,12 @@ object SwebleSuite:
         .filterNot(link =>
           unread.exists(it => it.start <= link.span.start && link.span.end <= it.end)
         )
-        .map(link => Piece("address", page.text(link.address)))
+        .map(link => Piece("address", page.text(link.address))),
+      "elements" -> page.tags
+        .filterNot(tag =>
+          tag.isEnd || unread.exists(it => it.start <= tag.span.start && tag.span.end <= it.end)
+        )
+        .flatMap(Constructs.HtmlElement.of(_).pieces)
     )
 
   /** The nodes that are in none of the spans that `left` tells. */
@@ -184,7 +204,12 @@ object SwebleSuite:
   /** The last stage that reads what the tree has, `None` when the parser reads all of it but what
     * no stage reads.
     */
-  def stage(tree: Tree): Option[Int] = tree.all.flatMap(it => StageOf.get(it.kind)).maxOption
+  def stage(tree: Tree): Option[Int] =
+    val ofExtensions = tree.all.filter(_.kind == "WtTagExtension").flatMap(_.all).toSet
+    tree.all
+      .filter(it => !it.kind.startsWith("WtXmlAttribute") || ofExtensions(it))
+      .flatMap(it => StageOf.get(it.kind))
+      .maxOption
 
   /** The kinds of which neither a stage nor this comparison knows anything. */
   def unknown(tree: Tree): Vector[String] =
@@ -194,7 +219,7 @@ object SwebleSuite:
 
   private val StageOf: Map[String, Int] =
     words(
-      """WtXmlElement WtXmlEndTag WtXmlAttribute WtXmlAttributeGarbage WtXmlEntityRef WtXmlCharRef
+      """WtXmlAttribute WtXmlAttributeGarbage WtXmlEntityRef WtXmlCharRef
         |WtBold WtItalics"""
     ).map(_ -> 2).toMap ++
       words(
@@ -209,7 +234,7 @@ object SwebleSuite:
       |WtTemplate WtTemplateArguments WtTemplateArgument WtTemplateParameter WtSection WtHeading
       |WtInternalLink WtImageLink WtPageName WtLinkTarget WtLinkTitle WtLinkOptions
       |WtLinkOptionKeyword WtLinkOptionResize WtLinkOptionAltText WtLinkOptionLinkTarget
-      |WtLinkOptionGarbage WtRedirect WtUrl WtExternalLink WtTagExtension WtTagExtensionBody WtXmlComment WtIgnored"""
+      |WtLinkOptionGarbage WtRedirect WtXmlElement WtXmlEndTag WtUrl WtExternalLink WtTagExtension WtTagExtensionBody WtXmlComment WtIgnored"""
   ).toSet
 
   /** What no stage reads: paragraphs are not a goal, and the variants of a language, behaviour

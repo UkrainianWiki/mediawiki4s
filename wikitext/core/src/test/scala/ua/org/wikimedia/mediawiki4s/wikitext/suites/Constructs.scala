@@ -16,7 +16,8 @@ final case class Constructs(
     links: Vector[Link],
     tags: Vector[Tag],
     tables: Vector[TablePart],
-    webLinks: Vector[Link]
+    webLinks: Vector[Link],
+    elements: Vector[HtmlElement]
 ):
 
   /** The same as pieces, to be compared one by one. */
@@ -44,7 +45,8 @@ final case class Constructs(
     ),
     "addresses" -> webLinks.flatMap(it =>
       Piece("address", it.target) +: it.text.map(Piece("label", _)).toVector
-    )
+    ),
+    "elements" -> elements.flatMap(_.pieces)
   )
 
 object Constructs:
@@ -68,6 +70,19 @@ object Constructs:
     */
   final case class TablePart(name: String, attributes: String, text: Option[String])
 
+  /** A tag of HTML that begins something, and its attributes in their order. The value of one is
+    * `None` where a suite does not tell it as MediaWiki reads it.
+    */
+  final case class HtmlElement(name: String, attributes: Vector[(String, Option[String])]):
+    def pieces: Vector[Piece] =
+      Piece("element", name) +: attributes
+        .sortBy((name, _) => name)
+        .flatMap((name, value) => Vector(Piece("attribute", name), Piece("said", value)))
+
+  object HtmlElement:
+    def of(tag: HtmlTag): HtmlElement =
+      HtmlElement(tag.name, tag.attributes.toVector.map((name, value) => name -> Some(value)))
+
   /** What the parser reads. A call that no page can be the target of is left out, since the wiki
     * shows it as text: [[TemplateCall.isCallable]] tells which.
     */
@@ -84,7 +99,9 @@ object Constructs:
       tags = nodes.collect:
         case Node.Extension(_, tag, content, _) => Tag(tag, content.map(page.text)),
       tables = tablesIn(page),
-      webLinks = page.webLinks.map(link => Link(page.text(link.address), link.label.map(page.text)))
+      webLinks =
+        page.webLinks.map(link => Link(page.text(link.address), link.label.map(page.text))),
+      elements = page.tags.filterNot(_.isEnd).map(HtmlElement.of)
     )
 
   /** The parts of all tables in the order of the text. A row that no `|-` begins is not one of its

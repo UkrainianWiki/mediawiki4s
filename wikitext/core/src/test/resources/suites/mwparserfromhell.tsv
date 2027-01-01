@@ -23,11 +23,9 @@ integration/link_inside_dl_2	stage 3		a list
 integration/link_inside_tag_style	stage 2		bold or italic text	
 integration/style_tag_inside_link	stage 2		bold or italic text	
 integration/bracketed_link_inside_template	exception	addresses:2 templates:2	a web link that is not closed in a template	the brackets are text, and the template ends at its braces
-integration/italics_inside_external_link_inside_incomplete_list	stage 2		a tag, bold or italic text	
+integration/italics_inside_external_link_inside_incomplete_list	stage 2		bold or italic text	
 integration/newline_and_comment_in_template_name_6	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
-integration/tag_in_link_title	stage 2		a tag	
-integration/tag_in_template_name	stage 2		a tag	
-integration/tag_in_link_text	stage 2		a tag	
+integration/tag_in_template_name	exception	elements:1	a tag in the name of a call that no page can have	the call is text, with the tag in it; the name of a call is not looked at
 integration/incomplete_comment_in_link_title	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 integration/incomplete_comment_in_link_title_2	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 integration/incomplete_comment_in_link_title_4	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
@@ -35,6 +33,7 @@ integration/incomplete_comment_in_link_title_6	exception	comments:1	a comment th
 integration/tables_in_templates	exception	tables:1 templates:4	a table in a template's value	the table's | divide the values, so no table stands in the page's own text
 integration/nested_templates_and_style_tags	exception	templates:5	bold and italic text over several templates	the quotes are text, and every template is read
 integration/link_inside_template_3	exception	addresses:1	an address in the name of an argument	no link: the template gets the value behind the =
+integration/many_invalid_nested_tags	exception	elements:18	tags that never close	each of them begins an element
 tables/inline_table	exception	tables:1	a |} behind the {| on its line	the |} is in the table's attributes, and the table goes to the end of the text
 tables/no_table_close_simple	exception	tables:1	a table that is never closed	a table that goes to the end of the text
 tables/no_table_close_newline	exception	tables:1	a table that is never closed	a table that goes to the end of the text
@@ -53,53 +52,40 @@ tables/inline_table_attributes	exception	tables:1	a |} behind the {| on its line
 tables/inappropriate_marker_at_line_start	exception	tables:1	a table that is never closed	a table that goes to the end of the text
 tables/incomplete_nested_open_only	exception	tables:32	tables that are never closed	each is a table
 tables/incomplete_nested_open_and_row	exception	tables:24	tables that are never closed	each is a table
-tags/attribute	stage 2		a tag with attributes	
-tags/attribute_value	stage 2		a tag with attributes	
-tags/attribute_quoted	stage 2		a tag with attributes	
-tags/attribute_single_quoted	stage 2		a tag with attributes	
-tags/attribute_hyphen	stage 2		a tag with attributes	
-tags/attribute_quoted_hyphen	stage 2		a tag with attributes	
-tags/attribute_selfclosing	stage 2		a tag with attributes	
-tags/attribute_selfclosing_value	stage 2		a tag with attributes	
-tags/attribute_selfclosing_value_quoted	stage 2		a tag with attributes	
-tags/newline_after_name	stage 2		a tag with attributes	
-tags/newline_padded_selfclosing	stage 2		a tag	
-tags/nested_tag	exception	tags:2	a tag with a > in its attribute	the opening tag ends at the first >, also in an attribute, and the content begins there
-tags/nested_tag_quoted	exception	tags:2	a tag with a > in its attribute	the opening tag ends at the first >, also in an attribute, and the content begins there
+tags/attribute	stage 2		an extension's tag with attributes	
+tags/attribute_value	stage 2		an extension's tag with attributes	
+tags/attribute_quoted	stage 2		an extension's tag with attributes	
+tags/attribute_single_quoted	stage 2		an extension's tag with attributes	
+tags/attribute_hyphen	stage 2		an extension's tag with attributes	
+tags/attribute_quoted_hyphen	stage 2		an extension's tag with attributes	
+tags/attribute_selfclosing	stage 2		an extension's tag with attributes	
+tags/attribute_selfclosing_value	stage 2		an extension's tag with attributes	
+tags/attribute_selfclosing_value_quoted	stage 2		an extension's tag with attributes	
+tags/newline_after_name	stage 2		an extension's tag with attributes	
+tags/nested_tag	exception	elements:3 tags:2	a tag with a > in its attribute	the opening tag ends at the first >, also in an attribute, and the content begins there
+tags/nested_tag_quoted	exception	elements:3 tags:2	a tag with a > in its attribute	the opening tag ends at the first >, also in an attribute, and the content begins there
 tags/nested_troll_tag	exception	tags:2	a tag in the attribute of another	the tag, which ends at the first >
 tags/nested_troll_tag_quoted	exception	tags:2	a tag with a > in its attribute	the opening tag ends at the first >, also in an attribute, and the content begins there
-tags/nested_tag_selfclosing	stage 2		a tag with attributes, a tag	
+tags/nested_tag_selfclosing	exception	elements:3	a tag in the attributes of another	the outer < is text, and the inner tag counts
 tags/invalid_template_ends	exception	templates:1	an extension's tag whose end has attributes	no end: the opening tag is text up to its >, with the template in it
 tags/invalid_template_ends_nospace	exception	templates:1	an extension's tag whose end has attributes	no end: the opening tag is text up to its >, with the template in it
 tags/valid_template_end_open	exception	templates:1	a template in the attributes of an extension's tag	the attributes are text
 tags/valid_template_end_open_space_end_close	exception	templates:1	a template in the attributes of an extension's tag	the attributes are text
-tags/unclosed_quote	stage 2		a tag with attributes	
-tags/fake_quote	stage 2		a tag with attributes	
-tags/fake_quote_complex	stage 2		a tag with attributes	
-tags/quotes_in_quotes	stage 2		a tag with attributes	
-tags/quotes_in_quotes_2	stage 2		a tag with attributes	
-tags/quotes_in_quotes_3	stage 2		a tag with attributes	
-tags/backslash_premature_before	stage 2		a tag with attributes	
-tags/backslash_premature_after	stage 2		a tag with attributes	
-tags/backslash_premature_middle	stage 2		a tag with attributes	
-tags/backslash_adjacent	stage 2		a tag with attributes	
-tags/backslash_endquote	stage 2		a tag with attributes	
-tags/backslash_double	stage 2		a tag with attributes	
-tags/backslash_triple	stage 2		a tag with attributes	
-tags/backslash_unaffecting	stage 2		a tag with attributes	
+tags/unclosed_quote	exception	elements:2	a quote that does not close	the value goes on to the end of the tag, without the quote
+tags/fake_quote	exception	elements:4	text right behind a quote	it is another attribute
+tags/fake_quote_complex	exception	elements:6	text right behind a quote	it is another attribute, and the value has the template and the link
+tags/backslash_premature_before	exception	elements:3	an element that MediaWiki does not allow	its tags are text
+tags/backslash_premature_after	exception	elements:3	an element that MediaWiki does not allow	its tags are text
+tags/backslash_premature_middle	exception	elements:3	an element that MediaWiki does not allow	its tags are text
+tags/backslash_adjacent	exception	elements:3	an element that MediaWiki does not allow	its tags are text
+tags/backslash_endquote	exception	elements:5	an element that MediaWiki does not allow	its tags are text
+tags/backslash_double	exception	elements:5	an element that MediaWiki does not allow	its tags are text
+tags/backslash_triple	exception	elements:5	an element that MediaWiki does not allow	its tags are text
+tags/backslash_unaffecting	exception	elements:5	an element that MediaWiki does not allow	its tags are text
 tags/unparsable_attributed	exception	templates:1	a template in the attributes of an extension's tag	the attributes are text
 tags/unparsable_entity	stage 2		an entity	
-tags/single_open_close	stage 2		a tag	
-tags/single_open	stage 2		a tag	
-tags/single_selfclose	stage 2		a tag	
-tags/single_only_open_close	stage 2		a tag	
-tags/single_only_open	stage 2		a tag	
-tags/single_only_selfclose	stage 2		a tag	
-tags/single_only_close	stage 2		a tag	
-tags/single_only_double	stage 2		a tag	
-tags/single_only_close_attribute	stage 2		a tag with attributes	
-tags/non_ascii_full	stage 2		a tag	
-tags/single_nested_selfclosing	stage 2		a tag with attributes, a tag	
+tags/non_ascii_full	exception	elements:1	an element that MediaWiki does not allow	its tags are text
+tags/single_nested_selfclosing	exception	elements:7	a tag in the attributes of another	the outer < is text, and the inner tag counts
 tags_wikimarkup/basic_italics	stage 2		bold or italic text	
 tags_wikimarkup/basic_bold	stage 2		bold or italic text	
 tags_wikimarkup/basic_ul	stage 3		a list	

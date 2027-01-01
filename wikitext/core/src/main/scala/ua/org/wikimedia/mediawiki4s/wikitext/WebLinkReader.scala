@@ -188,25 +188,11 @@ private[wikitext] object WebLinkReader:
 
   /** The lists of nodes in `node` whose text the page may show; `inLabel` tells where it stands. */
   private def inside(document: Document, node: Node, inLabel: Boolean): Vector[Row] =
-    node match
-      case call: Node.Template =>
-        val isFunction = TemplateNames.isFunction(document.source, call, document.syntax)
-        val first = Option.when(isFunction)(call.name.nodes).toVector
-        (first ++ call.arguments.map(shown(_, isFunction))).map(Row(_, Nowhere, inLabel))
-      case Node.Parameter(_, _, defaults) =>
-        defaults.take(1).map(one => Row(shown(one, isWhole = true), Nowhere, inLabel))
-      case Node.Extension(_, _, _, children) => Vector(Row(children, Nowhere, isLabel = false))
-      case link: Node.Link => link.parts.map(part => Row(part.nodes, Nowhere, isLabel = true))
-      case _               => Vector.empty
-
-  /** The value of an argument; a function and a parameter take it with its name when it `isWhole`.
-    */
-  private def shown(argument: Argument, isWhole: Boolean): Vector[Node] =
-    argument.name.filter(_ => isWhole) match
-      case Some(name) =>
-        val equals = Node.Text(Span(name.span.end, argument.value.span.start))
-        (name.nodes :+ equals) ++ argument.value.nodes
-      case None => argument.value.nodes
+    val isLabel = node match
+      case _: Node.Extension => false
+      case _: Node.Link      => true
+      case _                 => inLabel
+    SiblingRows.inside(document, node).map(Row(_, Nowhere, isLabel))
 
   /** The links in brackets of the whole text of `file` that begin in none of its `options`:
     * MediaWiki reads them before it parts the text at each `|`, and bare addresses later.

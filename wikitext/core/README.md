@@ -10,7 +10,7 @@ Which tags, functions, variables and switches the wikitext modules have is on [a
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Span, WikiSyntax, Wikitext}
 
 val syntax = WikiSyntax.wikimedia(Wiki("commons.wikimedia.org").site.titleCodec)
 val text = "{{Information|description=An example|author=[[User:ExampleUser|Example]]}}"
@@ -104,7 +104,24 @@ println(cited.webLinks.map(link => link.target -> link.words))
 
 Whether an address in a call becomes a link only the call knows, and a call that stands in an address or right behind a bare one is a part of it, `https://example.org{{dead link}}`: for what the page links to as a whole read the links of the expanded text. An address in the name of an argument is not found: in `{{cite|https://example.org?a=b}}` the name is `https://example.org?a`, for MediaWiki too, and in such a page the template gets no address.
 
-Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). HTML tags, bold and italic are still text. Among the nodes links to the web are text too: only `webLinks` gives them. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
+`tags` gives the tags of HTML that MediaWiki allows, each by itself and at any depth, with its name and `attributes`. `end` is the one that belongs to a tag, and what stands between the two is the span from one to the other:
+
+```scala
+val built = Wikitext.parse(
+  "Built <span class=\"year\">1650</span>,<br>burnt <span class=\"year\">1711</span>.",
+  syntax
+)
+val texts =
+  for
+    tag <- built.tags if tag.attributes.get("class").contains("year")
+    end <- tag.end
+  yield built.text(Span(tag.span.end, end.span.start))
+println(texts) // Vector(1650, 1711)
+```
+
+Nothing is mended: a tag is there also where MediaWiki moves it or leaves it out, and an attribute also where MediaWiki drops it. The `end` is looked for in the same text, so not behind the `}}` of a call, and in the same cell of a table; `<br>` has none, and a `<li>` or `<td>` may leave it out. In the name of an argument no tag is found: in `{{note|<b class="a">b</b>}}` the name is `<b class`, for MediaWiki too, and only the `</b>` is a tag. `{{note|1=<b class="a">b</b>}}` has both. Tags of extensions, as `<ref>`, are nodes.
+
+Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). Bold and italic are still text. Among the nodes links to the web and tags of HTML are text too: only `webLinks` and `tags` give them. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
 
 ## Parameters and rows as values of your own
 

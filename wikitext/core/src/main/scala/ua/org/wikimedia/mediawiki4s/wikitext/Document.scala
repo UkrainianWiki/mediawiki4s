@@ -150,6 +150,16 @@ final class Document private[wikitext] (
     */
   lazy val webLinks: Vector[WebLink] = WebLinkReader.read(this)
 
+  /** The tags of HTML that MediaWiki allows, `<span>`, `</span>` and `<br>` each by itself, at any
+    * depth and in the order of the text. They are read when they are first asked for.
+    *
+    * A tag of an extension, `<ref>`, is none of them but a [[Node.Extension]]. Not found are
+    * `<meta>` and `<link>`, and a tag that the name of an argument cuts: in
+    * `{{a|<b class="c">d</b>}}` the `=` ends a name, for MediaWiki too, so only the `</b>` is one.
+    * `{{a|1=<b class="c">d</b>}}` has both.
+    */
+  lazy val tags: Vector[HtmlTag] = TagReader.read(this)
+
   /** What `link`, one of this page's, leads to, as MediaWiki reads it: without comments, and with
     * its characters that are written as codes decoded ([[CharacterReferences.decodedInTarget]]).
     * Blanks, a `:` at its beginning and a part after `#` stay, and so does a call in it, as it is
