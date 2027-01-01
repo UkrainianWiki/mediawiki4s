@@ -181,12 +181,6 @@
       "note": "a program gives it the pages, from where it likes"
     },
     {
-      "row": "links to the web",
-      "answer": "no",
-      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
-      "note": "it only counts them (`stats`)"
-    },
-    {
       "row": "tags of HTML",
       "answer": "no",
       "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386"

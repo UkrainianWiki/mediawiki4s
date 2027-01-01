@@ -1,6 +1,7 @@
 <?php
 // The probes of runs.py with the classic parser of MediaWiki 1.47: see ../README.md. Its first
-// step, the preprocessor, has a tree of calls; of links it has a list beside the page.
+// step, the preprocessor, has a tree of calls; of links to pages it has a list beside the page, and
+// it calls a hook for each link to the web.
 
 use MediaWiki\Content\WikitextContent;
 use MediaWiki\MediaWikiServices;
@@ -80,7 +81,7 @@ class Program extends Protocol {
             'link', Title::newFromLinkTarget($one['link'])->getPrefixedText(), []), $links);
     }
 
-    /** The list of the addresses that a page links to, without the labels. */
+    /** The links as the hook that stands at the writing of each is told them: a label is HTML. */
     private function webLinks($case, $title, $options) {
         $pages = [];
         foreach ($case['pages'] as $name => $text) {
@@ -92,8 +93,15 @@ class Program extends Protocol {
         $options->setCurrentRevisionRecordCallback(
             static fn($page) => $pages[Title::newFromLinkTarget($page)->getPrefixedDBkey()] ?? false
         );
-        $links = $this->parser->parse($case['text'], $title, $options)->getExternalLinks();
-        return array_map(static fn($one) => [$one, null], array_keys($links));
+        $found = [];
+        $hook = MediaWikiServices::getInstance()->getHookContainer()->scopedRegister(
+            'LinkerMakeExternalLink',
+            static function ($url, $text, $link, $attributes, $type) use (&$found) {
+                $found[] = [$url, $type === 'text' ? $text : null];
+            }
+        );
+        $this->parser->parse($case['text'], $title, $options);
+        return $found;
     }
 
     private function tree($node) {

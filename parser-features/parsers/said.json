@@ -97,7 +97,7 @@
         "rows": [
           "links to the web"
         ],
-        "note": "its list of the addresses of a page (`getExternalLinks`), which has no labels"
+        "note": "its hook `LinkerMakeExternalLink`, which has a label as HTML"
       }
     ]
   },

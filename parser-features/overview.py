@@ -552,7 +552,7 @@ def runs_section(cases, wanted, parsers):
         "rules by then, so that it has them all right says less than of another parser. Nine of "
         "each twelve are the forms on the most pages, in 225 articles of nine wikis and 1,563 "
         "project pages, and three are rules that change what is found. All were written before "
-        "any program for them, and count only among the parsers that read or change wikitext. "
+        "any other parser was asked them, and count only among the parsers that read or change wikitext. "
         "The pages stand in [runs.jsonl](../parser-features/cases/runs.jsonl). MediaWiki was "
         "asked whether these are right: a changed call has to give the new value there, and the "
         "cells, items, links, tags, texts and elements are those of its page. In a change neither "

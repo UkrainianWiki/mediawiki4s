@@ -153,12 +153,6 @@
       "note": "a program gives it the pages, from where it likes"
     },
     {
-      "row": "tags of HTML",
-      "answer": "no",
-      "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth.rb#L60-L100",
-      "note": "it writes HTML while it reads, and keeps no tree"
-    },
-    {
       "row": "bold and italic text",
       "answer": "no",
       "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth.rb#L60-L100",
@@ -171,6 +165,18 @@
         "numbers, dates, plurals and cases of a language"
       ],
       "note": "`plural` with two forms, as in English"
+    },
+    {
+      "rows": [
+        "tags of HTML"
+      ],
+      "note": "an extension of ours with the names of the tags, as its own of `<poem>`. It is called when a tag ends, so one inside another comes first, and not for `<br>`"
+    },
+    {
+      "rows": [
+        "links to the web"
+      ],
+      "note": "its `external_link`, which is called for links in brackets and not for bare addresses, though its HTML links them"
     }
   ]
 }
