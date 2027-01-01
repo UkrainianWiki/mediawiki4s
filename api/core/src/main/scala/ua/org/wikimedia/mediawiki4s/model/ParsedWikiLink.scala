@@ -1,7 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.rowReader
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import upickle.default.*
+import upickle.default.Reader
+
+import PageKeys.TitleKey
 
 /** A link of a parsed text to a page of another wiki (`action=parse`, `prop=iwlinks`), as
   * `ApiParse::formatIWLinks` builds it.
@@ -14,9 +18,12 @@ import upickle.default.*
 final case class ParsedWikiLink(prefix: String, title: Option[PageTitle], url: Option[String])
 
 object ParsedWikiLink:
-  given Reader[ParsedWikiLink] = reader[ujson.Obj].map: obj =>
+  /** The keys read, in the row. */
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = Vector(TitleKey)
+
+  given Reader[ParsedWikiLink] = rowReader: obj =>
     ParsedWikiLink(
       obj("prefix").str,
-      obj.value.get("title").map(title => PageTitle(title.str)),
+      TitleKey.optional(obj),
       obj.value.get("url").map(_.str)
     )

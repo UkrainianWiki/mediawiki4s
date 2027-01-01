@@ -102,6 +102,18 @@ class BlockSpec extends AnyFlatSpec with Matchers:
       withClue(field)(userId(field) shouldBe Some(UserId(1003)))
   }
 
+  it should "read a block id as it reads a user id, and what stands for none as none" in {
+    def blockId(field: String) =
+      run(Reply.json(s"""{"block":{"userID":1003,$field"expiry":"infinite"}}""")) match
+        case BlockResult.Blocked(_, id, _, _) => id
+        case other                            => fail(s"not blocked: $other")
+    for value <- Seq("5", "\"5\"") do
+      withClue(value)(blockId(s""""id":$value,""") shouldBe Some(BlockId(5)))
+    for value <- Seq("0", "\"\"", "null", "-1", "\"x\"", "false") do
+      withClue(value)(blockId(s""""id":$value,""") shouldBe None)
+    blockId("") shouldBe None
+  }
+
   it should "map its error codes, keeping the API error as the cause" in {
     def failed(code: String) = intercept[BlockError](run(err(code)))
     failed("canthide") shouldBe a[BlockError.CannotHide]

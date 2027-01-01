@@ -192,37 +192,40 @@ object RecentChanges:
       */
     case External(revision: Option[RevisionId], previous: Option[RevisionId])
 
+  private[mediawiki4s] val RevIdKey: DeclaredKey[RevisionId] = DeclaredKey[RevisionId]("revid")
+  private[mediawiki4s] val OldRevIdKey: DeclaredKey[RevisionId] =
+    DeclaredKey[RevisionId]("old_revid")
+  private[mediawiki4s] val LogIdKey: DeclaredKey[LogId] = DeclaredKey[LogId]("logid")
+
   /** `rcprop=ids|loginfo` together: the change read as its kind ([[Change]]), from its type, its
     * revision ids and its log id. A log entry whose action is hidden from this reader has neither
     * its revision ids nor its log id (`ApiQueryRecentChanges::extractRowInfo`). An edit or a page
     * creation without its revision fails, naming the key.
     */
   val change: Fields["change" *: EmptyTuple, Change *: EmptyTuple] =
-    keyed("change", Gate.allOf("ids", "loginfo"), Vector("type", "revid", "old_revid", "logid"))(
-      changeOf
-    )
+    keyed(
+      "change",
+      Gate.allOf("ids", "loginfo"),
+      Vector("type", RevIdKey.key, OldRevIdKey.key, LogIdKey.key)
+    )(changeOf)
 
   private def changeOf(obj: ujson.Obj): Change =
     val kind = obj.value.get("type") match
       case Some(value) => reading("type")(summon[FieldReader[ChangeType]].read(value))
       case None        => throw IllegalArgumentException("field change: key type is absent")
-    def id(key: String): Option[Long] =
-      obj.value.get(key) match
-        case None | Some(ujson.Null) => None
-        case Some(value)             => Some(reading(key)(value.num.toLong)).filter(_ != 0L)
-    def revision(key: String): Option[RevisionId] = id(key).map(RevisionId(_))
-    def needed(key: String): RevisionId =
-      revision(key).getOrElse(
+    def id[A: IdNumber](key: DeclaredKey[A]): Option[A] = reading(key.key)(key.optionalId(obj))
+    def needed(key: DeclaredKey[RevisionId]): RevisionId =
+      id(key).getOrElse(
         throw IllegalArgumentException(
-          s"field change: key $key is absent or 0 for a change of type ${kind.wire}"
+          s"field change: key ${key.key} is absent or 0 for a change of type ${kind.wire}"
         )
       )
     kind match
-      case ChangeType.Edit       => Change.Edit(needed("revid"), needed("old_revid"))
-      case ChangeType.New        => Change.New(needed("revid"))
-      case ChangeType.Log        => Change.Log(id("logid").map(LogId(_)), revision("revid"))
-      case ChangeType.Categorize => Change.Categorize(needed("revid"), revision("old_revid"))
-      case ChangeType.External   => Change.External(revision("revid"), revision("old_revid"))
+      case ChangeType.Edit       => Change.Edit(needed(RevIdKey), needed(OldRevIdKey))
+      case ChangeType.New        => Change.New(needed(RevIdKey))
+      case ChangeType.Log        => Change.Log(id(LogIdKey), id(RevIdKey))
+      case ChangeType.Categorize => Change.Categorize(needed(RevIdKey), id(OldRevIdKey))
+      case ChangeType.External   => Change.External(id(RevIdKey), id(OldRevIdKey))
 
   private def reading[A](key: String)(read: => A): A =
     try read

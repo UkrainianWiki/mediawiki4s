@@ -47,7 +47,7 @@ object CategoryInfo:
       val sizes = query.value
         .get("pages")
         .fold(Vector.empty)(_.arr.toVector.map(objectOf(_, "page")))
-        .flatMap(page => sizeOf(page).map(PageTitle(page("title").str) -> _))
+        .flatMap(page => sizeOf(page).map(titleOf(page) -> _))
         .toMap
       val titles = TitleMap.fromQuery(query)
       for
@@ -68,6 +68,10 @@ object CategoryInfo:
           "split them over several requests"
       )
     QueryParams().pages(PageSelection.Titles(titles)).prop("categoryinfo").toRequest
+
+  /** Of the page set's own object, the answer of no module that id-keys.tsv could name. */
+  private def titleOf(page: ujson.Obj): PageTitle =
+    PageTitle(page("title").str) // scalafix:ok NoHandReadId
 
   private def sizeOf(page: ujson.Obj): Option[model.CategoryInfo] =
     page.value.get("categoryinfo") match

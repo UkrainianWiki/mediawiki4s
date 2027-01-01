@@ -2,10 +2,12 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.model.{PurgeResult, PurgedPage}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.model.PageKeys.{NsKey, PageIdKey, TitleKey}
+import ua.org.wikimedia.mediawiki4s.model.{PageKeys, PurgeResult, PurgedPage}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, KeyFailure}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 import BindingSupport.{flagOf, objectOf, requiredKey}
 
@@ -29,13 +31,20 @@ export generated.PurgeParams
   */
 object Purge:
 
+  private[mediawiki4s] val RevIdKey: DeclaredKey[RevisionId] = DeclaredKey[RevisionId]("revid")
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = PageKeys.keys
+
   def apply(params: PurgeParams): ApiCall[PurgeResult] =
     ApiCall(params.toRequest) { response =>
       if response.isDryRun then PurgeResult.DryRun(params.toRequest)
       else
         response.body.objOpt.flatMap(_.value.get("purge")) match
           case Some(ujson.Arr(items)) =>
-            PurgeResult.Purged(items.iterator.map(i => page(objectOf(i, "purge"))).toVector)
+            PurgeResult.Purged(
+              KeyFailure.within("purge")(
+                items.iterator.map(i => page(objectOf(i, "purge"))).toVector
+              )
+            )
           case _ =>
             throw IllegalArgumentException(
               s"the answer has no purge array: ${ApiResponse.shown(response.body)}"
@@ -50,17 +59,16 @@ object Purge:
     * a missing id, revision or title, an interwiki title, or an existing page.
     */
   private def page(page: ujson.Obj): PurgedPage =
-    def title = requiredKey[PageTitle](page, "purge", "title")
-    def ns = requiredKey[Namespace](page, "purge", "ns")
+    def title = TitleKey.required(page)
+    def ns = NsKey.required(page)
     if flagOf(page, "invalid") then PurgedPage.Invalid(title, reason(page))
     else if flagOf(page, "special") then PurgedPage.Special(title)
     else if page.value.contains("iw") then
       PurgedPage.Interwiki(title, requiredKey[String](page, "purge", "iw"))
     else if flagOf(page, "missing") then
-      if page.value.contains("pageid") then
-        PurgedPage.MissingId(PageId(requiredKey[Long](page, "purge", "pageid")))
-      else if page.value.contains("revid") then
-        PurgedPage.MissingRevision(RevisionId(requiredKey[Long](page, "purge", "revid")))
+      if page.value.contains(PageIdKey.key) then PurgedPage.MissingId(PageIdKey.required(page))
+      else if page.value.contains(RevIdKey.key) then
+        PurgedPage.MissingRevision(RevIdKey.required(page))
       else PurgedPage.Missing(ns, title)
     else PurgedPage.Found(ns, title, flagOf(page, "purged"), flagOf(page, "linkupdate"))
 

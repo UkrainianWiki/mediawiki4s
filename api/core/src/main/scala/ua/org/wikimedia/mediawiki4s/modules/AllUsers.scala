@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
 import ua.org.wikimedia.mediawiki4s.model.ActiveUser
 import ua.org.wikimedia.mediawiki4s.query.Fields.required
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate, ListModule, RowOf}
 
 import BindingSupport.{objectOf, propParameter, selectedList, sized, wireName}
 
@@ -26,6 +26,9 @@ export generated.AllUsersParams
   * `list=users` only). MediaWiki continues the list with `aufrom`; it is not a generator.
   */
 object AllUsers:
+
+  /** Of the block, which [[Users]] reads. */
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = Vector(Users.BlockIdKey)
 
   val identity: Users.identity.type = Users.identity
   val editcount: Users.editcount.type = Users.editcount

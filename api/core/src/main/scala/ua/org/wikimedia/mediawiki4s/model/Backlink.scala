@@ -1,10 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.{flagOf, readRows, rowReader}
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
-import upickle.default.*
+import upickle.default.Reader
 import upickle.implicits.key
+
+import PageKeys.{NsKey, PageIdKey, TitleKey}
 
 /** A page that links to the target of `list=backlinks`: its id, namespace and prefixed title, which
   * the server sends for every row, and whether it is a redirect (the server sends `redirect` only
@@ -18,7 +21,17 @@ final case class Backlink(
 )
 
 object Backlink:
-  given Reader[Backlink] = macroR[Backlink]
+  /** The keys read, in the row. */
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = PageKeys.keys
+
+  given Reader[Backlink] = rowReader(row =>
+    Backlink(
+      PageIdKey.required(row),
+      NsKey.required(row),
+      TitleKey.required(row),
+      redirect = flagOf(row, "redirect")
+    )
+  )
 
 /** A row of `Backlinks.throughRedirects` (`blredirect`): a page that links to the target, as
   * [[Backlink]], and `via`, the pages that link to the target through it.
@@ -37,4 +50,18 @@ final case class BacklinkWithVia(
 )
 
 object BacklinkWithVia:
-  given Reader[BacklinkWithVia] = macroR[BacklinkWithVia]
+  private val Via = "redirlinks"
+
+  /** The keys read, in the row. */
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =
+    PageKeys.keys ++ Backlink.keys.map(_.at(s"$Via[]"))
+
+  given Reader[BacklinkWithVia] = rowReader(row =>
+    BacklinkWithVia(
+      PageIdKey.required(row),
+      NsKey.required(row),
+      TitleKey.required(row),
+      redirect = flagOf(row, "redirect"),
+      via = readRows[Backlink](row, Via)
+    )
+  )

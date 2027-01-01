@@ -171,21 +171,38 @@ private[mediawiki4s] object BindingSupport:
   def readRows[A: Reader](page: ujson.Obj, key: String): Vector[A] =
     page.value.get(key) match
       case None | Some(ujson.Null) => Vector.empty
-      case Some(ujson.Arr(items))  => items.iterator.map(readObject[A](key, _)).toVector
+      case Some(ujson.Arr(items))  =>
+        items.iterator.zipWithIndex
+          .map((item, index) => readRow[A](key, Some(index), item))
+          .toVector
       case Some(other) => throw IllegalArgumentException(s"$key is not an array: ${show(other)}")
 
   /** `value`, found under `key`, read as an `A`: an `IllegalArgumentException` that names the key
     * for a value that is not an object and for one the reader refuses (a missing or mistyped key).
     */
-  def readObject[A: Reader](key: String, value: ujson.Value): A = value match
-    case row: ujson.Obj =>
-      try upickle.default.read[A](row)
-      catch
-        case NonFatal(e) =>
-          // upickle wraps the reader's own failure in one whose message is only the path
-          val detail = Option(e.getCause).fold(e.toString)(c => s"${e.getMessage}: $c")
-          throw IllegalArgumentException(s"$key: $detail in ${show(row)}", e)
-    case other => throw IllegalArgumentException(s"$key: not an object: ${show(other)}")
+  def readObject[A: Reader](key: String, value: ujson.Value): A = readRow(key, None, value)
+
+  /** [[readObject]] of the row `index` of the array under `key`. */
+  private def readRow[A: Reader](key: String, index: Option[Int], value: ujson.Value): A =
+    def row: A = value match
+      case obj: ujson.Obj => upickle.default.read[A](obj)
+      case other          => throw KeyFailure.notAnObject(show(other))
+    try KeyFailure.within(key)(index.fold(row)(KeyFailure.row(_)(row)))
+    catch
+      case failure: KeyFailure => throw failure
+      case NonFatal(e)         =>
+        // upickle wraps the reader's own failure in one whose message is only the path
+        val detail = Option(e.getCause).fold(e.toString)(c => s"${e.getMessage}: $c")
+        throw IllegalArgumentException(s"$key: $detail in ${show(value)}", e)
+
+  /** The reader of a row, an object whose keys `read` takes; anything else fails as not an object.
+    * (A reader of `ujson.Obj` would fail with a `ClassCastException`.)
+    */
+  def rowReader[A](read: ujson.Obj => A): Reader[A] =
+    upickle.default.reader[ujson.Value].map {
+      case row: ujson.Obj => read(row)
+      case other          => throw KeyFailure.notAnObject(show(other))
+    }
 
   /** A list module of the selection: the module's prop from `fields`, then `params` without their
     * own prop, built on every access; each item is read through `fields`.
@@ -290,6 +307,12 @@ private[mediawiki4s] object BindingSupport:
       case Some(other) => throw IllegalArgumentException(s"$key: not an object: ${show(other)}")
       case None        =>
         throw IllegalArgumentException(s"the answer has no $key: ${show(response.body)}")
+
+  /** What `read` makes of the object `key` of an action's answer ([[answerOf]]); a declared key
+    * that it cannot read fails naming `key`, which is the action's name.
+    */
+  def readAnswer[A](response: ApiResponse, key: String)(read: ujson.Obj => A): A =
+    KeyFailure.within(key)(read(answerOf(response, key)))
 
   /** The value of `key` in `obj`, read as an `A`; an absent or `null` key, or a value the reader
     * refuses, fails with an `IllegalArgumentException` naming `where` (the object's own key, as
