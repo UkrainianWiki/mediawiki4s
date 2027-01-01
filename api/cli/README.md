@@ -50,6 +50,19 @@ mwx edit title=Sandbox text='Hello' --wiki=example.org
 mwx edit title=Sandbox text='Hello' --wiki=example.org --confirm
 ```
 
+### Values from stdin
+
+A placeholder in a parameter's value takes values from stdin, a line at a time: `{}` the whole line, `{field}` a field of a JSON line (`{a.b}` below it, `{a[]}` each value of an array); `\{` is a brace, and so is a run of two or more. It goes in any parameter but a text, a password and a raw one, and blank lines are left out.
+
+```sh
+# a title per line: 50 to a request (500 with apihighlimits), each title sent once
+printf 'Kyiv\nLviv\n' | mwx query prop=info titles={}
+# a field of each JSON line, as another read prints them
+mwx query list=categorymembers cmtitle=Category:Rivers --all -o jsonl | mwx query prop=info pageids={pageid} --all
+```
+
+A parameter of one value sends a request per line. The bound is the chain's own (`--rows`, `--all`, else the first answer): once it is reached stdin is read no further, and stderr says so. Stderr gives each step's requests and rows, then the count. A chain only reads: a write, `--resume` and `--print-code` are refused, and so is a placeholder when stdin is a terminal; `--check` checks the step with a sample value and reads no stdin. A failed request is named with its step and parameters.
+
 Credentials come only from the environment, never from the command line: `MEDIAWIKI4S_BOT_USER` with `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, or `MEDIAWIKI4S_ACCOUNT_USER` with `MEDIAWIKI4S_ACCOUNT_PASSWORD`; `--no-login` ignores them, and a login over plain `http` to a host that is not loopback is refused. A secret parameter of a module (a password, for one) is given as the variable `MWX_{NAME}` of its upper-cased name, and a word that names one on the line is refused; a request that carries a secret (from `MWX_{NAME}`, or a replay's) is refused over plain `http` to a host that is not loopback, as a login is, when it would be sent (a read, or a write with `--confirm`; a dry run sends nothing and shows the secret as `<redacted>`). `token`, `format`, `formatversion`, `errorformat`, `assert` and `assertuser` are the library's own and are refused as words; `maxlag=` sets the configuration's `maxlag`. `--trace=bodies` shows the bodies too, and `mwx request` is the way to reach MediaWiki's own `action=help`, whose name the tool's `help` takes.
 
 `--print-code` sends nothing and needs no wiki. It writes the request as a call of the library's typed bindings (`wiki.call(…)`, `wiki.pager(…)` or a `wiki.query` chain) when one sends that request, else, and always with `--print-code=raw`, over the generated params classes; a request of an extension pack's module is always written so. When `--print-code` falls back to the raw form it says why on stderr, as a Scala comment (`// mwx: stays raw: …`), so the output still compiles with both streams merged; `examples --print-code` puts that line above the example's code. A secret's value is written as `<redacted>`.

@@ -43,9 +43,9 @@ private[mediawiki4s] enum ChainEnd:
 /** How a chain ended, and what each step did. */
 private[mediawiki4s] final case class ChainResult(end: ChainEnd, counts: Vector[StepCount])
 
-/** Runs the steps of a chain: each row of a step's input fills its template ([[StepTemplate]]);
-  * its units are gathered into a batch, at most the wiki's multi-value limit (one when a hole is
-  * in a parameter of one value), each value once ([[SentValues]]); a full batch is read at once
+/** Runs the steps of a chain: each row of a step's input fills its template ([[StepTemplate]]); its
+  * units are gathered into a batch, at most the wiki's multi-value limit (one when a hole is in a
+  * parameter of one value), each value once ([[SentValues]]); a full batch is read at once
   * ([[Rows.read]]), and each row of its answers goes to the next step, the last step's to `emit`.
   * The last step's bound (`extent`) paces the whole chain: once it has what the bound asks, nothing
   * more is read, so a step above it reads only as far as the rows it needed, stdin too.
@@ -107,7 +107,7 @@ private[mediawiki4s] object Chain:
     def drive(input: Option[Iterator[Row]]): ChainEnd =
       input match
         case Some(rowsIn) => rowsIn.foreach(row => feed(0, row))
-        case None        => read(0, steps(0).request(Vector.empty))
+        case None         => read(0, steps(0).request(Vector.empty))
       steps.indices.foreach { i =>
         draining = i
         flush(i)

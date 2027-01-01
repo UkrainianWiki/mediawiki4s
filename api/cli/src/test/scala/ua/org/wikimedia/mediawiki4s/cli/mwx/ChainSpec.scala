@@ -27,7 +27,13 @@ class ChainSpec extends AnyFlatSpec with Matchers:
 
   private def titles: StepTemplate =
     StepTemplate
-      .of("query", Vector(Word.of("prop=info"), Word.of("titles={}")), Facts.default, Map.empty, false)
+      .of(
+        "query",
+        Vector(Word.of("prop=info"), Word.of("titles={}")),
+        Facts.default,
+        Map.empty,
+        false
+      )
       .fold(error => fail(error.toString), identity)
 
   private def lines(texts: Seq[String]): Iterator[Row] =
@@ -155,7 +161,13 @@ class ChainSpec extends AnyFlatSpec with Matchers:
 
   it should "name a line that is not JSON for a field" in {
     val pageIds = StepTemplate
-      .of("query", Vector(Word.of("prop=info"), Word.of("pageids={pageid}")), Facts.default, Map.empty, false)
+      .of(
+        "query",
+        Vector(Word.of("prop=info"), Word.of("pageids={pageid}")),
+        Facts.default,
+        Map.empty,
+        false
+      )
       .fold(error => fail(error.toString), identity)
     val backend = ScriptedBackend.sync()
     val input = Iterator(Row.Json(ujson.read("""{"pageid":1}"""), 1), Row.Line("not json", 2))

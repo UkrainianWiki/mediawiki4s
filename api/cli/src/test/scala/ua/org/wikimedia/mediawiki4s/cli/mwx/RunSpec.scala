@@ -152,6 +152,121 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.status shouldBe ExitStatus.Ok
   }
 
+  private val twoPages =
+    """{"batchcomplete":true,"query":{"pages":[{"pageid":1,"ns":0,"title":"A"},""" +
+      """{"pageid":2,"ns":0,"title":"B"}]}}"""
+
+  private def infoStep(titles: String)(reply: Reply): Step =
+    Step.api("action" -> "query", "prop" -> "info", "titles" -> titles, "maxlag" -> "5")(reply)
+
+  /** The streams of `recorded`, with a stdin that counts the lines it gives. */
+  private final class CountedIo(recorded: RecordingIo, lines: Vector[String]) extends Io:
+    var taken = 0 // scalafix:ok DisableSyntax.var
+    def out(line: String): Unit = recorded.out(line)
+    def err(line: String): Unit = recorded.err(line)
+    def stdin: Iterator[String] = lines.iterator.map { line =>
+      taken += 1
+      line
+    }
+    def terminal: Boolean = false
+    def width: Int = Io.DefaultWidth
+
+  it should "read stdin's lines into a placeholder and print the rows" in {
+    val backend = ScriptedBackend.sync(infoStep("A|B")(Reply.json(twoPages)))
+    val ran = runWith(
+      anonymous,
+      backend,
+      StopSignal(),
+      Vector("A", "", "B"),
+      "query",
+      "prop=info",
+      "titles={}"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText should have size 2
+    ran.io.errText shouldBe Vector("step 1 (query): 1 request, 2 rows", "2 rows")
+  }
+
+  it should "say that a chain stopped at its bound" in {
+    val input = (1 to 60).map(i => s"T$i").toVector
+    val backend =
+      ScriptedBackend.sync(infoStep(input.take(50).mkString("|"))(Reply.json(twoPages)))
+    val ran = runWith(anonymous, backend, StopSignal(), input, "query", "prop=info", "titles={}")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText should contain(Run.ChainCut)
+  }
+
+  it should "refuse a placeholder while stdin is a terminal, sending nothing" in {
+    val io = new RecordingIo(Vector.empty, false, Io.DefaultWidth, stdinTerminal = true)
+    val status =
+      Run.line(
+        Vector("query", "prop=info", "titles={}"),
+        anonymous,
+        io,
+        ScriptedBackend.sync(),
+        Facts.default,
+        StopSignal()
+      )
+    status shouldBe ExitStatus.Usage
+    io.errText.mkString should include("terminal")
+  }
+
+  it should "refuse --resume and --print-code with a placeholder" in {
+    val backend = ScriptedBackend.sync()
+    run(anonymous, backend, "--resume", "abc", "query", "prop=info", "titles={}").status shouldBe
+      ExitStatus.Usage
+    run(anonymous, backend, "--print-code", "query", "prop=info", "titles={}").status shouldBe
+      ExitStatus.Usage
+  }
+
+  it should "refuse a write with a placeholder" in {
+    val ran = run(anonymous, ScriptedBackend.sync(), "edit", "title={}", "text=hello")
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.mkString should include("only reads")
+  }
+
+  it should "check a step with a placeholder without reading stdin or sending" in {
+    val io = CountedIo(RecordingIo(), Vector("A", "B"))
+    val backend = ScriptedBackend.sync()
+    val status = Run.line(
+      Vector("--check", "query", "prop=info", "titles={}"),
+      anonymous,
+      io,
+      backend,
+      Facts.default,
+      StopSignal()
+    )
+    status shouldBe ExitStatus.Ok
+    io.taken shouldBe 0
+  }
+
+  it should "name the step and its request when a request fails" in {
+    val backend = ScriptedBackend.sync(
+      infoStep("A|B")(Reply.json("""{"errors":[{"code":"badtitles","text":"bad"}]}"""))
+    )
+    val ran =
+      runWith(anonymous, backend, StopSignal(), Vector("A", "B"), "query", "prop=info", "titles={}")
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText.mkString("\n") should include("in step 1 (query):")
+    ran.io.errText.mkString("\n") should include("titles=A|B")
+  }
+
+  it should "name a line of stdin that is not JSON for a field" in {
+    val ran = runWith(
+      anonymous,
+      ScriptedBackend.sync(),
+      StopSignal(),
+      Vector("""{"pageid":1}""", "not json"),
+      "query",
+      "prop=info",
+      "pageids={pageid}"
+    )
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText.mkString should include("line 2 of stdin is not JSON")
+  }
+
   it should "refuse stdin with more than one query string" in {
     val ran = runWith(
       anonymous,
