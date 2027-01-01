@@ -223,9 +223,10 @@ private[wikitext] object TagFaults:
 
   private def isGap(char: Char): Boolean = char == ' ' || char == '\t'
 
-  /** The contents of tags of one name, in the order of the text. None is in another. */
-  private final class Contents(spans: Vector[Span]):
+  /** The contents of tags of one name, in any order. None is in another. */
+  private final class Contents(unordered: Vector[Span]):
 
+    private val spans = unordered.sortBy(_.start)
     private val starts = spans.map(_.start).toArray
 
     def have(at: Int): Boolean = spans.lift(NodeRow.lastUpTo(starts, at)).exists(at < _.end)

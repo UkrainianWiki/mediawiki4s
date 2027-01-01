@@ -180,8 +180,9 @@ final class Document private[wikitext] (
     * one value, the ends in it stand alone. The source of a template may rightly begin what another
     * one ends, so there a fault is often none.
     *
-    * Nothing in `<nowiki>`, `<math>` and the other tags whose content is no wikitext here is looked
-    * at, and no tag of HTML, no table and no mark of bold or italic.
+    * In `<nowiki>`, `<math>` and the other tags whose content is no wikitext here it only looks for
+    * signs that the tag lacks its own end, and nowhere at a tag of HTML, a table or a mark of bold
+    * or italic.
     */
   lazy val faults: Vector[Fault] = FaultFinder.in(this)
 

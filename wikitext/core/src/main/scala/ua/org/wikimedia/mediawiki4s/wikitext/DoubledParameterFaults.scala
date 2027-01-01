@@ -62,5 +62,8 @@ private[wikitext] object DoubledParameterFaults:
     val letters = page.keptLetters(argument.value)
     if argument.name.isEmpty then letters else Blanks.trimmed(letters)
 
+  /** The argument, or the `|` before it when it is empty. */
   private def spanOf(argument: Argument): Span =
-    Span(argument.name.getOrElse(argument.value).span.start, argument.value.span.end)
+    val start = argument.name.getOrElse(argument.value).span.start
+    val end = argument.value.span.end
+    Span(if start == end then start - 1 else start, end)

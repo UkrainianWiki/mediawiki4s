@@ -198,6 +198,9 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
     faults("<ref>a {{b|<ref>c}} <ref>d</ref>") shouldBe Vector(UnclosedTag("ref") -> "<ref>")
     faults("<poem><ref>a <ref>b</ref></poem>") shouldBe Vector(UnclosedTag("ref") -> "<ref>")
     faults("<ref>a <poem>b</ref>") shouldBe Vector(UnclosedTag("poem") -> "<poem>")
+    val rows = "{{a|<ref name=b>c}} {{d|<ref>e</ref>}}"
+    faults(s"$rows {{f|<ref name=g>h}} {{i|<ref>j}} {{k|<ref>l</ref>}}") shouldBe
+      Vector(UnclosedTag("ref") -> "<ref name=b>", UnclosedTag("ref") -> "<ref name=g>")
   }
 
   it should "be sound when it is whole" in {
@@ -339,6 +342,15 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
       Vector((DoubledParameter("b", isSame = true), " b=1", Vector(" b = 1 ", "b=1")))
     related("{{a|b=1|<!--c-->b=1|b=}}") shouldBe
       Vector((DoubledParameter("b", isSame = false), "b=", Vector("b=1", "<!--c-->b=1")))
+  }
+
+  it should "be told with its mark when nothing else is there" in {
+    related("{{a|1=b|}}") shouldBe Vector(
+      (DoubledParameter("1", isSame = false), "|", Vector("1=b"))
+    )
+    related("{{a||1=b}}") shouldBe Vector(
+      (DoubledParameter("1", isSame = false), "1=b", Vector("|"))
+    )
   }
 
   it should "be told in a call at any depth" in {

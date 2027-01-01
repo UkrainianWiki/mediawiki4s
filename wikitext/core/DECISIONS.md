@@ -299,10 +299,20 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   and how often it is a false alarm, is in [the note on broken markup](../../docs/research/2027-01-01-broken-markup.md).
 - **Told though it is meant so:** a single bracket in the label of a link (`[[Interval|[0,1)]]`), a `]]` whose `[[` is in `<nowiki>`, and `|=` twice in a
   call, which MediaWiki counts as a parameter without a name. Each is rare, and a rule for it would hide mistakes of the same form.
+- **Calls that a tag took** are told with each call of a template that is called around the tag, at any depth, and with the calls behind the tag in the same
+  call when the tag took its `}}` too. So whenever `set` or `remove` refuses since calls would go which the lost end of a tag has put there, `faults` has
+  `SwallowedCalls`; `FaultsPropertySpec` holds this for made-up pages. A template that is rightly in itself is refused as well, and no fault.
+- **A tag in a tag of its name:** `<math>a <math>b</math>` is an `UnclosedTag`, as the first takes the end of the second. `<nowiki>` and `<pre>` may show such
+  a tag, so theirs are told only when calls were taken, and so is a tag with no second one in it but a `}}` that ends a call outside of it.
+- **A call whose name has the `]]` of an open link**, `[[a|{{b]]}}`, is text for MediaWiki, and the link is whole: its `{{` and `}}` are told.
 - **Not told:** a single brace or bracket (`{{a|b}`, when a `}}` follows later, is a call without an end and no more); a `-->` in the middle of a line, which
   is an arrow more often than what is left of a comment; the brackets in a tag that took the end of another, until that is mended; tables, HTML tags
   and the marks of bold and italic; a `<noinclude>` or its kin without an end, since a page may do that. Calls that a tag swallowed are not told where
   `HiddenCalls` does not see them, as above.
+- **Not told for a name that only the wiki knows:** a parameter given twice to `{{#invoke:}}`, which is a function here, to a call whose name has a call in
+  it, and one whose own name has a call in it. MediaWiki counts them once the names are expanded.
+- **Not told in captions of `<gallery>`:** they are wikitext for MediaWiki, but the content of the tag is none here, so a `[[` or `<ref>` without its end
+  there is not seen.
 - **Not told either:** a call that lost its `}}` and is closed by one too many further down. It is a call that holds the ones between, as a template may
   rightly stand in itself; who knows that it never does can look for calls of one title in its values.
 - **Templates:** the source of a template is read as a page, so a template that begins a call or a link which another one ends has faults that are none.
