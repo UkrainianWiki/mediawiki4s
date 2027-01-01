@@ -2,7 +2,11 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
-/** One topic that a judge judges, by the two rulebooks. */
+/** One topic that a judge judges, by the two rulebooks.
+  *
+  * @param judgedBoth
+  *   whether that judge judges a certain article at least on both sides
+  */
 private[measure] final case class Compared(
     title: String,
     local: Boolean,
@@ -41,7 +45,11 @@ private[measure] final class Comparison(val before: Scores, val after: Scores):
     "the scores are of other topics, or the judges judge others"
   )
 
-  private def judged(by: TopicScore => Option[Voted]): Vector[Compared] =
+  /** The topics that the judge judges who says `by` and judges `count` of the certain articles. */
+  private def judged(
+      by: TopicScore => Option[Voted],
+      count: TopicScore => Int
+  ): Vector[Compared] =
     for
       (was, is) <- topics
       votedBefore <- by(was)
@@ -51,20 +59,20 @@ private[measure] final class Comparison(val before: Scores, val after: Scores):
       is.local,
       votedBefore,
       votedAfter,
-      was.judged > 0 && is.judged > 0,
+      count(was) > 0 && count(is) > 0,
       was.wrong,
       is.wrong
     )
 
   /** The judged topics in the book's order. */
-  val (local, general) = judged(_.voted).partition(_.local)
+  val (local, general) = judged(_.voted, _.judged).partition(_.local)
 
   /** The general topics by each of the two judges alone, empty unless both judge some: one that is
     * the only judge says what the joined ones say.
     */
   val (byWikidata, byWikis) =
-    val wikidata = judged(_.wikidata).filterNot(_.local)
-    val wikis = judged(_.wikis).filterNot(_.local)
+    val wikidata = judged(_.wikidata, _.judgedByWikidata).filterNot(_.local)
+    val wikis = judged(_.wikis, _.judgedByWikis).filterNot(_.local)
     if wikidata.isEmpty || wikis.isEmpty then (Vector.empty[Compared], Vector.empty[Compared])
     else (wikidata, wikis)
 

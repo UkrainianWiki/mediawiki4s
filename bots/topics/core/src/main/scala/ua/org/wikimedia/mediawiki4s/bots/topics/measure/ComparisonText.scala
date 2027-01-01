@@ -87,31 +87,41 @@ private[measure] final class ComparisonText(compared: Comparison):
   /** What one of the judges says alone of the general topics. */
   private def alone(judge: String, topics: Vector[Compared]): Option[String] =
     val numbers = Vector[(String, Voted => Double)](
-      "right" -> (_.right),
       "found" -> (_.found),
       "score" -> (_.score),
       "kept" -> (_.kept),
       "clearly wrong of the certain" -> (_.wrongCertain)
-    ).flatMap((name, of) => told(name, of, topics, topics.map(_.change(of))))
+    ).flatMap((name, of) => told(name, of, topics, ""))
     val count = s"${topics.size.toString} general ${topicWord(topics.size)}"
-    Option.when(topics.nonEmpty)(s"by $judge alone, $count: ${numbers.mkString(", ")}")
+    Option.when(topics.nonEmpty)(
+      s"by $judge alone, $count: ${(toldRight(topics) ++ numbers).mkString(", ")}"
+    )
 
   /** The mean of a number and its mean change, without an interval. */
   private def told(
       name: String,
       of: Voted => Double,
       topics: Vector[Compared],
-      changes: Vector[Double]
+      rest: String
   ): Option[String] =
     for
       is <- Voted.mean(topics.map(_.after))
-      change <- Change.of(changes)
-    yield s"$name ${number(of(is))} (${signed(change.mean)})"
+      change <- Change.of(topics.map(_.change(of)))
+    yield s"$name ${number(of(is))} (${signed(change.mean)}$rest)"
+
+  /** The same of right, over those of `topics` where it says something on both sides. */
+  private def toldRight(topics: Vector[Compared]): Option[String] =
+    told("right", _.right, topics.filter(_.judgedBoth), unjudged(topics))
+
+  /** How many of `topics` have no judged certain article on one side, with what leads to it. */
+  private def unjudged(topics: Vector[Compared]): String =
+    val without = topics.count(!_.judgedBoth)
+    if without == 0 then ""
+    else s"; ${without.toString} ${topicWord(without)} without judged articles left out"
 
   /** What the judges say of the local topics, by which no entry is judged. */
   private def locals: Vector[String] =
-    val numbers = told("right", _.right, local, local.flatMap(_.right)) ++
-      told("score", _.score, local, local.map(_.score))
+    val numbers = toldRight(local) ++ told("score", _.score, local, "")
     if local.isEmpty then Vector.empty
     else s"local topics, not judging: ${numbers.mkString(", ")}" +: worst("local", local).toVector
 
@@ -134,11 +144,7 @@ private[measure] final class ComparisonText(compared: Comparison):
 
   private def right: Option[String] =
     val both = general.filter(_.judgedBoth)
-    val without = general.size - both.size
-    val left =
-      if without == 0 then ""
-      else s"; ${without.toString} ${topicWord(without)} without judged articles left out"
-    numbered("right", both, _.right, compared.right, left)
+    numbered("right", both, _.right, compared.right, unjudged(general))
 
   private def voted(name: String, of: Voted => Double): Option[String] =
     numbered(name, general, of, compared.change(of), "")

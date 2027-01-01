@@ -785,7 +785,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "P921 statements of the wiki's pages",
         "P1269 statements of every item",
         "P2579 statements of every item"
-      ).map(set => s"wikidata: no $set: fetch them")
+      ).map(set => s"wikidata: no $set: prepare fetches them")
       fx.run(Online("20261201").network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
       fx.told should contain(
         "the kept statements lack P361, every item; P1269, every item; P2579, every item; " +

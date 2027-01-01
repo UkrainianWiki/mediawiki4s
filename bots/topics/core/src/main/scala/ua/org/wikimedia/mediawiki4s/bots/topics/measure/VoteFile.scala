@@ -58,70 +58,82 @@ private[measure] object VoteFile:
 
   private val NoItem = 0L
 
-  /** Keeps `vote` in `file`, which is replaced whole or not at all. */
+  /** Keeps `vote` in `file`, which is replaced whole or not at all; when it cannot be written the
+    * vote is not kept.
+    */
   def save(vote: Vote, header: Header, file: Path): Unit =
-    Files.createDirectories(file.toAbsolutePath.getParent): Unit
-    Replacement.whole(file) { part =>
-      Using.resource(DataOutputStream(BufferedOutputStream(Files.newOutputStream(part)))) { out =>
-        out.write(bytes(header))
-        vote.references.foreach { reference =>
-          out.writeUTF(reference.wiki)
-          written(reference.has, out)
-          header.items.indices.foreach(at => out.writeBoolean(reference.voices(at)))
-        }
-        vote.topics.foreach { topic =>
-          out.writeInt(topic.voices)
-          Vector(topic.judged, topic.belonging, topic.wrong).foreach(written(_, out))
-          out.write(IArray.genericWrapArray(topic.categories.voices).toArray)
-          out.write(IArray.genericWrapArray(topic.categories.under).toArray)
-          out.writeInt(topic.outliers.size)
-          topic.outliers.foreach { reference =>
-            out.writeUTF(reference.wiki)
-            out.writeDouble(reference.share)
-            out.writeDouble(reference.usual)
-            out.writeBoolean(reference.voice)
-          }
-        }
-        out.writeLong(EndMark)
+    try
+      Files.createDirectories(file.toAbsolutePath.getParent): Unit
+      Replacement.whole(file) { part =>
+        Using.resource(DataOutputStream(BufferedOutputStream(Files.newOutputStream(part))))(
+          write(vote, header, _)
+        )
+      }
+    catch case _: IOException => ()
+
+  private def write(vote: Vote, header: Header, out: DataOutputStream): Unit =
+    out.write(bytes(header))
+    vote.references.foreach { reference =>
+      out.writeUTF(reference.wiki)
+      written(reference.has, out)
+      header.items.indices.foreach(at => out.writeBoolean(reference.voices(at)))
+    }
+    vote.topics.foreach { topic =>
+      out.writeInt(topic.voices)
+      Vector(topic.judged, topic.belonging, topic.wrong).foreach(written(_, out))
+      out.write(IArray.genericWrapArray(topic.categories.voices).toArray)
+      out.write(IArray.genericWrapArray(topic.categories.under).toArray)
+      out.writeInt(topic.outliers.size)
+      topic.outliers.foreach { reference =>
+        out.writeUTF(reference.wiki)
+        out.writeDouble(reference.share)
+        out.writeDouble(reference.usual)
+        out.writeBoolean(reference.voice)
       }
     }
+    out.writeLong(EndMark)
 
   /** The vote kept in `file`, for `subjects`, the topics whose items `header` has; `None` when
-    * there is none there that was made of `header`.
+    * there is none there that was made of `header` and can be read.
     */
   def load(file: Path, header: Header, subjects: Vector[CategoryNode]): Option[Vote] =
-    if !Files.isRegularFile(file) then None
-    else
+    try
       Using.resource(DataInputStream(BufferedInputStream(Files.newInputStream(file)))) { in =>
         val expected = bytes(header)
-        if !Arrays.equals(in.readNBytes(expected.length), expected) then None
-        else
-          try
-            val references = header.references.map { _ =>
-              val wiki = in.readUTF()
-              val has = read(in, header.articles)
-              val voices = header.items.indices.filter(_ => in.readBoolean())
-              Vote.Reference(wiki, has, voices.toSet)
-            }
-            val topics = header.items.map { _ =>
-              val voices = in.readInt()
-              val judged = read(in, header.articles)
-              val belonging = read(in, header.articles)
-              val wrong = read(in, header.articles)
-              val having = counts(in, header.categories)
-              val categories = Vote.CategoryCounts(having, counts(in, header.categories))
-              val outliers = Vector.fill(in.readInt()) {
-                val wiki = in.readUTF()
-                val share = in.readDouble()
-                val usual = in.readDouble()
-                Vote.Outlier(wiki, share, usual, in.readBoolean())
-              }
-              Vote.OfTopic(voices, judged, belonging, wrong, categories, outliers)
-            }
-            Option
-              .when(in.readLong() == EndMark && in.read() < 0)(Vote(subjects, topics, references))
-          catch case _: EOFException => None
+        if Arrays.equals(in.readNBytes(expected.length), expected) then read(in, header, subjects)
+        else None
       }
+    // Missing, cut, or not to be read: the vote is made again.
+    catch case _: IOException => None
+
+  /** What follows the header. */
+  private def read(
+      in: DataInputStream,
+      header: Header,
+      subjects: Vector[CategoryNode]
+  ): Option[Vote] =
+    val references = header.references.map { _ =>
+      val wiki = in.readUTF()
+      val has = read(in, header.articles)
+      val voices = header.items.indices.filter(_ => in.readBoolean())
+      Vote.Reference(wiki, has, voices.toSet)
+    }
+    val topics = header.items.map { _ =>
+      val voices = in.readInt()
+      val judged = read(in, header.articles)
+      val belonging = read(in, header.articles)
+      val wrong = read(in, header.articles)
+      val having = counts(in, header.categories)
+      val categories = Vote.CategoryCounts(having, counts(in, header.categories))
+      val outliers = Vector.fill(in.readInt()) {
+        val wiki = in.readUTF()
+        val share = in.readDouble()
+        val usual = in.readDouble()
+        Vote.Outlier(wiki, share, usual, in.readBoolean())
+      }
+      Vote.OfTopic(voices, judged, belonging, wrong, categories, outliers)
+    }
+    Option.when(in.readLong() == EndMark && in.read() < 0)(Vote(subjects, topics, references))
 
   private def bytes(header: Header): Array[Byte] =
     val held = ByteArrayOutputStream()

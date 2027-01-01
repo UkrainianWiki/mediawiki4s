@@ -92,6 +92,10 @@ object Voted:
   *   what Wikidata's statements alone say
   * @param wikis
   *   what the vote of the other wikis alone says
+  * @param judgedByWikidata
+  *   how many of the certain ones Wikidata's statements alone judge
+  * @param judgedByWikis
+  *   how many of them the vote alone judges
   * @param contradicted
   *   how many articles those two contradict each other in for the topic, whether it holds them or
   *   not
@@ -112,6 +116,8 @@ final case class TopicScore(
     voted: Option[Voted],
     wikidata: Option[Voted],
     wikis: Option[Voted],
+    judgedByWikidata: Int,
+    judgedByWikis: Int,
     contradicted: Int,
     leftOut: Int,
     leftOutJudged: Int
@@ -155,7 +161,8 @@ final case class Scores(
 ):
 
   /** The means over the topics that the joined judges judge, `None` when they judge none; so also
-    * [[general]] and [[local]].
+    * [[general]] and [[local]]. A topic none of whose certain articles is judged counts with a
+    * right of 0, unlike in the numbers of a [[Trial]], which compare two sides.
     */
   def all: Option[Voted] = mean(perTopic)
 
@@ -203,7 +210,7 @@ object Scores:
 
     def result(): Scores =
       require(
-        judges.topics == 0 || judges.topics == book.subjects.size,
+        judges.subjects.isEmpty || judges.subjects == lists.all.map(_.topic),
         "the judges are not for the rulebook's subjects"
       )
       val tree = lists.tree
@@ -228,18 +235,21 @@ object Scores:
         judges.of(judge, at).map(_.without(out(at))).filter(_.belonging.size > 0)
       def voted(judge: Judge): Option[Voted] =
         says(judge).map(Voted.of(subject.certain, subject.possible, _))
-      val joined = says(Judge.Joined)
+      def judged(judge: Judge): Int =
+        says(judge).fold(0)(found => subject.certain.shared(found.judged))
       TopicScore(
         topic = subject.topic,
         title = title(subject.topic),
         local = book.local(subject.topic),
         certain = subject.certain.size,
         possible = subject.possible.size,
-        judged = joined.fold(0)(found => subject.certain.shared(found.judged)),
-        wrong = joined.fold(0)(found => subject.possible.shared(found.wrong)),
+        judged = judged(Judge.Joined),
+        wrong = says(Judge.Joined).fold(0)(found => subject.possible.shared(found.wrong)),
         voted = voted(Judge.Joined),
         wikidata = voted(Judge.Wikidata),
         wikis = voted(Judge.Wikis),
+        judgedByWikidata = judged(Judge.Wikidata),
+        judgedByWikis = judged(Judge.Wikis),
         contradicted = judges.contradicted(at),
         leftOut = out(at).size,
         leftOutJudged = judges.of(Judge.Joined, at).fold(0)(says => out(at).shared(says.judged))

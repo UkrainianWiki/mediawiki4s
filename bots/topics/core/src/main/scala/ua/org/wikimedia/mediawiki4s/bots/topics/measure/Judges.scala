@@ -56,11 +56,11 @@ enum WhyWrong:
   * least belongs. That does not depend on the rulebook that is measured, so two rulebooks are
   * always judged in the same topics.
   *
-  * @param topics
-  *   how many topics are judged; they are numbered as in the vote and in [[Typed]]
+  * @param subjects
+  *   the topics that are judged, numbered as in the vote and in [[Typed]]; empty without a judge
   */
 final class Judges private (
-    val topics: Int,
+    val subjects: Vector[CategoryNode],
     typed: Option[Typed],
     vote: Option[Vote],
     judgements: Map[Judge, Vector[Option[Judgement]]],
@@ -106,9 +106,10 @@ object Judges:
   def of(vote: Option[Vote], typed: Option[Typed]): Judges = of(vote, typed, Fewest)
 
   private[measure] def of(vote: Option[Vote], typed: Option[Typed], fewest: Int): Judges =
-    val subjects = vote.map(_.subjects).toVector ++ typed.map(_.topics)
-    require(subjects.distinct.sizeIs <= 1, "the judges are of other topics, or in another order")
-    val topics = subjects.headOption.toVector.flatMap(_.indices)
+    val each = vote.map(_.subjects).toVector ++ typed.map(_.topics)
+    require(each.distinct.sizeIs <= 1, "the judges are of other topics, or in another order")
+    val subjects = each.headOption.getOrElse(Vector.empty)
+    val topics = subjects.indices.toVector
     val wikidata = typed.map(judge => topics.map(at => spoken(judge.in(at), judge.out(at))))
     val wikis = vote.map { judge =>
       topics.map(at => Judgement(judge.judgedOf(at), judge.belongingOf(at), judge.wrongOf(at)))
@@ -120,7 +121,7 @@ object Judges:
         Some(judgement).filter(j => j.judged.size >= fewest && j.belonging.size > 0)
       }
     Judges(
-      topics.size,
+      subjects,
       typed,
       vote,
       Map(

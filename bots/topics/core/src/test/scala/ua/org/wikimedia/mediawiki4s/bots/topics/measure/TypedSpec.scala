@@ -250,7 +250,9 @@ class TypedSpec extends AnyFlatSpec with Matchers:
     // As a topic's file that names "part of" had it fetched.
     val (none, notes) = Typed.of(wiki.facts(scoped(PartOf, pages)), book)
     none shouldBe None
-    notes.map(_.text) shouldBe Vector("wikidata: no P361 statements of every item: fetch them")
+    notes.map(_.text) shouldBe Vector(
+      "wikidata: no P361 statements of every item: prepare fetches them"
+    )
     val (more, nothing) = Typed.of(wiki.facts(scoped(Occupation, Scope.Whole)), book)
     nothing shouldBe empty
     more.map(_.in(ofChemistry)) shouldBe Some(typed.in(ofChemistry))
@@ -279,9 +281,11 @@ class TypedSpec extends AnyFlatSpec with Matchers:
     val book = wiki.book(Vector.empty, Vector.empty)
     val (none, notes) = Typed.of(wiki.facts(StatementSource.forRules("uk.example")), book)
     none shouldBe None
-    notes.map(_.text) should contain("wikidata: no P361 statements of every item: fetch them")
     notes.map(_.text) should contain(
-      "wikidata: no P106 statements of the wiki's pages: fetch them"
+      "wikidata: no P361 statements of every item: prepare fetches them"
+    )
+    notes.map(_.text) should contain(
+      "wikidata: no P106 statements of the wiki's pages: prepare fetches them"
     )
     notes should have size Property.Judging.size
     val nameless = MadeSubjects(Vector("Chemistry" -> None), Vector(100L), statements, Set.empty)

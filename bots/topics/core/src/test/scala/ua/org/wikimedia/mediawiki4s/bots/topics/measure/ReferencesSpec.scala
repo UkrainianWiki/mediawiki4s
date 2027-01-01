@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
 import java.nio.charset.StandardCharsets
+import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
@@ -195,4 +196,44 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
         Files.write(file, broken)
         belonging() shouldBe first
         Files.readAllBytes(file) shouldBe whole
+  }
+
+  /** The vote is made again, and kept as it was, after `harm` has been done to its file. */
+  private def remade(fx: Fixture)(harm: (Path, Array[Byte]) => Unit): Unit =
+    Wikis.foreach(fx.keep(_, Day))
+    val (first, _) = fx.vote()
+    val file = fx.kept.folder.resolve(voteFile)
+    val whole = Files.readAllBytes(file)
+    harm(file, whole)
+    val (vote, _) = fx.vote()
+    vote.map(_.belongingOf(0)) shouldBe first.map(_.belongingOf(0))
+    Files.readAllBytes(file) shouldBe whole
+
+  it should "be made again when a name in its file is no text" in fixture { fx =>
+    remade(fx) { (file, whole) =>
+      val name = Wikis.head.getBytes(StandardCharsets.UTF_8)
+      // The first one is in the header, which is compared as it is.
+      val at = whole.indexOfSlice(name, whole.indexOfSlice(name) + 1)
+      at should be > 0
+      Files.write(file, whole.patch(at, Array.fill(name.length)(0xff.toByte), name.length)): Unit
+    }
+  }
+
+  it should "be made again when its file cannot be read" in fixture { fx =>
+    remade(fx) { (file, _) =>
+      Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("-w-------")): Unit
+    }
+  }
+
+  "A vote" should "be given though it cannot be kept" in fixture { fx =>
+    Wikis.foreach(fx.keep(_, Day))
+    // A folder with something in it is not replaced.
+    val stuck = fx.kept.folder.resolve(voteFile)
+    Files.createDirectory(stuck)
+    Files.createFile(stuck.resolve("held"))
+    val (vote, notes) = fx.vote()
+    vote.map(_.voices) shouldBe Some(Vector(3))
+    vote.map(_.belongs(0, ArticleNode(0))) shouldBe Some(true)
+    notes shouldBe empty
+    Files.isDirectory(stuck) shouldBe true
   }

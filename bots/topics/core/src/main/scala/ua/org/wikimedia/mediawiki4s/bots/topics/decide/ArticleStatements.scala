@@ -45,13 +45,13 @@ private[topics] object ArticleStatements:
   /** What a note says of a property that was not fetched. */
   def fetchMore(property: Property): String = s"no ${property.text} statements: fetch them"
 
-  /** What a note says of a set that was not fetched. */
+  /** What a note says of a set of the judges that was not fetched. */
   def fetchMore(wanted: Wanted): String =
     val items = wanted.scope match
       case Scope.Whole       => "every item"
       case Scope.PagesOf(_)  => "the wiki's pages"
       case Scope.TopicsOf(_) => "the topics of the wiki's categories"
-    s"no ${wanted.property.text} statements of $items: fetch them"
+    s"no ${wanted.property.text} statements of $items: prepare fetches them"
 
   // The line's item and, with subclasses, every item below it.
   private def accepted(statements: Statements, line: Statement): collection.Set[ItemId] =

@@ -36,6 +36,8 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
       Some(voted),
       None,
       None,
+      8,
+      8,
       0,
       0,
       0
@@ -258,6 +260,22 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "tell right of the local topics only where certain articles are judged on both sides" in {
+    // Chess is a local one here, and had none judged, and so right 0, before or after.
+    def locals(scores: Scores, chess: Double, judged: Int) =
+      scores.copy(perTopic = scores.perTopic.map { topic =>
+        if topic.title != "Chess" then topic
+        else
+          val voted = topic.voted.map(_.copy(right = chess))
+          topic.copy(local = true, judged = judged, voted = voted)
+      })
+    val told = "local topics, not judging: right 0.800 (0.0000; 1 topic without judged articles " +
+      "left out), score 0.600 (0.0000)"
+    val (none, some) = (locals(before, 0.0, 0), locals(better, 0.4, 2))
+    Verdict.of(follow, none, some).why should include(told)
+    Verdict.of(follow, some, none).why should include(told)
+  }
+
   it should "be left out when it brings what is clearly wrong" in {
     val all = voted(better)((v, _) => v.copy(wrongCertain = v.wrongCertain + 0.01))
     left(Verdict.of(follow, before, all)) should startWith("more of the certain is clearly wrong")
@@ -300,6 +318,23 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
     why should include("by the wikis alone, 6 general topics: right 0.800 (0.0000)")
     why should include("score 0.310 (+0.0100)")
     Verdict.of(follow, before, better).why should not include "alone"
+  }
+
+  it should "tell right by each judge alone only where it judges certain articles on both sides" in {
+    // Of the certain articles of Physics Wikidata judged none before, and the wikis some.
+    def judged(scores: Scores, physics: Double, count: Int) =
+      scores.copy(perTopic = scores.perTopic.map { topic =>
+        if topic.title != "Physics" then topic.copy(wikidata = topic.voted, wikis = topic.voted)
+        else
+          val wikidata = topic.voted.map(_.copy(right = physics))
+          topic.copy(wikidata = wikidata, wikis = topic.voted, judgedByWikidata = count)
+      })
+    val why = Verdict.of(follow, judged(before, 0.0, 0), judged(better, 0.2, 3)).why
+    why should include(
+      "by Wikidata alone, 6 general topics: right 0.800 (0.0000; 1 topic without judged articles " +
+        "left out), found 0.500 (0.0000)"
+    )
+    why should include("by the wikis alone, 6 general topics: right 0.800 (0.0000), found")
   }
 
   it should "tell what else changes: leaks and possible overlap" in {

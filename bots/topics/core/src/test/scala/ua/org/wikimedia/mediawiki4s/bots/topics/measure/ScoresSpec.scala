@@ -147,6 +147,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     right.wrongCertain shouldBe (1.0 / 3 +- Precision)
     right.wrongPossible shouldBe (0.2 +- Precision)
     (physics.judged, physics.wrong) shouldBe ((3, 1))
+    (physics.judgedByWikis, physics.judgedByWikidata) shouldBe ((3, 0))
     // Of 5 and 7 to 10 two belong; 0 belongs and is not reached.
     val filed = biology.voted.get
     filed.right shouldBe (0.4 +- Precision)
@@ -174,6 +175,18 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     without.all shouldBe None
     without.perTopic.map(_.voted) shouldBe Vector(None, None, None)
     without.perTopic.map(_.certain) shouldBe Vector(5, 6, 1)
+  }
+
+  it should "take no judges of as many other topics, or of the same in another order" in {
+    val decider = Decider(facts, book(marks, Vector.empty))
+    def of(subjects: String*): Judges =
+      val nodes = subjects.toVector.map(wiki.node)
+      Judges.of(Some(Vote(nodes, vote.topics, vote.references)), None, 1)
+    Scores.of(decider, of("Physics", "Biology", "Kyiv")) shouldBe scores
+    an[IllegalArgumentException] should be thrownBy
+      Scores.of(decider, of("Biology", "Physics", "Kyiv"))
+    an[IllegalArgumentException] should be thrownBy
+      Scores.of(decider, of("Physics", "Biology", "Apart"))
   }
 
   it should "judge no topic that nothing belongs to, and give 0 for one with nothing judged" in {

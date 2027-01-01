@@ -59,12 +59,12 @@ object References:
     * ([[Vote]]), with the notes of [[find]] and of the topics that are not judged; no vote, and a
     * note that says so, when the graphs of fewer than two references are kept.
     *
-    * The vote is kept beside the graphs, since it takes long to make, and is used again while the
-    * references' runs and the size and time of their graphs' files, the topics' items and which of
-    * them are local, the cut and the articles and categories of `main` are the same; then no
-    * reference's graph is read. One vote is kept for a wiki and a run, so a caller gives the
-    * rulebook's whole list of topics every time: with a part of it, each call would make the vote
-    * again in the other's place.
+    * The vote is kept beside the graphs, when it can be, since it takes long to make, and is used
+    * again while the references' runs and the size and time of their graphs' files, the topics'
+    * items and which of them are local, the cut and the articles and categories of `main` are the
+    * same; then no reference's graph is read. One vote is kept for a wiki and a run, so a caller
+    * gives the rulebook's whole list of topics every time: with a part of it, each call would make
+    * the vote again in the other's place.
     *
     * @param local
     *   those of `topics` that are local
