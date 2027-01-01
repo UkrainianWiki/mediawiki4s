@@ -446,8 +446,9 @@ private[mediawiki4s] object StepTemplate:
   /** The key of the step before's rows a bare parameter takes: among those linked to it (by kind,
     * but those of another wiki), the one named like it (its module's prefix and a final `s` left
     * out: `revids` takes `revid`, `cmtitle` `title`), else the one key of a module's own; none, or
-    * several, is refused with the candidates. A link by a title's text (`RequestNamespace`) is
-    * refused, since the docs do not give its namespace.
+    * several, is refused with the candidates. A key nested in the module's answer (`backlinks`'
+    * `redirlinks[].title`) is no candidate beside one of its kind that is not. A link by a title's
+    * text (`RequestNamespace`) is refused, since the docs do not give its namespace.
     */
   private def linkOf(
       name: String,
@@ -456,11 +457,14 @@ private[mediawiki4s] object StepTemplate:
       facts: Facts
   ): Either[UsageError, Fill] =
     val links = linksTo(name, layout, facts)
-    val candidates = source.fields
+    val linked = source.fields
       .filterNot(otherWiki(_, facts))
       .flatMap(field =>
         links.find(_.from.key.kind == field.field.key.kind).map(link => field -> link.condition)
       )
+    val direct = linked.collect { case (field, _) if !nested(field) => field.field.key.kind }.toSet
+    val candidates =
+      linked.filterNot((field, _) => nested(field) && direct(field.field.key.kind))
     val stem = layout
       .ownerOf(name)
       .fold(name)(owner => owner.local(name).stripPrefix(owner.module.prefix))
@@ -493,6 +497,10 @@ private[mediawiki4s] object StepTemplate:
                   .fold("{field}")((field, _) => shown(field))}"
           )
         )
+
+  /** Whether the docs name the key inside another one. */
+  private def nested(field: SourceField): Boolean =
+    FieldPath.parse(field.field.key.path).exists(_.segments.size > 1)
 
   /** The last name of a key's path, without its `[]`. */
   private def lastName(path: String): String =
