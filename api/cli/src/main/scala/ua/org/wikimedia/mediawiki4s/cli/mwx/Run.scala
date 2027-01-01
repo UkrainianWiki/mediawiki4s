@@ -4,8 +4,8 @@ import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 
-import scala.util.Try
 import scala.util.control.{ControlThrowable, NonFatal}
+import scala.util.{Try, Using}
 
 import sttp.client4.{Backend, SttpClientException}
 import sttp.model.Uri
@@ -58,6 +58,22 @@ private[mediawiki4s] object Run:
   /** The line on stderr after the rows of a read: how many there were. */
   def rowCount(n: Int): String = if n == 1 then "1 row" else s"$n rows"
 
+  /** The nonblank lines of stdin as rows, numbered by their line and without the spaces around
+    * them: as they are with `whole`, else each a JSON object (a line that is not one kept as a
+    * line, which a field refuses).
+    */
+  private[mwx] def stdinRows(lines: Iterator[String], whole: Boolean): Iterator[Row] =
+    lines.zipWithIndex.collect {
+      case (line, index) if line.strip.nonEmpty =>
+        val number = index + 1
+        val text = line.strip
+        if whole then Row.Line(text, number)
+        else
+          Try(ujson.read(text)).toOption
+            .collect { case read: ujson.Obj => Row.Json(read, number) }
+            .getOrElse(Row.Line(text, number))
+    }
+
   /** Said on stderr when a chain stopped at its bound before its end. */
   val ChainCut: String =
     s"the chain stopped at its bound: --${Options.All.long} reads all of it"
@@ -75,7 +91,7 @@ private[mediawiki4s] object Run:
   /** Why a row of step `step`'s input gave no value. */
   private def problemLine(step: Int, problem: RowProblem): String = problem match
     case RowProblem.NotJson(n) =>
-      s"line $n of stdin is not JSON, and a placeholder takes a field of it"
+      s"line $n of stdin is not a JSON object, and a placeholder takes a field of it"
     case RowProblem.NoField(n, path)   => s"step $step: row $n has no field $path"
     case RowProblem.NotAValue(n, path) =>
       s"step $step: the field $path of row $n is an object or an array, not a value"
@@ -474,22 +490,27 @@ private[mediawiki4s] object Run:
               Extent.Rows(_)
             )
           val sink = Formats.Sink(Formats.chosen(options.output, io), io)
-          val input = Option.when(steps.head.holes.nonEmpty)(stdinRows(steps.head.wholeLines))
+          // Stdin is read on a thread of its own, so a stop ends a chain that waits on it.
+          val feed = StdinFeed(io.stdin, () => stop.requested)
+          val input =
+            Option.when(steps.head.holes.nonEmpty)(stdinRows(feed, steps.head.wholeLines))
           // The rows a format holds are written inside the window too.
-          val (result, count) = stop.duringWrites {
-            val ran = Chain.run(
-              wiki,
-              steps,
-              input,
-              extent,
-              stop,
-              readAs,
-              sink.emit,
-              () => io.outFailed,
-              options.raw
-            )
-            ran -> sink.finish()
-          }
+          val (result, count) = Using.resource(feed)(_ =>
+            stop.duringWrites {
+              val ran = Chain.run(
+                wiki,
+                steps,
+                input,
+                extent,
+                stop,
+                readAs,
+                sink.emit,
+                () => io.outFailed,
+                options.raw
+              )
+              ran -> sink.finish()
+            }
+          )
           result.counts.foreach(counted => io.err(stepLine(counted)))
           io.err(rowCount(count))
           result.end match
@@ -509,17 +530,6 @@ private[mediawiki4s] object Run:
             case ChainEnd.BadRow(step, problem) =>
               io.err(problemLine(step, problem))
               ExitStatus.Failed
-
-    /** The nonblank lines of stdin as rows, numbered by their line: as they are with `whole`, else
-      * each a JSON value (a line that does not read as one kept as a line, which a field refuses).
-      */
-    private def stdinRows(whole: Boolean): Iterator[Row] =
-      io.stdin.zipWithIndex.collect {
-        case (line, index) if line.strip.nonEmpty =>
-          val number = index + 1
-          if whole then Row.Line(line, number)
-          else Try(ujson.read(line)).toOption.fold(Row.Line(line, number))(Row.Json(_, number))
-      }
 
     /** `whoami`: logs in when credentials are set (else says so on stderr) and prints the account
       * the session is ([[WhoAmI]]) on stdout. It always asks a wiki, so `--check` and
