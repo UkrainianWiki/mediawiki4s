@@ -19,6 +19,7 @@ import sttp.client4.testing.{BackendStub, ResponseStub}
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Typed
 import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.project.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.{MadeLinks, MadeRun}
@@ -98,10 +99,12 @@ class MainSpec extends AnyFlatSpec with Matchers:
 
   private val Sport = Property.parse("P641").get
   private val Fetched =
-    StatementSource.forRules(Wiki) ++ StatementSource.forTopics(Wiki, Set(Sport))
+    StatementSource.forRules(Wiki) ++ StatementSource.forJudging(Wiki)
 
-  private def statements(date: LocalDate): Statements =
-    val builder = Statements.builder(Wiki, date, Fetched)
+  private def statements(date: LocalDate): Statements = statements(date, Fetched)
+
+  private def statements(date: LocalDate, fetched: Vector[Wanted]): Statements =
+    val builder = Statements.builder(Wiki, date, fetched)
     builder.add(Sport, ItemId(6), ItemId(1))
     builder.add(Sport, ItemId(7), ItemId(2))
     builder.result()
@@ -251,12 +254,12 @@ class MainSpec extends AnyFlatSpec with Matchers:
       fx.told(1) should startWith("graph of the run 20261201 kept already: ")
       fx.told.last should startWith("statements of today kept already: ")
       // A property that a topic's file names from now on.
-      fx.write(Map("topics/science.tsv" -> "topic\tCategory:Science\ninside\tP106\tQ1\ta job\n"))
+      fx.write(Map("topics/science.tsv" -> "topic\tCategory:Science\ninside\tP17\tQ1\ta country\n"))
       fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
       fx.told should contain(
-        "the kept statements lack P106, the wiki's pages: fetching all of them again"
+        "the kept statements lack P17, the wiki's pages: fetching all of them again"
       )
-      online.asked.count(_.contains("wdt:P106 ")) shouldBe 2
+      online.asked.count(_.contains("wdt:P17 ")) shouldBe 2
   }
 
   it should "remove what rules selected from statements that are gone, and say so" in fixture {
@@ -520,6 +523,28 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.stdout.toString should not include "P361"
   }
 
+  it should "fetch P361 once, for the judges, a rule and a topic's file" in fresh { fx =>
+    val rule = """# follow
+                 |# reason: a part of what its parent is about
+                 |?child mediawiki:isInCategory ?parent .
+                 |?parent schema:about ?whole .
+                 |?child schema:about/wdt:P361 ?whole .
+                 |""".stripMargin
+    val topic = "topic\tCategory:Science\ninside\tP361\tQ2\ta part of it\n"
+    fx.write(Map("rules/part-follow.rq" -> rule, "topics/science.tsv" -> topic))
+    val online = Online("20261201")
+    fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    // Counted and then asked, of every item.
+    val asked = online.asked.filter(_.contains("wdt:P361 ")).toVector
+    asked should have size 2
+    asked.filter(_.contains("isPartOf")) shouldBe empty
+    val made = Statements.read(fx.kept.statementsFile(Wiki, Today)).toOption.get
+    made.size(Property.PartOf) shouldBe 1
+    fx.offline("status") shouldBe ExitStatus.Ok
+    fx.stdout.toString should include("part-follow")
+    fx.stdout.toString should not include "P361"
+  }
+
   it should "refuse a folder of links that is not there" in fresh { fx =>
     fx.offline("prepare", "--wikidata", fx.path("none")) shouldBe ExitStatus.Usage
     fx.told.last should include("no such folder")
@@ -715,6 +740,86 @@ class MainSpec extends AnyFlatSpec with Matchers:
       val failing: UserAgent => Network = _ => throw RuntimeException("a detail")
       fx.run(failing, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Transport
       fx.told.toVector shouldBe Vector("stopped: RuntimeException")
+  }
+
+  /** What is kept, asked as a judge of the rulebook's subjects: the judge, if there is one, and the
+    * notes on the sets that it lacks.
+    */
+  private def judge(fx: Fixture): (Option[Typed], Vector[String]) =
+    val prepared = Prepared.open(Wiki, None, None, None, fx.kept)
+    val read = Rulebook.read(fx.rules.resolve(Wiki)).fold(e => fail(e.toString), identity)
+    val (typed, notes) =
+      Typed.of(Facts(prepared.graph, prepared.statements), prepared.decider(read).book)
+    (typed, notes.map(_.text).filter(_.startsWith("wikidata: ")))
+
+  private val Judged = Map("subjects.tsv" -> "general\tCategory:Physics\n")
+
+  "Statements kept without the sets for judging" should
+    "do for the lists, and be told by the judge until prepare has fetched them" in fixture { fx =>
+      fx.write(Judged)
+      val out = fx.path("f.tsv")
+      def answers(): Vector[String] =
+        Vector(
+          Vector("status"),
+          Vector("list", "--topic", "Physics", "--out", out),
+          Vector("explain", "--topic", "Physics", "--article", "Chess")
+        ).flatMap { args =>
+          fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
+          // How many selections are kept is not of the answer.
+          fx.stdout.toString.linesIterator.filterNot(_.startsWith("cache ")) ++ fx.told
+        } :+ Files.readString(Path.of(out))
+      // What the lists are with the judge's sets beside.
+      val whole = answers()
+      val file = fx.kept.statementsFile(Wiki, Today)
+      val before = StatementSource.forRules(Wiki) ++ StatementSource.forTopics(Wiki, Set(Sport))
+      StatementsCopy.keep(statements(Today, before), file)
+      answers() shouldBe whole
+      // P641, which a topic's file names, is there.
+      val (none, lacking) = judge(fx)
+      none shouldBe None
+      lacking shouldBe Vector(
+        "P101 statements of the wiki's pages",
+        "P106 statements of the wiki's pages",
+        "P136 statements of the wiki's pages",
+        "P361 statements of every item",
+        "P921 statements of the wiki's pages",
+        "P1269 statements of every item",
+        "P2579 statements of every item"
+      ).map(set => s"wikidata: no $set: prepare fetches them")
+      fx.run(Online("20261201").network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+      fx.told should contain(
+        "the kept statements lack P361, every item; P1269, every item; P2579, every item; " +
+          "P106, the wiki's pages; P101, the wiki's pages; P136, the wiki's pages; " +
+          "P921, the wiki's pages: fetching all of them again"
+      )
+      val (some, nothing) = judge(fx)
+      some should not be None
+      nothing shouldBe empty
+    }
+
+  "Statements of a cut dump" should "serve the judge with the warning that the dump is cut" in fixture {
+    fx =>
+      fx.write(Judged)
+      Files.delete(fx.kept.statementsFile(Wiki, Today))
+      val links = MadeLinks.in(fx.folder, cut = true).toString
+      val online = withoutService(Online("20261201"))
+      fx.run(online, "prepare", "--wiki", Wiki, "--wikidata", links) shouldBe ExitStatus.Ok
+      fx.told should contain(
+        "warning: the links are of a dump that was cut short: statements after the cut are missing"
+      )
+      val (some, lacking) = judge(fx)
+      some should not be None
+      lacking shouldBe empty
+      // One of the dump's two stands after the cut, which no set can tell.
+      val made = Prepared.open(Wiki, None, None, None, fx.kept).statements
+      made.size(Property.PartOf) shouldBe 1
+      made.origin shouldBe StatementOrigin.Dump(isWhole = false)
+      val cut = "statements  20261221, from a dump of Wikidata that was cut short\n"
+      fx.offline("status") shouldBe ExitStatus.Ok
+      fx.stdout.toString should include(cut)
+      val out = fx.path("f.tsv")
+      fx.offline("list", "--topic", "Physics", "--out", out) shouldBe ExitStatus.Ok
+      Files.readString(Path.of(s"$out.about.txt")) should include(cut)
   }
 
   // The rulebook

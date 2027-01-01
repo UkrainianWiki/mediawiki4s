@@ -118,11 +118,24 @@ project Chess of en.wikipedia, read from the wiki's API: 8,105 articles, 86 of t
 ```
 
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
-ask, and the statements with every other property that a topic's file names. The service sometimes
+ask, what articles are to be judged by (occupation, field of work, genre, main subject and sport of the wiki's pages;
+every "part of", "facet of" and "studied by"), and the statements with every other property that a topic's file
+names. No command judges articles [yet](#what-is-not-there-yet). The service sometimes
 cuts a long answer, so each set is counted first and asked again, three times in all, when it did not
 come whole. A graph or a statements' file of today that is kept already is not made again. The file
 says which wiki it is for and what was fetched: when the rulebook has come to need more on the same
 day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
+
+A file that an older version of the tool made lacks the eight sets for judging. `list`, `status` and `explain` work with it as
+before. A `prepare` on the day of that file, or with the [dump](#from-a-dump-of-wikidata) of that day, makes all of it again:
+
+```text
+the kept statements lack P361, every item; P1269, every item; P2579, every item; P106, the wiki's pages; …: fetching all of them again
+```
+
+For ukwiki the eight sets took 140 seconds on 24 December 2026, 100 of them for an answer that was cut and asked again, and the
+file is twice as large with them ([what is fetched](../../docs/superpowers/specs/2026-12-24-topic-lists-design.md#wikidatas-statements)).
+When one set fails all three times, `prepare` fails and keeps none of the statements it fetched, so each of the eight is one more way to fail; what was kept before stays.
 
 With `--graph-only` it stops after the graph, for a wiki that has no rulebook. It asks nothing of Wikidata, the
 replicas or the API of a wiki and reads no rulebook, so neither `--wikidata` nor `--rules` can stand beside it:
@@ -419,7 +432,7 @@ link in one file is a mistake.
 
 Later checks are to ask Wikidata which articles belong to a subject: one whose class, occupation, genre
 or other statement leads to what the subject is about, as in `occupation: chemist, works in chemistry`. Some
-concepts lead there wrongly. `concepts.tsv` names them by their items. Today it is read and checked, and nothing uses it
+concepts lead there wrongly. `concepts.tsv` names them by their items. It is read and checked, and no command uses it
 yet; it changes no list and decides no link:
 
 ```text
@@ -472,7 +485,7 @@ What a rule may say:
   it has);
 - `wdt:` with P31 (instance of), P279 (subclass of), P301 (a category's main topic), P425 (field of an
   occupation), P971 (the topics a category combines), P4224 (what a category contains) and P361 (part
-  of; of the wiki's pages and the topics of its categories), and `wd:` with an item;
+  of), and `wd:` with an item;
 - paths with `/`, `|` and parentheses, and `*` or `+` on one `wdt:` property;
 - `FILTER` with `=`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`, `+`, `-`, `CONTAINS`, `STRSTARTS`,
   `STRENDS`, `REGEX`, `LCASE`, `SUBSTR`, `STRLEN`, `REPLACE`, `STRBEFORE`, `CONCAT`, and `EXISTS` and
@@ -488,8 +501,8 @@ selects and decides.
 |---|---|---|
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
-| the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day | 32 MB |
-| the same | `statements-….tsv.gz.mediawiki4s-copy`, the same statements in a form that is read faster | 65 MB |
+| the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day | 62 MB |
+| the same | `statements-….tsv.gz.mediawiki4s-copy`, the same statements in a form that is read faster | 120 MB |
 | the same | `selection-{wiki}-….links`, the links that one rule selects, one for each text of a rule that was run | 133 KB each |
 | the same | `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, a project of another wiki, one for each day read | under 1 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run with its `dumpstatus.json` | empty |
@@ -513,9 +526,9 @@ run, a dump those of its own day. When the two are more than 45 days apart, ever
 list. To work on an old run again, keep the statements of its time and give them with `--statements`,
 or take them from [a dump](#from-a-dump-of-wikidata) of that time.
 
-Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` run with `-Xmx1g`. On a busy computer
-`status` took 12 to 19 seconds when nothing was kept of the statements and the rules, and 7 to 10 from then on, most of it
-for loading; a list whose undecided articles are written takes longer, and an idle computer less; making the graph takes half a minute once the
+Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` run with `-Xmx1g`. With `-Xmx4g`, on a
+computer that other programs kept busy, `status` took 10.8 to 11.9 seconds when nothing was kept of the statements and the rules, and
+3.9 to 4.7 from then on, most of it for loading (three runs each, with the statements for judging in the file); a list whose undecided articles are written takes longer, and an idle computer less; making the graph takes half a minute once the
 tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network
@@ -568,8 +581,9 @@ the dumps' site instead, it makes that graph again from checked files.
 ## What is not there yet
 
 - The commands that find and test new entries (`leaks`, `gaps`, `overlaps`, `test`, `accept`,
-  `reject`) and the log of what was tried. `share`, `nested`, `foreign.tsv`, `concepts.tsv`, `subjects.tsv`,
-  `references` and `split` are read and checked, and nothing uses them yet.
+  `reject`) and the log of what was tried. The judges and the measures that they will rest on are in the engine, but no
+  command uses them. So `share`, `nested`, `foreign.tsv`, `concepts.tsv`, `subjects.tsv`, `references` and `split` are
+  read and checked, and change no answer yet; nor do the statements for judging that `prepare` fetches.
 - How many articles [links to discuss](#links-to-discuss) keep out is not told: compare the list with that of `--past-discussed`.
 - Only ukwiki has a rulebook. Rules on Wikidata's statements carry over to another wiki; those on
   names, and the locks, do not.
@@ -580,7 +594,7 @@ the dumps' site instead, it makes that graph again from checked files.
 
 - `contents-follow` joins any two categories that contain people, whatever they are known for, so the
   people of a science take in other people: the certain list of "Фізика" holds mathematicians and
-  engineers. How much harm it does is not measured yet.
+  engineers. How much harm it does, no command tells yet.
 - The stop rules leave a kind of thing undecided, so more is reached than belongs: over undecided links
   "Фізика" reaches more than half of all articles, much of it through "Оптика".
 - A rule sees one link, not the way that led to it: "below people only people" cannot be written.
@@ -588,10 +602,9 @@ the dumps' site instead, it makes that graph again from checked files.
   Wikidata of its time.
 - The query service leaves out the items that are scholarly articles, a dump has them: 39 with a page on
   ukwiki.
-- P361 (part of) is taken only when a rule or a topic's file names it, and only of the items with a
-  page on the wiki and of the topics of its categories, so a rule cannot follow it from whole to
-  whole beyond them. Statements that have it of the pages alone, made before a rule named it, give no
-  note: run `prepare` again.
+- A rule cannot use the properties that only the judging of articles asks for, but for P361 (part of).
+- Statements that an older version of the tool kept have P361 (part of) only when a rule or a topic's file named it, and then of
+  the wiki's pages and of the topics of its categories alone. Nothing says that the rest is missing: run `prepare` again.
 - Without `--folder`, `prepare` always takes a run too: statements alone cannot be fetched.
 - A connection that stalls without breaking, while the statements are fetched, is waited for without
   a limit: stop `prepare` with Ctrl-C and run it again.

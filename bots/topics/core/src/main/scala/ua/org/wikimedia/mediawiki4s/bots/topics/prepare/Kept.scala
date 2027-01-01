@@ -25,11 +25,12 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
   * that day, or `statements-{wiki}-{yyyyMMdd}.service.tsv.gz` and `….dump.tsv.gz` when those of the
   * other origin took their place (a second one of a day is `.service-2.tsv.gz`). Beside a graph are
   * the ratings of its articles, `ratings-{wiki}-{yyyyMMdd}.tsv.gz`, when the rulebook names their
-  * categories. The projects of other wikis that topics are compared with are
-  * `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, their names percent-encoded. Beside them lie the
-  * copies of statements ([[StatementsCopy]]) and the [[KeptSelections]]. Nothing is ever removed
-  * but what belongs to a graph that is kept anew (its mark and its ratings) and, by `prepare`,
-  * selections whose graph or statements are gone.
+  * categories, and `vote-{wiki}-{yyyyMMdd}.bin`, what the reference wikis say of its articles,
+  * which is made again in place when what it is made of changes. The projects of other wikis that
+  * topics are compared with are `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, their names
+  * percent-encoded. Beside them lie the copies of statements ([[StatementsCopy]]) and the
+  * [[KeptSelections]]. Nothing is ever removed but what belongs to a graph that is kept anew (its
+  * mark and its ratings) and, by `prepare`, selections whose graph or statements are gone.
   */
 final class Kept(val folder: Path):
   import Kept.*
@@ -39,6 +40,9 @@ final class Kept(val folder: Path):
 
   def statementsFile(wiki: String, day: LocalDate): Path =
     folder.resolve(s"$OfStatements-$wiki-${stamp(day)}$StatementsEnding")
+
+  def voteFile(wiki: String, run: LocalDate): Path =
+    folder.resolve(s"$OfVote-$wiki-${stamp(run)}$VoteEnding")
 
   /** Keeps the statements of `day`, which are of `origin`, under a name of their own too, before
     * those of the other origin take their place, and gives that file. No command takes it by
@@ -137,6 +141,8 @@ object Kept:
 
   private val OfStatements = "statements"
   private val StatementsEnding = ".tsv.gz"
+  private val OfVote = "vote"
+  private val VoteEnding = ".bin"
 
   private val OfRatings = "ratings"
   private val RatingsEnding = ".tsv.gz"

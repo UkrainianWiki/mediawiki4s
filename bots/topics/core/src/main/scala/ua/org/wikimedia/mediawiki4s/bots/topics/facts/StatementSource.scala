@@ -210,9 +210,10 @@ object StatementSource:
       Wanted(Property.InstanceOf, Scope.TopicsOf(wiki))
     )
 
-  /** What judging articles by their statements asks beside what [[forRules]] gives: the chains that
-    * lead to a topic of every item, and of `wiki`'s pages what their own statements say. "Has part"
-    * (P527) is not among them: "part of" is mostly its mirror. A `wiki` as [[forRules]] takes it.
+  /** What judging articles by their statements asks beside what [[forRules]] gives
+    * ([[Property.Judging]]): the chains that lead to a topic of every item, and of `wiki`'s pages
+    * what their own statements say. "Has part" (P527) is not among them: "part of" is mostly its
+    * mirror. A `wiki` as [[forRules]] takes it.
     */
   def forJudging(wiki: String): Vector[Wanted] =
     requireWiki(wiki)
