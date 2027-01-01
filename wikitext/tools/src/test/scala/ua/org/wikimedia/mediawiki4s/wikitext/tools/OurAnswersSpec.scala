@@ -66,8 +66,8 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "tell the problems, those of a name without a judge too" in {
-    val told = ours.of(line("pagesincategory", "{{PAGESINCATEGORY:A}}", text("x")))
-    told("problems") shouldBe ujson.Arr("NoFunction:pagesincategory")
+    val told = ours.of(line("cascadingsources", "{{CASCADINGSOURCES:A}}", text("x")))
+    told("problems") shouldBe ujson.Arr("NoFunction:cascadingsources")
     ours.of(line("mentor", "{{#mentor:1|2}}", ujson.Null)) shouldBe
       ujson.Obj("id" -> "a-1", "problems" -> ujson.Arr("NoFunction:mentor"))
   }
@@ -111,10 +111,10 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
     )
 
   "The answer to a probe" should "be the whole text or page with its problems" in {
-    ours.ofProbe(probe("text", "{{A|b}}{{PAGESINCATEGORY:A}}")) shouldBe ujson.Obj(
+    ours.ofProbe(probe("text", "{{A|b}}{{CASCADINGSOURCES:A}}")) shouldBe ujson.Obj(
       "id" -> "probe/a-1",
-      "text" -> "'''b'''{{PAGESINCATEGORY:A}}",
-      "problems" -> ujson.Arr("NoFunction:pagesincategory")
+      "text" -> "'''b'''{{CASCADINGSOURCES:A}}",
+      "problems" -> ujson.Arr("NoFunction:cascadingsources")
     )
     ours.ofProbe(probe("html", "{{A|b}}")) shouldBe ujson.Obj(
       "id" -> "probe/a-1",

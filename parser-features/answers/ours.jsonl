@@ -425,9 +425,9 @@
 {"id":"call-pagenamee-7","same":true,"problems":[]}
 {"id":"call-pagenamee-8","same":false,"given":{"text":"%C7%85|%C3%9F|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-pagenamee-9","same":true,"problems":[]}
-{"id":"call-pagesincategory-1","same":false,"given":{"text":"{{PAGESINCATEGORY:Немає}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
-{"id":"call-pagesincategory-2","same":false,"given":{"text":"{{PAGESINCAT:Немає|files}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
-{"id":"call-pagesincategory-3","same":false,"given":{"text":"{{PAGESINCATEGORY:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
+{"id":"call-pagesincategory-1","same":true,"problems":[]}
+{"id":"call-pagesincategory-2","same":true,"problems":[]}
+{"id":"call-pagesincategory-3","same":true,"problems":[]}
 {"id":"call-pagesize-1","same":true,"problems":[]}
 {"id":"call-pagesize-2","same":true,"problems":[]}
 {"id":"call-pagesize-3","same":true,"problems":[]}

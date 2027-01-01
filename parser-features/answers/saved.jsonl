@@ -83,11 +83,13 @@
 {"from":"numbers of the wiki","kind":"call","name":"numberoffiles","same":9,"told":0,"silent":[],"problems":[]}
 {"from":"numbers of the wiki","kind":"call","name":"numberofpages","same":9,"told":0,"silent":[],"problems":[]}
 {"from":"numbers of the wiki","kind":"call","name":"numberofusers","same":9,"told":0,"silent":[],"problems":[]}
+{"from":"sizes of categories","kind":"call","name":"pagesincategory","same":65,"told":0,"silent":[],"problems":[]}
 {"from":"modules","kind":"call","name":"invoke","same":828,"told":16,"silent":["table-of-commons-88","table-of-commons-89"],"problems":["MessageNotKnown:x{{C}}","MessageNotKnown:zz-nothing","NoLanguage:en","NoLuaFunction:mw.language:formatDuration","NoLuaFunction:mw.title.new(id)","SpecialPage:Нема"]}
 {"from":"messages of modules","kind":"call","name":"invoke","same":46,"told":0,"silent":[],"problems":[]}
 {"from":"pages of data","kind":"call","name":"invoke","same":21,"told":0,"silent":[],"problems":[]}
 {"from":"styles by modules","kind":"call","name":"invoke","same":23,"told":0,"silent":[],"problems":[]}
 {"from":"facts by modules","kind":"call","name":"invoke","same":37,"told":0,"silent":[],"problems":[]}
+{"from":"sizes of categories by modules","kind":"call","name":"invoke","same":32,"told":0,"silent":[],"problems":[]}
 {"from":"functions called by modules","kind":"call","name":"invoke","same":112,"told":0,"silent":[],"problems":[]}
 {"from":"items","kind":"library","name":"mw.wikibase","same":551,"told":0,"silent":["plain wrong snak-6","rich wrong snak-6"],"problems":[]}
 {"from":"items","kind":"call","name":"property","same":87,"told":0,"silent":[],"problems":[]}
