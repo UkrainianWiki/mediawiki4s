@@ -9,7 +9,7 @@ import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.model.Protection
+import ua.org.wikimedia.mediawiki4s.model.{CategoryInfo as CategoryCounts, Protection}
 import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, InfoParams, QueryParams}
 import ua.org.wikimedia.mediawiki4s.modules.{Templates, *}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBatch, QueryBuilder}
@@ -294,7 +294,7 @@ final class LiveWiki private (
         PageTitle(page("title").str) -> all.toVector.flatMap(ownOf)
       .toMap
 
-  /** None in a category that the wiki does not know. */
+  /** No pages in a category that the wiki does not know. */
   private def categorySizesOf(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
     val asked = for
       title <- titles
@@ -310,8 +310,16 @@ final class LiveWiki private (
       .map: (title, category) =>
         title -> told
           .get(category)
-          .fold(CategorySize.Empty)(size => CategorySize(size.size, size.subcats, size.files))
+          .fold(CategorySize.Empty)(sizeOf)
       .toMap
+
+  /** A wiki's counts can be wrong, even below 0, and the API tells them as they are. MediaWiki's
+    * own pages raise them (`Category::initialize`).
+    */
+  private def sizeOf(told: CategoryCounts): CategorySize =
+    val subcategories = told.subcats.max(0)
+    val files = told.files.max(0)
+    CategorySize(told.size.max(subcategories + files), subcategories, files)
 
   private def filesOf(names: Vector[FileName]): Map[FileName, FileAnswer] =
     val found = for

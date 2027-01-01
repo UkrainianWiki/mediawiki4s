@@ -503,6 +503,21 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     source.categorySizes(Vector(PageTitle("A"))) shouldBe empty
     asked.isWhole()
 
+  it should "raise what a wiki has miscounted in categories as MediaWiki does" in:
+    def size(all: Int, subcategories: Int, files: Int) =
+      s""""categoryinfo":{"size":$all,"pages":${all - subcategories - files},"files":$files,
+         |"subcats":$subcategories,"hidden":false}""".stripMargin
+    val asked = Asked(
+      LiveEntitiesSpec.Site,
+      sizesOf("A" -> size(3, -1, 0), "B" -> size(2, 3, 0), "C" -> size(-2, 1, -5))
+    )
+    asked.live.source.categorySizes(Vector("A", "B", "C").map(categoryOf)) shouldBe Map(
+      categoryOf("A") -> CategorySize(3, 0, 0),
+      categoryOf("B") -> CategorySize(3, 3, 0),
+      categoryOf("C") -> CategorySize(1, 1, 0)
+    )
+    asked.isWhole()
+
   it should "ask for the sizes of 50 categories at a time" in:
     val names = Vector.tabulate(51)(number => s"A$number")
     val (first, second) = names.map(_ -> "\"missing\":true").splitAt(50)
