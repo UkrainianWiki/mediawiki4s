@@ -433,14 +433,16 @@ output that was written to a file (`> cuts.txt`). A topic's new file begins with
 - **When few are judged,** under a tenth of the articles that the link alone moves, a sentence before the line says so: `only 107 of 20,206 are judged: the numbers say little`.
 - **What it does not:** that the link is right. The judges err, and articles that they do not judge move too: with this repository's rulebook `cuts` offers
   Біологія the link "Династії > Чингізиди". Look at the link before you take its line.
-- **In `marks.tsv` it holds for every topic.** `gaps` counts every subject of `subjects.tsv`. `cuts` and `wrongs` count one topic and `overlaps` two; what others gain
+- **In `marks.tsv` it holds for every topic.** `gaps` counts every subject of `subjects.tsv`, those too for which a lock or a rule stops the link now: a `link`
+  line wins over both, so it opens the link there as well, and "its line would also open it" says what comes. Counted is what becomes certain; where a stop is opened, more may come as undecided. `cuts` and `wrongs` count one topic and `overlaps` two; what others gain
   or lose was not counted, and they say so. In a topic's own file a `link` holds for that topic, and wins over `marks.tsv`.
+- **A name with a character that is not seen,** such as a zero-width space, gets no line: it is printed as an escape (`\u200b`), and a copy of that would name another category.
 - **Where a person's line for the link stands already,** `cuts`, `wrongs` and `overlaps` name its file and line. Two for one link in one file are a mistake, so
   the new line takes its place. So are two `share` lines for one pair.
 
 #### What the judges need
 
-`leaks` and `overlaps` ask no judge. The others ask two, which say of an article whether it belongs to a subject or is clearly wrong there:
+`leaks` and `overlaps` ask no judge. All six tell which statements the rules and the topics' files name and the kept file lacks. The others ask two, which say of an article whether it belongs to a subject or is clearly wrong there:
 
 - **Wikidata**, by the statements that `prepare` fetches and, when it is there, [`concepts.tsv`](#concepts).
 - **The vote of other wikis:** whether those of `references` in `wiki.tsv` have the same article, by its item, under their category of the
@@ -515,7 +517,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 | `subjects.tsv` | `general` or `local`, category: the topics that the [finders](#wrongs-leaks-gaps-overlaps-and-cuts) look at; `overlaps` compares the `general` ones alone. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
 | `ratings.tsv` | how the wiki names the categories of the articles that its projects have rated: `project`, the word before a project's name; `kind`, `level` and `importance`, each with a grade's word, or `-` for none, and how a name begins or ends. The best grade comes first, `kind` and `level` in one order. A wiki without the file has no ratings |
-| `foreign.tsv` | subject, category plainly not of it: for `leaks` |
+| `foreign.tsv` | subject, category plainly not of it, another than itself: for `leaks` |
 | `concepts.tsv` | for the judge that asks Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
 
 A lock is for a vague category, one whose members have nothing in common, such as "Час". A sound

@@ -52,7 +52,10 @@ private[cycle] final class Alone private (
   /** Whether `link` is one of the set and the only way into the category it leads to. */
   def onlyWay(link: LinkId): Boolean =
     val child = places(graph.child(link).value)
+    // The only way in is from the category next over it. So at most one link into each category
+    // has the others looked at, however many lead back to it.
     over.contains(link) && reaches(graph.parent(link)) && child != Alone.Topic &&
+    above(child) == places(graph.parent(link).value) &&
     graph.linksTo(graph.child(link)).filter(l => l != link && over.contains(l)).forall { other =>
       val parent = places(graph.parent(other).value)
       parent == Alone.Nowhere || below(parent, child)

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.Lacking
 
 /** The commands that find what to look at next. They change no file of the rulebook: their answer
   * goes to `stdout`, and `tell` is given what a person should know beside it.
@@ -56,7 +57,8 @@ private[cli] final class Finders(stdout: String => Unit, tell: String => Unit):
   /** What is told after the answer, which a person should see first. */
   private def about(work: Opening#Work, judges: Vector[String]): Unit =
     work.warn()
-    (Words.notes(work.decider.notes).filter(_.nonEmpty) ++ judges).foreach(tell)
+    val notes = work.decider.notes ++ Lacking.notes(work.statements, work.book)
+    (Words.notes(notes).filter(_.nonEmpty) ++ judges).foreach(tell)
 
 private[cli] object Finders:
 

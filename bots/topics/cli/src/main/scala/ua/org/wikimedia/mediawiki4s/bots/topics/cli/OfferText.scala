@@ -40,7 +40,7 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
         case Some(line @ Standing(_, None)) =>
           s"${held(line)}; for $title alone write this one in ${ownFile(topic)}, where it " +
             s"wins, or put it in the place of that one $everywhere:"
-      thin(moves).toVector ++ Vector(where, mark.line)
+      OfferText.line(mark, thin(moves).toVector :+ where)
 
   /** What to know before the line of a link that moves the articles `moves`: that the judges speak
     * of few of them.
@@ -87,6 +87,25 @@ private[cli] final class OfferText(graph: CategoryGraph, places: Map[Entered, Pl
 private[cli] object OfferText:
 
   val Marks: String = "marks.tsv"
+
+  /** The line of `mark` after what is said `before` it, or in the place of both why there is none:
+    * what is printed has a character that nobody sees as an escape, which the rulebook's reader
+    * does not read back.
+    */
+  def line(mark: Mark, before: Vector[String]): Vector[String] =
+    val cells = mark.line.split('\t').toVector
+    val hidden = cells
+      .flatMap(_.codePoints().toArray)
+      .map(Character.toString(_))
+      .filter(one => Shown.line(one) != one)
+      .distinct
+    if hidden.isEmpty then before :+ mark.line
+    else
+      Vector(
+        "no line is offered: a name in it has a character that is not seen, shown here as " +
+          s"${hidden.map(Shown.line).mkString(", ")}, so a copy of the line would name another " +
+          "category; write it by hand"
+      )
 
   /** How many topics without a judge are named. */
   private val Named = 3

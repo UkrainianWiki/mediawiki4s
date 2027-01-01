@@ -1730,7 +1730,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.write(files.toMap)
 
   private def answer(fx: Fixture, args: String*): String =
-    fx.offline(args.head, args.tail*) shouldBe ExitStatus.Ok
+    val status = fx.offline(args.head, args.tail*)
+    withClue(fx.told.mkString("\n"))(status shouldBe ExitStatus.Ok)
     fx.stdout.toString
 
   /** The lines of `text` that are entries for a file, as they have to stand in it. */
@@ -2001,6 +2002,86 @@ class MainSpec extends AnyFlatSpec with Matchers:
           "or clearly wrong. So no link is marked for them\n"
       )
       text should not include "no single link"
+  }
+
+  "The finders" should "tell which statements the rules lack" in fixture { fx =>
+    judged(fx, "Physics" -> "Echo")(
+      Made(100, 0, 0, "Physics"),
+      Made(0, 100, 0, "Art"),
+      Made(9, 1, 0, "Echo")
+    )(
+      "rules/part-stop.rq" -> ("# stop\n# reason: made up\n" +
+        "?child mediawiki:isInCategory ?parent .\n?parent schema:about ?whole .\n" +
+        "?child schema:about/wdt:P361 ?whole .\n")
+    )
+    val file = fx.kept.statementsFile(Wiki, Today)
+    StatementsCopy.keep(statements(Today, StatementSource.forRules(Wiki)), file)
+    Vector("leaks", "gaps", "overlaps", "cuts", "discuss")
+      .map(Vector(_))
+      .appended(
+        Vector("wrongs", "Physics")
+      )
+      .foreach { command =>
+        withClue(command.head) {
+          answer(fx, command*): Unit
+          fx.told should contain("  rules/part-stop.rq: no P361 statements: fetch them")
+        }
+      }
+  }
+
+  "A line with a character that is not seen" should "be withheld, with what stands there" in
+    fixture { fx =>
+      val hidden = "Ec\u200bho"
+      val why =
+        "no line is offered: a name in it has a character that is not seen, shown here as " +
+          "\\u200b, so a copy of the line would name another category; write it by hand"
+      def withheld(command: String*): Unit = withClue(command.head) {
+        val text = answer(fx, command*)
+        offered(text).filter(_.contains("ho")) shouldBe empty
+        text should include(why)
+        text should not include "for every topic, in marks.tsv"
+      }
+      def articles(physics: Int, art: Int) = Vector(
+        Made(100, 0, 0, "Physics"),
+        Made(0, 100, 0, "Art"),
+        Made(physics, art, 0, hidden)
+      )
+      judged(fx, "Physics" -> hidden)(articles(9, 1)*)()
+      withheld("gaps")
+      judged(fx, "Physics" -> hidden)(articles(9, 1)*)(
+        "marks.tsv" -> s"link\tstop\tCategory:Physics\tCategory:$hidden\ta person\n"
+      )
+      withheld("cuts")
+      judged(fx, "Physics" -> hidden)(articles(1, 9)*)()
+      withheld("wrongs", "Physics")
+      judged(fx, "Physics" -> hidden)(
+        Made(100, 0, 0, "Physics"),
+        Made(20, 0, 0, hidden, "Art")
+      )()
+      withheld("overlaps")
+      judged(fx, "Physics" -> hidden, "Art" -> hidden, hidden -> "Ranks")(
+        Made(100, 0, 0, "Ranks")
+      )("foreign.tsv" -> "Physics\tCategory:Ranks\nArt\tCategory:Ranks\n")
+      withheld("leaks")
+    }
+
+  "gaps" should "say where its line would open what is stopped now" in fixture { fx =>
+    judged(fx, "Physics" -> "Echo", "Art" -> "Physics")(
+      Made(100, 0, 0, "Physics"),
+      Made(0, 100, 0, "Art"),
+      Made(9, 1, 0, "Echo")
+    )(
+      "marks.tsv" -> ("lock\tCategory:Physics\tmade up\n" +
+        "link\tfollow\tCategory:Art\tCategory:Physics\tmade up\n")
+    )
+    val text = answer(fx, "gaps")
+    text should include(
+      "10  Physics > Echo: 9 belong, 0 differ between the wikis, 1 clearly wrong, 0 not judged\n" +
+        "        its line would also open it where a lock or a rule stops it now:\n" +
+        "          Art: 10: 1 belong, 0 differ between the wikis, 9 clearly wrong, 0 not judged\n" +
+        "        no line is offered: of what it brings to Art more is clearly wrong than belongs\n"
+    )
+    offered(text) shouldBe empty
   }
 
   "leaks" should "tell the pairs apart that it could not look for" in fixture { fx =>
