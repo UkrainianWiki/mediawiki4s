@@ -107,6 +107,17 @@ class EditSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "read a saved edit without its old revision id" in {
+    run(
+      Reply.json(
+        """{"edit":{"result":"Success","pageid":8,"title":"A","newrevid":12,
+          |"newtimestamp":"2026-01-02T03:04:05Z"}}""".stripMargin
+      )
+    ) match
+      case saved: EditResult.Saved => (saved.pageId, saved.oldRevId) shouldBe (PageId(8L), None)
+      case other                   => fail(s"not saved: $other")
+  }
+
   it should "turn a result other than Success into EditError.Other" in {
     val e = intercept[EditError.Other](run(Reply.fixture("/edit", "failure")))
     e.error shouldBe a[ApiError]

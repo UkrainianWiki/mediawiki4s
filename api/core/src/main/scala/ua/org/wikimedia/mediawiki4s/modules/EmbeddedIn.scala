@@ -1,11 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.EmbeddedInPage
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, ListModule}
 import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
-import upickle.default.reader
 
-import BindingSupport.sized
+import BindingSupport.{readObject, sized}
 
 /** The parameters of `list=embeddedin`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Embeddedin
@@ -17,12 +16,15 @@ export generated.EmbeddedInParams
   * The rows of the list; as a generator, the pages with the chosen props.
   */
 object EmbeddedIn:
-  private val pages = reader[EmbeddedInPage]
+
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = EmbeddedInPage.keys
 
   /** `eilimit=max` is sent unless `params` set a limit. */
   def apply(params: EmbeddedInParams): ListModule[EmbeddedInPage] & GeneratorModule =
     val meta = EmbeddedInParams.meta
-    ListModule.generator(meta.name, sized(meta, params.toParams))(_.transform(pages))
+    ListModule.generator(meta.name, sized(meta, params.toParams))(
+      readObject[EmbeddedInPage](meta.name, _)
+    )
 
   /** The pages that transclude `title`, `eilimit=max`. */
   def apply(title: PageTitle): ListModule[EmbeddedInPage] & GeneratorModule =

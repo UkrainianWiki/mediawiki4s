@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.modules.{
   BindingStyle,
   BindingSupport,
+  DeclaredKeyUses,
   IdKeyCheck,
   ModuleMeta,
   ModuleUnavailable,
@@ -216,6 +217,13 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     noWiki.getMessage should (include("field merged") and include("key wiki is absent"))
     val noAnswer = the[IllegalArgumentException] thrownBy call.decode(response("""{"query":{}}"""))
     noAnswer.getMessage should include("globaluserinfo")
+    val account = """{"wiki":"examplewiki","url":"https://example.org"}"""
+    val noId = the[IllegalArgumentException] thrownBy call.decode(
+      response(
+        s"""{"query":{"globaluserinfo":{$identityJson,"editcount":1,"merged":[$account]}}}"""
+      )
+    )
+    noId.getMessage shouldBe s"globaluserinfo: $$['merged'][0]: key merged[].id is absent in $account"
   }
 
   it should "not compile a read of a field that was not selected or a duplicate selection" in {
@@ -989,4 +997,9 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     IdKeyCheck.mismatches(fields, IdKeyCheck.lines, IdKeyCheck.LeftOut) shouldBe empty
     IdKeyCheck.unused(fields, IdKeyCheck.lines, modules, wildcards = false) shouldBe empty
     IdKeyCheck.staleLeftOut(fields, IdKeyCheck.LeftOut, modules) shouldBe empty
+  }
+
+  it should "declare the keys it reads, as the pack's models do" in {
+    DeclaredKeyUses.problems("api/ext-wikimedia", "wikimedia") shouldBe empty
+    DeclaredKeyUses.problems("api/ext-wikimedia", "wikimedia/assessments") shouldBe empty
   }

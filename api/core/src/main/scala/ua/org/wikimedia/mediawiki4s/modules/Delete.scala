@@ -5,6 +5,7 @@ import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.id.LogId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.DeleteResult
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 import BindingSupport.*
@@ -30,13 +31,16 @@ export generated.DeleteParams
   */
 object Delete:
 
+  private[mediawiki4s] val TitleKey: DeclaredKey[PageTitle] = DeclaredKey[PageTitle]("title")
+  private[mediawiki4s] val LogIdKey: DeclaredKey[LogId] = DeclaredKey[LogId]("logid")
+
   def apply(params: DeleteParams): ApiCall[DeleteResult] =
     new ApiCall[DeleteResult]:
       def request: ApiRequest = params.toRequest
 
       def decode(response: ApiResponse): DeleteResult =
         if response.isDryRun then DeleteResult.DryRun(request)
-        else read(answerOf(response, "delete"))
+        else readAnswer(response, "delete")(read)
 
       override def mapError(error: WikiError): WikiError =
         DeleteError.from(error, singleValue(params.toParams, wireName(DeleteParams.meta, "title")))
@@ -46,11 +50,11 @@ object Delete:
     apply(DeleteParams(PageRef.page(title)).reason(reason))
 
   private def read(delete: ujson.Obj): DeleteResult =
-    val title = requiredKey[PageTitle](delete, "delete", "title")
+    val title = TitleKey.required(delete)
     if flagOf(delete, "scheduled") then DeleteResult.Scheduled(title)
     else
-      delete.value.get("logid") match
-        case None | Some(ujson.Null) =>
+      LogIdKey.optional(delete) match
+        case None =>
           throw DeleteError.Other(
             ApiError(
               "delete-failure",
@@ -59,7 +63,7 @@ object Delete:
               data = delete
             )
           )
-        case Some(_) => DeleteResult.Deleted(title, requiredKey[LogId](delete, "delete", "logid"))
+        case Some(logId) => DeleteResult.Deleted(title, logId)
 
 /** What `action=delete` can fail with, beyond the errors every request has. Each case keeps the
   * original error as its cause.

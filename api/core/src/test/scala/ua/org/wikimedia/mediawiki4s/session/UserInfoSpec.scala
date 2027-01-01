@@ -103,6 +103,8 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
     for json <- Seq(
         """{"query":{}}""",
         """{"query":{"userinfo":{"name":"ExampleUser"}}}""",
+        """{"query":{"userinfo":{"id":null,"name":"ExampleUser"}}}""",
+        """{"query":{"userinfo":{"id":"x","name":"ExampleUser"}}}""",
         """{"query":{"userinfo":{"id":2}}}"""
       )
     do a[DecodeError] should be thrownBy UserInfo.decode(response(json))

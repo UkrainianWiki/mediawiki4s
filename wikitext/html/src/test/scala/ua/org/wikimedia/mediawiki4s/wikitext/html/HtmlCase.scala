@@ -188,10 +188,10 @@ object HtmlCases:
   private val MapErrors = "(?s)<ul class=\"mw-kartographer-error-log.*?</ul>".r
 
   /** The categories by which MediaWiki finds the pages with `RFC 1` and its like, and with errors
-    * in footnotes, scripts and templates.
+    * in footnotes, scripts, templates and highlighted code, or with too many questions.
     */
   private val OfTracking =
-    "Сторінки з петлями шаблонів|Сторінки з математичними помилками|Сторінки з помилками відтворення математичних формул|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|WikidataPageBanner з невідомими параметрами|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
+    "Сторінки з петлями шаблонів|Сторінки з математичними помилками|Сторінки з помилками відтворення математичних формул|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, які містять помилки підсвічення синтаксису|Сторінки, які використовують застарілі (атрибути «enclose»|теги «source»)|Сторінки з дуже великою кількістю викликів ресурсомістких функцій|WikidataPageBanner з невідомими параметрами|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r
@@ -283,6 +283,12 @@ object HtmlCases:
   /** Pages whose text is known too. */
   lazy val extracts: HtmlCases = savedIn("html/extracts.jsonl")
 
+  /** Code without a language that the wiki knows, or that it leaves without colours. */
+  lazy val highlight: HtmlCases = savedIn("html/highlight.jsonl")
+
+  /** Code in a language, which the wiki gives its colours. */
+  lazy val highlightKnown: HtmlCases = savedIn("html/highlight-known.jsonl")
+
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))
 
@@ -350,7 +356,7 @@ object HtmlCases:
       )
     )
 
-/** `WritePages {seed} {count} {file} [footnotes|pictures|galleries|styles|maps|indicators|imagemaps|poems]`:
+/** `WritePages {seed} {count} {file} [footnotes|pictures|galleries|styles|maps|indicators|imagemaps|poems|highlight]`:
   * writes random pages for `scripts/wikitext-truth.sh html`.
   */
 object WritePages:
@@ -367,6 +373,7 @@ object WritePages:
         case Some("indicators") => RandomPages.indicators(seed, count)
         case Some("imagemaps")  => RandomPages.imageMaps(seed, count)
         case Some("poems")      => RandomPages.poems(seed, count)
+        case Some("highlight")  => RandomPages.highlight(seed, count)
         case _                  => RandomPages.pages(seed, count)
     // By that the script knows what the wiki is to have.
     val needed = args
@@ -376,6 +383,7 @@ object WritePages:
         case "indicators" => "coordinates"
         case "imagemaps"  => "imagemap"
         case "poems"      => "poem"
+        case "highlight"  => "poem"
     val lines = pages.map: page =>
       val json = page.toJson
       needed.foreach(json(_) = true)

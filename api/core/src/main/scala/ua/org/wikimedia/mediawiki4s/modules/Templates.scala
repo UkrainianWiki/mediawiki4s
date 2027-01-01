@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.PageLink
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PropModule}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, PropModule}
 
 import BindingSupport.{FixedRows, propGenerator, sized}
 
@@ -15,6 +15,8 @@ export generated.TemplatesParams
   * The templates a page transcludes. `limit` defaults to `max`.
   */
 object Templates:
+
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = PageLink.keys
 
   def apply(): PropModule["templates", Vector[PageLink], Vector[PageLink]] = apply(
     TemplatesParams()

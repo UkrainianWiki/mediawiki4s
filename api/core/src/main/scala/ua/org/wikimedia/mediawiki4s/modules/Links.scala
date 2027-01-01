@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.PageLink
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PropModule}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, PropModule}
 
 import BindingSupport.{FixedRows, propGenerator, sized}
 
@@ -15,6 +15,8 @@ export generated.LinksParams
   * The pages a page links to. `limit` defaults to `max`.
   */
 object Links:
+
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = PageLink.keys
 
   def apply(): PropModule["links", Vector[PageLink], Vector[PageLink]] = apply(LinksParams())
 

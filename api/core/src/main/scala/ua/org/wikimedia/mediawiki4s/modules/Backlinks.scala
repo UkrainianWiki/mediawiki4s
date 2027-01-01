@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
 import ua.org.wikimedia.mediawiki4s.model.{Backlink, BacklinkWithVia}
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, ListModule}
 import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import upickle.default.Reader
 
@@ -33,6 +33,10 @@ export generated.BacklinksParams
   *     those of all its rows.
   */
 object Backlinks:
+
+  /** Of both rows: the one with `via` has the keys of the other and more. */
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =
+    Backlink.keys ++ BacklinkWithVia.keys
 
   private val meta = BacklinksParams.meta
 

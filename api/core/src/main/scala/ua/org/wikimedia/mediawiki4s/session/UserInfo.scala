@@ -1,10 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.session
 
+import scala.util.Try
+
 import ua.org.wikimedia.mediawiki4s.DecodeError
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
+import ua.org.wikimedia.mediawiki4s.query.DeclaredKey
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 /** At most `hits` actions in `seconds`. */
@@ -62,8 +66,7 @@ object UserInfo:
     "uiprop" -> Multi(Seq("groups", "rights", "ratelimits"))
   )
 
-  /** The id `meta=userinfo` sends for a session without an account. */
-  private val NoUserId = 0L
+  private[mediawiki4s] val IdKey: DeclaredKey[UserId] = DeclaredKey[UserId]("id")
 
   /** Reads `query.userinfo`. `id` and `name` are required (an `id` of 0 reads as `None`); absent
     * groups or rights are empty; rate limits that are not an object are none, and a limit without
@@ -95,11 +98,12 @@ object UserInfo:
     val rateLimits = info.get("ratelimits").fold(Map.empty)(objects).map { (action, groups) =>
       action -> objects(groups).flatMap((group, value) => limit(value).map(group -> _))
     }
+    val held = ujson.Obj(info)
+    // an id of 0 is a session without an account, an absent one a malformed answer
+    val id =
+      if Try(IdKey.required(held)).isSuccess then IdKey.optionalId(held) else missing("id")
     UserInfo(
-      id = info
-        .get("id")
-        .flatMap(_.numOpt)
-        .fold(missing("id"))(number => Some(number.toLong).filter(_ != NoUserId).map(UserId(_))),
+      id = id,
       user = BindingSupport.actorOf(
         info.get("name").flatMap(_.strOpt).getOrElse(missing("name")),
         anon = BindingSupport.flagSet(info.get("anon")),
