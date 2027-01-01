@@ -50,6 +50,11 @@ final class Statements private (
     */
   def isFetched(property: Property): Boolean = fetched.exists(_.property == property)
 
+  /** Whether the statements of the set `wanted` were asked for: the set itself, or its property for
+    * every item.
+    */
+  def isFetched(wanted: Wanted): Boolean = fetched.exists(_.covers(wanted))
+
   /** The other halves of the pairs in `sorted` whose upper half is `key`. */
   private def others(sorted: Array[Long], key: ItemId): IArray[ItemId] =
     if !Statements.holds(key) then IArray.empty[ItemId]

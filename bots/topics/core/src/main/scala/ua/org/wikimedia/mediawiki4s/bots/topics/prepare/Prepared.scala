@@ -260,12 +260,13 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
           tell(Preparing.ProjectElsewhere(name, source.line, why))
           read(name, rest)
 
-  /** Fetches what the rules may ask of `wiki` and the statements with `properties`, which the
-    * topics' files name and the rules beside, each set once, unless a file of the same day and
-    * origin that has them all is kept: of `today`, or of the dump's day. One that lacks some is
-    * fetched again whole, with what it has beside, which another rulebook may need, and so is one
-    * of a dump that was cut short. One of the other origin is put aside first ([[Kept.putAside]]),
-    * since the service's of a past day cannot be fetched again; the day has a file all the time.
+  /** Fetches what the rules and the judging of articles may ask of `wiki` and the statements with
+    * `properties`, which the topics' files name and the rules beside, each set once, unless a file
+    * of the same day and origin that has them all is kept: of `today`, or of the dump's day. One
+    * that lacks some is fetched again whole, with what it has beside, which another rulebook may
+    * need, and so is one of a dump that was cut short. One of the other origin is put aside first
+    * ([[Kept.putAside]]), since the service's of a past day cannot be fetched again; the day has a
+    * file all the time.
     */
   def statements(
       wiki: String,
@@ -276,7 +277,8 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
     val day = source.day(today)
     val file = kept.statementsFile(wiki, day)
     val wanted = StatementSource.once(
-      StatementSource.forRules(wiki) ++ StatementSource.forTopics(wiki, properties)
+      StatementSource.forRules(wiki) ++ StatementSource.forJudging(wiki) ++
+        StatementSource.forTopics(wiki, properties)
     )
     def fetch(sets: Vector[Wanted], aside: Option[StatementOrigin]): Unit =
       val fetched =
@@ -382,6 +384,10 @@ object Prepared:
 
   /** The most days between a run and the statements that need no warning. */
   val Near: Long = 45
+
+  /** What is told of a graph of the run of `run` that has no mark of its files being checked. */
+  def unchecked(run: LocalDate): String =
+    s"the run ${Kept.stamp(run)}: its files are not known to have been checked"
 
   def apart(run: LocalDate, statements: LocalDate): Option[Long] =
     Some(math.abs(DAYS.between(run, statements))).filter(_ > Near)

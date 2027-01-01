@@ -90,8 +90,7 @@ private[cli] final class LinkText(graph: CategoryGraph, decisions: Decisions):
 /** What a person is warned of. */
 private[cli] object Warnings:
 
-  def unchecked(run: LocalDate): String =
-    s"the run ${Kept.stamp(run)}: its files are not known to have been checked"
+  def unchecked(run: LocalDate): String = Prepared.unchecked(run)
 
   def apart(run: LocalDate, statements: LocalDate): Option[String] =
     Prepared.apart(run, statements).map { days =>

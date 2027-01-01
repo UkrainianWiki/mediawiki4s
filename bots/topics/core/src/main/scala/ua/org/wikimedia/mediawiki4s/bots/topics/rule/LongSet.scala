@@ -8,7 +8,7 @@ import scala.annotation.tailrec
 /** A growing set of numbers held as plain `long`s, for the million classes below one, which also
   * keeps the order in which they were added.
   */
-private[rule] final class LongSet:
+private[topics] final class LongSet:
 
   // The numbers as they came, and a table that finds one by its hash: its place plus 1, or 0. The
   // table's length is a power of 2, and at most half of it is filled.
@@ -24,6 +24,9 @@ private[rule] final class LongSet:
   def apply(at: Int): Long = added(at)
 
   def contains(number: Long): Boolean = table(slot(number)) != 0
+
+  /** After how many others `number` was added, `None` when it is not there. */
+  def place(number: Long): Option[Int] = Some(table(slot(number)) - 1).filter(_ >= 0)
 
   /** Adds `number`, and whether it was not there before. */
   def add(number: Long): Boolean =
@@ -57,7 +60,7 @@ private[rule] final class LongSet:
     table = new Array[Int](added.length * LongSet.Twice)
     (0 until count).foreach(at => table(slot(added(at))) = at + 1)
 
-private[rule] object LongSet:
+private[topics] object LongSet:
 
   /** How many numbers a new set has room for: most walks up the classes are short. */
   private val Smallest = 16
