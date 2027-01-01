@@ -7,16 +7,20 @@ import scala.collection.mutable.ArrayBuffer
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{ResolvedTopic, Statement}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{OwnProject, ResolvedTopic, Statement}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,
   CategoryNode,
   ItemId,
-  LinkId
+  LinkId,
+  MadeRatings,
+  Ukrainian
 }
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality, Rating}
 import ua.org.wikimedia.mediawiki4s.tables.Tsv
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 class TopicListSpec extends AnyFlatSpec with Matchers:
 
@@ -51,13 +55,13 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     val graph: CategoryGraph =
       val builder = CategoryGraph.Builder("en.example", Day)
       def categoryId(title: String) = PageId(1000L + titles.indexOf(title))
-      titles.foreach(title => builder.category(categoryId(title), title))
-      links.foreach(link => builder.member(categoryId(link.child), link.parent))
+      titles.foreach(title => builder.category(categoryId(title), CategoryName(title)))
+      links.foreach(link => builder.member(categoryId(link.child), CategoryName(link.parent)))
       articles.zipWithIndex.foreach { (article, at) =>
         val id = PageId(1000000L + at)
-        builder.article(id, article.title)
+        builder.article(id, PageTitle(article.title))
         article.item.foreach(item => builder.item(id, ItemId(item)))
-        article.in.foreach(builder.member(id, _))
+        article.in.foreach(in => builder.member(id, CategoryName(in)))
       }
       builder.result()
 
@@ -69,13 +73,13 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       }
       builder.result()
 
-    def node(title: String): CategoryNode = graph.category(title).get
+    def node(title: String): CategoryNode = graph.category(CategoryName(title)).get
 
     def link(parent: String, child: String): LinkId =
       graph.linksFrom(node(parent)).map(LinkId(_)).find(graph.child(_) == node(child)).get
 
     private def name(id: LinkId): String =
-      s"${graph.title(graph.parent(id))} to ${graph.title(graph.child(id))}"
+      s"${graph.name(graph.parent(id)).value} to ${graph.name(graph.child(id)).value}"
 
     val decisions: Decisions =
       def set(state: State) = LinkSet.of(
@@ -91,26 +95,28 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       )
 
     def list(file: Option[ResolvedTopic]): TopicList =
-      TopicList.of(graph, facts, decisions, node("Topic"), file)
+      TopicList.of(graph, facts, decisions, node("Topic"), file, None)
 
     def list: TopicList = list(None)
 
     def way(links: (String, String)*): Vector[LinkId] = links.toVector.map(link(_, _))
 
     def article(title: String): ArticleNode =
-      graph.allArticles.find(graph.articleTitle(_) == title).get
+      graph.allArticles.find(graph.articleTitle(_) == PageTitle(title)).get
 
     def ways(title: String, most: Int): Ways =
       Explain.ways(graph, decisions, node("Topic"), article(title), most)
 
     def titles(listed: Seq[Listed]): Vector[String] =
-      listed.map(l => graph.articleTitle(l.article)).toVector
+      listed.map(l => graph.articleTitle(l.article).value).toVector
 
   private def wiki(links: Link*)(articles: Article*): Wiki =
     Wiki(links.toVector, articles.toVector, Vector.empty)
 
   private def file(inside: Vector[Statement], outside: Vector[Statement]): Option[ResolvedTopic] =
-    Some(ResolvedTopic(CategoryNode(0), Set.empty, Set.empty, Map.empty, inside, outside))
+    Some(
+      ResolvedTopic(CategoryNode(0), Set.empty, Set.empty, Map.empty, inside, outside, None, None)
+    )
 
   private def statement(item: Long, subclasses: Boolean) =
     Statement(Sport, ItemId(item), subclasses, "made up")
@@ -246,6 +252,111 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       Vector("no P279 statements: fetch them", "no P641 statements: fetch them")
   }
 
+  private def rated(ratings: Rating*) = ratings.toVector
+  private val Good = Quality("II", 4)
+  private val Fair = Quality("III", 5)
+  private val High = Importance("висока", 1)
+  private val Low = Importance("низька", 3)
+
+  /** The list of the articles so rated, whose topic `Topic` has a file with `project`. */
+  private def listed(project: Option[OwnProject])(articles: Vector[Rating]*): TopicList =
+    val small = wiki()(articles.indices.map(at => article(s"a$at", "Topic"))*)
+    ratedList(small, project, articles.zipWithIndex.map((own, at) => (1000000L + at) -> own).toMap)
+
+  private def ratedList(
+      small: Wiki,
+      project: Option[OwnProject],
+      ratings: Map[Long, Vector[Rating]]
+  ): TopicList =
+    TopicList.of(
+      small.graph,
+      small.facts,
+      small.decisions,
+      small.node("Topic"),
+      file(Vector.empty, Vector.empty).map(_.copy(project = project)),
+      Some(MadeRatings("en.example", Day, Ukrainian.Names, ratings))
+    )
+
+  /** The last three cells of each row. */
+  private def ratingsOf(project: Option[String])(articles: Vector[Rating]*): Vector[String] =
+    cells(listed(project.map(OwnProject.Named(_)))(articles*))
+
+  private def cells(list: TopicList): Vector[String] =
+    Tsv
+      .text(TopicList.columns, list.rows)
+      .linesIterator
+      .drop(1)
+      .map(_.split("\t", -1).drop(6).mkString("; "))
+      .toVector
+
+  "The ratings of a row" should "be the project's own first, and else the best known quality" in {
+    val kyiv = Rating("Київ", Some(Good), Some(Low))
+    val physics = Rating("Фізика", Some(Fair), Some(High))
+    val unknown = Rating("Фізика", None, None)
+    val articles = Vector(rated(kyiv, physics), rated(kyiv, unknown), rated(kyiv), rated(unknown))
+    val all = Vector(
+      "Київ: II, низька | Фізика: III, висока",
+      "Київ: II, низька | Фізика: ?, ?",
+      "Київ: II, низька",
+      "Фізика: ?, ?"
+    )
+    ratingsOf(Some("Фізика"))(articles*) shouldBe
+      Vector(s"III; висока; ${all(0)}", s"II; ; ${all(1)}", s"II; ; ${all(2)}", s"; ; ${all(3)}")
+    ratingsOf(None)(articles*) shouldBe
+      Vector(s"II; ; ${all(0)}", s"II; ; ${all(1)}", s"II; ; ${all(2)}", s"; ; ${all(3)}")
+  }
+
+  it should "be empty for an article that nobody rated" in {
+    ratingsOf(Some("Фізика"))(Vector.empty) shouldBe Vector("; ; ")
+  }
+
+  "The project of a topic" should "be the one that has its name, unless the file says otherwise" in {
+    val own = Rating("Topic", Some(Fair), Some(High))
+    val kyiv = Rating("Київ", Some(Good), Some(Low))
+    val articles = Vector(rated(own, kyiv), rated(kyiv))
+    val both = "Topic: III, висока | Київ: II, низька"
+    val found = listed(None)(articles*)
+    found.project shouldBe TopicProject.OfItsName("Topic")
+    cells(found) shouldBe Vector(s"III; висока; $both", "II; ; Київ: II, низька")
+    val other = listed(Some(OwnProject.Named("Київ")))(articles*)
+    other.project shouldBe TopicProject.Named("Київ")
+    cells(other) shouldBe Vector(s"II; низька; $both", "II; низька; Київ: II, низька")
+    val none = listed(Some(OwnProject.NoProject))(articles*)
+    none.project shouldBe TopicProject.NotWanted
+    cells(none) shouldBe Vector(s"II; ; $both", "II; ; Київ: II, низька")
+  }
+
+  it should "be only told, not used, when much of the topic is in one of another name" in {
+    val physics = Rating("Фізика", Some(Fair), Some(High))
+    val list = listed(None)(rated(physics), rated(physics), Vector.empty)
+    list.project shouldBe TopicProject.Unknown(Some(LikelyProject("Фізика", 2, 3, 2)))
+    list.project.used shouldBe None
+    cells(list).head shouldBe "III; ; Фізика: III, висока"
+  }
+
+  it should "not be told when the project is far wider than the topic, or has little of it" in {
+    val wide = Rating("Біологія", None, None)
+    val small = wiki()(article("a", "Topic"))
+    def unknown(others: Int) =
+      val elsewhere = (1 to others).map(at => at.toLong -> rated(wide))
+      ratedList(small, None, elsewhere.toMap + (1000000L -> rated(wide))).project
+    // 2 · 1 / (1 + 9) is the limit itself.
+    unknown(8) shouldBe TopicProject.Unknown(None)
+    unknown(7) shouldBe TopicProject.Unknown(Some(LikelyProject("Біологія", 1, 1, 8)))
+    listed(None)(rated(wide) +: Vector.fill(20)(Vector.empty)*).project shouldBe
+      TopicProject.Unknown(None)
+  }
+
+  it should "count the certain articles alone, and take the first name of two that are alike" in {
+    val small = wiki(open("Topic", "U"))(article("a", "Topic"), article("u", "U"))
+    val ratings = Map(
+      1000000L -> rated(Rating("Б", None, None), Rating("А", None, None)),
+      1000001L -> rated(Rating("Undecided", None, None))
+    )
+    ratedList(small, None, ratings).project shouldBe
+      TopicProject.Unknown(Some(LikelyProject("А", 1, 1, 1)))
+  }
+
   "Its rows" should "show the way from the topic and the entry behind each link" in {
     val small = Wiki(
       Vector(follow("Topic", "Far_away"), open("Far_away", "U")),
@@ -260,11 +371,11 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     val list =
       small.list(file(Vector(statement(Chess, false)), Vector(statement(Football, false))))
     Tsv.text(TopicList.columns, list.rows) shouldBe Vector(
-      "page_id\ttitle\titem\tpart\tway\tentries",
-      "1000000\tOwn page\tQ5\tcertain\tTopic\t",
-      "1000002\tunreached\tQ1\tcertain\t\tinside P641 Q10",
-      "1000001\topen\t\tundecided\tTopic > Far away > U\tTopic to Far_away | undecided",
-      "1000003\tboth\tQ3\tcontradictory\t\tinside P641 Q10 | outside P641 Q20"
+      "page_id\ttitle\titem\tpart\tway\tentries\tquality\timportance\tratings",
+      "1000000\tOwn page\tQ5\tcertain\tTopic\t\t\t\t",
+      "1000002\tunreached\tQ1\tcertain\t\tinside P641 Q10\t\t\t",
+      "1000001\topen\t\tundecided\tTopic > Far away > U\tTopic to Far away | undecided\t\t\t",
+      "1000003\tboth\tQ3\tcontradictory\t\tinside P641 Q10 | outside P641 Q20\t\t\t"
     ).mkString("", "\n", "\n")
   }
 

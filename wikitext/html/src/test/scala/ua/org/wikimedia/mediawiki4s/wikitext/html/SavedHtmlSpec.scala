@@ -1,0 +1,117 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
+
+/** Compares whole pages with MediaWiki's, whose answers `scripts/wikitext-truth.sh html` saved. */
+class SavedHtmlSpec extends AnyFlatSpec with Matchers:
+
+  /** Where ours is meant to be otherwise. */
+  private val otherwise = Map(
+    // MediaWiki gives a link the place of the last link that stands in its titles.
+    "counter-29" -> HtmlCases.maps,
+    // MediaWiki leaves what it has put in for its own later steps in an indicator: the names of
+    // headings, their links for editing and the place of a contents box.
+    "text-31" -> HtmlCases.indicators,
+    "text-32" -> HtmlCases.indicators,
+    "text-34" -> HtmlCases.indicators,
+    // A width above a thousand million is taken as so many; MediaWiki has one of 64 bits.
+    "imagemap-342" -> HtmlCases.imageMaps,
+    "imagemap-345" -> HtmlCases.imageMaps,
+    // MediaWiki leaves its own marks for formulas in attributes, in the names of headings, in
+    // indicators and in an error about a tag in a formula.
+    "place-10" -> HtmlCases.formulas,
+    "place-17" -> HtmlCases.formulas,
+    "place-19" -> HtmlCases.formulas,
+    "place-36" -> HtmlCases.formulas,
+    "place-37" -> HtmlCases.formulas,
+    "call-14" -> HtmlCases.formulas,
+    "call-15" -> HtmlCases.formulas,
+    "call-16" -> HtmlCases.formulas,
+    "heading-1" -> HtmlCases.formulas,
+    "heading-2" -> HtmlCases.formulas,
+    "heading-3" -> HtmlCases.formulas,
+    "heading-4" -> HtmlCases.formulas,
+    "heading-5" -> HtmlCases.formulas,
+    "heading-6" -> HtmlCases.formulas,
+    "heading-7" -> HtmlCases.formulas,
+    "heading-8" -> HtmlCases.formulas,
+    "heading-9" -> HtmlCases.formulas,
+    "error-15" -> HtmlCases.formulas,
+    // An unknown mode is the usual one, which the wiki of the answers has otherwise than Wikimedia.
+    "attribute-28" -> HtmlCases.formulas,
+    // It shows nothing at all for a formula when one of the things that its signs stand for is
+    // not there.
+    "links-missing-part" -> HtmlCases.formulaLinks,
+    "links-missing-part-block" -> HtmlCases.formulaLinks,
+    "links-missing-part-unused" -> HtmlCases.formulaLinks,
+    // Its marks stand in the names of headings and in a title.
+    "links-heading" -> HtmlCases.formulaLinks,
+    "links-title" -> HtmlCases.formulaLinks,
+    // MediaWiki leaves the mark of a tag in an attribute, with the number of its own count.
+    "poem-49" -> HtmlCases.poems,
+    // It leaves its marks for the ends of lines in the error about a formula of several lines.
+    "poem-math-6" -> HtmlCases.poemsWithFormulas,
+    "poem-math-7" -> HtmlCases.poemsWithFormulas,
+    // The tag is not supported.
+    "block-20" -> HtmlCases.extracts
+  )
+
+  for
+    (of, cases) <- Vector(
+      "" -> HtmlCases.saved,
+      "" -> HtmlCases.footnotes,
+      "" -> HtmlCases.groupLabels,
+      "" -> HtmlCases.pictures,
+      "" -> HtmlCases.styles,
+      "" -> HtmlCases.moduleFiles,
+      "" -> HtmlCases.fileAddresses,
+      " that ask for styles" -> HtmlCases.moduleStyles,
+      " read by modules" -> HtmlCases.moduleNowiki,
+      " of silent functions" -> HtmlCases.silent,
+      " of indicators" -> HtmlCases.indicators,
+      " of maps" -> HtmlCases.maps,
+      " of maps" -> HtmlCases.englishMaps,
+      " of tables" -> HtmlCases.tables,
+      " of lists" -> HtmlCases.lists,
+      " of grouped maps" -> HtmlCases.groupedMaps,
+      " of maps without groups" -> HtmlCases.ungroupedMaps,
+      " of image maps" -> HtmlCases.imageMaps,
+      " of formulas" -> HtmlCases.formulas,
+      " of formulas with items" -> HtmlCases.formulaLinks,
+      " of poems" -> HtmlCases.poems,
+      " of poems with formulas" -> HtmlCases.poemsWithFormulas,
+      " to pages of disambiguation" -> HtmlCases.disambiguation,
+      " of extracts" -> HtmlCases.extracts
+    )
+    (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
+  do
+    s"The pages $kind$of" should "have the HTML that MediaWiki gives them" in {
+      val compared = pages.filterNot(one => otherwise.get(one.page.id).contains(cases))
+      val wrong = compared.flatMap(cases.difference)
+      withClue(wrong.take(5).mkString("\n", "\n=====\n", "\n"))(wrong.size shouldBe 0)
+    }
+
+  "A page that is meant to be otherwise" should "be so" in {
+    for (id, cases) <- otherwise do
+      cases.pages.filter(_.page.id == id).flatMap(cases.difference) should have size 1
+  }
+
+  /** Links to special pages that the wiki does not list, which MediaWiki shows as missing ones. */
+  private val NotListed = Set("special-9", "special-10")
+
+  "Links to special pages" should "have the names that the wiki has for them" in {
+    val cases = HtmlCases.specialPages
+    val (unlisted, listed) = cases.pages.partition(one => NotListed(one.page.id))
+    val wrong = listed.flatMap(cases.difference)
+    withClue(wrong.take(5).mkString("\n", "\n=====\n", "\n"))(wrong.size shouldBe 0)
+    listed.flatMap(problemsOf) shouldBe empty
+    unlisted.flatMap(cases.difference).size shouldBe NotListed.size
+    unlisted.flatMap(problemsOf) shouldBe
+      Vector("Nosuch page/A", "Nosuch page").map(Kind.SpecialPage(_))
+  }
+
+  private def problemsOf(one: HtmlCase): Vector[Kind] =
+    HtmlCases.specialPages.ours(one.page, one.hasMagicLinks).problems.map(_.kind)

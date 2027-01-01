@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import java.time.{Duration, Instant, LocalDate}
 
+import scala.annotation.unused
+
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.Views
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
@@ -90,6 +92,9 @@ trait PageDirectory:
 
   /** Where each of `titles` leads now, following redirects to the end. Every title is a key. */
   def resolve(titles: Vector[PageTitle]): Map[PageTitle, Resolution]
+
+  /** Where those of `titles` lead that can be told without asking the wiki; none by default. */
+  def known(@unused titles: Vector[PageTitle]): Map[PageTitle, Resolution] = Map.empty
 
   /** What changed since `since` that can make a page a redirect or stop it being one, as the wiki
     * has it now.

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
+import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Entry
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Tested, VerdictLog}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Measured, TrialNumbers, Verdict}

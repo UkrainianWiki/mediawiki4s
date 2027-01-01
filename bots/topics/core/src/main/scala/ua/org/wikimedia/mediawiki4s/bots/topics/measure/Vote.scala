@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Note
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Titles}
+import ua.org.wikimedia.mediawiki4s.bots.topics.AtOnce
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,
@@ -189,7 +189,7 @@ object Vote:
       vote: Vote
   ): Vector[Note] =
     def note(topic: CategoryNode, message: String): Note =
-      Note(s"topic ${Titles.spaced(main.title(topic))}", None, message)
+      Note(s"topic ${main.name(topic).value}", None, message)
     val outliers =
       for
         (topic, of) <- topics.zip(vote.topics)

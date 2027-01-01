@@ -32,6 +32,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.{
   Selection
 }
 import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
+import ua.org.wikimedia.mediawiki4s.dumps.DumpSource
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
@@ -130,9 +131,12 @@ class MainSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks:
     val installed: ArrayBuffer[StopSignal] = ArrayBuffer.empty
     val told: ArrayBuffer[String] = ArrayBuffer.empty
 
-    /** Runs the count once in the fixture's folder, then deletes the folder. */
-    def run(): ExitStatus =
-      val wiring = Main.Wiring(env, backend, (_, _) => sources, installed += _, _ => (), told += _)
+    /** Runs the count once in the fixture's folder, then deletes the folder; `dumps` chooses the
+      * source of the dumps.
+      */
+    def run(dumps: Map[String, String] => DumpSource = DumpSource.site): ExitStatus =
+      val wiring =
+        Main.Wiring(env, backend, dumps, (_, _, _) => sources, installed += _, _ => (), told += _)
       Files.createDirectories(folder)
       try Main.count(options, wiring)
       finally deleteTree(folder)
@@ -159,6 +163,37 @@ class MainSpec extends AnyFlatSpec with Matchers with TableDrivenPropertyChecks:
     fx.sources.calls shouldBe empty
     fx.scripted.sent shouldBe empty
     fx.installed shouldBe empty
+  }
+
+  it should "choose the dumps once, before the login of a publication" in {
+    val wrong = "MEDIAWIKI4S_DUMPS names no folder: /nowhere"
+    val fx = Fixture(listPage(confirm = true), withCredentials)
+    fx.run(_ => throw IllegalArgumentException(wrong)) shouldBe ExitStatus.Usage
+    fx.told shouldBe Vector(wrong)
+    fx.scripted.sent shouldBe empty
+    fx.sources.calls shouldBe empty
+    val chosen = ArrayBuffer.empty[DumpSource]
+    val counted = Fixture(None, Map.empty)
+    counted.run { env =>
+      chosen += DumpSource.site(env)
+      chosen.last
+    } shouldBe ExitStatus.Ok
+    chosen should have size 1
+  }
+
+  it should "need no contact, and refuse a User-Agent set without one" in {
+    val unset = Fixture(
+      listPage(confirm = false),
+      Map.empty,
+      lagged(EditTesting.read(10, current).anonymous)
+    )
+    unset.run() shouldBe ExitStatus.Ok
+    unset.scripted.assertExhausted()
+    val nameless =
+      Fixture(listPage(confirm = false), Map("MEDIAWIKI4S_USER_AGENT" -> "Example/1.0"))
+    nameless.run() shouldBe ExitStatus.Usage
+    nameless.told.last shouldBe "set MEDIAWIKI4S_USER_AGENT with an operator contact"
+    nameless.sources.calls shouldBe empty
   }
 
   it should "install the Ctrl-C handler only when it confirms writes" in {

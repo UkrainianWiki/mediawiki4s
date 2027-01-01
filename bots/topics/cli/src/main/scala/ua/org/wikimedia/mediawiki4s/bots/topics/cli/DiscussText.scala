@@ -1,10 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Discussed, DiscussedIn, Judged}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode}
 import ua.org.wikimedia.mediawiki4s.tables.*
-import ua.org.wikimedia.mediawiki4s.title.{Category, Namespace}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** What `discuss` prints: the links whose question the wiki is to decide. */
 private[cli] object DiscussText:
@@ -43,11 +42,11 @@ private[cli] object DiscussText:
     def linked(header: String)(node: Row => Option[CategoryNode]): Column[Row] =
       Column.cell(header, Align.Left) { row =>
         node(row).fold(Cell.Text(Nothing)) { category =>
-          val title = Titles.spaced(graph.title(category))
+          val name = graph.name(category)
           Cell.PageLink(
             Namespace.Category,
-            Category(title),
-            Some(Cell.Text(title))
+            name.title,
+            Some(Cell.Text(name.value))
           )
         }
       }

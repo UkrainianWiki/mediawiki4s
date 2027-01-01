@@ -71,7 +71,9 @@ private[dumps] object SiteInfoFile:
       )
       .zipWithIndex
       .map((value, index) => alias(index, value))
-    TitleCodec(namespaces, aliases)
+    val language = query.get("general").flatMap(_.objOpt).flatMap(_.get("lang")).flatMap(_.strOpt)
+    val codec = TitleCodec(namespaces, aliases)
+    language.fold(codec)(codec.forLanguage)
 
   /** The file's name after the run's prefix, without its suffix, as a [[TableDump]] names it. */
   val Name: String = "siteinfo-namespaces"

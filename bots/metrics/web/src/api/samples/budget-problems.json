@@ -1,0 +1,179 @@
+{
+  "year": 2026,
+  "version": "2c6b0456e917abd7e9f27ae5a647638ca3e45b464f57b9d151437d2275469248",
+  "canSave": false,
+  "funds": [],
+  "shown": [],
+  "sources": [],
+  "explainedVersion": "",
+  "page": null,
+  "ours": {
+    "programmes": [
+      {
+        "id": "photos",
+        "name": "Example photos",
+        "direction": "contests"
+      },
+      {
+        "id": "talks",
+        "name": "Example talks",
+        "direction": "contests"
+      }
+    ],
+    "directions": [
+      {
+        "id": "contests",
+        "name": "Example contests"
+      }
+    ]
+  },
+  "activities": [
+    {
+      "id": "week",
+      "name": "Example week"
+    }
+  ],
+  "files": [
+    "plan.xlsx",
+    "report.xlsx"
+  ],
+  "problems": [
+    {
+      "role": "budget",
+      "file": "lines.tsv",
+      "folder": "budget",
+      "line": 3,
+      "column": "granted",
+      "message": "granted is a sum, as in 1234.50; one with three digits after a comma could be read in two ways"
+    }
+  ],
+  "tables": {
+    "version": "",
+    "files": [
+      "plan.xlsx",
+      "report.xlsx"
+    ],
+    "filesProblem": null,
+    "toSaveAgain": [],
+    "chosen": [],
+    "problem": null
+  },
+  "unused": [],
+  "uncounted": {
+    "paid": {
+      "rows": 0,
+      "sums": [],
+      "unsummed": 0
+    },
+    "received": {
+      "rows": 0,
+      "sums": [],
+      "unsummed": 0
+    }
+  },
+  "ways": [],
+  "repeated": [],
+  "allSpent": null,
+  "rates": [],
+  "ratesNeeded": [],
+  "proposedRates": [],
+  "pairs": [],
+  "payments": {
+    "version": "",
+    "noGrant": null,
+    "withoutPayment": 0,
+    "otherNumber": 0,
+    "gone": 0
+  },
+  "joined": [],
+  "categories": {
+    "version": "",
+    "all": [],
+    "unknown": [],
+    "offered": [
+      {
+        "language": "en",
+        "categories": [
+          {
+            "key": "prizes",
+            "name": "Prizes"
+          },
+          {
+            "key": "souvenirs",
+            "name": "Souvenirs"
+          },
+          {
+            "key": "travel",
+            "name": "Travel"
+          },
+          {
+            "key": "accommodation",
+            "name": "Accommodation"
+          },
+          {
+            "key": "food",
+            "name": "Food"
+          },
+          {
+            "key": "printing",
+            "name": "Printing"
+          },
+          {
+            "key": "postage",
+            "name": "Postage"
+          },
+          {
+            "key": "services",
+            "name": "Services"
+          },
+          {
+            "key": "bank-fees",
+            "name": "Bank fees"
+          }
+        ]
+      },
+      {
+        "language": "uk",
+        "categories": [
+          {
+            "key": "prizes",
+            "name": "Призи"
+          },
+          {
+            "key": "souvenirs",
+            "name": "Сувеніри"
+          },
+          {
+            "key": "travel",
+            "name": "Проїзд"
+          },
+          {
+            "key": "accommodation",
+            "name": "Проживання"
+          },
+          {
+            "key": "food",
+            "name": "Харчування"
+          },
+          {
+            "key": "printing",
+            "name": "Друк"
+          },
+          {
+            "key": "postage",
+            "name": "Поштові витрати"
+          },
+          {
+            "key": "services",
+            "name": "Послуги"
+          },
+          {
+            "key": "bank-fees",
+            "name": "Банківські комісії"
+          }
+        ]
+      }
+    ]
+  },
+  "byCategory": []
+}

@@ -1,0 +1,25 @@
+{
+  "classname": "ProofreadPage\\Api\\ApiQueryProofreadInfo",
+  "group": "meta",
+  "name": "proofreadinfo",
+  "parameters": [
+    {
+      "default": "namespaces|qualitylevels",
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "namespaces",
+        "qualitylevels"
+      ]
+    }
+  ],
+  "path": "query+proofreadinfo",
+  "prefix": "prpi",
+  "readrights": true,
+  "source": "ProofreadPage",
+  "templatedparameters": []
+}

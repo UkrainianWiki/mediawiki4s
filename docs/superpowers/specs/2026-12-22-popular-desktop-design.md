@@ -110,9 +110,10 @@ which also shrinks a later `jlink` image.
 ### 2. The local UI
 
 As `2026-12-22-popular-ui-design.md` describes it, unchanged: the JDK's `HttpServer`, which the spike
-showed works natively. Two additions for the app: `popular ui --no-browser` prints the page's address
+showed works natively (Jetty since 2026-12-30, which does too). Two additions for the app: `popular ui --no-browser` prints the page's address
 (with its token) on its own line on stdout and opens no browser, and the server stops when its stdin
-closes, so the app's window ends it.
+closes, so the app's window ends it. As built, the server heeds its stdin only with `--no-browser`: a
+plain `popular ui` started as a service, its stdin at an end, keeps serving.
 
 ### 3. Publishing from the command line
 
@@ -151,16 +152,21 @@ closes, so the app's window ends it.
   It compiles the bot's Java 21 class files as they are.
 - The reachability metadata is generated, not written: a script runs the jar under the tracing agent
   over a count, the cards, the review table and the UI, and writes
-  `bots/popular/src/main/resources/META-INF/native-image/ua.org.wikimedia/popular/`; it is committed,
+  `bots/popular/cli/src/main/resources/META-INF/native-image/ua.org.wikimedia/popular/`; it is committed,
   and run again when a dependency changes.
 - Every locale is included (`-H:+IncludeAllLocales`), since the cards format dates and numbers in
   the wiki's language, whichever wiki it is.
 - CI builds the executable on one runner per target (Linux x64 and arm64, Windows x64, macOS arm64
-  and, while GitHub offers one, an Intel macOS runner) and runs it: `--help`, and a run that needs no
-  network (a count from a cache folder checked into the test resources, the cards from it, and the
-  UI's page fetched over loopback).
-- A sbt task builds it locally (`botsPopular/nativeImage` or as the builder names it), finding the
-  kit through `GRAALVM_HOME`.
+  and, while GitHub offers one, an Intel macOS runner) and runs it: `--help`, and runs that need no
+  network. As built: every count asks the wiki's API, so a cache folder alone cannot serve one; a
+  loopback proxy in the test sources stands in for the sites, the bot goes through a count with its
+  cards, a reviewed one with a dry publication and the UI's page, and the executable's files must be
+  the jar's byte for byte.
+- A sbt task builds it locally (`botsPopularCli/nativeImage`), finding the kit through
+  `GRAALVM_HOME`.
+- As built, the UI opens the browser with the system's own command: `java.awt.Desktop` put eight
+  libraries beside the executable. The executable of 2026-12-25 is 80 MB (Linux x64), every locale
+  included; a day of uk.wikipedia (2026-12-20, with cards) gave the jar's files byte for byte.
 
 #### Measurements, 2026-12-22
 
@@ -235,6 +241,10 @@ reference's.
   says the bot is starting): the native executable is its sidecar (`externalBin`, named
   `popular-{target triple}`: https://v2.tauri.app/develop/sidecar/), started as `popular ui --no-browser`; the window loads the address the
   sidecar prints; closing the window closes the sidecar's stdin.
+  As built, the sidecar is named `mediawiki4s-popular-bot`, since the Linux packages put it in
+  `/usr/bin`; Rust's own `Command` starts it, not Tauri's shell plugin, in the person's Documents
+  folder; the window goes nowhere but its own page and the bot's address, and says so when the bot
+  does not start or ends.
 - Installers from CI, one job per target: `.deb`, `.rpm` and `.AppImage` for Linux, `.dmg` for macOS,
   `.msi` for Windows. Linux needs WebKitGTK 4.1 (Tauri 2's webview), which Ubuntu 22.04, Debian 12,
   Fedora and their kin ship.
@@ -262,6 +272,16 @@ reference's.
 - The sign-in also raises the read limits of an established editor (2,000 requests a minute); a new
   account gets the 200 the User-Agent already has.
 
+As built ([the plan](../plans/2026-12-25-popular-sign-in.md) has the reasons):
+
+- Wikimedia's OAuth 2 takes a public client with PKCE, and a loopback redirect on any port when the
+  registered one has the same path. The sign-in opens in the person's own browser, not in the window.
+- The page itself signs in and publishes, so `popular ui` in a browser does too; only the app keeps
+  the sign-in, through the crate `keyring`, since Tauri has no store of its own for the system's.
+- The second click writes what the first showed: a review or an account changed in between is refused.
+- The consumer is the owner's to register ([the values](../../../bots/popular/README.md#signing-in-and-publishing));
+  until its id is in `WikimediaSignIn.ProjectClientId` the page has no button.
+
 ## The User-Agent
 
 Wikimedia asks every client for a contact, and the bot refuses to start without one
@@ -285,6 +305,10 @@ one part that may come near the limit. The library's retries are checked to wait
 - GraalVM's free editions follow monthly feature releases with no long-term patch line, and Oracle
   has stepped back from GraalVM for Java; if the kits stop, the fallback is approach 3.
 - Unsigned installers warn on Windows and macOS.
+- A count that outlives its access token (4 hours, refreshed at the start when under 3 are left) fails.
+- Meta's guidelines (https://meta.wikimedia.org/wiki/OAuth_app_guidelines) ask desktop apps to use
+  OAuth 2 without "Client is confidential", but an older paragraph has each person register an
+  owner-only consumer; the request for the project's consumer should name the first rule.
 - The chart (the list as a `Data:` table on Commons drawn by the Chart extension) is not published;
   the owner chose the list and the cards.
 - A bot password's grants are the operator's to choose; a password without the grants a publication

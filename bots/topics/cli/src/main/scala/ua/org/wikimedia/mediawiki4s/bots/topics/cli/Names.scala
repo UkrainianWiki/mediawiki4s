@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
 /** What is in `graph`, by the names a person knows it by. */
 private[cli] final class Names(graph: CategoryGraph):
 
-  def title(node: CategoryNode): String = Words.title(graph.title(node))
+  def title(node: CategoryNode): String = Words.name(graph.name(node))
 
   def article(node: ArticleNode): String = Words.title(graph.articleTitle(node))
 

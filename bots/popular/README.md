@@ -11,10 +11,11 @@ a list leaves out and how a card names an article are a person's decisions, kept
 in only to read more at once.
 
 The bot is one jar, run on Java 21 or newer: build it with `sbt botsPopularCli/assembly`, which writes
-`bots/popular/cli/target/mediawiki4s-popular.jar`.
+`bots/popular/cli/target/mediawiki4s-popular.jar`. It can also be built as an executable that needs no
+Java ([The native executable](#the-native-executable)), and as
+[a desktop app](../../apps/popular-desktop/README.md), the page of `popular ui` in a window of its own.
 
 ```bash
-export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
 JAR=bots/popular/cli/target/mediawiki4s-popular.jar
 
 # The 50 most read articles of a year, with all traffic beside the readers', as a wikitext table
@@ -28,7 +29,16 @@ java -jar "$JAR" --wiki {language}.wikipedia --from 2026-01-01 --to 2026-11-30 \
 java -jar "$JAR" ui
 ```
 
-Wikimedia asks for a contact in the User-Agent; without one the bot does not start.
+Wikimedia asks every program for a contact in its
+[User-Agent](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy),
+the place it writes to when a program causes trouble. The bot names this project's page. To give your own,
+which is better when you run it often or on a server, set it before the start:
+
+```bash
+export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
+```
+
+A User-Agent set without a contact is refused.
 
 Without credentials the bot reads the wiki anonymously. With a bot password in the environment
 (`MEDIAWIKI4S_BOT_USER` as `{account}@{bot name}` and `MEDIAWIKI4S_BOT_PASSWORD`, or an OAuth 2
@@ -54,7 +64,7 @@ logs out at the end.
 | `--flag-mobile-below P`, `--flag-mobile-above P` | mark an article whose mobile share is under P% (5) or over P% (95) for a person to look at |
 | `--format text`, `wiki` or `tsv` | the list's form |
 | `--out FILE` | write the list there instead of the standard output |
-| `--connections N` | connections to the dumps' site at once, 1 to 3 (3): [the site](https://dumps.wikimedia.org/) caps them at 3 per address and may block a client that uses more |
+| `--connections N` | connections to the dumps' site at once, 1 to 3 (3): [the site](https://dumps.wikimedia.org/) caps them at 3 per address and may block a client that uses more. For [a folder of dumps](#on-toolforge), the reads at once, 1 to 3 too |
 | `--cards DIR` | also write the list's first articles as SVG cards and a sheet there ([Cards](#cards)) |
 | `--card-rows N` | the articles of a card, 1 to 13 (10; with `--cards`, at most `--top`); fewer than 10 keep the sizes of 10 |
 | `--bar-width PX` | the longest bar of the Figma template the sheet fills (with `--cards`; the square card's, 952) |
@@ -104,7 +114,8 @@ kept as it is. The title and the footer come from the wiki's language file
 their SHA-256 and kept under `{cache}/fonts` (both are under the SIL Open Font Licence). The logos
 are fetched from Commons as PNG at each run; a logo that cannot be fetched leaves its place empty
 and is named on the standard error. When the cards fail, the list is already written: the bot
-prints `cards not written: …`, naming the font or address that failed, and ends with status 1; so
+prints `cards not written: …`, naming the font or address that failed, and ends with status 1 (a
+file that cannot be written is named, `card not written: …`, and the others are written); so
 does a failed Wikidata lookup (`suggested names not looked up: …`), which leaves the review table
 without suggestions, also when no cards were asked for. An
 empty list (a `--min-views` that nothing reaches) writes no cards and says so.
@@ -179,8 +190,7 @@ the broader right and, without it, stops before counting.
 
 A bot password is made on one wiki and works on every Wikimedia wiki
 ([Manual:Bot passwords](https://www.mediawiki.org/wiki/Manual:Bot_passwords)), so one with these
-grants serves both. Wikimedia asks for a contact in the User-Agent on every request, a dry run's included:
-without `MEDIAWIKI4S_USER_AGENT` naming one, the bot does not start.
+grants serves both.
 
 ### The list's page
 
@@ -340,10 +350,11 @@ page and the file names, and logs out), and Ctrl-C quits it at once, without the
 
   A log entry of those kinds whose page is hidden from the reader (in practice removed vandalism or
   a suppressed title) is counted and told, and what it changed is not read. The targets of the
-  redirects with views are resolved, each title once and a chain of redirects to its end: offline,
+  redirects are resolved, each title once and a chain of redirects to its end: offline,
   from the [`page` table](https://www.mediawiki.org/wiki/Manual:Page_table) of the same dump run,
   for every title whose way the two tables finish in the article namespace and no change since
-  touched, and through the API for the rest. A redirect loop leads to no article: both the dump's
+  touched, for all the redirects at once when the list is read, so a later count that day has them
+  too; and through the API for the rest of those with views. A redirect loop leads to no article: both the dump's
   tables and the wiki stop where a title repeats, at a redirect. The list and the resolved titles, each with the
   titles it passed, are kept under `{cache}/redirects/` for a day from when the list was read whole;
   a later run that day reads only the changes since and resolves again the titles they touched. A suppressed deletion is in no log an
@@ -359,6 +370,34 @@ page and the file names, and logs out), and Ctrl-C quits it at once, without the
   [REST API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/)'s.
 - **All traffic** is asked of the REST API for the article's title and each redirect that leads to it
   today (the wiki's `prop=redirects`).
+
+## On Toolforge
+
+[Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has the dumps in a folder,
+`/public/dumps/public`. When that is there, the bot reads both the page views and the redirect tables from
+it. Every count, in the page of `popular ui` too, begins with a line that says where they are read:
+
+```text
+page views and redirect tables: the dumps in /public/dumps/public
+```
+
+Elsewhere it is `page views and redirect tables: the dumps' site`. `MEDIAWIKI4S_DUMPS` names another folder
+laid out as the dumps' site is, on any computer; the desktop app reads the variable as well, when it is set
+before the app starts. `MEDIAWIKI4S_DUMPS=site` takes the site although the mounted folder is there, as when
+the folder is behind it. A variable that names no folder ends the run with status 2 before anything is counted.
+
+A folder is only read, and what it lacks is never downloaded instead:
+
+- without a file of page views the count ends with status 1 and names the file
+  (`no such dump file or folder: …`), as it does for one it may not read (`a file could not be read or
+  written: …`);
+- without the tables, or with an old or a damaged run of them, or tables that may not be read, the redirects
+  are read from the wiki's API, as [above](#how-the-views-are-counted), and the bot says why, naming a file
+  that could not be read.
+
+The wiki's parts of the page views and their counts are kept under `--cache` from either source. A file of the
+folder and the same file of the site count as two versions, so a count that goes over from one to the other
+reads the files again. The redirect tables are not kept: from the site they are read as they stream.
 
 ## The review table
 
@@ -386,7 +425,7 @@ java -jar "$JAR" --wiki uk.wikipedia --year 2026 --review review-2026.tsv \
 | `flag` | the bot | `perhaps not readers` when the share is outside `--flag-mobile-below` and `--flag-mobile-above` |
 | `suggested_name` | the bot | the name a card would use: the Wikidata label, else the title, without a patronymic |
 | `card_name` | a person | the name a card uses instead; empty takes the suggestion |
-| `leave_out` | a person | why the article is left out of the list; empty keeps it |
+| `leave_out` | a person | why the article is left out of the list, or `yes` without a reason; `no` keeps it, flagged or not; empty keeps it on the command line, while the page (`popular ui`) leaves a flagged article out until somebody decides |
 
 - The bot counts `--top` + `--spare` articles and writes them in the count's order, left out or not,
   then every row of the table read in whose article this count does not have, with `place` empty, so
@@ -398,6 +437,9 @@ java -jar "$JAR" --wiki uk.wikipedia --year 2026 --review review-2026.tsv \
   the table and run again. The UI's line adds that a count must come before the next decision,
   whose save would write both rows back. The numbers always come from the count: one changed in the table is rewritten by the
   next run.
+- An article that the page left out by its limits alone has the flag's text, `perhaps not readers`, in
+  `leave_out`. The command line reads it as any reason, so the same table gives the same list; the
+  page decides such an article anew by the limits it has then.
 - Columns are found by their header, so they may be reordered; the bot writes only its own columns
   back. `title` and `leave_out` must be there; blank lines and lines that start with `#` are skipped,
   and cells are trimmed. Two rows for one article are refused, naming the file.
@@ -447,33 +489,139 @@ cards side by side:
 java -jar "$JAR" ui
 ```
 
-It takes no option (`ui --help` says so), reads the same environment as the command line (the
+It reads the same environment as the command line (the
 User-Agent's contact, the credentials) and prints the page's address,
 `popular ui: http://127.0.0.1:{port}/{token}/`, which it opens in the desktop's browser where there
 is one; elsewhere, open the printed address. The server listens on `127.0.0.1` only, on a port the
 system picks, and every address carries a random token made at the start: a request without it, or
 with another `Host`, is refused. It serves until the program is stopped (Ctrl-C).
 
-The page has five steps:
+Two options are for a program that shows the page itself. With `--no-browser` no browser is opened for
+the page, the address stands alone on the first line of the standard output, and the bot stops when its
+standard input closes, so it ends with the program that started it. `--sign-in-from-input` beside it
+has that program keep the sign-in ([below](#signing-in-and-publishing)), a line each: the bot writes
+`keep {token}`, answered with `kept` or `not-kept`, and `forget`; the program gives the kept token back
+with `sign-in {token}` at the next start, or says `nothing-kept`.
 
-1. **Run:** the wiki, the period and the other options of a count, with the review table's path.
-   A path that names nothing (or an empty file) starts a new table; the progress's first line says
-   so, or how many decisions the table held.
-2. **Progress:** the count's lines and the dump files counted so far. One count runs at a time;
-   closing the tab does not stop it, and the page shows where it is when opened again.
-3. **Review:** every counted article with its numbers and flag, and the fields `leave_out` and
-   `card_name`. Each decision is saved into the review table as it is made, so the table on disk
-   stays the record and a spreadsheet can still edit it between sessions.
-4. **Cards:** the cards as they would be written, drawn again after each decision.
-5. **Write:** the list, the cards and the review table, each where the page says. Nothing is
-   written before this step but the review table.
+The page has six steps, a tab each. The tab of a step with nothing to show yet cannot be chosen.
+Progress opens when a count starts:
+
+1. **Run:** the wiki, by its language and project (the language's field finds one by its code or
+   name, and takes a wiki's whole address too), the period, where the current year is counted up to
+   yesterday, and how many articles. What you decided in the Review step for this wiki before is used
+   again: the bot keeps it in `review-{language}.{project}.tsv` in the folder it was started in, or in
+   the file given under "More settings". A path that names nothing (or an empty file) starts a new
+   table; the progress's first line says so, or how many decisions the table held.
+2. **Progress:** which of the count's five steps runs, how much of it is done, the time so far and,
+   once the step has gone on for a few seconds, about how long it still takes; below it, the count's
+   lines. One count runs at a time; closing the tab does not stop it, and the page shows where it is
+   when opened again. **Stop** ends it: the months and days fetched whole stay on the disk, so the
+   next count is quicker, and no list is made.
+3. **Review:** every counted article with its numbers and flag, a box **Leave out** with an optional
+   reason, and a card name. The box of a flagged article is ticked from the start, so the article is
+   left out unless somebody unticks it, which later counts remember. Each decision is saved into the review table as it is made, so the table on disk
+   stays the record and a spreadsheet can still edit it between sessions. The limits of the mobile
+   share that flag an article can be changed here, without another count; the boxes that nobody
+   touched follow them.
+4. **Cards:** the cards as they would be written, drawn again after each decision and each change of
+   their settings: the rows of a card and, for `cards.csv` alone, the bar width of a Figma template.
+   A click opens a card in full, and a link saves it as SVG. What was changed here or
+   in the Review step is used by the next count too, until the bot stops.
+5. **Write:** the list, the cards and, when asked for, a copy of the review table go into one folder,
+   typed or chosen with **Browse…**, which shows the folders of this computer. The files are named by
+   the wiki and the period (`list-uk.wikipedia-2025.txt`, `cards-uk.wikipedia-2025/`,
+   `review-uk.wikipedia-2025.tsv`), and those of an earlier write for the same period are replaced.
+   One that cannot be written does not hold up the others. **Download** saves a single file through
+   the browser instead, without a write. Decisions that could not be saved before are saved now, if they
+   can be. Nothing is written before this step but the review table.
+6. **Publish:** the list on a page of the wiki, the cards on Wikimedia Commons, for an account that is
+   signed in or whose credentials the bot was started with.
+
+### Signing in and publishing
+
+"Sign in with Wikimedia" opens Wikimedia's own page in your browser, where you log in and allow the bot
+to edit and create pages and to upload and replace files. The bot never sees the password. It hears the
+answer on a port of its own on `127.0.0.1` and waits for it for ten minutes. The sign-in lasts until
+the bot stops; only [the desktop app](../../apps/popular-desktop/README.md) keeps it for the next start.
+While you are signed in, counts read as your account, and a sign-in comes before the credentials of the
+environment. Signing out makes the bot forget the sign-in; the permission itself is withdrawn at the wiki, on
+[Special:OAuthManageMyGrants](https://meta.wikimedia.org/wiki/Special:OAuthManageMyGrants). When the wiki ends a sign-in by itself, the page says so within a few
+seconds.
+
+The Publish step takes what the command line's `--publish-list`, `--publish-cards`, `--card-prefix`,
+`--card-licence`, `--card-category` and `--replace-cards` do ([Publishing](#publishing)). "Preview"
+shows the same lines as a run without `--confirm`; "Publish", which a preview that went well shows,
+writes exactly that. It is refused when a decision or the count has changed since, or when another
+account is signed in: preview again. The cards' descriptions link the list's page when the same count's
+list was saved from the same page before them. Closing the bot lets a write in flight finish, for four
+seconds at most, and starts no other, also when the next one was waiting its turn (writes go ten
+seconds apart).
+
+The button is there only when the bot knows its OAuth 2 consumer, the registration that Wikimedia's page
+names. `MEDIAWIKI4S_OAUTH2_CLIENT_ID` gives a consumer's id; the bot has none of its own until the
+organisation's is registered. To register one, log in on Meta-Wiki and fill in
+[Special:OAuthConsumerRegistration/propose/oauth2](https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration/propose/oauth2):
+
+| Field | Value |
+| --- | --- |
+| Owner-only | not ticked |
+| OAuth callback URL | `http://127.0.0.1/signed-in`, exactly; the port may differ at each sign-in |
+| Client is confidential | not ticked: a program on people's own computers keeps no secret |
+| Allowed grant types | authorization code and refresh token |
+| Applicable project | all projects |
+| Grants | basic rights; edit existing pages; create, edit, and move pages; upload new files; upload, replace, and move files |
+
+Whoever registered a consumer can sign in with it at once; everybody else once Meta's administrators have
+approved it ([OAuth for developers](https://www.mediawiki.org/wiki/OAuth/For_Developers),
+[the guidelines](https://meta.wikimedia.org/wiki/OAuth_app_guidelines)).
 
 The page loads [htmx](https://htmx.org/) 4.0.2 (BSD-0-Clause) and the stylesheet of
 [Codex](https://doc.wikimedia.org/codex/latest/) 2.9.0 (GPL-2.0-or-later), Wikimedia's design
 system, from the bot itself, never from another site: their addresses, checksums and licences are
 pinned in `ui/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/popular/ui/assets/NOTICE.md`.
 
+## The native executable
+
+The bot compiles ahead of time into one file that starts without Java, with GraalVM Native Image in the
+[Liberica Native Image Kit](https://bell-sw.com/liberica-native-image-kit/) 25.0.5.1. Unpack the kit,
+then:
+
+```bash
+export GRAALVM_HOME={the kit's folder}
+sbt botsPopularCli/nativeImage       # bots/popular/cli/target/native/popular, in about 3 minutes
+bots/popular/cli/target/native/popular --help
+```
+
+It takes the jar's command line and is about 86 MB, the dates and numbers of every language included.
+Its build options are in `cli/native-image.args`.
+
+What the bot reaches by name (classes, resources) must be known when it is compiled. That list,
+`cli/src/main/resources/META-INF/native-image/ua.org.wikimedia/popular/reachability-metadata.json`, is
+recorded, never edited: `sbt botsPopularCli/nativeTrace` runs the jar through a count, the cards, a dry
+publication, the local UI, a sign-in and a publication from it under the kit's tracing agent, against an offline stand-in for the sites.
+Record it again when a dependency changes.
+
+The same runs check an executable against its jar: the files both write must be equal byte for byte.
+
+```bash
+sbt botsPopularCli/Test/assembly
+java -jar bots/popular/cli/target/popular-native-check.jar bots/popular/cli/target/native/popular \
+  "$JAR" ~/.cache/mediawiki4s/pageviews/fonts
+```
+
+CI's workflow `Native` does so on Linux (x64 and arm64), Windows (x64) and, only for a
+release's tag and when the workflow is started by hand, macOS (Intel and Apple silicon), since GitHub
+often has no free runner for it, and keeps each executable for 7 days; a downloaded one for Linux or macOS needs `chmod +x` first. They
+are not signed and not released yet.
+
 ## Known gaps
+
+- The native executable's check signs in and publishes from the page, but does not log in with a bot
+  password, run the command line's `--confirm` or read the database dump: what only those reach by name would show up as a failure when they run (each was run by hand
+  on Linux, on 2026-12-25). There is no executable for Windows on ARM.
+- On Windows the executable writes UTF-8: a console of an older code page shows a Cyrillic list
+  broken until `chcp 65001`; a file named by `--out` is not affected. Before Windows 10 of 2019
+  (1903) the words of its command line must be in the system's own encoding.
 
 - The dumps come a day or two late, a month's file on the first days of the next month.
 - A page deleted since the period is listed in the notes, not in the list, and is not joined to the
@@ -521,7 +669,6 @@ pinned in `ui/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/popular/ui/as
   folder, which keep their texts as text, are not affected. Give such an article a `card_name` the outlines can draw, or
   upload the cards by hand. A composite glyph whose part is placed by matching points rather than
   by an offset has that part drawn at no offset (FontBox reads no such anchors).
-- The local UI does not publish yet: publishing from the app comes in a later pull request.
 - Not there yet: lists of one category or topic, the rule "1,000 views in a day", lists per country.
   Articles popular in Ukraine that the Ukrainian Wikipedia lacks are
   [listed daily](https://uk.wikipedia.org/wiki/Вікіпедія:Проєкт:Популярність/Статті_до_створення/Популярні_в_Україні)

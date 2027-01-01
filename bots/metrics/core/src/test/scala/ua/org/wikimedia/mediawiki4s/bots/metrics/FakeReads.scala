@@ -4,14 +4,21 @@ import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Hashtag, Period}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 /** One read asked of [[FakeReads]]. */
 enum Call:
+  case UserPages(wiki: String)
+  case TemporaryNames(wiki: String)
   case Category(wiki: String, title: String)
+  case CategorySizes(wiki: String, titles: Vector[String])
   case Template(wiki: String, title: String)
   case LinkedUsers(wiki: String, page: String)
+  case PageText(wiki: String, title: String)
   case Pages(wiki: String, titles: Vector[PageTitle])
   case PagesById(wiki: String, ids: Vector[PageId])
   case Begun(wiki: String, pages: Vector[PageId], period: Period)
@@ -20,8 +27,9 @@ enum Call:
   case Files(wiki: String, category: String, withAuthor: Boolean)
   case Accounts(wiki: String, names: Vector[String])
   case AccountsById(wiki: String, ids: Vector[UserId])
-  case EditedIn(wiki: String, name: String, period: Period)
+  case EditedIn(wiki: String, names: Vector[String], period: Period)
   case Tagged(wiki: String, account: String, tag: Hashtag, period: Period)
+  case SourceChanges(wiki: String, revisions: Vector[RevisionId])
   case HashtagTool(wiki: String, tag: Hashtag, period: Period)
   case RegisteredGlobally(name: String)
   case Works(wiki: String, page: Option[String])
@@ -38,9 +46,13 @@ enum Call:
   * edited a wiki, `registrations` the unified accounts' dates and `firstEdits` each account's
   * earliest edit anywhere, `None` for one that never edited. `hashtagged` has each account's edits
   * whose summary has the one tag that a spec uses, and `tool` what the hashtag tool has of each
-  * wiki, with all its edits inside the period. Every read of the wiki `broken` throws, and so does
-  * the tool when `toolDown`. `works` has the works that a page links to; a wiki without an entry
-  * for the page has no ProofreadPage.
+  * wiki, with all its edits inside the period. Every read of the wiki `broken` throws its
+  * `failure`, and so does the tool when `toolDown`. `works` has the works that a page links to; a
+  * wiki without an entry for the page has no ProofreadPage. `texts` has the pages whose text is
+  * asked for. A question about names takes `atOnce`, and one that asks who of some names edited
+  * throws when a name of `lost` is among them. `userPrefixes` has what a wiki calls its user pages
+  * beside `User`. `everyTagged` has the edits with a hashtag for a source that knows them all.
+  * `changes` has what an edit did to the sources of its page, none where a text cannot be read.
   */
 final class FakeReads(
     categories: Map[(String, String), CategoryRead] = Map.empty,
@@ -60,8 +72,22 @@ final class FakeReads(
     tellsCreators: Boolean = true,
     deleted: Set[PageId] = Set.empty,
     unreadable: Set[PageId] = Set.empty,
-    works: Map[(String, Option[String]), WorksRead] = Map.empty
+    works: Map[(String, Option[String]), WorksRead] = Map.empty,
+    texts: Map[(String, String), PageText] = Map.empty,
+    atOnce: Int = 50,
+    lost: Set[String] = Set.empty,
+    userPrefixes: Map[String, Vector[String]] = Map.empty,
+    temporary: Map[String, TemporaryNames] = Map.empty,
+    everyTagged: Option[AllTagged] = None,
+    changes: Map[(String, RevisionId), SourceChange] = Map.empty,
+    failure: String => Exception = wiki => IOException(s"$wiki cannot be read")
 ) extends Wikis:
+
+  def source: ReadSource = ReadSource.Api
+
+  def ready(wikis: Vector[String]): Unit = ()
+
+  def timed[A](read: => A): (A, Option[AnswerAge]) = (read, None)
 
   /** The articles, under a name that no method has. */
   private val existing = pages
@@ -78,19 +104,38 @@ final class FakeReads(
 
     private def read[A](call: Call)(answer: => A): A =
       record(call)
-      if broken.contains(wiki) then throw IOException(s"$wiki cannot be read")
+      if broken.contains(wiki) then throw failure(wiki)
       answer
+
+    def userPages: Vector[String] =
+      read(Call.UserPages(wiki))("User" +: userPrefixes.getOrElse(wiki, Vector.empty))
+
+    def temporaryNames: TemporaryNames =
+      read(Call.TemporaryNames(wiki))(temporary.getOrElse(wiki, TemporaryNames(Vector("~2$1"))))
 
     def category(title: String): CategoryRead =
       read(Call.Category(wiki, title))(
         categories.getOrElse((wiki, title), CategoryRead(Vector.empty, 0))
       )
 
+    def categorySizes(titles: Vector[String]): Map[String, CategorySize] =
+      read(Call.CategorySizes(wiki, titles)) {
+        val found = for
+          title <- titles
+          CategoryRead(pages, subcategories) <- categories.get((wiki, title))
+          files = pages.count(_.ns == Namespace.File)
+        yield title -> CategorySize(pages.size + subcategories, files)
+        found.toMap
+      }
+
     def template(title: String): Vector[PageRef] =
       read(Call.Template(wiki, title))(templates.getOrElse((wiki, title), Vector.empty))
 
     def linkedUsers(page: String): Vector[String] =
       read(Call.LinkedUsers(wiki, page))(links.getOrElse((wiki, page), Vector.empty))
+
+    def pageText(title: String): Option[PageText] =
+      read(Call.PageText(wiki, title))(texts.get((wiki, title)))
 
     def pages(titles: Vector[PageTitle]): PagesRead =
       read(Call.Pages(wiki, titles)) {
@@ -163,17 +208,25 @@ final class FakeReads(
         found.toMap
       }
 
-    def editedIn(name: String, period: Period): Boolean =
-      read(Call.EditedIn(wiki, name, period))(
-        activity.getOrElse((wiki, name), Vector.empty).exists(period.contains)
-      )
+    def namesAtOnce: Int = atOnce
+
+    def editedIn(names: Set[String], period: Period): Set[String] =
+      read(Call.EditedIn(wiki, names.toVector.sorted, period)) {
+        if names.exists(lost) then throw IOException("a name cannot be asked about")
+        names.filter(name => activity.getOrElse((wiki, name), Vector.empty).exists(period.contains))
+      }
 
     def tagged(account: String, tag: Hashtag, period: Period): Vector[TaggedEdit] =
       read(Call.Tagged(wiki, account, tag, period))(
         hashtagged.getOrElse((wiki, account), Vector.empty).filter(edit => period.contains(edit.at))
       )
 
-    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = None
+    def allTagged(tag: Hashtag, period: Period): Option[AllTagged] = everyTagged
+
+    def sourceChanges(revisions: Vector[RevisionId]): Map[RevisionId, SourceChange] =
+      read(Call.SourceChanges(wiki, revisions))(
+        revisions.flatMap(id => changes.get((wiki, id)).map(id -> _)).toMap
+      )
 
     def editedPages(accounts: Set[UserId], period: Period): Option[Map[UserId, EditedPages]] = None
 

@@ -230,7 +230,7 @@ object Typed:
           else if mainTopics(facts, subject.topic).nonEmpty then
             "concepts.tsv takes its main topic from it"
           else "its category's item has no main topic (P301)"
-        val name = Titles.spaced(facts.graph.title(subject.topic))
+        val name = facts.graph.name(subject.topic).value
         Note(s"topic $name", None, s"Wikidata says nothing of it: $why")
       }
       (Some(typed), notes)

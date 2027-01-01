@@ -302,8 +302,8 @@ object Overlaps:
 
     private def declare: Mark.Share =
       Mark.Share(
-        graph.title(pair.a),
-        graph.title(pair.b),
+        graph.name(pair.a),
+        graph.name(pair.b),
         Percent.atLeast(pair.share),
         s"${pair.shared.toString} articles belong to both"
       )

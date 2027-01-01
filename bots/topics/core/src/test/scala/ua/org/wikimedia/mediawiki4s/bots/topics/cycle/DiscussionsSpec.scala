@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
   MadeJudges
 }
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class DiscussionsSpec extends AnyFlatSpec with Matchers:
 
@@ -24,9 +25,10 @@ class DiscussionsSpec extends AnyFlatSpec with Matchers:
     ),
     MadeGraph.in(4, "Organisms") ++ MadeGraph.in(2, "Genes") ++ MadeGraph.in(3, "Songs")
   )
-  private val organisms = Mark.Discuss("Biology", "Organisms", "every species?")
-  private val genes = Mark.Discuss("Medicine", "Genes", "every gene?")
-  private val songs = Mark.Discuss("Music", "Songs", "every song?")
+  private val organisms =
+    Mark.Discuss(CategoryName("Biology"), CategoryName("Organisms"), "every species?")
+  private val genes = Mark.Discuss(CategoryName("Medicine"), CategoryName("Genes"), "every gene?")
+  private val songs = Mark.Discuss(CategoryName("Music"), CategoryName("Songs"), "every song?")
 
   private val judges = MadeJudges.of(
     9,
@@ -38,7 +40,7 @@ class DiscussionsSpec extends AnyFlatSpec with Matchers:
 
   private def told(found: Vector[Discussed]) = found.map { of =>
     val topics = of.topics.map { in =>
-      (made.graph.title(in.topic), in.certain, in.undecided, in.judged)
+      (made.graph.name(in.topic).value, in.certain, in.undecided, in.judged)
     }
     (MadeTopic.name(made, of.link), topics)
   }
@@ -61,7 +63,15 @@ class DiscussionsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "have those that only a topic's file asks about" in {
-    val file = TopicFile("Music", Vector.empty, Vector.empty, Vector.empty, Vector(songs))
+    val file = TopicFile(
+      CategoryName("Music"),
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      Vector(songs),
+      None,
+      None
+    )
     val decider = book(Vector.empty).copy(topics = Vector(file)).decider(made)
     told(Discussions.of(decider, Judges.of(None, None))) shouldBe
       Vector("Music > Songs" -> Vector(("Music", 3, 0, None)))

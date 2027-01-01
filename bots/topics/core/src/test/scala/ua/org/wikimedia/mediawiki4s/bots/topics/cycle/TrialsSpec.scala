@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class TrialsSpec extends AnyFlatSpec with Matchers:
 
@@ -51,7 +52,7 @@ class TrialsSpec extends AnyFlatSpec with Matchers:
       .copy(
         rules = rules,
         topics = Vector(filed),
-        foreign = Vector(ForeignPair(titles.head, titles.last))
+        foreign = Vector(ForeignPair(CategoryName(titles.head), CategoryName(titles.last)))
       )
     val facts: Facts = MadeLines.facts(graph)
     def decider: Decider = book.decider(facts)
@@ -61,7 +62,7 @@ class TrialsSpec extends AnyFlatSpec with Matchers:
     )
     val entries: Vector[Entry] =
       val fresh = random.marks(plain).take(3).map(question) ++ random.locks(plain).take(1)
-      val nested = Mark.Nested(titles.head, titles(1), "made up")
+      val nested = Mark.Nested(CategoryName(titles.head), CategoryName(titles(1)), "made up")
       (rules :+ random.rule()).distinctBy(_.name).map(Entry.OfRule(_)) ++
         (marks.take(4) ++ fresh :+ nested).map(Entry.OfMark(_))
 

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
 import java.nio.file.Path
 
+import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Rulebook}
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{
   BookDifference,

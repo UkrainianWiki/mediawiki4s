@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, LinkSet, Titles}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, LinkSet}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** The numbers of [[Scores]] that the tree and the subjects' lists give without a judge: they are
@@ -28,7 +28,7 @@ private[measure] object TreeScores:
     val subjects = lists.all
     val general = subjects.filterNot(subject => book.local(subject.topic))
 
-    def title(node: CategoryNode): String = Titles.spaced(graph.title(node))
+    def title(node: CategoryNode): String = graph.name(node).value
     def reach(over: LinkSet): Reach = Reach.of(lists.walks, book.root, book.main, over)
     def leaks: Int =
       val walked = subjects.map(subject => subject.topic -> subject.possibleWalk).toMap

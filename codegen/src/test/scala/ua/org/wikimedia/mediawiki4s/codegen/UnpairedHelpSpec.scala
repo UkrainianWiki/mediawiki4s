@@ -126,5 +126,6 @@ object UnpairedHelpSpec:
         "two messages in three paragraphs: the extended description (its disabled form) has two"
       ),
       submodules("watch:generator")
-    )
+    ),
+    "wikisource" -> Vector(extendedDescription("query+defaultcontentforpage"))
   )

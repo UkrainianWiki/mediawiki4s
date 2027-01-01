@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.tables.{
 }
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpRun, DumpTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle, TitleText}
 
 /** A category of one [[CategoryGraph]], by its number there: `0 until graph.categories`, in the
   * order of the categories' page ids. It is valid for its graph only. An opaque type over `Int`,
@@ -65,8 +66,8 @@ object LinkId:
 
 /** The categories of one wiki as one run of its database dumps has them: each category's
   * subcategories and articles, and the Wikidata items of both. Hidden categories are not in it, nor
-  * is a category without a page. An article that is in no category is in it all the same. A title
-  * is written as the tables keep it, with underscores and without the namespace's prefix.
+  * is a category without a page. An article that is in no category is in it all the same, and so is
+  * a category whose page is a redirect.
   *
   * It is held as plain arrays, and its categories, articles and links are numbered, so that a
   * program can walk it many times and keep its own arrays by those numbers. The same rows give the
@@ -80,7 +81,7 @@ object LinkId:
 final class CategoryGraph private (
     val wiki: String,
     val date: LocalDate,
-    byTitle: collection.Map[String, Int],
+    byName: collection.Map[String, Int],
     categoryPages: CategoryGraph.Pages,
     articlePages: CategoryGraph.Pages,
     children: CategoryGraph.Adjacency,
@@ -98,11 +99,12 @@ final class CategoryGraph private (
   /** How many links from a category to a subcategory it holds. */
   def links: Int = linkParents.length
 
-  /** The category of `title`. */
-  def category(title: String): Option[CategoryNode] = byTitle.get(title).map(CategoryNode(_))
+  /** The category called `name`. */
+  def category(name: CategoryName): Option[CategoryNode] =
+    byName.get(name.value).map(CategoryNode(_))
 
-  /** The title of the category's page. */
-  def title(node: CategoryNode): String = categoryPages.titles(node.value)
+  /** The name of the category. */
+  def name(node: CategoryNode): CategoryName = CategoryName(categoryPages.titles(node.value))
 
   /** The id of the category's page. */
   def pageId(node: CategoryNode): PageId = PageId(categoryPages.ids(node.value))
@@ -111,7 +113,8 @@ final class CategoryGraph private (
   def item(node: CategoryNode): Option[ItemId] = categoryPages.item(node.value)
 
   /** The title of the article. */
-  def articleTitle(node: ArticleNode): String = articlePages.titles(node.value)
+  def articleTitle(node: ArticleNode): PageTitle =
+    TitleText(articlePages.titles(node.value)).inMain
 
   /** The page id of the article. */
   def articleId(node: ArticleNode): PageId = PageId(articlePages.ids(node.value))
@@ -177,11 +180,11 @@ object CategoryGraph:
     * are those of `page_props`.
     *
     * It fails as reading a table does ([[TableReader.foreach]]); a run that needs `linktarget` and
-    * lacks it is [[DumpError.NoTable]]. A run of the site without a [[DumpStore]] always asks for
+    * lacks it is [[DumpError.NoTable]]. A run of a site that keeps no files always asks for
     * `categorylinks` twice, the first time for its columns alone. `linktarget` is read while
     * `categorylinks` is still open, so only when it is needed does such a run hold two connections,
-    * one waiting while the other streams; with a store, or from a [[DumpFolder]], no connection is
-    * held idle.
+    * one waiting while the other streams; of one that keeps them, or from a [[DumpFolder]], no
+    * connection is held idle.
     *
     * The graph is built in memory. The runs of ukwiki and frwiki (2.8 million articles) are read in
     * a heap of 4 GB; enwiki's (7.3 million articles, 6.9 million links) needed about 10 GB while it
@@ -212,12 +215,12 @@ object CategoryGraph:
       members: Adjacency
   )
 
-  /** The graph of `data`, whose categories' titles and whose links' parents it finds again. */
+  /** The graph of `data`, whose categories' names and whose links' parents it finds again. */
   private[dumps] def of(data: Data): CategoryGraph =
     CategoryGraph(
       data.wiki,
       data.date,
-      numberedTitles(data.categories),
+      numberedNames(data.categories),
       data.categories,
       data.articles,
       data.children,
@@ -226,15 +229,17 @@ object CategoryGraph:
       data.members
     )
 
-  private def numberedTitles(categories: Pages): collection.Map[String, Int] =
-    val byTitle = mutable.HashMap.empty[String, Int]
-    categories.titles.indices.foreach(n => byTitle.update(categories.titles(n), n))
-    byTitle
+  private def numberedNames(categories: Pages): collection.Map[String, Int] =
+    val byName = mutable.HashMap.empty[String, Int]
+    categories.titles.indices.foreach(n => byName.update(categories.titles(n), n))
+    byName
 
   /** The bits of the lower number in a pair packed into a `Long`. */
   private val PairShift = 32
 
-  /** Numbered pages: their ids ascending, their titles, and their items' numbers, 0 for none. */
+  /** Numbered pages: their ids ascending, their titles with spaces and without a prefix, and their
+    * items' numbers, 0 for none.
+    */
   private[dumps] final class Pages(
       val ids: Array[Long],
       val titles: Array[String],
@@ -327,16 +332,16 @@ object CategoryGraph:
     private val itemPages = mutable.ArrayBuilder.make[Long]
     private val itemNumbers = mutable.ArrayBuilder.make[Long]
 
-    // A wiki has millions of memberships: each is held as two numbers, its category's title once.
+    // A wiki has millions of memberships: each is held as two numbers, its category's name once.
     private val memberPages = mutable.ArrayBuilder.make[Long]
     private val memberCategories = mutable.ArrayBuilder.make[Int]
     private val namedCategories = mutable.HashMap.empty[String, Int]
 
     /** A category that has a page. */
-    def category(id: PageId, title: String): Unit = declaredCategories.add(id, title)
+    def category(id: PageId, name: CategoryName): Unit = declaredCategories.add(id, name.value)
 
     /** An article: a page of the main namespace that is not a redirect. */
-    def article(id: PageId, title: String): Unit = declaredArticles.add(id, title)
+    def article(id: PageId, title: PageTitle): Unit = declaredArticles.add(id, title.value)
 
     /** The item of a page of either kind. */
     def item(page: PageId, item: ItemId): Unit =
@@ -346,10 +351,10 @@ object CategoryGraph:
     /** A category that takes no part in the graph. */
     def hidden(category: PageId): Unit = hiddenPages += category.value
 
-    /** The page, of either kind, is in the category of the title `category`. */
-    def member(page: PageId, category: String): Unit =
+    /** The page, of either kind, is in the category called `category`. */
+    def member(page: PageId, category: CategoryName): Unit =
       memberPages += page.value
-      memberCategories += namedCategories.getOrElseUpdate(category, namedCategories.size)
+      memberCategories += namedCategories.getOrElseUpdate(category.value, namedCategories.size)
 
     /** The graph of what was told so far. The builder may be told more afterwards, for a graph of
       * its own.
@@ -358,8 +363,8 @@ object CategoryGraph:
       val categories = declaredCategories.numbered(hiddenPages)
       val articles = declaredArticles.numbered(Set.empty[Long])
       setItems(categories, articles)
-      val byTitle = numberedTitles(categories)
-      val (linkPairs, articlePairs) = resolve(categories, articles, byTitle)
+      val byName = numberedNames(categories)
+      val (linkPairs, articlePairs) = resolve(categories, articles, byName)
 
       val children = adjacency(categories.size, linkPairs)
       val linkParents = linkPairs.map(Pair.source)
@@ -370,7 +375,7 @@ object CategoryGraph:
       CategoryGraph(
         wiki,
         date,
-        byTitle,
+        byName,
         categories,
         articles,
         children,
@@ -396,10 +401,10 @@ object CategoryGraph:
     private def resolve(
         categories: Pages,
         articles: Pages,
-        byTitle: collection.Map[String, Int]
+        byName: collection.Map[String, Int]
     ): (Array[Long], Array[Long]) =
       val named = new Array[Int](namedCategories.size)
-      namedCategories.foreach((title, at) => named(at) = byTitle.getOrElse(title, -1))
+      namedCategories.foreach((name, at) => named(at) = byName.getOrElse(name, -1))
       val pages = held(memberPages)
       val inCategories = held(memberCategories)
       val links = mutable.ArrayBuilder.make[Long]

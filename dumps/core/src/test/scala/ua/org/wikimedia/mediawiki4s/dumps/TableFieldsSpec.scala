@@ -103,6 +103,24 @@ class TableFieldsSpec extends AnyFlatSpec with Matchers:
     missing.getMessage shouldBe "the sample table has no column s_lang"
   }
 
+  it should "name its columns as the database does, in its order" in {
+    (SampleTable.title ++ SampleTable.id).columns shouldBe Vector("s_title", "s_id")
+  }
+
+  it should "give a value that does not read the failure the reader was told" in {
+    val text = "CREATE TABLE `sample` (`s_id` int);INSERT INTO `sample` VALUES ('x'),(NULL);"
+    val scanner = SqlScanner(ByteArrayInputStream(text.getBytes(UTF_8)), "sample", 16)
+    val decode = SampleTable.id.reader(
+      "sample",
+      scanner.columns,
+      (column, isNull, cause) =>
+        IllegalStateException(s"$column ${isNull()} ${cause.getClass.getSimpleName}")
+    )
+    for expected <- Vector("s_id false NumberFormatException", "s_id true NumberFormatException") do
+      scanner.next() shouldBe true
+      intercept[IllegalStateException](decode(scanner)).getMessage shouldBe expected
+  }
+
   it should "not compile for a column not selected, selected twice or of another table" in {
     typeCheckErrors("read(Line, SampleTable.title).title") shouldBe empty
     typeCheckErrors("read(Line, SampleTable.title).id") should not be empty

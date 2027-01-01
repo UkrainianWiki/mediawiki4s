@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 
+import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.Property
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Judges, WhyWrong}
@@ -114,7 +115,7 @@ private[cli] object WrongsText:
 
     private def why(of: WhyWrong): String = of match
       case WhyWrong.Elsewhere(other, reason) =>
-        s"in ${names.title(other)} by Wikidata, ${Words.title(reason.text(item))}"
+        s"in ${names.title(other)} by Wikidata, ${Shown.line(reason.text(item))}"
       case WhyWrong.Nowhere(having) =>
         s"none of ${having.mkString(", ")}, which have it, has it there"
 

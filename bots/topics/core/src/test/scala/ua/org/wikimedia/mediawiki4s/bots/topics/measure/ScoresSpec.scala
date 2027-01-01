@@ -18,6 +18,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.{
   Wanted
 }
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class ScoresSpec extends AnyFlatSpec with Matchers:
 
@@ -26,17 +27,17 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
   // The articles by number: Physics 0 and 1, Optics 2 to 4, Vision 5 and 6, Biology 7 to 10,
   // Kyiv 11, Apart 12 and 13.
   private val categories = Vector(
-    SmallCategory("Root", None, 0),
-    SmallCategory("Physics", None, 2),
-    SmallCategory("Optics", None, 3),
-    SmallCategory("Vision", None, 2),
-    SmallCategory("Biology", None, 4),
-    SmallCategory("Kyiv", None, 1),
-    SmallCategory("Apart", None, 2)
+    SmallCategory(CategoryName("Root"), None, 0),
+    SmallCategory(CategoryName("Physics"), None, 2),
+    SmallCategory(CategoryName("Optics"), None, 3),
+    SmallCategory(CategoryName("Vision"), None, 2),
+    SmallCategory(CategoryName("Biology"), None, 4),
+    SmallCategory(CategoryName("Kyiv"), None, 1),
+    SmallCategory(CategoryName("Apart"), None, 2)
   )
   private val Articles = 14
 
-  private def index(title: String): Int = categories.indexWhere(_.title == title)
+  private def index(title: String): Int = categories.indexWhere(_.name == CategoryName(title))
 
   private val wiki = SmallWiki(
     categories,
@@ -54,7 +55,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
   private val facts = wiki.facts
 
   private def link(direction: Direction, parent: String, child: String): Mark =
-    Mark.Link(direction, parent, child, "made up")
+    Mark.Link(direction, CategoryName(parent), CategoryName(child), "made up")
 
   // Root > Physics and Optics > Vision are undecided.
   private val marks = Vector(
@@ -67,15 +68,19 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
 
   private def book(marks: Vector[Mark], topics: Vector[TopicFile]): Rulebook =
     Rulebook(
-      WikiFile("en.example", "Category", "Root", Vector.empty, None),
+      WikiFile("en.example", "Category", CategoryName("Root"), Vector.empty, None),
       Vector.empty,
       marks,
       topics,
-      Vector("Physics", "Biology", "Kyiv"),
-      Vector("Physics", "Biology"),
-      Vector(ForeignPair("Physics", "Vision"), ForeignPair("Physics", "Biology")),
+      Vector("Physics", "Biology", "Kyiv").map(CategoryName(_)),
+      Vector("Physics", "Biology").map(CategoryName(_)),
+      Vector(
+        ForeignPair(CategoryName("Physics"), CategoryName("Vision")),
+        ForeignPair(CategoryName("Physics"), CategoryName("Biology"))
+      ),
       Vector.empty,
-      Set("Kyiv"),
+      Set(CategoryName("Kyiv")),
+      None,
       "version",
       Map.empty
     )
@@ -224,7 +229,9 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
     def inside(marks: Vector[Mark]) =
       Scores.of(Decider(linked.facts, book(marks, Vector.empty)), none).inside
     inside(follow) shouldBe Vector(Inside("Biology", "Physics"))
-    inside(follow :+ Mark.Nested("Biology", "Physics", "made up")) shouldBe empty
+    inside(
+      follow :+ Mark.Nested(CategoryName("Biology"), CategoryName("Physics"), "made up")
+    ) shouldBe empty
   }
 
   it should "measure each topic by Wikidata too, and by the two judges together" in {
@@ -259,7 +266,10 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       Decider(
         wiki.facts,
         book(Vector.empty, Vector.empty)
-          .copy(subjects = Vector("Physics", "Biology"), foreign = Vector.empty)
+          .copy(
+            subjects = Vector("Physics", "Biology").map(CategoryName(_)),
+            foreign = Vector.empty
+          )
       ),
       both
     )
@@ -286,7 +296,8 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave out of the judges' answers what is behind a link to discuss, on both sides" in {
-    val entry = Entry.OfMark(Mark.Discuss("Physics", "Optics", "is it physics?"))
+    val entry =
+      Entry.OfMark(Mark.Discuss(CategoryName("Physics"), CategoryName("Optics"), "is it physics?"))
     val decider = Decider(facts, book(marks, Vector.empty))
     val tried = Trial.of(decider, entry, judges)
     val before = tried.before.perTopic(0)
@@ -311,7 +322,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
 
   it should "not count as missed what a link to discuss alone keeps from being certain" in {
     // Everything of Optics is undecided over another link too, so it is in the list still.
-    val asked = Mark.Discuss("Physics", "Optics", "is it physics?")
+    val asked = Mark.Discuss(CategoryName("Physics"), CategoryName("Optics"), "is it physics?")
     val made = MadeGraph(
       Vector("Physics", "Optics", "Light"),
       Vector("Physics" -> "Optics", "Physics" -> "Light", "Light" -> "Optics"),
@@ -328,7 +339,7 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
   }
 
   "The scores" should "judge no topic all of whose own is to be discussed" in {
-    val asked = Vector("Physics" -> "Optics").map(Mark.Discuss(_, _, "a question"))
+    val asked = Vector(Mark.Discuss(CategoryName("Physics"), CategoryName("Optics"), "a question"))
     val only = Vote(
       voting,
       Vector(
@@ -369,9 +380,14 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       builder.add(sport, ItemId(item), ItemId(value))
     }
     def line(value: Long) = Vector(Statement(sport, ItemId(value), false, "made up"))
-    val file = TopicFile("Topic", Vector.empty, line(10), line(20), Vector.empty)
+    val file =
+      TopicFile(CategoryName("Topic"), Vector.empty, line(10), line(20), Vector.empty, None, None)
     val held = book(Vector(link(Direction.Follow, "Topic", "Sure")), Vector(file))
-      .copy(subjects = Vector("Topic"), main = Vector("Topic"), foreign = Vector.empty)
+      .copy(
+        subjects = Vector(CategoryName("Topic")),
+        main = Vector(CategoryName("Topic")),
+        foreign = Vector.empty
+      )
     val facts = Facts(made.graph, builder.result())
     val decider = Decider(facts, held)
     val topic = Scores.of(decider, none).perTopic.head
@@ -381,7 +397,8 @@ class ScoresSpec extends AnyFlatSpec with Matchers:
       facts.statements,
       decider.topic(node),
       node,
-      decider.book.topics.get(node)
+      decider.book.topics.get(node),
+      None
     )
     // Certain: the first and both of item 2; possible: both of item 3 and the last too.
     (topic.certain, topic.possible) shouldBe ((3, 6))

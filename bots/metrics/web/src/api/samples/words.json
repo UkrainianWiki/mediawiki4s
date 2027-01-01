@@ -1,0 +1,444 @@
+{
+  "roles": [
+    "register",
+    "programmes",
+    "directions",
+    "targets",
+    "rules",
+    "not-people"
+  ],
+  "problemRoles": [
+    "register",
+    "programmes",
+    "directions",
+    "targets",
+    "rules",
+    "not-people",
+    "report",
+    "names",
+    "published",
+    "budget",
+    "other"
+  ],
+  "runStates": [
+    "idle",
+    "counting",
+    "stopping",
+    "writing",
+    "ended"
+  ],
+  "activityStates": [
+    "waiting",
+    "reading",
+    "counting",
+    "listed",
+    "counted",
+    "failed",
+    "put-off",
+    "skipped"
+  ],
+  "runStages": [
+    "download",
+    "counting",
+    "later",
+    "writing"
+  ],
+  "progressUnits": [
+    "activities",
+    "percent"
+  ],
+  "activitySteps": [
+    "lists",
+    "files",
+    "beginnings",
+    "edits",
+    "tagged",
+    "accounts",
+    "sources"
+  ],
+  "activityStepStates": [
+    "waiting",
+    "doing",
+    "done"
+  ],
+  "stepKinds": [
+    "user-pages",
+    "files",
+    "download",
+    "count",
+    "later-edits"
+  ],
+  "runEnds": [
+    "done",
+    "incomplete",
+    "refused",
+    "decisions-differ",
+    "no-history",
+    "no-replicas",
+    "stopped",
+    "failed",
+    "held",
+    "nothing-counted"
+  ],
+  "reportStates": [
+    "ready",
+    "old"
+  ],
+  "reportFiles": [
+    "report.wiki",
+    "totals.tsv",
+    "activity-figures.tsv",
+    "retention.tsv",
+    "notes.txt"
+  ],
+  "inputs": [
+    "register",
+    "accounts",
+    "rules",
+    "not-people",
+    "programmes",
+    "directions",
+    "targets",
+    "decisions",
+    "zone",
+    "language"
+  ],
+  "marks": [
+    "incomplete",
+    "waiting",
+    "so-far",
+    "at-least",
+    "at-most",
+    "see-notes"
+  ],
+  "completeness": [
+    "complete",
+    "gaps",
+    "count-again"
+  ],
+  "failures": [
+    "wiki",
+    "other",
+    "skipped",
+    "waiting"
+  ],
+  "peopleCountAs": [
+    "new_editors",
+    "returning_editors",
+    "non_editors"
+  ],
+  "decisionRules": [
+    "photo-person",
+    "new",
+    "improved",
+    "tagged",
+    "named"
+  ],
+  "verdicts": [
+    "count",
+    "leave-out"
+  ],
+  "foundKinds": [
+    "registered",
+    "registered-unknown",
+    "registered-long-ago",
+    "registered-elsewhere",
+    "unified",
+    "unified-unknown",
+    "edited",
+    "not-edited",
+    "edited-unknown",
+    "works"
+  ],
+  "listSources": [
+    "people-category",
+    "people-page",
+    "accounts"
+  ],
+  "publishedParts": [
+    "result",
+    "target"
+  ],
+  "publishedLevels": [
+    "year",
+    "direction",
+    "programme",
+    "rows"
+  ],
+  "publishedSourceKinds": [
+    "page",
+    "tab"
+  ],
+  "cannotReadPublished": [
+    "no-address",
+    "not-wikimedia",
+    "no-contact"
+  ],
+  "findingKinds": [
+    "rows-left-out",
+    "rows-taken-away",
+    "sum-differs",
+    "coefficient",
+    "page-and-sheet",
+    "people-parts",
+    "counted",
+    "only-published",
+    "only-counted",
+    "target-differs",
+    "target-sum"
+  ],
+  "findingNames": [
+    "published",
+    "metrics",
+    "ours"
+  ],
+  "remarkKinds": [
+    "several",
+    "takes-away",
+    "taken-for",
+    "nowhere-else",
+    "coefficients",
+    "rounding",
+    "under-others",
+    "once-in-year",
+    "bounded",
+    "see-notes",
+    "in-other-years",
+    "target-alone",
+    "not-compared"
+  ],
+  "notReadReasons": [
+    "no-answer",
+    "not-now",
+    "gone",
+    "not-public",
+    "too-big",
+    "not-workbook",
+    "other-host",
+    "too-late",
+    "too-many-tabs",
+    "too-many-spreadsheets",
+    "no-tab",
+    "no-year-in-name",
+    "several-results",
+    "several-targets",
+    "other-results",
+    "other-targets",
+    "empty-results",
+    "empty-targets",
+    "tab-not-had",
+    "no-programmes",
+    "no-results",
+    "no-targets",
+    "other-years",
+    "no-table",
+    "several-tables",
+    "wide-table",
+    "unknown-cells",
+    "loose-text",
+    "no-column",
+    "large-sheet",
+    "like-results",
+    "like-plan",
+    "many-formulas",
+    "many-comments",
+    "several-names",
+    "second-table",
+    "same-meaning",
+    "wide-heading",
+    "column-not-counted",
+    "column-unknown",
+    "short-row",
+    "nameless",
+    "several-rows",
+    "no-total-row",
+    "row-not-counted",
+    "row-unknown",
+    "merged",
+    "not-whole",
+    "not-amount",
+    "no-value",
+    "own-formula",
+    "by-order",
+    "several-in-direction",
+    "like-total",
+    "total-of-other-year",
+    "no-grand-total",
+    "several-grand-totals",
+    "no-total",
+    "which-direction",
+    "no-rows",
+    "no-beginning",
+    "other-totals",
+    "formulas-unread",
+    "others-rows"
+  ],
+  "readStates": [
+    "saved",
+    "asks",
+    "failed"
+  ],
+  "readAsks": [
+    "edited",
+    "fewer",
+    "names"
+  ],
+  "readDocuments": [
+    "page",
+    "workbook"
+  ],
+  "readReasons": [
+    "other-year",
+    "unknown-form",
+    "several-forms"
+  ],
+  "budgetFills": [
+    "requested",
+    "granted",
+    "reported"
+  ],
+  "budgetSourceKinds": [
+    "address",
+    "file",
+    "typed"
+  ],
+  "budgetChecks": [
+    "parts-differ",
+    "total-differs",
+    "published-differs",
+    "spent-differs",
+    "over-budget"
+  ],
+  "pageNotCompared": [
+    "no-fund",
+    "several-funds",
+    "nothing-reported",
+    "not-in-full"
+  ],
+  "linkedFrom": [
+    "grant",
+    "report"
+  ],
+  "budgetProblemReasons": [
+    "other-currency",
+    "other-year",
+    "several-sheets",
+    "no-such-sheet",
+    "no-such-fund",
+    "unknown-form"
+  ],
+  "spentNotCompared": [
+    "year-not-over",
+    "not-read",
+    "unused",
+    "no-rows",
+    "not-from-the-start",
+    "not-to-the-end"
+  ],
+  "unusedReasons": [
+    "no-fund",
+    "no-date",
+    "in-future",
+    "outside-fund",
+    "no-year",
+    "no-line",
+    "lost-zero",
+    "unknown-line",
+    "line-gone",
+    "lines-differ",
+    "sums-differ",
+    "no-amount",
+    "no-currency",
+    "no-rate"
+  ],
+  "expenseColumns": [
+    "date",
+    "amount",
+    "received",
+    "line",
+    "currency",
+    "inFund",
+    "fund",
+    "year",
+    "payee",
+    "purpose",
+    "taxNumber",
+    "document",
+    "ownAccount",
+    "otherAccount"
+  ],
+  "expenseQuestions": [
+    "day-or-month",
+    "turned-dates",
+    "thousands",
+    "negative"
+  ],
+  "expenseProblems": [
+    "no-file",
+    "changing",
+    "not-table",
+    "too-big",
+    "too-many-rows",
+    "not-text",
+    "quotes",
+    "big-workbook",
+    "not-opened",
+    "no-sheet",
+    "which-sheet",
+    "no-table",
+    "which-separator",
+    "which-row",
+    "no-row",
+    "payment-row",
+    "columns-again",
+    "no-heading",
+    "heading-twice",
+    "unanswered",
+    "not-looked-at"
+  ],
+  "expenseNotes": [
+    "windows-1251",
+    "marks-as-written",
+    "other-forms",
+    "not-read",
+    "unknown-currency",
+    "amount-above",
+    "unknown-sign",
+    "marks-in-fund",
+    "aside",
+    "maybe-lost-zero",
+    "no-payments",
+    "only-received",
+    "mostly-received",
+    "several-funds"
+  ],
+  "expenseFilesProblems": [
+    "register-not-read"
+  ],
+  "separators": [
+    "semicolon",
+    "comma",
+    "tab"
+  ],
+  "paymentKinds": [
+    "positive",
+    "negative",
+    "own-column"
+  ],
+  "dateOrders": [
+    "day-first",
+    "month-first"
+  ],
+  "trueDateKinds": [
+    "right",
+    "turned"
+  ],
+  "decimals": [
+    "point",
+    "comma"
+  ],
+  "changedNumberKinds": [
+    "lost-zero",
+    "date"
+  ]
+}

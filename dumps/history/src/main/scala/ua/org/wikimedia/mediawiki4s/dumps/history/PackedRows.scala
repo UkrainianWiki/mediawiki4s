@@ -8,13 +8,13 @@ import scala.annotation.tailrec
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import ua.org.wikimedia.mediawiki4s.dumps.DumpError
 
-/** The rows of `file`, the text of an edit history file packed with bzip2, one at a time: each is
-  * the stretch of [[bytes]] from [[start]] to [[end]], without its line end, until the next one.
-  * Text that does not unpack, one cut short too, is [[DumpError.Damaged]] and never taken for the
-  * end; a failure of `file` itself stays what it is, and an interrupt of the thread is an
+/** The rows of `file`, the packed text of the edit history file `part`, one at a time: each is the
+  * stretch of [[bytes]] from [[start]] to [[end]], without its line end, until the next one. Text
+  * that does not unpack, one cut short too, is [[DumpError.Damaged]] and never taken for the end; a
+  * failure of `file` itself stays what it is, and an interrupt of the thread is an
   * `InterruptedException`.
   */
-private[history] final class PackedRows(file: InputStream, name: PartName):
+private[history] final class PackedRows(file: InputStream, part: HistoryPart):
   import PackedRows.*
 
   private val source = Source(file)
@@ -75,7 +75,7 @@ private[history] final class PackedRows(file: InputStream, name: PartName):
       from = 0
     else if filled == buffer.length then
       if filled >= LongestRow then
-        throw RowReader.damaged(name, count, s"longer than $LongestRow bytes")
+        throw RowReader.damaged(part, count, s"longer than $LongestRow bytes")
       buffer = Arrays.copyOf(buffer, filled * Growth)
     val read = intact(unpacked.read(buffer, filled, buffer.length - filled))
     if read > 0 then filled += read
@@ -85,7 +85,7 @@ private[history] final class PackedRows(file: InputStream, name: PartName):
     try read
     catch
       case e: IOException if !source.failure.contains(e) =>
-        throw DumpError.Damaged(s"${name.fileName}: cut short or corrupt")
+        throw DumpError.Damaged(s"${part.path}: cut short or corrupt")
 
 private object PackedRows:
 

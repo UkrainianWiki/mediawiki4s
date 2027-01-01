@@ -8,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, TopicFile}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, OwnProject, TopicFile}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.MadeGraph
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{
   ComparedWithJena,
@@ -16,7 +16,10 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{
   Rule,
   RuleVocabulary
 }
-import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
+import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames.{Kind, Level, Weight}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{LinkId, RatingNames}
+import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class DifferenceSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
 
@@ -61,8 +64,10 @@ class DifferenceSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
       Vector("Physics" -> "Light", "Light" -> "Ray"),
       Vector.empty
     )
-    val before = made.decider(Vector(Mark.Link(Direction.Follow, "Physics", "Light", "made up")))
-    val after = before.withEntry(Entry.OfMark(Mark.Lock("Light", "made up")))
+    val before = made.decider(
+      Vector(Mark.Link(Direction.Follow, CategoryName("Physics"), CategoryName("Light"), "made up"))
+    )
+    val after = before.withEntry(Entry.OfMark(Mark.Lock(CategoryName("Light"), "made up")))
     val changed = Blame.changed(before, after)
     changed shouldBe Blame.of(before, after).changed
     changed.map(of => (made.name(of.link), of.before.state, of.after.state)) shouldBe
@@ -95,12 +100,80 @@ class DifferenceSpec extends AnyFlatSpec with Matchers with ComparedWithJena:
       Vector.empty,
       files.toVector
     )
-    val own = Mark.Link(Direction.Follow, "Physics", "Light", "made up")
-    val file = TopicFile("Physics", Vector.empty, Vector.empty, Vector.empty, Vector(own))
+    val own = Mark.Link(Direction.Follow, CategoryName("Physics"), CategoryName("Light"), "made up")
+    val file = TopicFile(
+      CategoryName("Physics"),
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      Vector(own),
+      None,
+      None
+    )
     val difference = BookDifference.of(of(), of(file))
     difference.changed.map(_.topic) shouldBe Vector(Some(made.node("Physics")))
     difference.lists.map(_.certain) shouldBe Vector(ListChange(0, 3, 3, 0))
     difference.blame.certain.opened.causes.map(_.articles) shouldBe Vector(3)
     difference.onlyAfter shouldBe
       Vector("topic Physics: link follow Physics > Light, made up")
+  }
+
+  it should "tell the lines about projects and ratings, which decide no link" in {
+    val made = MadeGraph(Vector("Physics"), Vector.empty, Vector.empty)
+    def file(project: Option[OwnProject], beside: Option[ProjectName]) = TopicFile(
+      CategoryName("Physics"),
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      project,
+      beside
+    )
+    def of(topic: TopicFile, ratings: Option[RatingNames]): Decider =
+      val decider = MadeTopic.decider(made, Vector.empty, Vector.empty, Vector.empty, Vector(topic))
+      Decider(
+        decider.facts,
+        MadeBook
+          .of(Vector.empty, Vector.empty)
+          .book
+          .copy(
+            topics = Vector(topic),
+            ratings = ratings
+          )
+      )
+    val kinds = Vector(Kind(Some(Quality("FA", 0)), "Featured"), Kind(None, "Articles"))
+    val names = RatingNames(
+      "of the project",
+      kinds,
+      Vector(Level(Some(Quality("I", 1)), "of level I")),
+      Vector(Weight(Some(Importance("top", 0)), "of importance"), Weight(None, "of none"))
+    )
+    val before = of(file(None, None), None)
+    val after = of(
+      file(Some(OwnProject.Named("Light")), Some(ProjectName("en.example", "Optics"))),
+      Some(names)
+    )
+    val difference = BookDifference.of(before, after)
+    difference.onlyBefore shouldBe empty
+    difference.onlyAfter shouldBe Vector(
+      "ratings.tsv: project of the project",
+      "ratings.tsv: kind FA: Featured",
+      "ratings.tsv: kind -: Articles",
+      "ratings.tsv: level I: of level I",
+      "ratings.tsv: importance top: of importance",
+      "ratings.tsv: importance -: of none",
+      "ratings.tsv: qualities, the best first: FA, I",
+      "ratings.tsv: importances, the best first: top",
+      "topic Physics: project Light",
+      "topic Physics: project of en.example, Optics"
+    )
+    val none = BookDifference.of(after, of(file(Some(OwnProject.NoProject), None), Some(names)))
+    none.onlyAfter shouldBe Vector("topic Physics: project -")
+    // Which quality is the better is told too, and the order of other lines is not.
+    val ranks = Vector(Kind(None, "Articles"), Kind(Some(Quality("FA", 1)), "Featured"))
+    val turned =
+      names.copy(kinds = ranks, levels = Vector(Level(Some(Quality("I", 0)), "of level I")))
+    BookDifference
+      .of(of(file(None, None), Some(names)), of(file(None, None), Some(turned)))
+      .onlyAfter shouldBe Vector("ratings.tsv: qualities, the best first: I, FA")
   }

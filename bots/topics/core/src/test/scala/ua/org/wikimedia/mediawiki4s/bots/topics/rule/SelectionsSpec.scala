@@ -9,6 +9,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class SelectionsSpec extends AnyFlatSpec with Matchers:
 
@@ -66,9 +67,9 @@ class SelectionsSpec extends AnyFlatSpec with Matchers:
 
   private val wiki = SmallWiki(
     Vector(
-      SmallCategory("Root", None, 0),
-      SmallCategory("Person", Some(101), 0),
-      SmallCategory("Thing", Some(102), 0)
+      SmallCategory(CategoryName("Root"), None, 0),
+      SmallCategory(CategoryName("Person"), Some(101), 0),
+      SmallCategory(CategoryName("Thing"), Some(102), 0)
     ),
     Vector(SmallLink(0, 1), SmallLink(0, 2)),
     Vector(SmallStatement(Property.InstanceOf, 101, 5))

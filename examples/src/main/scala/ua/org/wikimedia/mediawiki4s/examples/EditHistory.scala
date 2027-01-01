@@ -1,18 +1,17 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's edit history snippet. Compiled, never run. */
+/** The snippet of `dumps/history/README.md`. Compiled, never run. */
 object EditHistory:
 
   def byNamespace(): Unit =
     import java.time.ZoneOffset
     import scala.collection.mutable
     import sttp.client4.DefaultSyncBackend
-    import ua.org.wikimedia.mediawiki4s.dumps.Http
-    import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
+    import ua.org.wikimedia.mediawiki4s.dumps.{DumpSource, Http}
+    import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles
     import ua.org.wikimedia.mediawiki4s.title.Namespace
 
-    val store = HistoryStore(HistoryStore.defaultFolder(sys.env))
-    val files = HistoryFiles(Http(DefaultSyncBackend()), store)
+    val files = HistoryFiles(Http(DefaultSyncBackend()), DumpSource.site(sys.env))
     files.versions.headOption.foreach { version =>
       // the last month the newest version covers
       val from = version.month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant

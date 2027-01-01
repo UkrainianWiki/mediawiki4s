@@ -147,7 +147,7 @@ private[rule] final class PatternReader(source: RuleSource):
     else if iri.startsWith(RuleVocabulary.Wdt) then
       Property
         .parse(iri.stripPrefix(RuleVocabulary.Wdt))
-        .filter(Property.Rules.contains)
+        .filter(Property.InRules.contains)
         .map(Predicate.Direct(_))
         .toRight(unknown("is not a property a rule may use"))
     else Left(unknown("is not a predicate of a rule"))

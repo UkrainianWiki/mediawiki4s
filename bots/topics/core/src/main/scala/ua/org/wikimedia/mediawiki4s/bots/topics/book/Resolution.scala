@@ -1,8 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
+import ua.org.wikimedia.mediawiki4s.bots.topics.ProjectName
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** What of a rulebook a graph does not have: the entry's file and line, and what is missing. */
 final case class Note(file: String, line: Option[Long], message: String):
@@ -26,7 +27,9 @@ final case class ResolvedTopic(
     exceptLocks: Set[CategoryNode],
     links: Map[LinkId, Mark.OfLink],
     inside: Vector[Statement],
-    outside: Vector[Statement]
+    outside: Vector[Statement],
+    project: Option[OwnProject],
+    beside: Option[ProjectName]
 )
 
 /** A [[Rulebook]] with the nodes and links of one graph in the place of titles.
@@ -150,7 +153,9 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
           locks.values.flatten.toSet,
           links.values.toMap,
           file.inside,
-          file.outside
+          file.outside,
+          file.project,
+          file.beside
         )
         Found(Vector(resolved), locks.notes ++ links.notes)
 
@@ -165,8 +170,8 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
     val place = book.placed(key)
     Note(place.file, place.line, message)
 
-  private def node(category: String, key: Entered): Either[Note, CategoryNode] =
-    graph.category(category).toRight(note(key, s"no category ${Titles.spaced(category)}"))
+  private def node(category: CategoryName, key: Entered): Either[Note, CategoryNode] =
+    graph.category(category).toRight(note(key, s"no category ${category.value}"))
 
   private def linksOf(marks: Vector[Mark]): Vector[Mark.OfLink] =
     marks.collect { case link: (Mark.Link | Mark.Discuss) => link }
@@ -177,7 +182,11 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
       case Mark.Discuss(parent, child, _) => between(parent, child, key).map(_ -> link)
 
   /** The link between two categories by their titles. */
-  private def between(above: String, below: String, key: Entered): Either[Note, LinkId] =
+  private def between(
+      above: CategoryName,
+      below: CategoryName,
+      key: Entered
+  ): Either[Note, LinkId] =
     for
       parent <- node(above, key)
       child <- node(below, key)
@@ -186,7 +195,7 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
         .map(LinkId(_))
         .find(graph.child(_) == child)
         .toRight {
-          val ends = s"${Titles.spaced(above)} to ${Titles.spaced(below)}"
+          val ends = s"${above.value} to ${below.value}"
           note(key, s"no link from $ends")
         }
     yield id

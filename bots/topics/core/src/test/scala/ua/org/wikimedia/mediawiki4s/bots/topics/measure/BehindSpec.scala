@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, TopicFile}
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{MadeAtRandom, MadeBook, MadeLines, MadeTopic}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class BehindSpec extends AnyFlatSpec with Matchers:
 
@@ -32,7 +33,9 @@ class BehindSpec extends AnyFlatSpec with Matchers:
   private val asked = Vector("Biology" -> "Organisms", "History" -> "Described")
 
   private def discuss(links: Vector[(String, String)]): Vector[Mark] =
-    links.map(Mark.Discuss(_, _, "a question"))
+    links.map { (parent, child) =>
+      Mark.Discuss(CategoryName(parent), CategoryName(child), "a question")
+    }
 
   private def follow(links: Vector[(String, String)]): Vector[Mark] =
     MadeTopic.marks(Direction.Follow, links)
@@ -114,11 +117,13 @@ class BehindSpec extends AnyFlatSpec with Matchers:
 
   it should "not hold what a topic's own link lets in" in {
     val own = TopicFile(
-      "Biology",
+      CategoryName("Biology"),
       Vector.empty,
       Vector.empty,
       Vector.empty,
-      follow(Vector("Biology" -> "Organisms"))
+      follow(Vector("Biology" -> "Organisms")),
+      None,
+      None
     )
     val book = MadeBook.of(Vector("Biology"), discuss(asked) ++ follow(links.diff(asked)))
     val found = behind(book.copy(topics = Vector(own)).decider(made), made.node("Biology"))

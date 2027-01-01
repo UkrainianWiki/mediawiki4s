@@ -1,0 +1,59 @@
+.navbox	ar en es fr hi ja pl uk
+.navbox-container	fr
+.navileiste	de
+.navigatie	nl
+.navbar	ar en fr hi ja uk
+.tnavbar	fr pl
+.infobox	ar de de.wikivoyage en en.wikivoyage es fr hi ja nl pl uk
+.infobox-navigateur	fr
+.taxobox	de uk
+.iboxtab	pl
+.succession-box	uk
+.ambox	ar en es hi ja uk
+.asbox	ar en ja uk
+.dmbox	ar en ja uk
+.beginnetje	nl
+.bandeau-container	fr
+.bandeau-portail	ar fr
+.portal	uk
+.portal-bar	en uk
+.portalbox	en
+.hatnote	ar de en en.wikivoyage fr ja uk
+.dablink	ja uk
+.homonymie	fr
+.disambig-see-also	en.wiktionary
+div.navigation-not-searchable	ar de en en.wikivoyage pl uk
+p.navigation-not-searchable	fr
+ul.navigation-not-searchable	de
+.breadcrumb-nav-container	de
+.side-box	ar en ja uk
+.sistersitebox	ar en ja uk
+.sisterproject	de
+.sister-project	en.wiktionary
+.interproject-box	en.wiktionary
+.interProject	en.wiktionary nl
+.interProjectTemplate	nl
+.authority-control	ar en ja
+.mw-authority-control	es
+.normdaten-typ-p	de pl
+.normdaten-typ-g	de
+.normdaten-typ-fehlt	pl
+.normdaten-andere	pl
+.catlinks	pl
+.appendix	nl
+.listing-metadata	en.wikivoyage
+.voy-listing-metadata	de.wikivoyage
+.voy-coord-indicator	de.wikivoyage
+.thumb	ar de de.wikivoyage en fr hi ja nl pl
+#medic-no-res	ar
+.cs1-hidden-error	ar uk
+.cs1-visible-error	ar en hi ja uk
+.cs1-maint	ar en hi
+.geo-nondefault	ar en es hi ja pl uk
+.geo-multi-punct	ar en es hi ja pl uk
+.geo-inline-hidden	en
+.listing-coordinates	en.wikivoyage
+.error-deadlink	en.wikivoyage
+.voy-listing-lastedit	de.wikivoyage
+.voy-listing-item-dummy	de.wikivoyage
+.need_ref_tag	fr

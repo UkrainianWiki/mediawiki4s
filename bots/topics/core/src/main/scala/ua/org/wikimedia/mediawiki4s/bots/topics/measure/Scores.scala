@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider, Titles}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{AtOnce, Decider}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** What a judge says of a topic's list, or the means of several topics.
@@ -219,7 +219,7 @@ object Scores:
         perTopic = AtOnce(lists.all.zipWithIndex)(score)
       )
 
-    private def title(node: CategoryNode): String = Titles.spaced(graph.title(node))
+    private def title(node: CategoryNode): String = graph.name(node).value
 
     private def score(subject: SubjectList, at: Int): TopicScore =
       // A topic of which nothing that belongs is left is not judged.

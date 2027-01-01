@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Statement, TopicFile}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Filed, FiledArticle, FiledGraph, VoteWikis}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Facts, Property, StatementSource, Statements}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** Made-up wikis with articles that a line of a topic's file puts inside or outside. */
 object MadeLines:
@@ -36,4 +37,12 @@ object MadeLines:
   /** The file that says so for `topic`. */
   def file(topic: String): TopicFile =
     def line(of: ItemId) = Vector(Statement(Property.InstanceOf, of, false, "made up"))
-    TopicFile(topic, Vector.empty, line(InsideClass), line(OutsideClass), Vector.empty)
+    TopicFile(
+      CategoryName(topic),
+      Vector.empty,
+      line(InsideClass),
+      line(OutsideClass),
+      Vector.empty,
+      None,
+      None
+    )

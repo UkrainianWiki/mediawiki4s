@@ -41,7 +41,10 @@ summaries, so every edit with a hashtag can be found without the hashtag tool, w
 - Following edits as they happen.
 - Finding contests by itself: a design of its own. It would only suggest them.
 - The points of a contest, which each contest gives by its own rules.
-- Counting retention: the plan's next part. It can use this module.
+- Counting retention: a later part, which uses these files. For each window of a cohort that a version
+  covers, the pass keeps the ids of all accounts with an edit in it (`Wanted.editorsIn`), on every wiki of
+  the register whose edits the run reads anyway. A window alone never refuses a run for a file that the
+  site does not list: the wiki is asked then.
 
 ## Anti-goals
 
@@ -169,7 +172,8 @@ when it is there: that is how a report is counted again as it was.
   activity's days counted to their last second, else the wiki for all of it. An activity of December is therefore
   read from the wiki until the first days of January.
 - **Gather what is wanted, then read once** (the owner's change, 24 December 2026; before, every edit in
-  the activities' days was to be kept). The bot first reads the lists of all activities, which tell
+  the activities' days was to be kept). The bot first reads the lists of all activities that share a
+  wiki (since 26 December 2026; before, of all activities of the run), which tell
   what each wants of a wiki's edits: its days, the ids of its pages and its hashtags. Then it reads
   the wiki's files once and keeps only the edits that somebody wants. So the memory grows with the
   campaigns and not with the wiki. Keeping all of Ukrainian Wikipedia's 2025 would have been
@@ -237,7 +241,7 @@ somebody whose only edits were deleted reads as one who did nothing.
 bot's cache folder, the default one or that of `--cache`.
 
 - **The question is the key**: the version, the wiki, each file's name and size, and everything wanted (days,
-  pages, tags, accounts, works). Another question is another file, and a changed list means a new pass over
+  pages, tags, accounts, works, or everyone who edited). Another question is another file, and a changed list means a new pass over
   that wiki's files. The file's name has the version and a digest, so no account.
 - They never age, since a version does not change, and `--keep` does not matter. A changed form, or a change of
   what is picked, needs a new number (`KeptEdits.Format`), so that a newer jar never reads an older one's.

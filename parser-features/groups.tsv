@@ -1,0 +1,61 @@
+name	cases	group	row
+invoke	invoke	Lua modules	`#invoke`: calls, arguments and frames
+invoke	chunk	Lua modules	`#invoke`: calls, arguments and frames
+invoke	args	Lua modules	`#invoke`: calls, arguments and frames
+invoke	frame	Lua modules	`#invoke`: calls, arguments and frames
+invoke	parent	Lua modules	`#invoke`: calls, arguments and frames
+invoke	child	Lua modules	`#invoke`: calls, arguments and frames
+invoke	preprocess	Lua modules	`#invoke`: calls, arguments and frames
+invoke	template	Lua modules	`#invoke`: calls, arguments and frames
+invoke	function	Lua modules	`#invoke`: calls, arguments and frames
+invoke	nested	Lua modules	`#invoke`: calls, arguments and frames
+invoke	line	Lua modules	`#invoke`: calls, arguments and frames
+invoke	mark	Lua modules	`#invoke`: calls, arguments and frames
+invoke	depth	Lua modules	`#invoke`: calls, arguments and frames
+invoke	environment	Lua modules	`#invoke`: environment, errors, limits
+invoke	limit	Lua modules	`#invoke`: environment, errors, limits
+invoke	error text	Lua modules	`#invoke`: environment, errors, limits
+invoke	require	Lua modules	`#invoke`: environment, errors, limits
+invoke	loaddata	Lua modules	data of modules (`mw.loadData`, `mw.loadJsonData`, `mw.clone`)
+invoke	loadjson	Lua modules	data of modules (`mw.loadData`, `mw.loadJsonData`, `mw.clone`)
+invoke	clone	Lua modules	data of modules (`mw.loadData`, `mw.loadJsonData`, `mw.clone`)
+invoke	json	Lua modules	data of modules (`mw.loadData`, `mw.loadJsonData`, `mw.clone`)
+invoke	missing data	Lua modules	data of modules (`mw.loadData`, `mw.loadJsonData`, `mw.clone`)
+invoke	class	Lua modules	`mw.ustring` and bytes
+invoke	case	Lua modules	`mw.ustring` and bytes
+invoke	form	Lua modules	`mw.ustring` and bytes
+invoke	bytes	Lua modules	`mw.ustring` and bytes
+invoke	title	Lua modules	`mw.title`
+invoke	batch part	Lua modules	`mw.title`
+invoke	language	Lua modules	`mw.language`
+invoke	message	Lua modules	`mw.message`
+invoke	site	Lua modules	`mw.site`
+invoke	interwiki map	Lua modules	`mw.site`
+invoke	image	Lua modules	`mw.svg`
+invoke	table-of-commons	Lua modules	`mw.ext.data`
+invoke	expr	Lua modules	`mw.ext.ParserFunctions`
+mw.wikibase	entity	Modules and Wikidata	`mw.wikibase`: items and their methods
+mw.wikibase	object	Modules and Wikidata	`mw.wikibase`: items and their methods
+mw.wikibase	merged twice	Modules and Wikidata	`mw.wikibase`: items and their methods
+mw.wikibase	statements	Modules and Wikidata	`mw.wikibase`: statements
+mw.wikibase	label	Modules and Wikidata	`mw.wikibase`: labels and descriptions
+mw.wikibase	description	Modules and Wikidata	`mw.wikibase`: labels and descriptions
+mw.wikibase	sitelink	Modules and Wikidata	`mw.wikibase`: pages and addresses of items
+mw.wikibase	badges	Modules and Wikidata	`mw.wikibase`: pages and addresses of items
+mw.wikibase	title	Modules and Wikidata	`mw.wikibase`: pages and addresses of items
+mw.wikibase	own id	Modules and Wikidata	`mw.wikibase`: pages and addresses of items
+mw.wikibase	address	Modules and Wikidata	`mw.wikibase`: pages and addresses of items
+mw.wikibase	site	Modules and Wikidata	`mw.wikibase`: pages and addresses of items
+mw.wikibase	exists	Modules and Wikidata	`mw.wikibase`: ids, properties, references
+mw.wikibase	valid	Modules and Wikidata	`mw.wikibase`: ids, properties, references
+mw.wikibase	property	Modules and Wikidata	`mw.wikibase`: ids, properties, references
+mw.wikibase	order	Modules and Wikidata	`mw.wikibase`: ids, properties, references
+mw.wikibase	reference	Modules and Wikidata	`mw.wikibase`: ids, properties, references
+mw.wikibase	way	Modules and Wikidata	`mw.wikibase`: ids, properties, references
+mw.wikibase	plain	Modules and Wikidata	`mw.wikibase`: values as plain text
+mw.wikibase	rich	Modules and Wikidata	`mw.wikibase`: values as wikitext
+mw.wikibase	wrong	Modules and Wikidata	`mw.wikibase`: errors, limits, the rest
+mw.wikibase	limit	Modules and Wikidata	`mw.wikibase`: errors, limits, the rest
+mw.wikibase	names	Modules and Wikidata	`mw.wikibase`: errors, limits, the rest
+mw.wikibase	text	Modules and Wikidata	`mw.wikibase`: errors, limits, the rest
+mw.wikibase	blanks	Modules and Wikidata	`mw.wikibase`: errors, limits, the rest

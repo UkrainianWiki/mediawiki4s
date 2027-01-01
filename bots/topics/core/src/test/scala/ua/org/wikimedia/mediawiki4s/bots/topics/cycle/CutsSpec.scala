@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class CutsSpec extends AnyFlatSpec with Matchers:
 
@@ -20,7 +21,7 @@ class CutsSpec extends AnyFlatSpec with Matchers:
   private def stop(links: (String, String)*): Vector[Mark] =
     MadeTopic.marks(Direction.Stop, links.toVector)
 
-  private def lock(category: String): Mark = Mark.Lock(category, "made up")
+  private def lock(category: String): Mark = Mark.Lock(CategoryName(category), "made up")
 
   // Physics has lost Optics by one stop, and is rightly kept from Teams by another.
   private val physics = MadeTopic(
@@ -62,7 +63,7 @@ class CutsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "never be a link to discuss, nor count what is behind one" in {
-    val asked = Mark.Discuss("Physics", "Optics", "is it physics?")
+    val asked = Mark.Discuss(CategoryName("Physics"), CategoryName("Optics"), "is it physics?")
     val none = cuts(physics, asked)
     (none.findings, none.leftOut, none.together) shouldBe ((Vector.empty, 0, 0))
     // Lenses are cut off by a stop too, but whether they are physics is the same question.
@@ -143,16 +144,16 @@ class CutsSpec extends AnyFlatSpec with Matchers:
     val cut = Cuts.of(row.decider(Vector.empty, "Birds"), row.judges, Many, Many).findings.head
     cut.judged shouldBe Judged(11, 8, 2, 1)
     cut.links.map(of => row.name(of.link) -> of.judged.belong) shouldBe
-      Vector("Physics > Birds_of_song" -> 3)
+      Vector("Physics > Birds of song" -> 3)
     cut.further shouldBe 0
     // The five eagles are behind both, and count once.
     cut.joint.articles shouldBe 5
     outer(cut) shouldBe Vector(
       "Physics > Birds" -> Judged(8, 5, 2, 1),
-      "Water > Birds_of_lakes" -> Judged(6, 5, 0, 1)
+      "Water > Birds of lakes" -> Judged(6, 5, 0, 1)
     )
     cut.joint.outer.last.way.map(row.name) shouldBe
-      Vector("Physics > Water", "Water > Birds_of_lakes")
+      Vector("Physics > Water", "Water > Birds of lakes")
     cut.joint.outer.last.follow.line shouldBe "link\tfollow\tCategory:Water\t" +
       "Category:Birds of lakes\tleads to what belongs to Physics; stopped by Birds-stop"
   }

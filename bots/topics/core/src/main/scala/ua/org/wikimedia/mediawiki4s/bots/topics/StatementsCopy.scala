@@ -22,9 +22,9 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
   * {{{
   * Int      the length of the header in bytes
   * header   the format; Long the text's size; Long and Int the seconds and nanoseconds of its last
-  *          change; the wiki; Long the day, as the days since 1970-01-01; Int n and the n sets,
-  *          each as the text's first line has it; Int n and the n properties, each with Int the
-  *          number of its statements
+  *          change; the wiki; Long the day, as the days since 1970-01-01; the origin, and Int n and
+  *          the n sets, each as the text's first line has it; Int n and the n properties, each with
+  *          Int the number of its statements
   * Long     the statements of each property, as [[Statements]] holds them by item
   * Long     the CRC-32C of all the bytes before it
   * Long     the end mark
@@ -33,7 +33,7 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
 private[topics] object StatementsCopy:
 
   /** Raised when the layout changes, or what statements hold. */
-  private val Format = "mediawiki4s topics statements copy 2"
+  private val Format = "mediawiki4s topics statements copy 3"
 
   private val Ending = ".mediawiki4s-copy"
 
@@ -49,6 +49,7 @@ private[topics] object StatementsCopy:
   private final case class Header(
       wiki: String,
       day: LocalDate,
+      origin: StatementOrigin,
       sets: Vector[Wanted],
       counts: Vector[(Property, Int)]
   )
@@ -101,6 +102,7 @@ private[topics] object StatementsCopy:
     val header = stamp ++ bytes { out =>
       out.writeUTF(statements.wiki)
       out.writeLong(statements.date.toEpochDay)
+      out.writeUTF(StatementsFile.cell(statements.origin))
       out.writeInt(statements.fetched.size)
       statements.fetched.foreach(set => out.writeUTF(StatementsFile.cell(set)))
       out.writeInt(sorted.size)
@@ -147,7 +149,7 @@ private[topics] object StatementsCopy:
           pairs = header.counts.map((property, count) => property -> read(in, count))
           found = sum.getValue
           if in.readLong() == found && in.readLong() == EndMark
-        yield Statements.ofSorted(header.wiki, header.day, header.sets, pairs)
+        yield Statements.ofSorted(header.wiki, header.day, header.sets, header.origin, pairs)
       }
     // Missing, cut, or not to be read: the text is there.
     catch case _: IOException => None
@@ -155,14 +157,14 @@ private[topics] object StatementsCopy:
   private def header(in: DataInputStream): Option[Header] =
     val wiki = in.readUTF()
     val day = in.readLong()
+    val origin = StatementsFile.origin(in.readUTF())
     val sets = Vector.fill(in.readInt())(in.readUTF()).map(StatementsFile.set(wiki, _))
     val counts = Vector.fill(in.readInt())(Property.parse(in.readUTF()) -> in.readInt())
-    Option.when(
-      ChronoField.EPOCH_DAY.range.isValidValue(day) && sets.forall(_.isDefined) &&
-        counts.forall((property, count) => property.isDefined && count >= 0)
-    ) {
+    val isWhole = ChronoField.EPOCH_DAY.range.isValidValue(day) && sets.forall(_.isDefined) &&
+      counts.forall((property, count) => property.isDefined && count >= 0)
+    origin.filter(_ => isWhole).map { from =>
       val known = counts.collect { case (Some(property), count) => property -> count }
-      Header(wiki, LocalDate.ofEpochDay(day), sets.flatten, known)
+      Header(wiki, LocalDate.ofEpochDay(day), from, sets.flatten, known)
     }
 
   private def read(in: DataInputStream, count: Int): Array[Long] =

@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, Titles}
+import ua.org.wikimedia.mediawiki4s.bots.topics.Property
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 private[book] object Line:
 
@@ -34,14 +35,18 @@ private[book] final case class Line(file: String, number: Long, cells: Vector[St
   def question(cell: String): Either[ReadError, String] =
     Either.cond(cell.nonEmpty, cell, error("no question to discuss"))
 
-  def category(wiki: WikiFile, cell: String): Either[ReadError, String] =
+  def category(wiki: WikiFile, cell: String): Either[ReadError, CategoryName] =
     wiki.category(cell).toRight(error("no category"))
 
   /** The category `cell` names, one of `subjects`. */
-  def subject(wiki: WikiFile, subjects: Set[String], cell: String): Either[ReadError, String] =
+  def subject(
+      wiki: WikiFile,
+      subjects: Set[CategoryName],
+      cell: String
+  ): Either[ReadError, CategoryName] =
     category(wiki, cell).filterOrElse(
       subjects.contains,
-      error(s"${wiki.category(cell).fold(cell)(Titles.spaced)} is not a subject")
+      error(s"${wiki.category(cell).fold(cell)(_.value)} is not a subject")
     )
 
   def direction(cell: String): Either[ReadError, Direction] =

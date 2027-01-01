@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, BehindLink}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** The answers of `explain` that take a graph too large for a spec. */
 class ExplainTextSpec extends AnyFlatSpec with Matchers:
@@ -26,7 +27,14 @@ class ExplainTextSpec extends AnyFlatSpec with Matchers:
   it should "say that a link to discuss would make an undecided article certain" in {
     val none = ArticleSet.where(1)(_ => false)
     val asking =
-      Vector(BehindLink(LinkId(3), Mark.Discuss("A", "B", "is it?"), none, none))
+      Vector(
+        BehindLink(
+          LinkId(3),
+          Mark.Discuss(CategoryName("A"), CategoryName("B"), "is it?"),
+          none,
+          none
+        )
+      )
     ExplainText.wouldBeCertain(asking, link => s"link ${link.value}") shouldBe Vector(
       "",
       "it would be certain if a link to discuss were followed:",

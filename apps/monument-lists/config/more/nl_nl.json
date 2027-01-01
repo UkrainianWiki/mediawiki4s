@@ -1,0 +1,152 @@
+{
+  "summaryTag": "#monumentlists",
+  "addressField": "adres",
+  "nameField": "objectnaam",
+  "displayOptions": ["miniatuur", "links", "rechts", "gecentreerd"],
+  "filePrefixes": ["Bestand", "Afbeelding"],
+  "categoryPrefixes": ["Categorie"],
+  "prefixes": [
+    "Sjabloon",
+    "Template"
+  ],
+  "fields": {
+    "objrijksnr": {
+      "label": {
+        "nl": "Nr.",
+        "en": "No."
+      }
+    },
+    "prov-iso": {
+      "label": {
+        "nl": "Provinciecode",
+        "en": "Province code"
+      }
+    },
+    "woonplaats": {
+      "label": {
+        "nl": "Woonplaats",
+        "en": "Town"
+      }
+    },
+    "adres": {
+      "label": {
+        "nl": "Locatie",
+        "en": "Location"
+      }
+    },
+    "adres_sort": {
+      "label": {
+        "nl": "Sortering locatie",
+        "en": "Location sort key"
+      }
+    },
+    "objectnaam": {
+      "label": {
+        "nl": "Object",
+        "en": "Object"
+      }
+    },
+    "type_obj": {
+      "label": {
+        "nl": "Type object",
+        "en": "Object type"
+      }
+    },
+    "oorspr_functie": {
+      "label": {
+        "nl": "Oorspr. functie",
+        "en": "Original function"
+      }
+    },
+    "bouwjaar": {
+      "label": {
+        "nl": "Bouwjaar",
+        "en": "Built"
+      }
+    },
+    "bouwjaar_sort": {
+      "label": {
+        "nl": "Sortering bouwjaar",
+        "en": "Year sort key"
+      }
+    },
+    "architect": {
+      "label": {
+        "nl": "Architect",
+        "en": "Architect"
+      }
+    },
+    "architect_sort": {
+      "label": {
+        "nl": "Sortering architect",
+        "en": "Architect sort key"
+      }
+    },
+    "cbs_tekst": {
+      "label": {
+        "nl": "CBS-tekst",
+        "en": "CBS text"
+      }
+    },
+    "RD_x": {
+      "label": {
+        "nl": "RD x",
+        "en": "RD x"
+      }
+    },
+    "RD_y": {
+      "label": {
+        "nl": "RD y",
+        "en": "RD y"
+      }
+    },
+    "lat": {
+      "label": {
+        "nl": "Breedtegraad",
+        "en": "Latitude"
+      }
+    },
+    "lon": {
+      "label": {
+        "nl": "Lengtegraad",
+        "en": "Longitude"
+      }
+    },
+    "geo_naam": {
+      "label": {
+        "nl": "Naam op de kaart",
+        "en": "Name on the map"
+      }
+    },
+    "image": {
+      "label": {
+        "nl": "Afbeelding",
+        "en": "Image"
+      }
+    },
+    "commonscat": {
+      "label": {
+        "nl": "Commonscategorie",
+        "en": "Commons category"
+      }
+    },
+    "postcode": {
+      "label": {
+        "nl": "Postcode",
+        "en": "Postcode"
+      }
+    },
+    "buurt": {
+      "label": {
+        "nl": "Buurt",
+        "en": "Neighbourhood"
+      }
+    },
+    "wd_item": {
+      "label": {
+        "nl": "Wikidata",
+        "en": "Wikidata"
+      }
+    }
+  }
+}

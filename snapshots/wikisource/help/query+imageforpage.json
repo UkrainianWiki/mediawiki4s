@@ -1,0 +1,122 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+imageforpage-summary",
+        "params": [
+          "prppifp",
+          "imageforpage",
+          "query+imageforpage"
+        ]
+      },
+      {
+        "key": "apihelp-query+imageforpage-extended-description",
+        "params": [
+          "prppifp",
+          "imageforpage",
+          "query+imageforpage"
+        ]
+      }
+    ],
+    "text": "Pre-renders and provides URLs to images for a given page in the \"Page:\" namespace.\n\n"
+  },
+  "examples": [],
+  "helpurls": [],
+  "licenselink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageforpage-param-prop",
+            "params": [
+              "prppifp",
+              "prop",
+              "imageforpage",
+              "query+imageforpage"
+            ]
+          }
+        ],
+        "text": "Which types of images or properties of images to return for a given page in the \"Page:\" namespace."
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageforpage-paramvalue-prop-filename",
+                "params": [
+                  "prppifp",
+                  "prop",
+                  "imageforpage",
+                  "query+imageforpage",
+                  "filename"
+                ]
+              }
+            ],
+            "text": "Return the filename associated with the page being queried"
+          },
+          "value": "filename"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageforpage-paramvalue-prop-fullsize",
+                "params": [
+                  "prppifp",
+                  "prop",
+                  "imageforpage",
+                  "query+imageforpage",
+                  "fullsize"
+                ]
+              }
+            ],
+            "text": "Return the URL of the full-sized image associated with the page being queried"
+          },
+          "value": "fullsize"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageforpage-paramvalue-prop-responsiveimages",
+                "params": [
+                  "prppifp",
+                  "prop",
+                  "imageforpage",
+                  "query+imageforpage",
+                  "responsiveimages"
+                ]
+              }
+            ],
+            "text": "Return a list containing the URLs of images at 1x, 1.5x and 2x of the fullsized image associated with the page being queried"
+          },
+          "value": "responsiveimages"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageforpage-paramvalue-prop-size",
+                "params": [
+                  "prppifp",
+                  "prop",
+                  "imageforpage",
+                  "query+imageforpage",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Return the size of the image associated with the page being queried"
+          },
+          "value": "size"
+        }
+      ]
+    }
+  ],
+  "path": "query+imageforpage"
+}

@@ -1,0 +1,84 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+projects-summary",
+        "params": [
+          "pj",
+          "projects",
+          "query+projects"
+        ]
+      },
+      {
+        "key": "apihelp-query+projects-extended-description",
+        "params": [
+          "pj",
+          "projects",
+          "query+projects"
+        ]
+      }
+    ],
+    "text": "List all the projects.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+projects-example",
+            "params": [
+              "pj",
+              "projects",
+              "query+projects"
+            ]
+          }
+        ],
+        "text": "Get a list of all the projects."
+      },
+      "query": "action=query&list=projects"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+projects-example-subprojects",
+            "params": [
+              "pj",
+              "projects",
+              "query+projects"
+            ]
+          }
+        ],
+        "text": "Get a list of all the projects and subprojects."
+      },
+      "query": "action=query&list=projects&pjsubprojects=true"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
+  ],
+  "licenselink": "//en.wikipedia.org/wiki/Special:Version/License/PageAssessments",
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+projects-param-subprojects",
+            "params": [
+              "pj",
+              "subprojects",
+              "projects",
+              "query+projects"
+            ]
+          }
+        ],
+        "text": "Also include subprojects."
+      },
+      "info": [],
+      "name": "subprojects",
+      "values": []
+    }
+  ],
+  "path": "query+projects"
+}

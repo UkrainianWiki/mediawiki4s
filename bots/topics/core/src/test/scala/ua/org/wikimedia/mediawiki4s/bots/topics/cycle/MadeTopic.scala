@@ -9,7 +9,8 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{
 }
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.bots.topics.Decider
-import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** A made-up category: how many articles are in it alone that belong to the topic, of how many the
   * wikis differ, and how many are clearly wrong.
@@ -66,15 +67,18 @@ final case class MadeTopic(
 
   /** The titles of the categories of a finding's way. */
   def titles(way: Vector[Tally]): Vector[String] =
-    way.map(tally => made.graph.title(tally.category))
+    way.map(tally => made.graph.name(tally.category).value)
 
 object MadeTopic:
 
   def marks(direction: Direction, links: Vector[(String, String)]): Vector[Mark] =
-    links.map((parent, child) => Mark.Link(direction, parent, child, "made up"))
+    links.map { (parent, child) =>
+      Mark.Link(direction, CategoryName(parent), CategoryName(child), "made up")
+    }
 
   def name(made: MadeGraph, link: LinkId): String =
-    s"${made.graph.title(made.graph.parent(link))} > ${made.graph.title(made.graph.child(link))}"
+    def of(node: CategoryNode) = made.graph.name(node).value
+    s"${of(made.graph.parent(link))} > ${of(made.graph.child(link))}"
 
   /** A rulebook of links alone. */
   def decider(

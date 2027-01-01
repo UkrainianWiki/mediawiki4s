@@ -1,0 +1,233 @@
+# How the parser reads and edits: decisions and known gaps
+
+MediaWiki 1.47 decides how a text reads. This list has the places where that left a choice, where the parser reads otherwise, and what `set` and
+`remove` do. The reasons at length are in [the design](../../docs/superpowers/specs/2026-12-26-wikitext-parser-design.md), the measurements in
+[the research note](../../docs/research/2026-12-26-wikitext-parsers.md#9-the-parser-of-stage-1), and the rules for pages that are broken already in
+[the note on editing them](../../docs/research/2026-12-26-editing-broken-wikitext.md). A new decision or gap goes here.
+
+## Reading
+
+### Templates and functions
+
+- **Functions with and without `#`:** `{{#if:x}}` is a function and `{{if:x}}` a template. No wiki tells which functions take no `#`, so those are a list
+  kept by hand in `MarkupWords` of `model`, asked of ten Wikimedia wikis, with the one of MediaWiki itself that they switch off; any other function gets the `#`, as in MediaWiki. A function that an extension
+  outside Wikimedia's wikis registers without it is read as a template.
+- **A name with `#` first** is always a function's. The wiki shows `{{#nosuch:x}}` as text, but `WikiSyntax.wikimedia` does not know the words of a wiki's own
+  language, so it could not tell `{{#якщо:x}}` from that.
+- **`subst:`, `safesubst:`, `msg:`, `msgnw:`, `raw:`** are read by the wiki's own words. `WikiSyntax.wikimedia` knows the English ones only.
+- **Capital letters and length:** on a wiki whose template namespace alone keeps the case of the first letter, a name of nearly 255 bytes whose capital
+  takes more bytes is read as no page's, unless `Template:` stands before it.
+
+### Tags
+
+- **Tags that hold wikitext** are a list kept by hand, since no wiki tells them: `ref`, `references`, `poem`, `indicator`, `section` and its German name
+  `abschnitt`. What any other tag holds, `<gallery>` included, is text.
+- **`WikiSyntax.wikimedia`** has the tags of ten wikis together, so a tag that one wiki lacks is read as a tag there too. `WikiSyntax.of` with the wiki's
+  own words is exact.
+- **`<ref=`** opens no tag, as in MediaWiki, so it may stand in a value.
+
+### Pages as they are transcluded
+
+- `Wikitext.parseTranscluded` is for reading. A change is made on the page as it is viewed, whose edits heed the pages that transclude it anyway.
+- **A function only where it is transcluded:** `{{<includeonly>#</includeonly>if:x|b}}`, or `lc:` in the marks, is a template's call on the page as it is
+  viewed, so `set` changes its value, which the function then gets. A function in the page itself is refused.
+- **`<onlyinclude>`** counts only in exactly this form and with a `</onlyinclude>` somewhere, as in MediaWiki. `<onlyinclude >` and `<ONLYINCLUDE>` are text
+  there, though a page that is viewed drops them as tags.
+
+### Links and categories
+
+- **Which `[[` is a link:** the text is cut at every `[[`. A piece is a link when a target that a title may have is followed by `]]`, or by `|`, at least
+  one character and then `]]`. So `[[a|]]` is none, and of links in links only the innermost is one.
+- **Files:** a caption may hold links. The pieces after the file's are taken while each has exactly one `]]`; one with two ends the file, and one with
+  none makes the file text.
+- **Targets:** one that no page can have makes no link. One with a template or a parameter in it is a link whose name is not known; one with an
+  extension tag is none.
+- **Behaviour switches** stay as text, while MediaWiki takes them out before it looks for links: `[[a|__NOTOC__]]` is a link here, and `[[__NOTOC__b]]`
+  is not one to `b`.
+- **Headings:** no link reaches into or out of a heading's line (`[[a|\n== h]] ==`), though MediaWiki links through it.
+- **`link=` of a file** is a part of the file and no link of its own, though MediaWiki records its page as linked.
+- **`[[Category:A|]]`** is no link in MediaWiki, so it gives no category.
+- **A sort key** is given as written, its calls and markup too.
+- **Redirects:** `categories` gives the target of `#REDIRECT [[Category:Example files]]`, though MediaWiki does not put the page there.
+  `Wikitext.redirect` tells whether a page is one.
+
+### Headings
+
+- The headings are the preprocessor's, which are the page's sections. One between `<noinclude>` marks on its own line (`<noinclude>== a ==</noinclude>`)
+  is none, though the page shows one.
+- A heading behind a comment on its line (`<!-- a -->== b ==`) is not in the tree either, as in the preprocessor's, though the page shows it: MediaWiki
+  takes comments out before it looks for headings again.
+
+### Tables (`Document.tables`)
+
+A table is cut as `Parser::handleTables` does, line by line, [checked against MediaWiki](../../docs/research/2026-12-30-wikitext-tables.md).
+
+- **One piece:** no `|`, `!!` or end of a line counts in a call, a parameter, a comment, an extension's tag, or a tag of HTML that MediaWiki allows (it has
+  written the attributes in codes by then). In a link they do: `[[a||b]]` is cut. `{{!}}` is the `|` that it gives.
+- **A row without a cell** is none, a table that is not closed ends with the page, and a text after `|}` belongs to the cell around the table.
+- **What is in no cell is in `loose`:** a text or a table before a row's first cell, a second caption (a cell that begins with `+` makes one by mistake,
+  `|+100`), a call where a row is expected.
+- **What may give rows is in `loose` too,** though it is in a cell's text: each line that begins with a call, whatever stands behind it, and each tag of HTML that begins
+  or ends a row, a cell or the caption, or a `<table>` that has no other end in the same cell. Tags in a table inside, in a call, in an extension's tag and in a
+  whole `<table>…</table>` do not count.
+- **Merged cells** are laid out as a browser does it. Where two would cover one place, the lower one is given there for as long as it goes on, then the upper one again.
+  A row ends at the first column without a cell.
+- **The grid is not whole**, with the reason in `lack`, when a cell from above goes on behind the end of a row (`Gap`: the rows are laid out, that cell is not in
+  the short one), when the merged cells would fill more than 100,000 places (`TooLarge`), and when the columns are not known (`Unknown`): there are the tags of HTML above,
+  or a call stands among a cell's attributes. In the value of another attribute (`class={{a}}`) a call is taken to do no harm.
+- **`column` and `records`** give nothing rather than guess: not for a heading that is there twice or stands over several columns, not with two rows of headings,
+  and not for a grid that is not whole. A line with a call does not make them `None`, as most such calls give a text and no rows: `loose` must be looked at.
+- **`TableCell.text` is made anew each time:** the text of a cell holds those of all tables in it, so many levels of them would keep the page as many times.
+- **`section`** is the last heading before the table, also one that stands in a cell of the table around it.
+- **Tables in tags that hold wikitext** (`<ref>`) are given too, in the order of the text.
+- **`words`** leaves out nested tables, but not the text of a `<table>` in HTML. A call and a parameter stay as they are written.
+
+Known gaps:
+
+- `<tr>`, `<td>` and `<th>` in a `{| … |}` are text of the cell before them, or in no cell: 43 of the 317 tables of 225 expanded articles have such rows, most of them
+  infoboxes of the Arabic and the French Wikipedia. All 43 are told, by `loose` and a grid that is not whole; the rows are not read until HTML tags are (stage 2).
+- A table in an argument of a call is found in the expanded text only.
+- A call inside a line of a cell may give more cells, and nothing tells of it.
+- `words` takes the `;` from `; a : b` but leaves the ` : `, takes quotes away by their runs without pairing them as MediaWiki does, and leaves
+  `{{{⏎!}}` as it is written.
+- MediaWiki gives a table without any cell an empty one, and ends the outer table where an inner one stands in a row without a cell; here the first has no rows
+  and the second keeps its rows. The inner one is in the `loose` of the table whose row it is; the tables around that one, which MediaWiki cuts otherwise too, tell nothing.
+- A call in a value without quotes may give a blank and another attribute: `style={{a}}` with `red colspan=2` covers two columns, and nothing tells of it. In quotes it cannot.
+- `words` keeps behaviour switches and the links to other languages, and has nothing of the lists that `{{#tag:references}}` makes.
+
+### Lists (`Document.lists`)
+
+A list is made as `BlockLevelPass` does it, line by line, [checked against MediaWiki](../../docs/research/2026-12-31-wikitext-lists.md). These are the lists that stand in no other one;
+those under an item are in it.
+
+- **One piece:** a line does not end in a call, a comment, a link or an extension's tag, and no `:` of these ends a term, nor one in a tag of HTML, in an element that is still
+  open, in bold text or in an address. MediaWiki has other text there by then.
+- **A mark too many** (`** a` alone) makes a list in an item without text.
+- **A category** is not there, with the blanks and ends of lines before it, so it ends no list, and a mark behind it at the beginning of a line counts. `*[[Category:B]]* a` is an item of the
+  second level. `<section>`, `<abschnitt>` and `<indicator>` show nothing where they stand, so marks behind them count too, but the end of the line before them stays.
+- **An item ends with the last character that the page shows**, so before the blanks and the categories behind it. When a text follows a category on its line (`* a`, then `[[Category:B]] c`),
+  MediaWiki puts it into the item: the item goes on to it, and the category is in the middle of `text`.
+- **A line that begins with a call** ends the list. The call may give more items, and nothing tells of it: read the lists of the expanded text of a page with such calls.
+- **`<gallery>`, `<poem>`, `<references />` and a `<pre>` over several lines** end a list behind their item, since their HTML has lines without marks. A `<poem compact>` with one line does
+  not.
+- **In a `<poem>`** a line that begins with `:` and has something behind its colons is no item: the extension moves it to the right itself. Marks `*`, `#` and `;` make lists there. `ListReader`
+  has this rule for itself: a renderer rewrites the text of the poem, so it cannot use one that reads places.
+- **Lists in cells and in tags that hold wikitext** are given in the order of the text. The first line of a `<ref>` begins no list, since MediaWiki puts its text into a line.
+- **`ListItem.span`** begins at the item's own mark, the last one of its line, and has the lists under it. `content` has neither.
+
+Known gaps:
+
+- `<ul>`, `<ol>` and `<dl>` are not read, and an item that holds one has its text in its words: 301 of the 1,712 lists of 225 expanded articles are written so.
+- `:{|` makes no list; the table is among the tables. MediaWiki puts it into a definition, and what stands under it goes there too.
+- A list in an argument of a call is found in the expanded text only, and the default of a parameter is not looked for.
+- The lines in a `<pre>` that stands in an item are not looked at. MediaWiki makes items of those with a mark.
+- A behaviour switch (`__NOTOC__* a`) and a link to another language hide a mark behind them, and such a link alone on a line ends a list, since the wiki's words do not tell them from text.
+- An empty `<references />` ends a list too.
+- In a term that holds a definition (`;: a` with `;; b` under it) MediaWiki's repair of the tags ends the outer term, and here `b` stands beside `a`.
+- `words` leaves out a mark at the beginning of a line inside a link or behind a category.
+- An address in a term goes on over `&lt;`, `&gt;` and `&nbsp;`, where MediaWiki ends it: in `; http://example.org/&lt;a:b : c` the first `:` ends the term there, and here the second does.
+- An address right behind a link is none for MediaWiki, which takes its letters into the link: the `:` of `; [[a]]http://example.org` ends the term there and not here.
+- In `;; a : b` the list of the second mark begins before the item of the `:` that holds it, so their spans overlap.
+
+### Parameters and rows as values (`Fields`)
+
+[The design](../../docs/superpowers/specs/2026-12-30-wikitext-named-fields-design.md).
+
+- **Absent, empty and only blanks are one:** `None` for an `Option`, else an error. Never a default in silence, so the default values of a class are not looked at; `over` has a value to
+  begin with. Blanks are those that MediaWiki cuts, so a no-break space in a parameter is a text; in a cell it is none, as for `words`.
+- **`over` reads the fields that `FieldNames` has, and no others.** Otherwise a list's `page` parameter would take the place of the field `page`, which the program knows. An empty parameter keeps
+  the value that was there, also one that is not empty; an error is only for a text that cannot be read.
+- **`others` leaves out empty parameters**, as they are absent everywhere else here. It knows the names in `FieldNames` only, not the fields that are read by their own names.
+- **A number** is digits with a sign and a point between digits. `1 200`, `12,5`, `about 5`, `.5`, `1e9` and digits of other scripts are errors, and so are more than 1,000 characters. Of the
+  9,206 rows of the Ukrainian lists of natural monuments 61 % write the area with a comma: a reader of the caller's own reads those. Blanks around a number do not count, since
+  a parameter without a name keeps them (`{{t| 5 }}`); a `String` has them, as `value` does.
+- **A number in a cell** must stand in one piece in the source, with markup around the whole of it only. `words` joins what is on both sides of a tag, so `10<sup>6</sup>`, `<s>12</s>15`,
+  `[[A|5]]6` and a hidden sort key before a number would give a number that the page does not say. A number struck out as a whole (`<s>12</s>`) is one.
+- **A cell over several columns** is an error for each field that it reaches, also when it reaches only one: about 1 % of the rows of real tables are a heading over the whole row. `others` has its
+  words under each of its columns. One over several rows is the value of each.
+- **An absent name** has a reason of its own, `no such parameter` or `no such column`, unless the reader gives one. A row that ends early has the column. An `Option` and `over` tell nothing, for most
+  parameters are left out rightly somewhere: `FieldNames.unseen` tells what no row has.
+- **`over` without any name** is refused: it would read nothing, while the same names mean every field for `as` and `to`.
+- **The mark of a number** is the caller's to tell (`FieldReader.decimal`), and it never parts thousands. There is no reader for `Double`: it would round, and take `NaN`.
+- **A cell without words that is not empty** (only a picture, a footnote, a table inside, a `<br>`) is an error, also for an `Option`, since `None` would hide it. Its error and `others` have its source.
+- **`FieldNames` that do not fit the type** are refused when they are used and not when they are made, so the settings of one wiki do not stop a program that reads another. Two fields may read one
+  parameter.
+- **`Table.records` gives `TableRecord`s**, maps with the methods of `Fields`. Extension methods on `Map[String, TableCell]` could not have been called `to`: `Map` has a `to` of its own, and the
+  compiler does not look further.
+
+Known gaps:
+
+- A name in `FieldNames` that no page has makes no error for an `Option` or with `over`: only `unseen` tells it, when it is asked, and it knows nothing of fields read by their own names.
+- A cell behind the last heading is in neither the fields nor `others`, and a picture or a nested table beside words is not told.
+- Classes in classes are not read, and nothing is written back: an edit for each field that differs may come later.
+- A named tuple or a class is read from Scala only. Java's records are for the Java module (`call.to(Site.class)`), by the same `FieldReader`s.
+
+### What a text uses (`Document.markupUsed`)
+
+Looked up in MediaWiki 1.47 (`scripts/wikitext-truth.sh names`).
+
+- **On a page that is shown:** a call with `subst:` stays as written there, so it uses nothing. `safesubst:` is passed over, and so is a parameter whose first default is blank
+  (`{{{subst|}}}`) or, before a call's word, `safesubst:` (`{{{|safesubst:}}}`), whatever the parameter is called. `TemplateCall.title` and `isFunction` do not read a name that begins so.
+- **All branches count.** Nothing is expanded, so a call in the branch of an `{{#if:}}` that is not taken is told too. A default of a parameter after its first is never looked at, so nothing in
+  it counts.
+- **Not found:** a name that a call or a parameter makes (`{{ {{{1}}}: }}`, `{{#tag:{{{1}}}}}`, a default with another parameter in it, `{{{a|{{{b|}}}}}}`), what stands in a tag that holds no
+  wikitext here (`<gallery>`), and a switch with a comment in it.
+- **Switches** are given by their names, since a wiki lists its switches (`siprop=doubleunderscores`) apart from its words. One is found in a text that may be shown, so not in the
+  name of a template or of a parameter, nor in the name of a template's argument. In the value of a template's argument it counts, whether the template shows that value or not. Of two with
+  the same underscores the one counts that MediaWiki takes first: `__TOC__`, then those in any case, then those whose case matters. Switches that are not asked for are text there.
+
+Known gaps:
+
+- Switches in the name of a call that MediaWiki leaves as text are missed: `{{subst:A__NOTOC__}}`, `{{#nosuch:__NOTOC__}}`.
+- A switch in the attribute of an HTML tag, `<span title="__NOTOC__">`, counts, though MediaWiki does not take it: HTML tags are not read yet.
+- `{{{{{|safesubst:}}}safesubst:lc:A}}`, a template for MediaWiki, is told as `lc`.
+- `{{#tag:ref<nowiki/>|x}}` is told as `tag` alone, without the tag that it makes.
+
+### Not read yet
+
+Until stage 2:
+
+- A link to the web in a file's caption is not read first (`[[File:a.jpg|[//example.org b]] ]]`), so its `]` may end the file.
+- `<meta itemprop="a" content="b">` and `<link itemprop="a" href="b">` in a link's target are text; MediaWiki keeps them as tags and makes no link.
+- A link in an HTML tag (`<span title="[[a]]">`) is given, though the page has none.
+- A comment after a tag that does not close (`<ref <!-- … -->`) stays text.
+
+`Document.links` heeds no table: a link on a table's own line (`|- [[a]]`) is given, and so is one over two cells (`| [[a||b]]`), which stands in neither
+cell.
+
+### No reading without a tree
+
+A second way of reading, which gives values without building a tree, was not worth it: collecting the garbage took under 4 % of the time. A tree takes about five times
+the memory of its text, so a tool that reads many pages keeps the values and not the trees.
+
+## Editing
+
+- **Nothing else changes:** after an edit every other parameter and call reads as before, also where another page transcludes this one. Where that cannot
+  be promised the edit is refused, so a few odd values are refused that would have been right.
+- **Blanks:** a named value with blanks at its ends is refused, since it would be read back without them. The caller trims.
+- **Functions** and names that no page can have cannot be edited.
+- **Layout:** a new parameter is laid out as the last named one of its call. An empty value without a blank gets none: `| photo =` becomes
+  `| photo =E.jpg`.
+- **Several edits at once:** two of one parameter are refused, and so are one inside a value that another replaces and two of unnamed parameters where one
+  has to write the other's number. Setting and removing one parameter is refused where the call has it; where it lacks it, the parameter is added.
+  Several new parameters come in the order of the edits.
+- **Edits inside a parameter's name** may make it equal to another name. Then the later one counts, as in MediaWiki; this is not refused.
+- **Refusals** are an `IllegalArgumentException`, never a value, and some messages do not name the parameter.
+
+### Pages that are broken already
+
+- **Rows in a value:** a tag that is not closed can make the next rows a part of a value. `set` and `remove` refuse to take away another call of the same
+  template, unless they are given `Swallowed.Drop`. A template that rightly stands in itself needs that too.
+- **What this does not see:** a call without a `title` (a template or a character by its name in the name, a page of another wiki), one whose name is
+  followed by a comment with the closing tag in it (`{{Row <!-- </ref> -->`), and one after a `<!--` that never ends.
+- **No report:** nothing tells a caller that a page is broken. A parameter given twice or a tag that does not close is edited or refused without a word of it.
+
+## How this is checked
+
+- **The suites of other parsers:** where they and MediaWiki disagree, MediaWiki is right. Each such case is an `exception` in
+  `src/test/resources/suites/{suite}.tsv` with its reason and MediaWiki's answer: 33 of mwparserfromhell, 7 of Sweble.
+- **Hostile texts:** `HostileInputSpec` reads long and deep texts, up to 100,000 openings that never close, and allows 10 s of CPU time for each, so that it never
+  fails by chance on a busy computer. It finds quadratic time, not a parser that has become a few times slower: measure that by hand.
+- **The metrics bot's authors:** three pages of `AuthorFieldSpec` are read otherwise than with Sweble's parser, each as MediaWiki reads it. A `[[` that is never
+  closed keeps the `}}` after it from ending the template, so the page names no author; a page with 20,000 templates in one another is read, where Sweble's
+  parser gave up; and `[[User:ExampleUser\t]]`, with a tab, is no link.

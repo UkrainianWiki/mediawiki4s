@@ -4,11 +4,22 @@ import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Rulebook}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{
+  Entered,
+  Note,
+  OwnProject,
+  ResolvedTopic,
+  Rulebook
+}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.*
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.DatabaseDumps
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, CategoryNode}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{
+  ArticleNode,
+  ArticleRatings,
+  CategoryGraph,
+  CategoryNode
+}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{
   CategoryLinksTable,
   LinkTargetTable,
@@ -54,10 +65,11 @@ private[cli] final class Opening(wiring: Main.Wiring, kept: Kept):
     */
   def inFolder[A](common: Common, graphOnly: Boolean)(read: => A): A =
     def needs: String =
-      val start = s"${DatabaseDumps.database(common.wiki)}-{yyyymmdd}-"
+      val database = DatabaseDumps.database(common.wiki)
+      val start = s"$database/{yyyymmdd}/$database-{yyyymmdd}-"
       val always = Vector(PageTable, CategoryLinksTable, PagePropsTable, LinkTargetTable)
       val files = always.map(table => s"$start${table.tableName}.sql.gz").mkString(", ")
-      s"$files (the last one not for an older run, which --run names); to download them, run: " +
+      s"$files (the last one not for an older run, which --run names); without such a folder, run: " +
         command(common, common.run, graphOnly)
     try read
     catch
@@ -75,7 +87,7 @@ private[cli] final class Opening(wiring: Main.Wiring, kept: Kept):
           case _ => throw error
 
   /** The command that prepares the graph of `run`, else of the newest one, and, but with
-    * `graphOnly`, the statements, over the network.
+    * `graphOnly`, the statements, without a `--folder`.
     */
   def command(common: Common, run: Option[LocalDate], graphOnly: Boolean): String =
     val options = Vector("--wiki", common.wiki) ++
@@ -91,6 +103,11 @@ private[cli] final class Opening(wiring: Main.Wiring, kept: Kept):
   /** The rulebook, and the graph and the statements it is asked about. */
   final class Work(common: Common, val book: Rulebook, file: Option[Path]):
 
+    /** The run that `prepare` is to be asked for; none beside a folder, whose run the site may not
+      * have.
+      */
+    private def runToPrepare: Option[LocalDate] = common.run.filter(_ => common.folder.isEmpty)
+
     val prepared: Prepared =
       common.folder.foreach(folder => wiring.tell(s"reading the run in ${folder.toString}"))
       try
@@ -99,28 +116,78 @@ private[cli] final class Opening(wiring: Main.Wiring, kept: Kept):
         }
       catch
         case error: (PrepareError.NoGraph | PrepareError.NoStatements | PrepareError.Unreadable) =>
-          // Statements alone are asked for beside a folder, whose run the site may not have.
-          val run = common.run.filter(_ => common.folder.isEmpty)
-          throw UsageError(s"${error.getMessage}; run: ${command(common, run, false)}")
+          throw UsageError(s"${error.getMessage}; run: ${command(common, runToPrepare, false)}")
 
     val graph: CategoryGraph = prepared.graph
     val statements: Statements = prepared.statements
     val decider: Decider = prepared.decider(book)
 
     /** Tells what a person is warned of in every command. */
-    def warn(): Unit = Warnings.of(prepared).foreach(wiring.tell)
+    def warn(): Unit = warn(Warnings.of)
+
+    def warn(warnings: Prepared => Vector[String]): Unit =
+      warnings(prepared).foreach(wiring.tell)
 
     /** The category that `text` names. */
     def topic(text: String): CategoryNode =
       book.wiki.category(text).flatMap(graph.category).getOrElse {
-        val titles = graph.allCategories.map(node => Titles.spaced(graph.title(node))).toVector
-        val typed = book.wiki.category(text).fold(text)(Titles.spaced)
+        val titles = graph.allCategories.map(node => graph.name(node).value).toVector
+        val typed = book.wiki.category(text).fold(text)(_.value)
         throw UsageError(s"no category $typed in the run", Suggest.nearest(typed, titles))
       }
 
     def file(topic: CategoryNode): Option[ResolvedTopic] = decider.book.topics.get(topic)
 
-    def name(topic: CategoryNode): String = Words.title(graph.title(topic))
+    /** The project of another wiki that the file of `topic` names, as it was kept last. */
+    def theirs(topic: CategoryNode): TheirProject =
+      def prepared(what: String) = UsageError(
+        s"$what; run: ${command(common, runToPrepare, false)}"
+      )
+      val name = file(topic).flatMap(_.beside).getOrElse {
+        throw UsageError(
+          s"no project of another wiki to compare ${this.name(topic)} with: its file in topics/ " +
+            "names it by a line of three cells, such as project, en.wikipedia, Chess, with tabs " +
+            "between them"
+        )
+      }
+      val day = kept
+        .projects(name)
+        .headOption
+        .getOrElse(throw prepared(s"no project ${Words.project(name)} is kept"))
+      val stored = kept.projectFile(name, day)
+      TheirProject
+        .load(stored)
+        .filter(_.name == name)
+        .getOrElse(throw prepared(s"cannot read the project in ${stored.toString}"))
+
+    /** The ratings of the graph's articles; only `list` and `status` take the time to read them. */
+    def ratings: Either[NoRatings, ArticleRatings] =
+      Prepared.ratings(graph, book.ratings, common.folder, kept)
+
+    /** Why columns of the ratings are empty in `list`, and what fills them. */
+    def noticeOf(
+        ratings: Either[NoRatings, ArticleRatings],
+        list: TopicList
+    ): Option[String] =
+      ratings match
+        case Left(none) =>
+          RatingText
+            .why(graph.date, none)
+            .map(why => RatingText.warning(why, command(common, Some(graph.date), false)))
+        case Right(_) => RatingText.noProject(list.project)
+
+    /** That the project of `topic` has rated nothing. */
+    def noteOfProject(
+        topic: ResolvedTopic,
+        ratings: Either[NoRatings, ArticleRatings]
+    ): Option[Note] =
+      for
+        project <- topic.project.collect { case OwnProject.Named(name) => name }
+        message <- RatingText.ofProject(project, ratings)
+        place <- book.places.get(Entered.OfProject(graph.name(topic.topic)))
+      yield Note(place.file, place.line, message)
+
+    def name(topic: CategoryNode): String = Words.name(graph.name(topic))
 
     /** What only links to discuss keep out of the topic's list, or out of its certain part. */
     def behind(topic: CategoryNode): Behind =

@@ -302,11 +302,12 @@ object TitleParams:
 
   def load(): TitleParams = parse(TsvFile.read("/title-params.tsv"))
 
-/** The response keys that hold an id of the shared model or a namespace, by module path (or `*`,
-  * every module) and key path in the answer object a selection reads (`merged[].id` for a key of
-  * the objects of an array): `id-keys.tsv`. Its kinds are `id-params.tsv`'s type names and
-  * `Namespace`. The generator does not read it; core's test `IdKeyCheck` compares it with the
-  * bindings' fields, and this loader is what refuses a malformed line.
+/** The response keys that hold an id of the shared model, a namespace or a title, by module path
+  * (or `*`, every module) and key path in the answer object a selection reads (`merged[].id` for a
+  * key of the objects of an array): `id-keys.tsv`. Its kinds are `id-params.tsv`'s type names,
+  * `Namespace` and the title types (`TitleKinds`). The generator does not read it; core's test
+  * `IdKeyCheck` compares it with the bindings' fields, and this loader is what refuses a malformed
+  * line.
   */
 final class IdKeys(val rules: Vector[IdKeys.Rule])
 

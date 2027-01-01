@@ -1,12 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** A line of `concepts.tsv`, which corrects what Wikidata's statements lead to when articles are
-  * judged by them ([[measure.Typed]]), and why. Topics are categories' titles as the graph keeps
-  * them.
+  * judged by them, and why.
   */
 enum Concept(val reason: String):
 
@@ -16,10 +15,10 @@ enum Concept(val reason: String):
   case Lock(item: ItemId, override val reason: String) extends Concept(reason)
 
   /** `item` and what is below it belong to `topic`, whatever the statements say. */
-  case In(topic: String, item: ItemId, override val reason: String) extends Concept(reason)
+  case In(topic: CategoryName, item: ItemId, override val reason: String) extends Concept(reason)
 
   /** The statements do not lead to `topic` by `item`. */
-  case Out(topic: String, item: ItemId, override val reason: String) extends Concept(reason)
+  case Out(topic: CategoryName, item: ItemId, override val reason: String) extends Concept(reason)
 
 /** The concepts given to one topic and those taken from it. */
 final case class TopicConcepts(in: Vector[ItemId], out: Set[ItemId])
@@ -47,7 +46,7 @@ private[book] object ConceptLines:
   /** @param subjects the categories of `subjects.tsv` that are judged */
   def concept(
       wiki: WikiFile,
-      subjects: Set[String],
+      subjects: Set[CategoryName],
       line: Line
   ): Either[ReadError, Concept] =
     (line.word, line.cells) match
@@ -77,8 +76,8 @@ private[book] object ConceptLines:
     }
 
   private def same(concept: Concept): Same =
-    def of(topic: String, item: ItemId): Same =
-      Same(Vector(topic, item.text), s"line of ${item.text} for ${Titles.spaced(topic)}")
+    def of(topic: CategoryName, item: ItemId): Same =
+      Same(Vector(topic.value, item.text), s"line of ${item.text} for ${topic.value}")
     concept match
       case Concept.Lock(item, _)       => Same(Vector(item.text), s"lock of ${item.text}")
       case Concept.In(topic, item, _)  => of(topic, item)

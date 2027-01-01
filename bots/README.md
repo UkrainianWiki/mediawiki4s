@@ -11,7 +11,20 @@ tree, has [its own page](topics/README.md) too. It reads the dumps and Wikidata'
 writes to no wiki.)
 
 (The metrics bot, which counts the figures of an affiliate's yearly report from a register of its
-activities, has [its own page](metrics/README.md). It only reads.)
+activities, has [its own page](metrics/README.md). Besides its command line it has a local page in the
+browser, `metrics ui`, in English and Ukrainian, which checks a project's files and counts a year
+([The page](metrics/README.md#the-page)). It only reads.)
+
+(These three read Wikimedia's dumps, and each says from where: the folder that `MEDIAWIKI4S_DUMPS` names, else
+the one [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has mounted at
+`/public/dumps/public`, else the dumps' site. A folder is only read, and what it lacks is not downloaded
+instead. In a scheduled job on Toolforge set `MEDIAWIKI4S_DUMPS=/public/dumps/public`: a mount that is not
+there then stops the job, where otherwise the site would be read instead, with gigabytes of downloads.
+`MEDIAWIKI4S_DUMPS=site` reads the site although the folder is there, when the folder is behind it. What the topics tool and the metrics bot download from the site lies in
+`$XDG_CACHE_HOME/mediawiki4s/dumps`, or in `~/.cache/mediawiki4s/dumps` when `XDG_CACHE_HOME` is not set, in
+the site's own layout; the popular bot keeps only [its wiki's parts](popular/README.md#on-toolforge) of the
+page views. Files that older versions kept side by side in that folder, or in `mediawiki4s/history`, are not
+read any more and never deleted: move those you still need into their places, or delete them.)
 
 `bots/oversight` (the sbt project `botsOversight`) is a command-line program for one job: an
 account has posted someone's personal data (an address, a real name, an insult) on one wiki or on
@@ -71,7 +84,8 @@ the central wiki `centralauth-lock` and `centralauth-suppress`.
 
 ### The User-Agent
 
-Set `MEDIAWIKI4S_USER_AGENT` to a User-Agent that carries the operator's contact, such as
+The oversight bot has no contact of its own, unlike the other bots, which name this project's page:
+set `MEDIAWIKI4S_USER_AGENT` to a User-Agent that carries the operator's contact, such as
 `{tool}/{version} ({contact page}; {address})`. On a Wikimedia host the bot refuses to start
 without one (exit 2): it writes, so the wiki's operators must be able to reach a person.
 

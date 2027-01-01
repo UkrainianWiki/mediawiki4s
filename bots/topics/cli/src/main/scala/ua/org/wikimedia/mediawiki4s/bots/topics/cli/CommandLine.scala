@@ -3,9 +3,10 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 import java.nio.file.Path
 import java.time.LocalDate
 
-import cats.data.Validated
+import cats.data.{Validated, ValidatedNel}
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Opts}
+import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, StatementSource}
 
 /** What every command is told.
@@ -38,8 +39,11 @@ enum Entries:
 /** What a command line asks for. */
 enum Invocation:
 
-  /** Make the graph and fetch the statements, or, with `graphOnly`, make the graph alone. */
-  case Prepare(common: Common, graphOnly: Boolean)
+  /** Make the graph and fetch the statements; read the projects of other wikis from the `replicas`,
+    * when they can be reached, and the statements from the folder `wikidata`, when one is named.
+    * With `graphOnly` make the graph alone.
+    */
+  case Prepare(common: Common, graphOnly: Boolean, replicas: Boolean, wikidata: Option[Path])
 
   /** Count the links by state and by entry. */
   case Status(common: Common, statements: Option[Path])
@@ -47,8 +51,9 @@ enum Invocation:
   /** Tell what each two rules say of the same links, and which rules nothing needs. */
   case Rules(common: Common, statements: Option[Path])
 
-  /** Write a topic's articles to `out`, the undecided ones to `undecided` when it is given; with
-    * `pastDiscussed` as if the links to discuss were followed.
+  /** Write a topic's articles to `out`; when they are given, the undecided ones to `undecided` and
+    * the project of another wiki that the topic's file names to `beside`. With `pastDiscussed` as
+    * if the links to discuss were followed.
     */
   case ListOf(
       common: Common,
@@ -56,6 +61,7 @@ enum Invocation:
       topic: String,
       out: Path,
       undecided: Option[Path],
+      beside: Option[Path],
       pastDiscussed: Boolean
   )
 
@@ -164,12 +170,35 @@ object CommandLine:
       .flag("graph-only", "make the graph alone: no statements, and no rulebook is needed")
       .orFalse
 
+  private val replicas: Opts[Boolean] =
+    Opts
+      .flag("no-replicas", "ask the API of other wikis alone, not their replicas on Toolforge")
+      .orFalse
+      .map(!_)
+
+  private val wikidata: Opts[Option[Path]] =
+    Opts
+      .option[Path](
+        "wikidata",
+        "take the statements from this folder of the links of a dump of Wikidata, not from its " +
+          "query service"
+      )
+      .orNone
+
   private val prepare: Opts[Invocation] =
     Opts.subcommand(
       "prepare",
       "read the category graph of a run of the dumps and fetch Wikidata's statements, once; the " +
         "other commands use what it keeps"
-    )((common, graphOnly).mapN(Invocation.Prepare(_, _)))
+    )(
+      (common, graphOnly, replicas, wikidata)
+        .mapN(new Invocation.Prepare(_, _, _, _))
+        .mapValidated { asked =>
+          if asked.graphOnly && asked.wikidata.isDefined then
+            "--graph-only takes no statements, so --wikidata has nothing to give".invalidNel
+          else asked.validNel
+        }
+    )
 
   private val status: Opts[Invocation] =
     Opts.subcommand("status", "how many links are followed, stopped and undecided, and by what")(
@@ -195,12 +224,13 @@ object CommandLine:
         topic,
         written("out", "write the certain articles to this file, and about them beside"),
         written("undecided", "write the undecided articles, which may be many, here").orNone,
+        written(
+          "beside",
+          "write where the articles of the project of another wiki, which the topic's file names, " +
+            "stand in the topic"
+        ).orNone,
         pastDiscussed
-      ).mapN(Invocation.ListOf(_, _, _, _, _, _)).mapValidated {
-        case Invocation.ListOf(_, _, _, out, Some(undecided), _) if same(out, undecided) =>
-          "--undecided is a file of its own".invalidNel
-        case asked => asked.validNel
-      }
+      ).mapN(new Invocation.ListOf(_, _, _, _, _, _, _)).mapValidated(ofTheirOwn)
     )
 
   /** The option `name` of a file to write; a root such as `/` has no name that a file could have.
@@ -210,9 +240,15 @@ object CommandLine:
       .option[Path](name, help)
       .validate(s"--$name is a file")(path => Option(path.getFileName).isDefined)
 
-  private def same(out: Path, undecided: Path): Boolean =
-    val written = Vector(out, Outputs.about(out)).map(_.toAbsolutePath.normalize)
-    written.contains(undecided.toAbsolutePath.normalize)
+  /** Refuses one file for two of the outputs. */
+  private def ofTheirOwn(asked: Invocation.ListOf): ValidatedNel[String, Invocation] =
+    def same(file: Path, others: Iterable[Path]): Boolean =
+      others.map(_.toAbsolutePath.normalize).toVector.contains(file.toAbsolutePath.normalize)
+    val first = Vector(asked.out, Outputs.about(asked.out))
+    if asked.undecided.exists(same(_, first)) then "--undecided is a file of its own".invalidNel
+    else if asked.beside.exists(same(_, first ++ asked.undecided)) then
+      "--beside is a file of its own".invalidNel
+    else asked.validNel
 
   /** The option `--most`, of so many `what`. */
   private def most(what: String): Opts[Int] = most(what, DefaultMost)

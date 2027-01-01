@@ -1,0 +1,106 @@
+{
+  "name": "wikiparser-node",
+  "version": "2.4.0",
+  "about": "of 2026-12, from npm",
+  "url": "https://github.com/bhsd-harry/wikiparser-node",
+  "purpose": "a JavaScript parser whose tree can be asked and changed, and written back as wikitext; it writes HTML too",
+  "language": "TypeScript",
+  "changed": "2026-12-22",
+  "told": [
+    "the wiki's siteinfo, from which its own code makes its settings (names of namespaces, words of functions and variables, tags, protocols, addresses); beside them the wiki's own names of namespaces, for which its code keeps the English ones, and the prefixes of other wikis",
+    "the pages of the case, as `Parser.templates` and `Parser.redirects`, and the wiki's own texts of some messages, as pages of the namespace MediaWiki",
+    "the time, as `Parser.now`, and the wiki's language and time zone, as those of Node"
+  ],
+  "notes": [
+    "By its README it is best fit for reading, changing and checking the tree of a page. The cases ask its `Token.expand`, which puts templates in and works out a part of the functions. A program can add others by `Parser.setFunctionHook`; none was added.",
+    "Some of its answers are always the same: for `#ifexist` every page with a valid title is there; the numbers of the wiki (articles, edits, users, pages in a category) and `PAGEID`, `PAGESIZE` and `REVISIONSIZE` are [always 0](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/render/magicWords.ts#L338-L350); `REVISIONID`, `REVISIONUSER` and the days and times of a revision are empty.",
+    "A function that it does not work out stays in the text as it is written. It counts as said to be lacking when the parser comes to its call and the parser's own table of functions gives the error \"Unsupported magic word\" for its name."
+  ],
+  "says": [
+    {
+      "row": "tree",
+      "answer": "yes",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L20-L25"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "yes",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208"
+    },
+    {
+      "row": "plain text",
+      "answer": "yes",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/src/index.ts#L1361-L1371"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "yes",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/src/table/index.ts#L428"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "yes",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208"
+    },
+    {
+      "row": "footnotes",
+      "answer": "yes",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37"
+    },
+    {
+      "row": "formulas",
+      "answer": "yes",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L140",
+      "note": "with the package `katex`"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "yes",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L141",
+      "note": "with the package `prismjs`"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37"
+    },
+    {
+      "row": "others",
+      "answer": "partly",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37",
+      "note": "of the feature's tags `charinsert`, `indicator`, `poem` and `templatedata`, and not `categorytree`, `dynamicpagelist`, `hiero`, `inputbox`, `phonos`, `quiz` and `rss`"
+    },
+    {
+      "row": "a dump",
+      "answer": "partly",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L216-L219",
+      "note": "by the separate package lint-wiki-dumps, which looks for errors in pages"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/render/expand.ts#L50-L99",
+      "note": "templates come from the program or from a folder; it can fetch the settings of a wiki, not its pages"
+    }
+  ]
+}

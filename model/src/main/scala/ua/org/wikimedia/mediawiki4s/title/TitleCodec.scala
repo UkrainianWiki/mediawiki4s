@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.title
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
+import ua.org.wikimedia.mediawiki4s.user.UserName
+
 /** Parses and formats titles for one wiki. A pure value built from [[SiteInfo]] or from its
   * namespaces, aliases and interwiki prefixes. The server stays the authority on normalisation:
   * relative paths, percent sequences and tilde runs are left to it. The length limit is applied
@@ -11,9 +13,11 @@ import java.util.Locale
   */
 final class TitleCodec private (
     byId: Map[Namespace, NamespaceInfo],
+    aliasesById: Map[Namespace, Vector[String]],
     byName: Map[String, Namespace],
     interwikis: Set[String],
-    defaultCase: NamespaceInfo.Case
+    defaultCase: NamespaceInfo.Case,
+    language: String
 ):
   import TitleCodec.*
 
@@ -34,9 +38,10 @@ final class TitleCodec private (
         case None    =>
           val rule = byId.get(ns).fold(defaultCase)(_.caseRule)
           val cased =
-            if interwiki.isEmpty && rule == NamespaceInfo.Case.FirstLetter then upperFirst(rest)
+            if interwiki.isEmpty && rule == NamespaceInfo.Case.FirstLetter then
+              FirstLetter.ofTitle(rest, language)
             else rest
-          val bytes = cased.getBytes(StandardCharsets.UTF_8).length
+          val bytes = rest.getBytes(StandardCharsets.UTF_8).length
           val max = if ns == Namespace.Special then MaxSpecialBytes else MaxBytes
           if bytes > max then Left(TitleError.TooLong(bytes))
           else Right(Title(ns, TitleText(cased), fragment, interwiki))
@@ -48,6 +53,12 @@ final class TitleCodec private (
       if title.ns == Namespace.Main then ""
       else byId.get(title.ns).map(_.name + ":").getOrElse("")
     prefix + name + title.text.value
+
+  /** This codec for a wiki in `language` (its content language, `tr`), which may have rules of its
+    * own for the first letter. The codec of a [[SiteInfo]] knows its language.
+    */
+  def forLanguage(language: String): TitleCodec =
+    new TitleCodec(byId, aliasesById, byName, interwikis, defaultCase, language)
 
   /** [[parse]] under the name the other title types use. */
   def read(text: String): Either[TitleError, Title] = parse(text)
@@ -80,6 +91,12 @@ final class TitleCodec private (
 
   def normalize(text: String): Either[TitleError, String] = parse(text).map(format)
 
+  /** The namespaces that the site lists, by their numbers. */
+  def namespaces: Vector[NamespaceInfo] = byId.values.toVector.sortBy(_.id)
+
+  /** The other names of the namespace `id`, in the site's order. */
+  def aliases(id: Namespace): Vector[String] = aliasesById.getOrElse(id, Vector.empty)
+
   /** Both parse, to titles equal but for the fragment. */
   def same(a: String, b: String): Boolean =
     (parse(a), parse(b)) match
@@ -90,6 +107,13 @@ final class TitleCodec private (
 
   /** A local, canonical or alias name; case and `_` are ignored. */
   def namespaceId(name: String): Option[Namespace] = byName.get(key(name))
+
+  /** The account's name that a person typed as `text`, as `UserName.typed` writes it, without this
+    * wiki's own name of the user namespace too (`Benutzer:`, `Користувачка:`): local, canonical or
+    * an alias, which the forms for a user's gender are. `None` when nothing is left.
+    */
+  def userName(text: String): Option[UserName] =
+    UserName.typed(text, namespaceId(_).contains(Namespace.User), language)
 
   private def splitPrefix(text: String): (Namespace, Option[String], String) =
     text.indexOf(':') match
@@ -113,9 +137,10 @@ object TitleCodec:
     */
   def apply(site: SiteInfo): TitleCodec =
     build(site.namespaces, site.namespaceAliases, site.interwikiMap, site.general.caseRule)
+      .forLanguage(site.general.lang)
 
   /** From the parts of a site, without its general facts: a namespace the parts do not list takes
-    * the `first-letter` case rule.
+    * the `first-letter` case rule, and the first letter no rule of a language ([[forLanguage]]).
     */
   def apply(
       namespaces: Vector[NamespaceInfo],
@@ -139,10 +164,14 @@ object TitleCodec:
     val names = (canonical ++ aliasNames ++ local).reverse.toMap - ""
     new TitleCodec(
       namespaces.map(n => n.id -> n).toMap,
+      aliases.groupMap(_.id)(_.alias),
       names,
       interwiki.map(w => key(w.prefix)).toSet,
-      defaultCase
+      defaultCase,
+      NoLanguage
     )
+
+  private val NoLanguage = ""
 
   /** The comparison form of a namespace name or an interwiki prefix. This is the one case-folding
     * helper, and it uses `Locale.ROOT`, so the default locale never matters.
@@ -170,10 +199,3 @@ object TitleCodec:
 
   private def isIllegal(c: Char): Boolean =
     "<>[]|{}".indexOf(c) >= 0 || c <= '\u001f' || c == '\u007f'
-
-  private def upperFirst(text: String): String =
-    if text.isEmpty then text
-    else
-      val cp = text.codePointAt(0)
-      new String(Character.toChars(Character.toUpperCase(cp))) +
-        text.substring(Character.charCount(cp))

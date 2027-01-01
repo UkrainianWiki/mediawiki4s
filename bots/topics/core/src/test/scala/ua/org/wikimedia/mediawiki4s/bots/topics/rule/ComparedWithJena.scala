@@ -17,6 +17,7 @@ import org.scalatest.{Outcome, TestSuite}
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** Made-up wikis, and a rule run on one of them in this engine and in Jena's, which must select the
   * same links.
@@ -79,7 +80,7 @@ trait ComparedWithJena extends TestSuite:
       yield base + tail
     val categories = random.shuffle(titles).take(Categories).map { title =>
       val item = Option.when(random.nextInt(5) > 0)(pick(Own))
-      SmallCategory(title, item, random.nextInt(4))
+      SmallCategory(CategoryName(title), item, random.nextInt(4))
     }
     val links =
       Vector.fill(Links)(SmallLink(random.nextInt(Categories), random.nextInt(Categories)))
@@ -118,7 +119,7 @@ trait ComparedWithJena extends TestSuite:
     val about = NodeFactory.createURI(RuleVocabulary.Schema + "about")
     wiki.categories.zipWithIndex.foreach { (found, at) =>
       val node = category(at)
-      graph.add(node, label, NodeFactory.createLiteralString(found.title.replace('_', ' ')))
+      graph.add(node, label, NodeFactory.createLiteralString(found.name.value))
       graph.add(node, word("pages"), number(found.articles))
       graph.add(node, word("subcategories"), number(wiki.links.count(_.parent == at)))
       found.item.foreach(own => graph.add(node, about, item(own)))
@@ -215,7 +216,7 @@ trait ComparedWithJena extends TestSuite:
     val categories = wiki.categories.zipWithIndex.iterator
       .filter((found, _) => found.item.isDefined || found.articles > 0)
       .map { (found, at) =>
-        val bare = SmallCategory(found.title, None, 0)
+        val bare = SmallCategory(found.name, None, 0)
         wiki.copy(categories = wiki.categories.updated(at, bare))
       }
     (links ++ statements ++ categories).find(differs) match

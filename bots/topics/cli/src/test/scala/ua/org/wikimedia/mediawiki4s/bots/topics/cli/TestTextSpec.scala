@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.{Filled, MadeTopic, Tested}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class TestTextSpec extends AnyFlatSpec with Matchers:
 
@@ -20,7 +21,7 @@ class TestTextSpec extends AnyFlatSpec with Matchers:
       Vector.empty
     )
     val decider = made.decider(Vector.empty[Mark])
-    val lock = Entry.OfMark(Mark.Lock("Light", "made up"))
+    val lock = Entry.OfMark(Mark.Lock(CategoryName("Light"), "made up"))
     val tested = Tested.of(decider, lock, made.judges, LocalDate.of(2026, 12, 1), 1)
     TestText.logged(Names(decider.facts.graph), tested, "my words", None)
 

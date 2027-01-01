@@ -22,7 +22,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
-import sttp.model.{Method, StatusCode, Uri}
+import sttp.model.{HeaderNames, Method, StatusCode, Uri}
 import sttp.shared.Identity
 
 import ua.org.wikimedia.mediawiki4s.UserAgent
@@ -95,6 +95,18 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
     error.getMessage shouldBe s"P31: ${error.reason}"
     error.reason
 
+  "StatementSource.wikidata" should "name the User-Agent it is given" in {
+    val named = ConcurrentLinkedQueue[String]()
+    val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest.thenRespondF {
+      (request: GenericRequest[?, ?]) =>
+        named.addAll(request.headers(HeaderNames.UserAgent).asJava)
+        ResponseStub.adjust(Array.emptyByteArray, StatusCode.NotFound)
+    }
+    a[StatementsError] should be thrownBy
+      StatementSource.wikidata(Agent, () => backend).fetch(Wiki, One, Date)
+    named.asScala.toSet shouldBe Set(Agent.value)
+  }
+
   "StatementSource.forRules" should "ask for the six properties, P31 of the topics too" in {
     val pages = Scope.PagesOf(Wiki)
     StatementSource.forRules(Wiki) shouldBe Vector(
@@ -124,12 +136,28 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
     asked shouldBe Vector("P361", "P1269", "P2579", "P106", "P101", "P136", "P921", "P641")
   }
 
-  "StatementSource.forTopics" should "ask for the wiki's pages, but what is asked already" in {
+  "StatementSource.forTopics" should "ask for the wiki's pages, but what the rules ask already" in {
     val others = Vector("P17", "P276").flatMap(Property.parse)
-    val already = Set(Property.InstanceOf, Property.Sport, Property.PartOf)
-    StatementSource.forTopics(Wiki, others.reverse.toSet ++ already) shouldBe
+    StatementSource.forTopics(Wiki, others.reverse.toSet + Property.InstanceOf) shouldBe
       others.map(Wanted(_, Scope.PagesOf(Wiki)))
     others.map(_.text) shouldBe Vector("P17", "P276")
+  }
+
+  it should "ask for P361 of what the wiki's categories are about too" in {
+    StatementSource.forTopics(Wiki, Set(Property.PartOf)) shouldBe Vector(
+      Wanted(Property.PartOf, Scope.PagesOf(Wiki)),
+      Wanted(Property.PartOf, Scope.TopicsOf(Wiki))
+    )
+  }
+
+  "The sets of a rulebook" should "be asked once, none that a larger one has" in {
+    val named = Set(Property.PartOf, Property.Sport, Property.parse("P17").get)
+    val judging = StatementSource.forJudging(Wiki)
+    // P361 is there whole already, and P641 of the same pages.
+    StatementSource.once(judging ++ StatementSource.forTopics(Wiki, named)) shouldBe
+      judging :+ Wanted(Property.parse("P17").get, Scope.PagesOf(Wiki))
+    val pages = StatementSource.forTopics(Wiki, Set(Property.PartOf))
+    StatementSource.once(pages) shouldBe pages
   }
 
   "StatementSource" should "be at the service's new engine" in {

@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.State
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Measured, Trial, Verdict}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class TestedSpec extends AnyFlatSpec with Matchers:
 
@@ -26,10 +27,11 @@ class TestedSpec extends AnyFlatSpec with Matchers:
     Vector("Physics" -> "Light", "Light" -> "Light art") ++ rays.map("Light" -> _),
     Vector.empty
   )
-  private val follow = Mark.Link(Direction.Follow, "Physics", "Light", "of the topic")
+  private val follow =
+    Mark.Link(Direction.Follow, CategoryName("Physics"), CategoryName("Light"), "of the topic")
   private val decider = made.decider(Vector(follow))
   private val stop = Entry.OfRule(MadeBook.stopsNamed("Light"))
-  private val lock = Entry.OfMark(Mark.Lock("Light", "made up"))
+  private val lock = Entry.OfMark(Mark.Lock(CategoryName("Light"), "made up"))
 
   private def tested(entry: Entry): Tested = Tested.of(decider, entry, made.judges, Run, Shown)
 
@@ -45,7 +47,9 @@ class TestedSpec extends AnyFlatSpec with Matchers:
     tested(stop).against shouldBe Vector(Against(follow.name, 1))
     tested(lock).against shouldBe empty
     val other = decider.withEntry(stop).withEntry(lock)
-    val opposite = Entry.OfMark(Mark.Link(Direction.Follow, "Light", "Light art", "made up"))
+    val opposite = Entry.OfMark(
+      Mark.Link(Direction.Follow, CategoryName("Light"), CategoryName("Light art"), "made up")
+    )
     Tested.of(other, opposite, made.judges, Run, Shown).against shouldBe
       Vector(Against("Light-stop", 1), Against("lock Light", 1))
   }
@@ -85,7 +89,7 @@ class TestedSpec extends AnyFlatSpec with Matchers:
     shown.map(_.now.state).distinct shouldBe Vector(State.Stopped)
     tested(lock).shown.map(_.link) shouldBe shown.map(_.link)
     // Another reason is no other entry.
-    tested(Entry.OfMark(Mark.Lock("Light", "other words"))).shown.map(_.link) shouldBe
+    tested(Entry.OfMark(Mark.Lock(CategoryName("Light"), "other words"))).shown.map(_.link) shouldBe
       shown.map(_.link)
     val later = Tested.of(decider, lock, made.judges, Run.plusMonths(1), Shown)
     later.shown.map(_.link) should not be shown.map(_.link)
@@ -93,12 +97,13 @@ class TestedSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave a list line with nothing to select or show" in {
-    val nested = tested(Entry.OfMark(Mark.Nested("Light", "Physics", "made up")))
+    val nested =
+      tested(Entry.OfMark(Mark.Nested(CategoryName("Light"), CategoryName("Physics"), "made up")))
     (nested.selects, nested.shown, nested.leading) shouldBe ((0, Vector.empty, Vector.empty))
   }
 
   "A link to discuss" should "tell what would come behind it, by subject" in {
-    val asked = Mark.Discuss("Physics", "Light", "is it physics?")
+    val asked = Mark.Discuss(CategoryName("Physics"), CategoryName("Light"), "is it physics?")
     val of = tested(Entry.OfMark(asked))
     of.trial.verdict shouldBe Verdict.ToDiscuss
     (of.selects, of.decides) shouldBe ((1, 1))
@@ -120,7 +125,7 @@ class TestedSpec extends AnyFlatSpec with Matchers:
     Vector("Topic" -> "Songs", "Topic" -> "Verse", "Verse" -> "Songs"),
     Vector.empty
   )
-  private val question = Mark.Discuss("Topic", "Songs", "every song?")
+  private val question = Mark.Discuss(CategoryName("Topic"), CategoryName("Songs"), "every song?")
 
   "An entry that opens another way to what is to be discussed" should "carry a warning" in {
     val asked = songs.decider(
@@ -128,7 +133,7 @@ class TestedSpec extends AnyFlatSpec with Matchers:
         MadeTopic.marks(Direction.Follow, Vector("Verse" -> "Songs"))
     )
     def tried(direction: Direction) =
-      val mark = Mark.Link(direction, "Topic", "Verse", "made up")
+      val mark = Mark.Link(direction, CategoryName("Topic"), CategoryName("Verse"), "made up")
       Tested.of(asked, Entry.OfMark(mark), songs.judges, Run, Shown)
     // The songs become certain with it, or leave the undecided part.
     Vector(Direction.Follow, Direction.Stop).foreach { direction =>
@@ -142,7 +147,9 @@ class TestedSpec extends AnyFlatSpec with Matchers:
     }
     // Without a link to discuss there is none, nor for the question itself.
     val plain = songs.decider(Vector.empty[Mark])
-    val mark = Entry.OfMark(Mark.Link(Direction.Follow, "Topic", "Verse", "made up"))
+    val mark = Entry.OfMark(
+      Mark.Link(Direction.Follow, CategoryName("Topic"), CategoryName("Verse"), "made up")
+    )
     Tested.of(plain, mark, songs.judges, Run, Shown).trial.unjudged shouldBe 0
     val own = Tested.of(plain, Entry.OfMark(question), songs.judges, Run, Shown)
     (own.trial.unjudged, own.trial.verdict) shouldBe ((0, Verdict.ToDiscuss))

@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{Measured, TrialNumbers}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class TrialsTextSpec extends AnyFlatSpec with Matchers:
 
@@ -38,7 +39,7 @@ class TrialsTextSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave the numbers of one that is not tried empty" in {
-    val lock = Entry.OfMark(Mark.Lock("Gone", "made up"))
+    val lock = Entry.OfMark(Mark.Lock(CategoryName("Gone"), "made up"))
     val row = TriedRow.untried(lock, "not tried", "no category Gone in the run")
     cells(row) shouldBe Vector("lock Gone", "not tried", "no category Gone in the run")
   }

@@ -12,36 +12,37 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with TimeLimits:
 
   given PatienceConfig = PatienceConfig(10.seconds, 5.millis)
 
   private val Place = 27096213L
-  private val Clef = "Clef_\uD834\uDD1E_music"
+  private val Clef = "Clef \uD834\uDD1E music"
 
   private def category(title: String, item: Long, articles: Int): SmallCategory =
-    SmallCategory(title, Some(item).filter(_ > 0), articles)
+    SmallCategory(CategoryName(title), Some(item).filter(_ > 0), articles)
 
   private val categories = Vector(
     category("Physics", 101, 2),
     category("Optics", 102, 0),
-    category("Physics_by_country", 103, 0),
-    category("Physics_in_Exampleland", 104, 1),
+    category("Physics by country", 103, 0),
+    category("Physics in Exampleland", 104, 1),
     category("Exampleland", 105, 5),
-    category("No_item", 0, 0),
-    category("Example_City", 106, 0),
+    category("No item", 0, 0),
+    category("Example City", 106, 0),
     category(Clef, 107, 0)
   )
 
   private val named = Vector(
     "Physics" -> "Optics",
-    "Physics" -> "Physics_by_country",
-    "Physics_by_country" -> "Physics_in_Exampleland",
-    "Exampleland" -> "Physics_in_Exampleland",
-    "Exampleland" -> "Example_City",
-    "Physics" -> "No_item",
-    "No_item" -> Clef,
+    "Physics" -> "Physics by country",
+    "Physics by country" -> "Physics in Exampleland",
+    "Exampleland" -> "Physics in Exampleland",
+    "Exampleland" -> "Example City",
+    "Physics" -> "No item",
+    "No item" -> Clef,
     // A loop of two.
     "Optics" -> "Physics"
   )
@@ -72,7 +73,7 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
   )
 
   private val wiki =
-    def at(title: String): Int = categories.indexWhere(_.title == title)
+    def at(title: String): Int = categories.indexWhere(_.name == CategoryName(title))
     SmallWiki(
       categories,
       named.map((parent, child) => SmallLink(at(parent), at(child))),
@@ -89,7 +90,7 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
     val links = mutable.Set.empty[(String, String)]
     val graph = facts.graph
     found.foreach { link =>
-      links += graph.title(graph.parent(link)) -> graph.title(graph.child(link))
+      links += graph.name(graph.parent(link)).value -> graph.name(graph.child(link)).value
     }
     links.toSet
 
@@ -107,11 +108,17 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
   }
 
   it should "read a name with spaces and without a prefix" in {
-    parents("?parent rdfs:label \"Physics by country\" .") shouldBe Set("Physics_by_country")
+    parents("?parent rdfs:label \"Physics by country\" .") shouldBe Set("Physics by country")
     run("?parent rdfs:label \"Physics_by_country\" .") shouldBe Set.empty
     run("?parent rdfs:label \"Category:Physics\" .") shouldBe Set.empty
     run("?parent rdfs:label ?p . FILTER(CONTAINS(?p, \" by \"))") shouldBe
-      Set("Physics_by_country" -> "Physics_in_Exampleland")
+      Set("Physics by country" -> "Physics in Exampleland")
+  }
+
+  it should "find no category by a name with an underscore" in {
+    val facts = wiki.facts
+    facts.labelled("Physics by country") shouldBe Some(wiki.node("Physics by country"))
+    facts.labelled("Physics_by_country") shouldBe None
   }
 
   it should "read a name back to its category" in {
@@ -121,27 +128,27 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
   }
 
   it should "read a category's item, and none of a category without one" in {
-    children("?child schema:about wd:Q106 .") shouldBe Set("Example_City")
-    children("?child schema:about ?i .") shouldBe all.map((_, child) => child) - "No_item"
-    parents("FILTER NOT EXISTS { ?parent schema:about ?i }") shouldBe Set("No_item")
+    children("?child schema:about wd:Q106 .") shouldBe Set("Example City")
+    children("?child schema:about ?i .") shouldBe all.map((_, child) => child) - "No item"
+    parents("FILTER NOT EXISTS { ?parent schema:about ?i }") shouldBe Set("No item")
   }
 
   it should "read an item back to every category that has it" in {
     val shared = wiki.copy(categories = categories.map { found =>
-      if found.title == "No_item" then found.copy(item = Some(105)) else found
+      if found.name == CategoryName("No item") then found.copy(item = Some(105)) else found
     })
     val facts = shared.facts
     val pattern = "?parent schema:about ?i . ?other schema:about ?i . FILTER(?other != ?parent)"
     val found = selected(RuleEngine(facts).run(rule(pattern), None), facts)
-    found.map((parent, _) => parent) shouldBe Set("No_item", "Exampleland")
+    found.map((parent, _) => parent) shouldBe Set("No item", "Exampleland")
   }
 
   it should "count a category's articles and its subcategories" in {
     parents("?parent mediawiki:pages ?n . FILTER(?n > 2)") shouldBe Set("Exampleland")
-    children("?child mediawiki:pages 1 .") shouldBe Set("Physics_in_Exampleland")
+    children("?child mediawiki:pages 1 .") shouldBe Set("Physics in Exampleland")
     parents("?parent mediawiki:subcategories 3 .") shouldBe Set("Physics")
     children("?child mediawiki:subcategories 0 .") shouldBe
-      Set("Physics_in_Exampleland", "Example_City", Clef)
+      Set("Physics in Exampleland", "Example City", Clef)
     // From a number back to the categories that have it.
     parents(
       "?parent mediawiki:pages ?n . ?other mediawiki:subcategories ?n . FILTER(?n > 0)"
@@ -152,7 +159,7 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
     run(
       "?child mediawiki:isInCategory ?other . ?other rdfs:label \"Exampleland\" . " +
         "FILTER(?other != ?parent)"
-    ) shouldBe Set("Physics_by_country" -> "Physics_in_Exampleland")
+    ) shouldBe Set("Physics by country" -> "Physics in Exampleland")
   }
 
   it should "follow a path of several steps and of either of two" in {
@@ -160,15 +167,15 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
     run("?parent schema:about/wdt:P301 ?x . ?child schema:about/wdt:P301/wdt:P279 ?x .") shouldBe
       Set("Physics" -> "Optics")
     children("?child schema:about/(wdt:P301|wdt:P971) wd:Q3 .") shouldBe
-      Set("Physics_in_Exampleland")
+      Set("Physics in Exampleland")
     run(
       "?parent schema:about/wdt:P301 ?f . ?child schema:about/(wdt:P301|wdt:P971) ?o . " +
         "?o wdt:P425 ?f ."
-    ) shouldBe Set("Exampleland" -> "Example_City")
+    ) shouldBe Set("Exampleland" -> "Example City")
   }
 
   it should "repeat a step, ending in a loop of classes" in {
-    val place = "Example_City"
+    val place = "Example City"
     children("?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q27096213 .") shouldBe Set(place)
     children("?child schema:about/wdt:P301/wdt:P31/wdt:P279* wd:Q11 .") shouldBe Set(place)
     children("?child schema:about/wdt:P301/wdt:P31/wdt:P279+ wd:Q11 .") shouldBe Set.empty
@@ -204,20 +211,20 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
 
   it should "put each test of a text" in {
     children(s"$Labelled FILTER(STRSTARTS(?c, \"Physics\"))") shouldBe
-      Set("Physics", "Physics_by_country", "Physics_in_Exampleland")
-    children(s"$Labelled FILTER(STRENDS(?c, \"land\"))") shouldBe Set("Physics_in_Exampleland")
+      Set("Physics", "Physics by country", "Physics in Exampleland")
+    children(s"$Labelled FILTER(STRENDS(?c, \"land\"))") shouldBe Set("Physics in Exampleland")
     children(Labelled + "FILTER(REGEX(?c, \"^[A-Z][a-z]+$\"))") shouldBe Set("Physics", "Optics")
     run(s"$Labelled FILTER(CONTAINS(?c, ?p))") shouldBe
-      Set("Physics" -> "Physics_by_country", "Exampleland" -> "Physics_in_Exampleland")
+      Set("Physics" -> "Physics by country", "Exampleland" -> "Physics in Exampleland")
     run(s"$Labelled FILTER(?p = \"Optics\" || STRENDS(?c, \"City\"))") shouldBe
-      Set("Optics" -> "Physics", "Exampleland" -> "Example_City")
+      Set("Optics" -> "Physics", "Exampleland" -> "Example City")
     children(s"$Labelled FILTER(!CONTAINS(?c, \"s\") && ?c != \"No item\")") shouldBe
-      Set("Example_City")
+      Set("Example City")
   }
 
   it should "compare numbers in each way" in {
     def counts(test: String): Set[String] = parents(s"?parent mediawiki:pages ?n . FILTER($test)")
-    val none = Set("Optics", "Physics_by_country", "No_item")
+    val none = Set("Optics", "Physics by country", "No item")
     counts("?n = 2") shouldBe Set("Physics")
     counts("?n != 0") shouldBe Set("Physics", "Exampleland")
     counts("?n < 2") shouldBe none
@@ -234,11 +241,11 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
     child("SUBSTR(?c, 6, 1) = \"\uD834\uDD1E\"") shouldBe Set(Clef)
     child("SUBSTR(?c, 13) = \"\" && STRSTARTS(?c, \"Clef\")") shouldBe Set(Clef)
     child("SUBSTR(?c, 1, STRLEN(?c) - 20) = \"\"") shouldBe
-      all.map((_, title) => title) - "Physics_in_Exampleland"
-    child("LCASE(?c) = \"example city\"") shouldBe Set("Example_City")
-    child("STRBEFORE(?c, \" \") = \"Example\"") shouldBe Set("Example_City")
+      all.map((_, title) => title) - "Physics in Exampleland"
+    child("LCASE(?c) = \"example city\"") shouldBe Set("Example City")
+    child("STRBEFORE(?c, \" \") = \"Example\"") shouldBe Set("Example City")
     child("STRBEFORE(?c, \" \") = \"\"") shouldBe Set("Optics", "Physics")
-    child("REPLACE(?c, \"[a-z]+\", \"-\") = \"E- C-\"") shouldBe Set("Example_City")
+    child("REPLACE(?c, \"[a-z]+\", \"-\") = \"E- C-\"") shouldBe Set("Example City")
     child("CONCAT(\"(\", ?c, \")\") = \"(Optics)\"") shouldBe Set("Optics")
   }
 
@@ -248,7 +255,7 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
         |FILTER EXISTS { ?pi wdt:P971 ?a }
         |FILTER NOT EXISTS { ?pi wdt:P971 ?t . FILTER NOT EXISTS { ?ci wdt:P971 ?t } }
         |""".stripMargin
-    ) shouldBe Set("Physics_by_country" -> "Physics_in_Exampleland")
+    ) shouldBe Set("Physics by country" -> "Physics in Exampleland")
   }
 
   it should "let two EXISTS use one name for two things" in {
@@ -279,7 +286,7 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
   }
 
   "The topic" should "be a place for the place rule, or stop places" in {
-    val city = Set("Exampleland" -> "Example_City")
+    val city = Set("Exampleland" -> "Example City")
     run(places) shouldBe city
     run(places, Some(wiki.node("Physics"))) shouldBe city
     run(places, Some(wiki.node("Exampleland"))) shouldBe Set.empty
@@ -298,9 +305,9 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
   it should "be read as any category when there is one" in {
     val physics = Some(wiki.node("Physics"))
     run("FILTER(?topic = ?parent)", physics).map((_, child) => child) shouldBe
-      Set("Optics", "Physics_by_country", "No_item")
+      Set("Optics", "Physics by country", "No item")
     run("?child mediawiki:isInCategory ?topic .", physics).map((_, child) => child) shouldBe
-      Set("Optics", "Physics_by_country", "No_item")
+      Set("Optics", "Physics by country", "No item")
     run("?topic mediawiki:isInCategory ?parent .", physics) shouldBe Set("Optics" -> "Physics")
   }
 
@@ -318,9 +325,10 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
 
   /** One parent with more links than one thread is given. */
   private def broad(size: Int): SmallWiki =
-    val children = Vector.tabulate(size)(at => SmallCategory(s"Child_${at.toString}", None, 0))
+    val children =
+      Vector.tabulate(size)(at => SmallCategory(CategoryName(s"Child ${at.toString}"), None, 0))
     SmallWiki(
-      SmallCategory("Parent", None, 0) +: children,
+      SmallCategory(CategoryName("Parent"), None, 0) +: children,
       Vector.tabulate(size)(at => SmallLink(0, at + 1)),
       Vector.empty
     )
@@ -352,7 +360,7 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
   private val tangle =
     val ends = Vector(0, 1, 2)
     SmallWiki(
-      ends.map(at => SmallCategory("a" * 60 + at.toString, None, 0)),
+      ends.map(at => SmallCategory(CategoryName("a" * 60 + at.toString), None, 0)),
       for
         parent <- ends
         child <- ends
@@ -425,7 +433,9 @@ class RuleEngineSpec extends AnyFlatSpec with Matchers with Eventually with Time
     */
   private val deep =
     val many = broad(Broad)
-    many.copy(categories = many.categories.updated(1, SmallCategory("ab" * 1000000, None, 0)))
+    many.copy(categories =
+      many.categories.updated(1, SmallCategory(CategoryName("ab" * 1000000), None, 0))
+    )
 
   private val Overflowing = "REGEX(?c, \"^(a|b)*$\")"
 

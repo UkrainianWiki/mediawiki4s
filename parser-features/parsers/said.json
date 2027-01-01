@@ -1,0 +1,211 @@
+{
+  "classic": {
+    "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L102-L106",
+    "purpose": "MediaWiki's older parser, which makes the HTML of a page",
+    "language": "PHP",
+    "changed": "2026-12-28",
+    "says": [
+      {
+        "row": "plain text",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8341926",
+        "note": "extracts of pages, by the extension TextExtracts"
+      },
+      {
+        "row": "rows and cells of tables",
+        "answer": "no",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1285",
+        "note": "the function that cuts tables is private and writes HTML as one text. The right answers of these pages were confirmed with that HTML, so a mark for reading it there would be near to a given"
+      },
+      {
+        "row": "music",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8756635"
+      },
+      {
+        "row": "timelines",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8753666"
+      },
+      {
+        "row": "Wikisource",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8757164"
+      },
+      {
+        "row": "Commons",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8719946",
+        "note": "by the extension Translate"
+      },
+      {
+        "row": "Wikivoyage",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8753855",
+        "note": "the banners of its pages; its other functions were not looked up"
+      },
+      {
+        "row": "a live wiki",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8352182",
+        "note": "templates of another wiki, switched off unless a wiki wants it"
+      },
+      {
+        "row": "a dump",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=7886990",
+        "note": "imported into MediaWiki's database first"
+      },
+      {
+        "row": "an API like MediaWiki's",
+        "answer": "yes",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L440"
+      },
+      {
+        "row": "items of lists",
+        "answer": "no",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/BlockLevelPass.php#L189",
+        "note": "the class that makes lists is internal and writes HTML as one text. The right answers of these pages were confirmed with that HTML, so a mark for reading it there would be near to a given"
+      }
+    ],
+    "remarks": [
+      {
+        "rows": [
+          "tree"
+        ],
+        "note": "the tree of its preprocessor has calls, parameters, tags, comments and headings; links are a list beside the page, and bold text and tables are only in its HTML"
+      },
+      {
+        "rows": [
+          "change, add, remove a value of a template call"
+        ],
+        "note": "the nodes of a page cannot be changed; our program gives a frame (`PPFrame`) the parts of the call with the new one among them, and the frame writes it"
+      }
+    ]
+  },
+  "parsoid": {
+    "url": "https://www.mediawiki.org/w/index.php?oldid=8784388",
+    "purpose": "MediaWiki's newer parser, which turns wikitext into HTML and back",
+    "language": "PHP",
+    "changed": "2026-12-23",
+    "says": [
+      {
+        "row": "tree",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8699559"
+      },
+      {
+        "row": "rows and cells of tables",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8699559",
+        "note": "elements of its DOM (`<tr>`, `<td>`); merged cells are left to the caller"
+      },
+      {
+        "row": "change, add, remove a value of a template call",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8699559",
+        "note": "the values stand in its HTML (`data-mw`), which it turns back into wikitext"
+      },
+      {
+        "row": "the rest stays as it was when a call is changed",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8680118"
+      },
+      {
+        "row": "an API like MediaWiki's",
+        "answer": "yes",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L438"
+      }
+    ],
+    "remarks": [
+      {
+        "rows": [
+          "expanded text"
+        ],
+        "note": "it gives no expanded text, so the words of its page were compared"
+      },
+      {
+        "rows": [
+          "tree"
+        ],
+        "note": "a call in a value of another call, and a comment there, are only text in its HTML (`data-mw`); a program can have that text read again"
+      }
+    ]
+  },
+  "mediawiki4s": {
+    "version": "(this repository)",
+    "about": "its wikitext modules, as they are at the commit of this page",
+    "url": "https://github.com/UkrainianWiki/mediawiki4s",
+    "purpose": "Scala modules that read and change wikitext, expand templates and Lua modules and write HTML",
+    "language": "Scala",
+    "changed": "2026-12-31",
+    "told": [
+      "the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), its own texts of some messages and the rules of its links",
+      "the pages of the case, and its files, through its `PageSource`",
+      "the items and properties of the case, through its `EntitySource`",
+      "the time"
+    ],
+    "notes": [
+      "The page is made by its authors, and it is changed until it passes these cases. The others are asked as they are.",
+      "It has the rules of numbers, plurals and dates of every language that MediaWiki knows, but the cases of `{{grammar:}}` not for the 17 languages whose rules are PHP code.",
+      "What it lacks it tells by a `Problem`. That counts as said to be lacking when the problem names the function or variable of the case.",
+      "It ran without the limit of 10 seconds that the others have."
+    ],
+    "says": [
+      {
+        "row": "plain text",
+        "answer": "yes",
+        "url": "../wikitext/html/README.md#the-text-of-an-article"
+      },
+      {
+        "row": "rows and cells of tables",
+        "answer": "yes",
+        "url": "../wikitext/core/README.md#reading-wikitext",
+        "note": "not those written in HTML; the tables that templates make in the expanded text"
+      },
+      {
+        "row": "a live wiki",
+        "answer": "yes",
+        "url": "../wikitext/api/DECISIONS.md#a-live-wiki-as-the-source-livewiki"
+      },
+      {
+        "row": "a dump",
+        "answer": "partly",
+        "url": "../dumps/pages/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/pages/PageDumps.scala",
+        "note": "a module beside the renderer reads the texts; nothing in the repository joins the two yet"
+      },
+      {
+        "row": "an API like MediaWiki's",
+        "answer": "yes",
+        "url": "../wikitext/api/README.md#answering-as-the-api"
+      }
+    ],
+    "remarks": [
+      {
+        "rows": [
+          "Scribunto's libraries"
+        ],
+        "note": "29 of the 47 tests that it does not pass are all those of `mw.site`: it refuses on purpose to tell the wiki's numbers (`mw.site.stats`), which it is not given, and the file of these tests asks for them as it begins, so none of them runs"
+      },
+      {
+        "rows": [
+          "items in modules"
+        ],
+        "note": "the 6 tests that it does not pass are those of a wiki whose pages may use no items but their own: it has no such switch, and answers where MediaWiki refuses"
+      },
+      {
+        "rows": [
+          "tree"
+        ],
+        "note": "bold text and tables are no elements of its tree; tables and lists have functions of their own"
+      },
+      {
+        "rows": [
+          "rows and cells of tables",
+          "items of lists"
+        ],
+        "note": "those written in HTML (`<table>`, `<ul>`) are not found"
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-31",
+  "droppedExamples": [],
+  "droppedKeys": [],
+  "help": true,
+  "mediawiki": "1.48.0-wmf.9",
+  "modules": [
+    "query+pageassessments",
+    "query+projectpages",
+    "query+projects"
+  ],
+  "set": "assessments",
+  "source": "en.wikipedia.org",
+  "unpairedHelp": []
+}

@@ -19,6 +19,9 @@ object Property:
   /** P301, a category's main topic. */
   val MainTopic: Property = 301
 
+  /** P361. */
+  val PartOf: Property = 361
+
   /** P425. */
   val FieldOfOccupation: Property = 425
 
@@ -27,9 +30,6 @@ object Property:
 
   /** P4224, what a category contains. */
   val Contains: Property = 4224
-
-  /** P361. */
-  val PartOf: Property = 361
 
   /** P1269. */
   val FacetOf: Property = 1269
@@ -55,13 +55,19 @@ object Property:
   /** P641. */
   val Sport: Property = 641
 
-  /** What a rule may use. */
+  /** What is always there for the rules. */
   val Rules: Set[Property] =
     Set(InstanceOf, SubclassOf, MainTopic, FieldOfOccupation, CombinesTopics, Contains)
 
   /** What judging articles by their statements ([[measure.Typed]]) asks about beside [[Rules]]. */
   val Judging: Set[Property] =
     Set(PartOf, FacetOf, StudiedBy, Occupation, FieldOfWork, Genre, MainSubject, Sport)
+
+  /** What a rule may use: beside [[Rules]] what is had of every item when articles are to be
+    * judged, else only when a rule names it, and then of the wiki's pages and of the topics of its
+    * categories.
+    */
+  val InRules: Set[Property] = Rules + PartOf
 
   /** The property `text` names: `P` and a number without a leading zero that fits an `Int`; `None`
     * for anything else, another kind of entity (`Q42`) included.

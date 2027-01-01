@@ -1,14 +1,50 @@
 # Written by `sbt generateModules`: GitHub collapses their diffs in a review, and the CI job
 # `generated` checks them against the snapshots. The snapshots are not marked: their diff is read.
-core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** linguist-generated
-core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** linguist-generated
-ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
-ext-wikibase/src/test/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
-ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
-ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
+api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** linguist-generated
+api/core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** linguist-generated
+api/ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
+api/ext-wikibase/src/test/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
+api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
+api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/assessments/generated/** linguist-generated
+api/ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
+api/ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/assessments/generated/** linguist-generated
+api/ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/generated/** linguist-generated
+api/ext-wikisource/src/test/scala/ua/org/wikimedia/mediawiki4s/wikisource/generated/** linguist-generated
 dumps/core/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables/** linguist-generated
-apidocs/src/main/resources/**/docs.json linguist-generated
-apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguist-generated
+api/apidocs/src/main/resources/**/docs.json linguist-generated
+api/apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguist-generated
+
+# Written by `scripts/wikitext-truth.sh` and `scripts/lua-truth.sh` alone: what MediaWiki gives.
+wikitext/core/src/test/resources/trees/** linguist-generated
+wikitext/expand/src/test/resources/expansions/mediawiki-*.jsonl linguist-generated
+wikitext/expand/src/test/resources/expansions/languages.jsonl linguist-generated
+wikitext/expand/src/main/resources/**/languages/rules.tsv linguist-generated
+wikitext/lua/src/test/resources/lua/lua-*.jsonl linguist-generated
+wikitext/lua/src/test/resources/modules/languages.jsonl linguist-generated
+wikitext/lua/src/main/resources/**/languages/languages.tsv linguist-generated
+wikitext/lua/src/main/resources/**/languages/names/** linguist-generated
+wikitext/language-names/src/main/resources/**/names/** linguist-generated
+
+wikitext/math/src/test/resources/formulas/** linguist-generated
+
+# Written by `scripts/math-files.sh` alone: the tables of the extension Math, unchanged.
+wikitext/math/src/main/resources/**/tables/** linguist-vendored text eol=lf
+
+# Written by `scripts/scribunto-files.sh` alone: the Lua files of Scribunto, unchanged.
+wikitext/lua/src/main/resources/**/scribunto/** linguist-vendored text eol=lf
+
+# Written by `scripts/wikibase-files.sh` alone: the Lua files of Wikibase, unchanged.
+wikitext/wikidata/src/main/resources/**/lua/** linguist-vendored text eol=lf
 
 # Golden files compared byte for byte: the same line ends on every checkout.
 bots/popular/core/src/test/resources/**/golden/*.svg text eol=lf
+bots/metrics/core/src/test/resources/**/whole-reports/*.txt text eol=lf
+
+# Written by `parser-features/names.py` alone: what the wikis tell of themselves.
+parser-features/siteinfo/** linguist-generated
+parser-features/names.json linguist-generated
+# MediaWiki's answers and ours (parser-features/README.md), and what `parser-features/make.py` makes.
+parser-features/answers/** linguist-generated
+docs/parser-features.md linguist-generated
+docs/parser-features.json linguist-generated
+docs/parser-features/** linguist-generated

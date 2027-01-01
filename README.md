@@ -1,34 +1,99 @@
 # mediawiki4s
 
-mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of the API is reachable, and the most used are typed: you read their answers as rows with named fields. Protocol concerns (the fixed parameters, `maxlag`, retries, continuation, tokens, sessions, pacing of writes) are handled once, in one request pipeline, so a call site only says what it wants.
+mediawiki4s is a set of Scala 3 libraries for working with MediaWiki wikis, Wikipedia and its sister projects above all, and bots and apps built on them:
+
+- **[The API client](api/README.md)** reads and edits a wiki through the Action API: every module of the API is reachable, and the most used are typed.
+- **[Dumps](dumps/README.md) and [databases](database/README.md)** give what is too much to ask the API for: the database dumps, every edit, the texts of all pages, Wikidata's items, page views, and the live replicas on Toolforge.
+- **[Wikitext](wikitext/core/README.md)** is parsed, changed and [rendered as HTML](wikitext/html/README.md) as MediaWiki does it, templates and Lua modules included, without asking the wiki to.
+- **Tables** write rows of any of these as text, TSV, CSV, JSON, wikitext or HTML.
+
+Each part is used alone or with the others, and all share the same types for ids, titles and users.
 
 ## Install
 
-Eighteen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Thirty-two artifacts, all under the organization `ua.org.wikimedia` and all at one version, in six groups:
+
+### The API client
+
+Most programs need only `core`.
 
 | Artifact | What it is |
 |---|---|
-| `mediawiki4s-model` | ids, titles, namespaces and the page, revision, file and account records, without HTTP or JSON (it comes with `core`) |
-| `mediawiki4s-core` | `Wiki`, the pipeline, the query engine, the generated request classes and the typed modules |
-| `mediawiki4s-testkit` | a scripted backend and fixtures for testing code that uses the library |
-| `mediawiki4s-cats` | the effect runtime for cats-effect and fs2 streams |
-| `mediawiki4s-zio` | the same for ZIO |
-| `mediawiki4s-pekko` | pekko-stream sources over `Future` |
-| `mediawiki4s-ox` | `Flow`s over the blocking API, for ox's direct style |
-| `mediawiki4s-ext-wikibase` | the Wikibase modules |
-| `mediawiki4s-ext-wikimedia` | the Wikimedia extension modules |
-| `mediawiki4s-apidocs` | the API's own help for every generated module, requests written as code, and checks of a request |
-| `mediawiki4s-cli` | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
-| `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read by typed columns |
-| `mediawiki4s-dumps-categories` | the category graph of a wiki, read from a run of its database dumps |
-| `mediawiki4s-dumps-history` | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
-| `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
-| `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
-| `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
-| `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
+| [`mediawiki4s-core`](api/core) | `Wiki`, the pipeline, the query engine, the generated request classes and the typed modules |
+| [`mediawiki4s-model`](model) | ids, titles, namespaces, the page, revision, file and account records and `EntitySource`, the port for Wikidata's items, without HTTP or JSON (it comes with `core`) |
+| [`mediawiki4s-testkit`](api/testkit) | a scripted backend and fixtures for testing code that uses the library |
+| [`mediawiki4s-cache`](api/cache) | a wiki's answers kept in a folder, so that the same read is not sent twice |
+| [`mediawiki4s-apidocs`](api/apidocs) | the API's own help for every generated module, requests written as code, and checks of a request |
+| [`mediawiki4s-cli`](api/cli) | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
+
+### Effect libraries
+
+One of them beside `core`, for streams in the type of the library that your program uses.
+
+| Artifact | What it is |
+|---|---|
+| [`mediawiki4s-cats`](api/integrations/cats) | the effect runtime for cats-effect and fs2 streams |
+| [`mediawiki4s-zio`](api/integrations/zio) | the same for ZIO |
+| [`mediawiki4s-pekko`](api/integrations/pekko) | pekko-stream sources over `Future` |
+| [`mediawiki4s-ox`](api/integrations/ox) | `Flow`s over the blocking API, for ox's direct style |
+
+### Extension packs
+
+| Artifact | What it is |
+|---|---|
+| [`mediawiki4s-ext-wikibase`](api/ext-wikibase) | the Wikibase modules |
+| [`mediawiki4s-ext-wikimedia`](api/ext-wikimedia) | the Wikimedia extension modules |
+| [`mediawiki4s-ext-wikisource`](api/ext-wikisource) | the modules of ProofreadPage, the extension of the Wikisources |
+
+### Wikimedia's dumps and databases
+
+| Artifact | What it is |
+|---|---|
+| [`mediawiki4s-dumps`](dumps) | the tables of Wikimedia wikis' database dumps, read by typed columns |
+| [`mediawiki4s-dumps-categories`](dumps/categories) | the category graph of a wiki, read from a run of its database dumps |
+| [`mediawiki4s-dumps-history`](dumps/history) | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
+| [`mediawiki4s-dumps-pages`](dumps/pages) | the text of every page of a wiki with its newest revision, read from Wikimedia's content file exports |
+| [`mediawiki4s-dumps-wikidata`](dumps/wikidata) | the items of Wikidata that chosen wikis use, taken from its dump into a store on the disk, or any item, found in the dump by an index |
+| [`mediawiki4s-pageviews`](dumps/pageviews) | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
+| [`mediawiki4s-replicas`](database) | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
+
+### Wikitext without a wiki
+
+| Artifact | What it is |
+|---|---|
+| [`mediawiki4s-wikitext`](wikitext/core) | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
+| [`mediawiki4s-wikitext-java`](wikitext/java) | the same parser for programs in Java and Kotlin, which see no type of Scala |
+| [`mediawiki4s-wikitext-expand`](wikitext/expand) | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
+| [`mediawiki4s-wikitext-lua`](wikitext/lua) | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
+| [`mediawiki4s-wikitext-language-names`](wikitext/language-names) | what languages are called in each language, as on Wikimedia's wikis, for `{{#language:…}}` and Lua modules |
+| [`mediawiki4s-wikitext-wikidata`](wikitext/wikidata) | what a page and its Lua modules take from Wikidata, from entities that you give or, with `mediawiki4s-wikitext-api`, that it asks Wikidata for |
+| [`mediawiki4s-wikitext-math`](wikitext/math) | a formula in TeX as the MathML that MediaWiki writes for `<math>` |
+| [`mediawiki4s-wikitext-html`](wikitext/html) | the HTML of a page as MediaWiki makes it, without asking the wiki, with its footnotes, pictures and galleries |
+| [`mediawiki4s-wikitext-api`](wikitext/api) | answers to `action=parse` and `action=expandtemplates` in the form of MediaWiki's API, without asking a wiki |
+
+### Tables
+
+| Artifact | What it is |
+|---|---|
+| [`mediawiki4s-tables`](tables/core) | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
+| [`mediawiki4s-tables-csv`](tables/csv) | the same tables as CSV, written and read through FastCSV |
+| [`mediawiki4s-tables-json`](tables/json) | the same tables as JSON lines or a JSON array, through ujson |
+
+### In a build
+
+**No version is published yet.** Until the first release, publish the artifacts on your own computer with `sbt 'set ThisBuild / version := "0.0.0-SMOKE"' publishLocal`, and take `0.0.0-SMOKE` for `{version}`.
+
+With sbt:
 
 ```
 libraryDependencies += "ua.org.wikimedia" %% "mediawiki4s-core" % "{version}"
+```
+
+With [Scala CLI](https://scala-cli.virtuslab.org/), at the top of a file ([an example](smoke/scala-cli/values.scala)):
+
+```
+//> using scala 3.9.0
+//> using dep ua.org.wikimedia::mediawiki4s-core:{version}
 ```
 
 Every mediawiki4s artifact of a build must have the same version; mixing versions is not supported. Keep it in one value:
@@ -39,6 +104,16 @@ libraryDependencies ++= Seq(
   "ua.org.wikimedia" %% "mediawiki4s-core" % mediawiki4sVersion,
   "ua.org.wikimedia" %% "mediawiki4s-ext-wikibase" % mediawiki4sVersion
 )
+```
+
+A program in Java or Kotlin takes the one artifact that is made for it, whose name has no Scala version ([its README](wikitext/java/README.md)):
+
+```xml
+<dependency>
+  <groupId>ua.org.wikimedia</groupId>
+  <artifactId>mediawiki4s-wikitext-java</artifactId>
+  <version>{version}</version>
+</dependency>
 ```
 
 It needs Scala 3.9 or a newer minor and Java 21 or newer. A project on an older Scala 3 minor cannot read the library's compiled signatures, and its compiler stops with a message such as:
@@ -78,302 +153,15 @@ println(wiki.pages.text(PageTitle("Commons:Sandbox")))
 
 `pages` is a pager of complete pages: a `Found` page carries the props you asked for, as named fields, and a field you did not select does not compile. `Wiki(host)` runs with no effect library, each call returning its value.
 
-## Streaming
-
-The same pagers become streams with the adapter of your effect library. With cats-effect (`mediawiki4s-cats`):
-
-```scala
-import cats.effect.IO
-import cats.effect.unsafe.implicits.global
-import sttp.client4.httpclient.cats.HttpClientCatsBackend
-import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.cats.syntax.{*, given}
-import ua.org.wikimedia.mediawiki4s.modules.CategoryMembers
-import ua.org.wikimedia.mediawiki4s.title.Category
-
-val titles = HttpClientCatsBackend.resource[IO]().use { backend =>
-  val wiki = Wiki("commons.wikimedia.org", backend)
-  wiki
-    .pager(CategoryMembers(Category("Example files")))
-    .stream
-    .map(_.title)
-    .take(100)
-    .compile
-    .toList
-}
-println(titles.unsafeRunSync())
-```
-
-With ZIO, `import ua.org.wikimedia.mediawiki4s.zio.syntax.{*, given}` adds `pager.zstream`. With pekko, `import ua.org.wikimedia.mediawiki4s.pekko.syntax.*` adds `pager.source`, a `Source` over a `Pager[Future, A]`. With ox, `import ua.org.wikimedia.mediawiki4s.ox.syntax.*` adds `pager.flow`, an ox `Flow` over a `Pager[Identity, A]`.
-
-## Logging in and editing
-
-Credentials come from the environment, never from code. Set one of three pairs of variables: `MEDIAWIKI4S_BOT_USER` with `MEDIAWIKI4S_BOT_PASSWORD` (a bot password), `MEDIAWIKI4S_OAUTH2_TOKEN` (an OAuth 2 bearer token), or `MEDIAWIKI4S_ACCOUNT_USER` with `MEDIAWIKI4S_ACCOUNT_PASSWORD` (an account's own password). `Credentials.fromEnv` reads them.
-
-```scala
-import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.modules.EditError
-import ua.org.wikimedia.mediawiki4s.session.Credentials
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
-
-val wiki = Wiki("test.wikipedia.org")
-Credentials.fromEnv match
-  case None              => println("Set MEDIAWIKI4S_BOT_USER and MEDIAWIKI4S_BOT_PASSWORD")
-  case Some(credentials) =>
-    val me = wiki.session.login(credentials)
-    println(s"Logged in as ${me.user.wire}")
-    try println(wiki.pages.edit(PageTitle("Sandbox"), "Add a line")(_ + "\nA line."))
-    catch case EditError.Conflict(info) => println(s"Edit conflict: $info")
-```
-
-`edit` reads the page, applies your function and saves guarded by that read; an edit made since is never overwritten, and a conflict the wiki cannot merge fails with `EditError.Conflict` (inside `F`; thrown for `Identity`). With `dryRun` a write is not sent:
-
-```scala
-import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
-
-val config = WikiConfig.forHost("test.wikipedia.org").copy(dryRun = true)
-val wiki = Wiki(config, DefaultSyncBackend())
-println(wiki.pages.save(PageTitle("Sandbox"), "Text", "Summary"))
-```
-
-An account that the wiki asks for more (a second factor) logs in with `wiki.session.clientLogin(account)(respond)`, where the responder you pass answers each challenge.
-
-## Three response tiers
-
-Every module is reachable in the raw tier; the most used have typed answers.
-
-```scala
-import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.modules.*
-import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
-import ua.org.wikimedia.mediawiki4s.title.{Category, PageTitle}
-
-val wiki = Wiki("commons.wikimedia.org")
-
-// raw: any module, the response as JSON
-val raw = wiki.request(ApiRequest("query", "meta" -> ParamValue.Single("siteinfo")))
-val search = wiki.request(OpenSearchParams("Example").limit(5).toRequest)
-println(raw.body("query"))
-println(search.body)
-
-// fixed: typed rows; the module decides the fields
-val members = wiki.pager(CategoryMembers(Category("Example files"))).take(5)
-println(members.map(_.title))
-
-// selected: you choose the fields, and a field you did not choose does not compile
-val fields = Revisions.ids ++ Revisions.user
-val history = wiki.pager(Revisions.history(PageTitle("Commons:Sandbox"), fields)).take(5)
-println(history.map(row => (row.revid, row.user)))
-```
-
-The raw tier takes any module, even one the library has never seen, and gives its JSON. The fixed tier gives typed rows whose fields the module decides. The selected tier takes the fields you choose. [docs/coverage.md](docs/coverage.md) lists, for each set, the modules reachable, those with generated parameters and the typed ones.
-
-## Extension packs
-
-`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). The other modules of a pack have generated parameters, and their answers are raw.
-
-```scala
-import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.user.UserName
-import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
-import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
-import ua.org.wikimedia.mediawiki4s.wikimedia.generated.GlobalUserInfoParams
-
-val wiki = Wiki("commons.wikimedia.org")
-wiki.site.require(GlobalUserInfoParams.meta)
-println(wiki.call(GlobalUserInfo.byName(UserName("ExampleUser"))))
-val wikidata = Wiki("www.wikidata.org")
-println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
-```
-
-`wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata or Commons on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
-
-## Page views
-
-`mediawiki4s-pageviews` reads how often the pages of a Wikimedia wiki were viewed, from both of Wikimedia's sources. `PageviewsApi` asks the [analytics API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for a page's or a wiki's views over some days, or a month's or a day's 1,000 most viewed pages. `Dumps` reads the [`pageview_complete` dumps](https://dumps.wikimedia.org/other/pageview_complete/readme.html), which count every page, not only the first 1,000: a file holds every wiki (4 to 5 GB for a month), so `Dumps` downloads only the wiki's part of it, by byte ranges, and keeps those lines and their counts in a folder (`SliceStore`), reading the network again only when Wikimedia publishes the file anew. It is blocking code, on a synchronous sttp backend.
-
-```scala
-import java.time.{LocalDate, YearMonth}
-import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.dumps.Http
-import ua.org.wikimedia.mediawiki4s.pageviews.*
-
-val http = Http(DefaultSyncBackend())
-val (from, to) = (LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31))
-println(PageviewsApi(http).total("uk.wikipedia", Agent.User, from, to))
-val dumps = Dumps(http, SliceStore(SliceStore.defaultFolder(sys.env)))
-val december = DumpFile(DumpSpan.Month(YearMonth.of(2025, 12)), Agent.User)
-dumps.counts("uk.wikipedia", december).pages.top(10).foreach(page => println(page.title))
-```
-
-The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's do; Wikimedia asks for a way to reach the operator in it. `Http`, the client both sources share, comes from `mediawiki4s-dumps`, which also reads the wikis' database dumps ([below](#database-dumps)). [The popular-articles bot](bots/popular/README.md) is built on it.
-
-## Database dumps
-
-`mediawiki4s-dumps` reads the SQL tables of the wikis' [database dumps](https://dumps.wikimedia.org/backup-index.html), which are made [once a month](https://meta.wikimedia.org/wiki/Data_dumps). Each table Wikimedia publishes has an object in `dumps.tables` with a typed value for each of its columns. You select the columns you want: only those are decoded, and reading another does not compile. Columns are found by their names in the dump, never by position. It is blocking code, as the page views' is.
-
-```scala
-import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpStore, Http}
-import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
-import ua.org.wikimedia.mediawiki4s.title.Namespace
-
-val dumps = DatabaseDumps(Http(DefaultSyncBackend()), DumpStore.default)
-val fields = PageTable.namespace ++ PageTable.title ++ PageTable.length
-dumps.latest("uk.wikipedia", Set(PageTable)).foreach { run =>
-  // every row in the file's order, on this thread
-  val large = Vector.newBuilder[fields.Row]
-  val pages = run.foreach(PageTable)(fields) { page =>
-    if page.namespace == Namespace.Main && page.length > 300_000 then large += page
-  }
-  println(s"$pages pages on ${run.date}, the largest articles:")
-  large.result().sortBy(-_.length).foreach(page => println(s"${page.title}: ${page.length}"))
-
-  // a sum over all rows, on several threads
-  val bytes = run.fold(PageTable)(PageTable.length)(0L)((sum, page) => sum + page.length, _ + _)
-  println(s"$bytes bytes of text")
-}
-```
-
-The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,299 bytes in the [run of 1 December 2026](https://dumps.wikimedia.org/ukwiki/20261201/)), which stays in the store until you delete it.
-
-`DumpStore.default` keeps every downloaded file in `$XDG_CACHE_HOME/mediawiki4s/dumps` (else `~/.cache/mediawiki4s/dumps`), checked against the size and SHA-1 its run gives, so the second read above downloads nothing; the files stay until you delete them, and without a store a table is read as it streams. `fold` cuts the table into blocks, folds them on two threads (or as many as you say) and joins the results in the file's order, so the function that adds a row must not touch shared state.
-
-`DumpFolder` opens the runs kept in such a folder again without the site, or runs you put there by hand. `CategoryGraph`, of `mediawiki4s-dumps-categories` (package `dumps.categories`), reads from a run its categories with their subcategories, articles and Wikidata items, and keeps them in a file.
-
-`run.raw("page")` gives every row by the names of its columns, also of a table the library has no object for; `TableFile` reads a file or a stream of your own in the same ways; and `PageIndex` holds a run's `page` and `redirect` tables in memory and follows a title through its redirects, offline.
-
-### Edit history files
-
-`mediawiki4s-dumps-history` (package `dumps.history`) reads Wikimedia's [edit history files](https://dumps.wikimedia.org/other/mediawiki_history/readme.html): every edit of a wiki with its time, page, user, summary, size and tags, without the text ([the fields](https://wikitech.wikimedia.org/wiki/Data_Platform/Data_Lake/Edits/MediaWiki_history_dumps)). `HistoryFiles` lists the versions and a wiki's files and downloads one, and `HistoryPart.revisions` gives the edits of a span in the order of time. This counts the edits of one month by namespace:
-
-```scala
-import java.time.ZoneOffset
-import scala.collection.mutable
-import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.dumps.Http
-import ua.org.wikimedia.mediawiki4s.dumps.history.{HistoryFiles, HistoryStore}
-import ua.org.wikimedia.mediawiki4s.title.Namespace
-
-val store = HistoryStore(HistoryStore.defaultFolder(sys.env))
-val files = HistoryFiles(Http(DefaultSyncBackend()), store)
-files.versions.headOption.foreach { version =>
-  // the last month the newest version covers
-  val from = version.month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant
-  val edits = mutable.Map.empty[Option[Namespace], Int].withDefaultValue(0)
-  // the files that may hold its edits: here one, the wiki's only file
-  val parts =
-    files.parts(version, "uk.wikiquote").filter(_.name.span.overlaps(from, version.until))
-  parts.foreach { part =>
-    println(s"${part.name.fileName}, size in bytes: ${part.size.fold("unknown")(_.toString)}")
-    // the file is downloaded the first time only
-    val read = files.file(part).revisions(from, version.until)(row => edits(row.namespace) += 1)
-    println(s"${read.revisions} edits, and ${read.deleted} deleted ones not given")
-  }
-  edits.foreach {
-    case (Some(namespace), count) => println(s"namespace ${namespace.value}: $count")
-    case (None, count)            => println(s"pages the file gives no namespace for: $count")
-  }
-}
-```
-
-- **Versions.** The whole set, all years since 2001, is [made anew each month](https://dumps.wikimedia.org/other/mediawiki_history/readme.html) and named by the last month it covers; the site keeps [the newest two](https://dumps.wikimedia.org/other/mediawiki_history/readme.html). Names, titles and what is deleted or hidden are those of the version's time, not of the edit's. A version covers up to the end of its month (`HistoryVersion.until`). Its files also hold some edits of the first day after, not all of them, so read only up to `until`.
-- **Files.** The site splits the largest wikis by month, others by year, and gives the rest [one file for all years](https://dumps.wikimedia.org/other/mediawiki_history/readme.html); `parts` reads the split from the site's listing, and `PartSpan.overlaps` tells which of them may hold the edits of a time. A file can be large: in the version 2026-11 the year 2025 of Ukrainian Wikipedia had 240 MB, and the one month 2026-11 of Wikimedia Commons 1.3 GB. `PartFile.size` tells it before the download.
-- **The folder.** A file is downloaded once into the store's folder (`$XDG_CACHE_HOME/mediawiki4s/history`, else `~/.cache/mediawiki4s/history`) and stays there until you delete it. Keep it if you need the same figures later, since the site drops old versions. `HistoryStore` lists and opens the files of its folder without the site, also ones you put there by hand. A download is checked by its length, and `HistoryFiles.file` downloads a kept file again when its size is not the listed one. Opened from the folder alone, a file is not checked for its size, one put there by hand included: a damaged one fails each time it is read until somebody deletes it, and one cut exactly between two of its bzip2 streams is not noticed. The files hold account names.
-- **Rows.** `namespace` and `title` are `None` together for a few edits whose page the files give by its id only. `hidden` names the hidden parts of an edit (text, summary, user), so a hidden `user` or `summary`, which is `None`, is told from one the files do not give. `revisions` counts the deleted edits (`HistoryRead.deleted`) and does not give them; `HistoryPart.edits` gives them too, as `DeletedRow`s in the same order of time, which have no summary and, for many edits of 2004 to 2007, no page id; `titleIsOfEditTime` tells when a title and its namespace are not the version's. A file cut short, or a row of another layout, stops the read with `DumpError.Damaged`.
-
-## API help and request checks
-
-`mediawiki4s-apidocs` holds the facts and code names of every generated module of the three sets, and the API's own help for `core`'s modules, in English, as it was recorded with the snapshots; it reads them without asking a wiki. The `wikibase` and `wikimedia` sets were recorded before help was kept, so their modules have no help text and no examples. It also writes a request as Scala code over the generated classes, and checks a request against the recorded parameters, before it is sent or after the wiki refused it.
-
-```scala
-import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, Explain, Snippet, SnippetOptions}
-
-val docs = ApiDocs()
-docs.module("query+categorymembers").foreach { module =>
-  println(s"${module.className}: ${module.description.fold("")(_.plain)}")
-  module.parameter("cmtype").flatMap(_.enumeration).foreach(e => println(e.values.map(_.wire)))
-}
-
-// a raw request, written as code over the generated classes and checked before it is sent
-val request = ApiRequest(
-  "query",
-  "list" -> ParamValue.Single("categorymembers"),
-  "cmtitel" -> ParamValue.Single("Category:Example files"),
-  "cmlimit" -> ParamValue.Single("5000")
-)
-println(Snippet.render(request, docs, SnippetOptions(comments = true)))
-Explain.check(request, docs).foreach(finding => println(finding.summary))
-
-val wiki = Wiki("commons.wikimedia.org")
-if Explain.refusals(request, docs).isEmpty then
-  try println(wiki.request(request).body)
-  catch
-    case error: ApiError =>
-      println(s"${error.code}: ${error.info}")
-      Explain(error, request, docs).causes.foreach(cause => println(cause.summary))
-```
-
-`ApiDocs()` gives a `ModuleDoc` per module: its class and setter names, its parameters' facts (kind, limits, values) and its help, as plain text or Markdown. `Snippet.render` writes the request above as `QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).toParams ++ CategoryMembersParams()….limit(5000).toParams)`, each call commented with its help, and the name it does not know as `.param("cmtitel", …)`. `Explain.check` finds `cmtitel` unknown, with `cmtitle` suggested, and `cmlimit` above its maximum of 500; both are `Warned`, because the server ignores the name and lowers the limit, so `Explain.refusals`, the findings for which the server would refuse the request, is empty. Each finding names the parameter as the request sends it and its module (`wireName`, `path`), and `summary` is one line such as `Warned cmtitel (query+categorymembers): unknown parameter; nearest: cmtitle`. The bounds are those of a caller without `apihighlimits`; a bot that has the right passes `Limits.High` (`Explain.check(request, docs, Limits.High)`). `Explain(error, request, docs)` explains an `ApiError` of parameter validation by the same findings, split into likely causes and warnings; the handler prints the error's own code and message first, since an error of another kind (`permissiondenied`) has no findings. Neither a snippet nor a finding shows the value of a password or a token: it is written as `"<redacted>"`.
-
-## mwx, the command line
-
-`mediawiki4s-cli` holds `mwx`, a raw explorer of the Action API for a terminal, built on the other artifacts. It is not a typed client: it sends the module you name with the parameters you give and prints what the wiki answers, and it uses the recorded docs to read your words, check them and write them as code. Run it once with Coursier, `cs launch ua.org.wikimedia:mediawiki4s-cli_3:{version} -- {arguments}`, or install a launcher named `mwx` with Coursier's `bootstrap`, in a folder on your `PATH`:
-
-```sh
-cs bootstrap ua.org.wikimedia:mediawiki4s-cli_3:{version} -M ua.org.wikimedia.mediawiki4s.cli.mwx.Main -o ~/.local/bin/mwx
-```
-
-Below `mwx` stands for either; the shell completion needs the launcher, since its stubs call `mwx` itself. `mwx --version` prints the version, and `mwx --help` lists the commands, the options and every action; `mwx help {command}` shows one command, `mwx help {action}` an action's parameters (`mwx help help` with a word, such as `modules=main`, those of MediaWiki's own `action=help`, whose name the command takes).
-
-Options are `--` flags (`--wiki=example.org`, `-o table`); everything else is the action followed by its parameters as `name=value` words, a flag parameter as the bare name. Words that select a module (`list=allpages`, `prop=info`) bring that module's parameters; a name the docs do not know is refused with the nearest names unless `--unknown` is given, which also lets an action the docs lack stand as the command (`mwx someaction x=1 --unknown` is posted as a write, so a dry run without `--confirm`). The wiki is `--wiki` (a host, an `api.php` address or an alias) or the variable `MWX_WIKI`.
-
-```sh
-# a read: the first answer's rows, then a resume token on stderr to go on from
-mwx query list=allpages aplimit=5 --wiki=example.org -o table
-mwx query list=allpages aplimit=5 --rows=20 --resume='{token}'
-mwx query list=allpages aplimit=5 --all -o jsonl
-
-# what was sent and answered, secrets redacted
-mwx query list=allpages aplimit=5 --trace
-
-# which account the session is, with its groups, rights and limits
-mwx whoami
-
-# check a request against the recorded parameters, then send it; or only check, without a wiki
-mwx query list=allpages aplimt=5 --unknown --explain
-mwx query list=allpages aplimit=5 --check
-
-# the request as Scala code, with each call's help as a comment: a call of the typed bindings
-# where one expresses it, here wiki.pager(AllPages(AllPagesParams().limit(5))).all
-mwx query list=allpages aplimit=5 --print-code
-mwx examples query+allpages --print-code
-# always over the generated params classes: QueryParams.meta.request(…)
-mwx query list=allpages aplimit=5 --print-code=raw
-
-# replay a request from a log's query string
-mwx request 'action=query&list=allpages&aplimit=5'
-```
-
-A read prints its rows on stdout (`table` on a terminal, else `jsonl`; `json` and `csv` too) and a count on stderr. Without `--rows` or `--all` it prints the first answer and a resume token, which `--resume` takes on a later run of the same read: the same wiki (its api.php address, whether `--wiki` gives an alias, the host or the address, with the scheme and host in any case and with or without the default port or a fragment; http and https, another port or another path are other wikis), the same account (the user name the wiki reports after the login, whatever the credentials were, bot password, account or OAuth 2; none for an anonymous read or `--no-login`) and the same action and parameters, the output format and the row limit free to change (a token of another read is refused before the read is sent, right after the login when there is one, so it never skips rows of a read it does not belong to). The token's `read` is a hash of those inputs, none of them secret: whoever holds a token can test guesses of the wiki, the account and the parameters that printed it. Ctrl-C during a read lets the request in flight end, prints the rows read and the token (none when that request was the last), and exits with 130 (SIGTERM 143). A stdout that cannot be written (a closed pipe, a full disk) ends the read before its next request, the count leaves out the rows lost with it, and the run exits with 1 (with the signal's status when Ctrl-C or SIGTERM stopped it too, the lost output still said on stderr). `--raw` prints one row per answer as the wiki sent it. In every format a string, number or boolean under a key that names a token or a password, at any depth below it, is printed as `<redacted>`, so `mwx query meta=tokens` shows the token types but no token; under such a key only the description of an input is shown: in an object that is an AuthManager field descriptor (a `type` of AuthManager's field types and a `label`, as `authmanagerinfo` gives a password field), its `type`, `label`, `help`, `optional`, `sensitive` and `skippable`, spelled exactly so; anything else under such a key stays hidden. Elsewhere `tokentype` (exactly so) names a kind of token and its value is shown; any other name that names a token or a password (`passwordtype` too) is hidden. The library's retry notices (`maxlag`, rate limits) appear as `notice:` lines on stderr.
-
-A write is a dry run: it prints the request it would send and sends nothing of the write (a login still happens when credentials are set), until `--confirm` is given (which needs credentials). `--rows`, `--all` and `--resume` are refused with a write, which reads one answer.
-
-```sh
-mwx edit title=Sandbox text='Hello' --wiki=example.org
-mwx edit title=Sandbox text='Hello' --wiki=example.org --confirm
-```
-
-Credentials come only from the environment, never from the command line: `MEDIAWIKI4S_BOT_USER` with `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, or `MEDIAWIKI4S_ACCOUNT_USER` with `MEDIAWIKI4S_ACCOUNT_PASSWORD`; `--no-login` ignores them, and a login over plain `http` to a host that is not loopback is refused. A secret parameter of a module (a password, for one) is given as the variable `MWX_{NAME}` of its upper-cased name, and a word that names one on the line is refused; a request that carries a secret (from `MWX_{NAME}`, or a replay's) is refused over plain `http` to a host that is not loopback, as a login is, when it would be sent (a read, or a write with `--confirm`; a dry run sends nothing and shows the secret as `<redacted>`). `token`, `format`, `formatversion`, `errorformat`, `assert` and `assertuser` are the library's own and are refused as words; `maxlag=` sets the configuration's `maxlag`. `--trace=bodies` shows the bodies too, and `mwx request` is the way to reach MediaWiki's own `action=help`, whose name the tool's `help` takes.
-
-`--print-code` sends nothing and needs no wiki. It writes the request as a call of the library's typed bindings (`wiki.call(…)`, `wiki.pager(…)` or a `wiki.query` chain) when one sends that request, else, and always with `--print-code=raw`, over the generated params classes; a request of an extension pack's module is always written so. When `--print-code` falls back to the raw form it says why on stderr, as a Scala comment (`// mwx: stays raw: …`), so the output still compiles with both streams merged; `examples --print-code` puts that line above the example's code. A secret's value is written as `<redacted>`.
-
-`mwx completion install {bash|zsh|fish}` writes the shell's completion stub, which asks the tool for the words by running `mwx __complete` (a TAB starts a JVM), so the `mwx` launcher above must be on the `PATH`. The facts the tool checks against, the parameters, their kinds, limits and values, are those recorded in the docs of `mediawiki4s-apidocs`, not those of the wiki you ask; `--unknown` sends what the docs do not know. The command line may change before 1.0.
+## Bots and apps
+
+Programs built on the library, not published as artifacts; [bots/README.md](bots/README.md) is the guide for who runs them.
+
+- [The popular bot](bots/popular/README.md) lists the most read articles of a wiki, with [a desktop app](apps/popular-desktop/README.md).
+- [The metrics bot](bots/metrics/README.md) counts a year's activities of an affiliate.
+- [The topics tool](bots/topics/README.md) tells which articles belong to a topic.
+- [The oversight bot](bots/README.md) hides what a vandal left on several wikis.
+- [The monument lists editor](apps/monument-lists/README.md) shows the lists of the photo contests as tables.
 
 ## Etiquette defaults
 
@@ -392,10 +180,8 @@ The artifacts follow `early-semver`, and CI compares each release's binary and T
 ## Not in scope
 
 - The REST API.
-- A response cache.
-- OAuth 1.0a.
+- OAuth 1.0a, and OAuth 2 for a client that holds a secret.
 - A Wikibase datamodel and typed Wikibase edits.
-- Wikitext parsing.
 - A bot framework in the published packages. The bots under `bots/` are unpublished applications built on the library.
 - `{{bots}}` exclusion compliance (the caller's responsibility).
 - Anything but the JVM.

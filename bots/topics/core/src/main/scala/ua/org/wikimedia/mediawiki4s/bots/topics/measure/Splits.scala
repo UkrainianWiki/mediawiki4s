@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.measure
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{LinkSet, Titles}
+import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 
 /** A split of a category, "X за Y", whose children share far more articles than is usual.
@@ -41,7 +41,7 @@ private[measure] object Splits:
 
   def apply(graph: CategoryGraph, over: LinkSet, word: String): Vector[SplitOverlap] =
     require(over.links == graph.links, "the links are of another graph")
-    val between = s"_${word}_"
+    val between = s" $word "
     // For each article, the last split that met it in one child, and in a second one.
     val once = new Array[Int](graph.articles)
     val twice = new Array[Int](graph.articles)
@@ -80,10 +80,10 @@ private[measure] object Splits:
 
     val splits = graph.allCategories
       .flatMap { category =>
-        val title = graph.title(category)
-        val at = title.lastIndexOf(between)
-        // A word that the title starts with splits nothing.
-        if at > 0 then read(category, Titles.spaced(title.substring(at + between.length)))
+        val name = graph.name(category).value
+        val at = name.lastIndexOf(between)
+        // A word that the name starts with splits nothing.
+        if at > 0 then read(category, name.substring(at + between.length))
         else None
       }
       .filter(_.articles >= FewestArticles)

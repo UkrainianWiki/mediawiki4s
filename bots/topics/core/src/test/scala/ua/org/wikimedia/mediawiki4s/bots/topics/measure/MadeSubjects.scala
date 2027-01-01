@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.{
   Wanted
 }
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryNode, ItemId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** A made-up statement, its items by their numbers. */
 final case class MadeStatement(property: Property, item: Long, value: Long)
@@ -61,15 +62,16 @@ final case class MadeSubjects(
   /** The book of the subjects with these lines. */
   def book(marks: Vector[Mark], concepts: Vector[Concept]): ResolvedBook =
     val (resolved, _) = Rulebook(
-      WikiFile(Wiki, "Category", "Root", Vector.empty, None),
+      WikiFile(Wiki, "Category", CategoryName("Root"), Vector.empty, None),
       Vector.empty,
       marks,
       Vector.empty,
-      subjects.map((title, _) => title),
+      subjects.map((title, _) => CategoryName(title)),
       Vector.empty,
       Vector.empty,
       concepts,
-      local,
+      local.map(CategoryName(_)),
+      None,
       "version",
       Map.empty
     ).resolve(made.graph)

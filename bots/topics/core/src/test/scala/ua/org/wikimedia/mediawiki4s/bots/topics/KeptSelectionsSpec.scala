@@ -42,7 +42,7 @@ class KeptSelectionsSpec extends AnyFlatSpec with Matchers with ComparedWithJena
     val facts: Facts = made(Random(seed), Vector.empty).facts
     val topics: Vector[Option[CategoryNode]] =
       None +: Vector(0, 1, 2).map(at => Some(CategoryNode(at)))
-    kept.keep(facts.graph, true): Unit
+    kept.keep(facts.graph, Checking.Checked): Unit
     val statements: Path = kept.statementsFile(Wiki, Day)
     Statements.write(facts.statements, statements)
     // A file system's clock may stand still for some milliseconds: what a test writes is newer.
@@ -66,7 +66,7 @@ class KeptSelectionsSpec extends AnyFlatSpec with Matchers with ComparedWithJena
       yield
         val links = fresh.run(rule, topic)
         val ran = AtomicInteger()
-        val found = selections(rule, topic.map(facts.graph.title), facts.graph.links) {
+        val found = selections(rule, topic.map(facts.graph.name(_).value), facts.graph.links) {
           ran.incrementAndGet(): Unit
           links
         }
@@ -145,7 +145,7 @@ class KeptSelectionsSpec extends AnyFlatSpec with Matchers with ComparedWithJena
   it should "be none when a file is replaced while it is read, or is not there" in fixture(3) {
     fx =>
       fx.during(()) should not be empty
-      fx.during(fx.kept.keep(fx.facts.graph, true): Unit) shouldBe empty
+      fx.during(fx.kept.keep(fx.facts.graph, Checking.Checked): Unit) shouldBe empty
       fx.during(Statements.write(fx.facts.statements, fx.statements)) shouldBe empty
       val next = fx.kept.statementsFile(Wiki, Day.plusDays(1))
       fx.during(Files.copy(fx.statements, next): Unit) shouldBe empty
@@ -195,7 +195,7 @@ class KeptSelectionsSpec extends AnyFlatSpec with Matchers with ComparedWithJena
         Vector(Preparing.SelectionsRemoved(KeptSelections.Size(fx.all, both.bytes / 2)))
       fx.names.intersect(old) shouldBe empty
       fx.runs(fx.now.get, rules) shouldBe 0
-      fx.kept.keep(CategoryGraph.load(fx.kept.graphFile(Wiki, Day)).get, true): Unit
+      fx.kept.keep(CategoryGraph.load(fx.kept.graphFile(Wiki, Day)).get, Checking.Checked): Unit
       preparation.selections(Wiki)
       fx.names shouldBe empty
   }

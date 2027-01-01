@@ -1,0 +1,566 @@
+property	-moz-user-select	[ auto | text | none | contain | all ]
+property	-ms-user-select	[ auto | text | none | contain | all ]
+property	-webkit-line-clamp	[ none | <integer> ]
+property	-webkit-user-select	[ auto | text | none | contain | all ]
+property	accent-color	[ auto | <color> ]
+property	align-content	<shared-94>
+property	align-items	<shared-96>
+property	align-self	<shared-98>
+property	all	<css-wide-keywords>
+property	animation	[ <time> || <css-single-easing-function> || <time> || <shared-22> || [ normal | reverse | alternate | alternate-reverse ] || [ none | forwards | backwards | both ] || [ running | paused ] || <shared-23> ]#
+property	animation-delay	<time>#
+property	animation-direction	[ normal | reverse | alternate | alternate-reverse ]#
+property	animation-duration	<time>#
+property	animation-fill-mode	[ none | forwards | backwards | both ]#
+property	animation-iteration-count	<shared-22>#
+property	animation-name	<shared-23>#
+property	animation-play-state	[ running | paused ]#
+property	animation-timing-function	<css-single-easing-function>#
+property	appearance	[ none | auto | button | textfield | menulist-button ]
+property	aspect-ratio	[ auto || <ratio> ]
+property	backface-visibility	[ visible | hidden ]
+property	background	[ [ <shared-32> || [ <bg-position> [ '/' <shared-33> ]? ] || <shared-34> || [ scroll | fixed | local ] || [ content-box | padding-box | border-box ] || [ content-box | padding-box | border-box ] ]#{0,} , [ <shared-32> || [ <bg-position> [ '/' <shared-33> ]? ] || <shared-34> || [ scroll | fixed | local ] || [ content-box | padding-box | border-box ] || [ content-box | padding-box | border-box ] || <color> ] ]
+property	background-attachment	[ scroll | fixed | local ]#
+property	background-blend-mode	[ normal | darken | multiply | color-burn | lighten | screen | color-dodge | overlay | soft-light | hard-light | difference | exclusion | hue | saturation | color | luminosity ]#
+property	background-clip	<shared-35>
+property	background-color	<color>
+property	background-image	<shared-32>#
+property	background-origin	<shared-35>
+property	background-position	<bg-position>#
+property	background-repeat	<shared-85>
+property	background-size	<shared-86>
+property	block-ellipsis	<shared-77>
+property	block-size	<shared-55>
+property	border	<shared-38>
+property	border-block	<shared-37>
+property	border-block-color	<color>{1,2}
+property	border-block-end	<shared-37>
+property	border-block-end-color	<color>
+property	border-block-end-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]
+property	border-block-end-width	<shared-36>
+property	border-block-start	<shared-37>
+property	border-block-start-color	<color>
+property	border-block-start-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]
+property	border-block-start-width	<shared-36>
+property	border-block-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]{1,2}
+property	border-block-width	<shared-36>{1,2}
+property	border-bottom	<shared-38>
+property	border-bottom-color	<color>
+property	border-bottom-left-radius	<shared-39>
+property	border-bottom-right-radius	<shared-39>
+property	border-bottom-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]
+property	border-bottom-width	<shared-36>
+property	border-collapse	[ collapse | separate ]
+property	border-color	<safe-color>{1,4}
+property	border-end-end-radius	<shared-39>
+property	border-end-start-radius	<shared-39>
+property	border-image	[ <shared-44> || [ <shared-43> [ [ '/' <shared-40> ] | [ '/' <shared-40>? '/' <shared-41> ] ]? ] || <shared-42> ]
+property	border-image-outset	<shared-41>
+property	border-image-repeat	<shared-42>
+property	border-image-slice	<shared-43>
+property	border-image-source	<shared-44>
+property	border-image-width	<shared-40>
+property	border-inline	<shared-37>
+property	border-inline-color	<color>{1,2}
+property	border-inline-end	<shared-37>
+property	border-inline-end-color	<color>
+property	border-inline-end-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]
+property	border-inline-end-width	<shared-36>
+property	border-inline-start	<shared-37>
+property	border-inline-start-color	<color>
+property	border-inline-start-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]
+property	border-inline-start-width	<shared-36>
+property	border-inline-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]{1,2}
+property	border-inline-width	<shared-36>{1,2}
+property	border-left	<shared-38>
+property	border-left-color	<color>
+property	border-left-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]
+property	border-left-width	<shared-36>
+property	border-radius	<shared-47>
+property	border-right	<shared-38>
+property	border-right-color	<color>
+property	border-right-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]
+property	border-right-width	<shared-36>
+property	border-spacing	<length>{1,2}
+property	border-start-end-radius	<shared-39>
+property	border-start-start-radius	<shared-39>
+property	border-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]{1,4}
+property	border-top	<shared-38>
+property	border-top-color	<color>
+property	border-top-left-radius	<shared-39>
+property	border-top-right-radius	<shared-39>
+property	border-top-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]
+property	border-top-width	<shared-36>
+property	border-width	<shared-36>{1,4}
+property	bottom	<shared-74>
+property	box-decoration-break	[ slice | clone ]
+property	box-shadow	[ none | [ <color>? && <length>{2,4} && inset? ]# ]
+property	box-sizing	[ content-box | border-box ]
+property	break-after	[ auto | avoid | avoid-page | page | left | right | recto | verso | avoid-column | column | avoid-region | region ]
+property	break-before	[ auto | avoid | avoid-page | page | left | right | recto | verso | avoid-column | column | avoid-region | region ]
+property	break-inside	[ auto | avoid | avoid-page | avoid-column | avoid-region ]
+property	caption-side	[ top | bottom ]
+property	caret	[ <shared-46> || [ auto | bar | block | underscore ] ]
+property	caret-color	<shared-46>
+property	caret-shape	[ auto | bar | block | underscore ]
+property	clear	[ none | left | right | both | inline-start | inline-end ]
+property	clip	[ auto | rect( [ auto | <length> ]#{4,4} ) ]
+property	clip-path	[ <url:svg> | [ <shared-100> || [ content-box | padding-box | border-box | margin-box | fill-box | stroke-box | view-box ] ] | none ]
+property	clip-rule	[ nonzero | evenodd ]
+property	color	<color>
+property	color-interpolation-filters	[ auto | srgb | linearrgb ]
+property	column-count	<shared-51>
+property	column-fill	[ auto | balance | balance-all ]
+property	column-gap	<shared-60>
+property	column-rule	<shared-38>
+property	column-rule-color	<color>
+property	column-rule-style	[ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ]
+property	column-rule-width	<shared-36>
+property	column-span	[ none | all ]
+property	column-width	<shared-50>
+property	columns	[ <shared-50> || <shared-51> ]
+property	contain-intrinsic-block-size	<shared-52>
+property	contain-intrinsic-height	<shared-52>
+property	contain-intrinsic-inline-size	<shared-52>
+property	contain-intrinsic-size	<shared-52>{1,2}
+property	contain-intrinsic-width	<shared-52>
+property	content	[ [ normal | none ] | [ <string-token> | <image> | counter( [ <ident-token> , <counter-style>? ] ) | counters( [ <ident-token> , <string-token> , <counter-style>? ] ) | attr( <ident-token> ) | [ open-quote | close-quote | no-open-quote | no-close-quote ] ]+ ]
+property	continue	[ auto | discard ]
+property	counter-increment	<shared-53>
+property	counter-reset	<shared-53>
+property	counter-set	<shared-53>
+property	cursor	[ [ <image> [ <number> <number> ]? <comma-token> ]* [ auto | default | none | context-menu | help | pointer | progress | wait | cell | crosshair | text | vertical-text | alias | copy | move | no-drop | not-allowed | grab | grabbing | e-resize | n-resize | ne-resize | nw-resize | s-resize | se-resize | sw-resize | w-resize | ew-resize | ns-resize | nesw-resize | nwse-resize | col-resize | row-resize | all-scroll | zoom-in | zoom-out ] ]
+property	direction	[ ltr | rtl ]
+property	display	[ [ [ block | inline | run-in ] || [ flow | flow-root | table | flex | grid | ruby ] ] | [ [ block | inline | run-in ]? && [ flow | flow-root ]? && list-item ] | [ table-row-group | table-header-group | table-footer-group | table-row | table-cell | table-column-group | table-column | table-caption | ruby-base | ruby-text | ruby-base-container | ruby-text-container | contents | none | inline-block | inline-table | inline-flex | inline-grid ] ]
+property	empty-cells	[ show | hide ]
+property	filter	[ none | [ blur( <length>? ) | brightness( <shared-54> ) | contrast( <shared-54> ) | drop-shadow( [ <color>? && <length>{2,3} ] ) | grayscale( <shared-54> ) | hue-rotate( [ <zero-token> | <angle> ]? ) | invert( <shared-54> ) | opacity( <shared-54> ) | saturate( <shared-54> ) | sepia( <shared-54> ) | <url:svg> ]+ ]
+property	flex	[ none | [ [ <number> <number>? ] || <shared-56> ] ]
+property	flex-basis	<shared-56>
+property	flex-direction	[ row | row-reverse | column | column-reverse ]
+property	flex-flow	[ [ row | row-reverse | column | column-reverse ] || [ nowrap | wrap | wrap-reverse ] ]
+property	flex-grow	<number>
+property	flex-shrink	<number>
+property	flex-wrap	[ nowrap | wrap | wrap-reverse ]
+property	float	[ left | right | inline-start | inline-end | none ]
+property	flood-color	<color>
+property	flood-opacity	<number-percentage>
+property	font	[ [ [ [ normal | italic | oblique ] || [ normal | small-caps ] || <shared-59> || [ normal | ultra-condensed | extra-condensed | condensed | semi-condensed | semi-expanded | expanded | extra-expanded | ultra-expanded ] ]? <shared-58> [ '/' <shared-78> ]? <shared-57> ] | [ caption | icon | menu | message-box | small-caption | status-bar ] ]
+property	font-family	<shared-57>
+property	font-feature-settings	[ normal | [ <feature-tag> [ <integer> | [ on | off ] ]? ]# ]
+property	font-kerning	[ auto | normal | none ]
+property	font-size	<shared-58>
+property	font-size-adjust	[ none | <number> ]
+property	font-stretch	[ normal | ultra-condensed | extra-condensed | condensed | semi-condensed | semi-expanded | expanded | extra-expanded | ultra-expanded ]
+property	font-style	[ normal | italic | oblique ]
+property	font-synthesis	[ none | [ weight || style ] ]
+property	font-variant	[ [ normal | none ] | [ [ common-ligatures | no-common-ligatures ] || [ discretionary-ligatures | no-discretionary-ligatures ] || [ historical-ligatures | no-historical-ligatures ] || [ contextual | no-contextual ] || [ small-caps | all-small-caps | petite-caps | all-petite-caps | unicase | titling-caps ] || [ lining-nums | oldstyle-nums ] || [ proportional-nums | tabular-nums ] || [ diagonal-fractions | stacked-fractions ] || ordinal || slashed-zero || [ jis78 | jis83 | jis90 | jis04 | simplified | traditional ] || [ full-width | proportional-width ] || ruby || [ sub | super ] ] ]
+property	font-variant-caps	[ normal | small-caps | all-small-caps | petite-caps | all-petite-caps | unicase | titling-caps ]
+property	font-variant-east-asian	[ normal | [ [ jis78 | jis83 | jis90 | jis04 | simplified | traditional ] || [ full-width | proportional-width ] || ruby ] ]
+property	font-variant-ligatures	[ [ normal | none ] | [ [ common-ligatures | no-common-ligatures ] || [ discretionary-ligatures | no-discretionary-ligatures ] || [ historical-ligatures | no-historical-ligatures ] || [ contextual | no-contextual ] ] ]
+property	font-variant-numeric	[ normal | [ [ lining-nums | oldstyle-nums ] || [ proportional-nums | tabular-nums ] || [ diagonal-fractions | stacked-fractions ] || ordinal || slashed-zero ] ]
+property	font-variant-position	[ normal | sub | super ]
+property	font-weight	<shared-59>
+property	gap	<shared-71>
+property	grid	[ <shared-73> | [ <shared-67> '/' <shared-68> <shared-69>? ] | [ <shared-68> <shared-69>? '/' <shared-67> ] ]
+property	grid-area	[ <shared-70> [ '/' <shared-70> ]{0,3} ]
+property	grid-auto-columns	<shared-69>
+property	grid-auto-flow	[ [ row | column ] || dense ]
+property	grid-auto-rows	<shared-69>
+property	grid-column	<shared-72>
+property	grid-column-end	<shared-70>
+property	grid-column-gap	<shared-60>
+property	grid-column-start	<shared-70>
+property	grid-gap	<shared-71>
+property	grid-row	<shared-72>
+property	grid-row-end	<shared-70>
+property	grid-row-gap	<shared-60>
+property	grid-row-start	<shared-70>
+property	grid-template	<shared-73>
+property	grid-template-areas	[ none | <string-token>+ ]
+property	grid-template-columns	<shared-67>
+property	grid-template-rows	<shared-67>
+property	hanging-punctuation	[ none | [ first || [ force-end | allow-end ] || last ] ]
+property	height	<shared-55>
+property	hyphens	[ none | manual | auto ]
+property	image-orientation	[ [ from-image | none ] | [ [ <zero-token> | <angle> ] || flip ] ]
+property	image-rendering	[ auto | smooth | high-quality | crisp-edges | pixelated ]
+property	inline-size	<shared-55>
+property	inset	<shared-74>{1,4}
+property	inset-block	<shared-75>
+property	inset-block-end	<shared-74>
+property	inset-block-start	<shared-74>
+property	inset-inline	<shared-75>
+property	inset-inline-end	<shared-74>
+property	inset-inline-start	<shared-74>
+property	isolation	[ auto | isolate ]
+property	justify-content	<shared-95>
+property	justify-items	<shared-97>
+property	justify-self	<shared-99>
+property	left	<shared-74>
+property	letter-spacing	[ normal | <length> ]
+property	lighting-color	<color>
+property	line-break	[ auto | loose | normal | strict | anywhere ]
+property	line-clamp	[ none | [ <integer> <shared-77>? ] ]
+property	line-height	<shared-78>
+property	list-style	[ [ inside | outside ] || <shared-79> || <shared-80> ]
+property	list-style-image	<shared-79>
+property	list-style-position	[ inside | outside ]
+property	list-style-type	<shared-80>
+property	margin	<shared-81>{1,4}
+property	margin-block	<shared-81>{1,2}
+property	margin-block-end	<shared-81>
+property	margin-block-start	<shared-81>
+property	margin-bottom	<shared-81>
+property	margin-inline	<shared-81>{1,2}
+property	margin-inline-end	<shared-81>
+property	margin-inline-start	<shared-81>
+property	margin-left	<shared-81>
+property	margin-right	<shared-81>
+property	margin-top	<shared-81>
+property	marker-side	[ match-self | match-parent ]
+property	mask	[ <shared-84> || [ <position> [ '/' <shared-33> ]? ] || <shared-34> || [ content-box | padding-box | border-box | margin-box | fill-box | stroke-box | view-box ] || [ content-box | padding-box | border-box | margin-box | fill-box | stroke-box | view-box | no-clip ] || [ add | subtract | intersect | exclude ] || [ alpha | luminance | match-source ] ]#
+property	mask-border	[ <shared-83> || [ <shared-82> [ '/' <shared-40>? [ '/' <shared-41> ]? ]? ] || <shared-42> || [ luminance | alpha ] ]
+property	mask-border-mode	[ luminance | alpha ]
+property	mask-border-outset	<shared-41>
+property	mask-border-repeat	<shared-42>
+property	mask-border-slice	<shared-82>
+property	mask-border-source	<shared-83>
+property	mask-border-width	<shared-40>
+property	mask-clip	[ content-box | padding-box | border-box | margin-box | fill-box | stroke-box | view-box | no-clip ]#
+property	mask-composite	[ add | subtract | intersect | exclude ]#
+property	mask-image	<shared-84>#
+property	mask-mode	[ alpha | luminance | match-source ]#
+property	mask-origin	[ content-box | padding-box | border-box | margin-box | fill-box | stroke-box | view-box ]#
+property	mask-position	<position>#
+property	mask-repeat	<shared-85>
+property	mask-size	<shared-86>
+property	mask-type	[ luminance | alpha ]
+property	max-block-size	<shared-89>
+property	max-height	<shared-89>
+property	max-inline-size	<shared-89>
+property	max-lines	[ none | <integer> ]
+property	max-width	<shared-89>
+property	min-block-size	<shared-55>
+property	min-height	<shared-55>
+property	min-inline-size	<shared-55>
+property	min-intrinsic-sizing	[ legacy | [ zero-if-scroll || zero-if-extrinsic ] ]
+property	min-width	<shared-55>
+property	mix-blend-mode	[ normal | darken | multiply | color-burn | lighten | screen | color-dodge | overlay | soft-light | hard-light | difference | exclusion | hue | saturation | color | luminosity ]
+property	nav-down	<shared-90>
+property	nav-left	<shared-90>
+property	nav-right	<shared-90>
+property	nav-up	<shared-90>
+property	object-fit	[ fill | contain | cover | none | scale-down ]
+property	object-position	<position>
+property	opacity	<number>
+property	order	<integer>
+property	orphans	<integer>
+property	outline	[ <shared-36> || <shared-92> || <shared-91> ]
+property	outline-color	<shared-91>
+property	outline-offset	<length>
+property	outline-style	<shared-92>
+property	outline-width	<shared-36>
+property	overflow	[ visible | hidden | clip | scroll | auto ]{1,2}
+property	overflow-block	[ visible | hidden | clip | scroll | auto ]
+property	overflow-clip-margin	<shared-93>
+property	overflow-clip-margin-block	<shared-93>
+property	overflow-clip-margin-block-end	<shared-93>
+property	overflow-clip-margin-block-start	<shared-93>
+property	overflow-clip-margin-bottom	<shared-93>
+property	overflow-clip-margin-inline	<shared-93>
+property	overflow-clip-margin-inline-end	<shared-93>
+property	overflow-clip-margin-inline-left	<shared-93>
+property	overflow-clip-margin-inline-start	<shared-93>
+property	overflow-clip-margin-left	<shared-93>
+property	overflow-clip-margin-right	<shared-93>
+property	overflow-clip-margin-top	<shared-93>
+property	overflow-inline	[ visible | hidden | clip | scroll | auto ]
+property	overflow-wrap	[ normal | break-word | anywhere ]
+property	overflow-x	[ visible | hidden | clip | scroll | auto ]
+property	overflow-y	[ visible | hidden | clip | scroll | auto ]
+property	padding	<length-percentage>{1,4}
+property	padding-block	<length-percentage>{1,2}
+property	padding-block-end	<length-percentage>
+property	padding-block-start	<length-percentage>
+property	padding-bottom	<length-percentage>
+property	padding-inline	<length-percentage>{1,2}
+property	padding-inline-end	<length-percentage>
+property	padding-inline-start	<length-percentage>
+property	padding-left	<length-percentage>
+property	padding-right	<length-percentage>
+property	padding-top	<length-percentage>
+property	page	<ident-token>
+property	page-break-after	[ auto | always | avoid | left | right ]
+property	page-break-before	[ auto | always | avoid | left | right ]
+property	page-break-inside	[ auto | avoid ]
+property	perspective	[ none | <length> ]
+property	perspective-origin	<position>
+property	place-content	[ <shared-94> <shared-95>? ]
+property	place-items	[ <shared-96> <shared-97>? ]
+property	place-self	[ <shared-98> <shared-99>? ]
+property	position	[ static | relative | absolute | sticky | fixed ]
+property	quotes	[ none | [ <string-token> <string-token> ]+ ]
+property	resize	[ none | both | horizontal | vertical | block | inline ]
+property	right	<shared-74>
+property	rotate	[ none | <angle> | [ [ [ x | y | z ] | <number>{3,3} ] && <angle> ] ]
+property	row-gap	<shared-60>
+property	ruby-align	[ start | center | space-between | space-around ]
+property	ruby-merge	[ separate | merge | auto ]
+property	ruby-overhang	[ auto | none ]
+property	ruby-position	[ [ alternate || [ over | under ] ] | inter-character ]
+property	scale	[ none | [ <number> | <percentage> ]{1,3} ]
+property	scroll-behavior	[ auto | smooth ]
+property	scroll-margin	<length>{1,4}
+property	scroll-margin-block	<length>{1,2}
+property	scroll-margin-block-end	<length>
+property	scroll-margin-block-start	<length>
+property	scroll-margin-bottom	<length>
+property	scroll-margin-inline	<length>{1,2}
+property	scroll-margin-inline-end	<length>
+property	scroll-margin-inline-start	<length>
+property	scroll-margin-left	<length>
+property	scroll-margin-right	<length>
+property	scroll-margin-top	<length>
+property	scroll-padding	[ auto | <length-percentage> ]{1,4}
+property	scroll-padding-block	[ auto | <length-percentage> ]{1,2}
+property	scroll-padding-block-end	[ auto | <length-percentage> ]
+property	scroll-padding-block-start	[ auto | <length-percentage> ]
+property	scroll-padding-bottom	[ auto | <length-percentage> ]
+property	scroll-padding-inline	[ auto | <length-percentage> ]{1,2}
+property	scroll-padding-inline-end	[ auto | <length-percentage> ]
+property	scroll-padding-inline-start	[ auto | <length-percentage> ]
+property	scroll-padding-left	[ auto | <length-percentage> ]
+property	scroll-padding-right	[ auto | <length-percentage> ]
+property	scroll-padding-top	[ auto | <length-percentage> ]
+property	scroll-snap-align	[ none | start | end | center ]{1,2}
+property	scroll-snap-stop	[ normal | always ]
+property	scroll-snap-type	[ none | [ [ x | y | block | inline | both ] [ mandatory | proximity ]? ] ]
+property	scrollbar-gutter	[ auto | [ stable && both-edges? ] ]
+property	shape-image-threshold	<number-percentage>
+property	shape-margin	<length-percentage>
+property	shape-outside	[ none | [ <shared-100> || [ border-box | padding-box | content-box | margin-box ] ] | <url:image> ]
+property	tab-size	[ <number> | <length> ]
+property	table-layout	[ auto | fixed ]
+property	text-align	[ start | end | left | right | center | justify | match-parent | justify-all ]
+property	text-align-all	[ start | end | left | right | center | justify | match-parent ]
+property	text-align-last	[ auto | start | end | left | right | center | justify | match-parent ]
+property	text-combine-upright	[ [ none | all ] | [ digits <integer>? ] ]
+property	text-decoration	[ <shared-101> || [ solid | double | dotted | dashed | wavy ] || <color> ]
+property	text-decoration-color	<color>
+property	text-decoration-line	<shared-101>
+property	text-decoration-style	[ solid | double | dotted | dashed | wavy ]
+property	text-emphasis	[ <shared-102> || <color> ]
+property	text-emphasis-color	<color>
+property	text-emphasis-position	[ [ over | under ] && [ right | left ]? ]
+property	text-emphasis-style	<shared-102>
+property	text-indent	[ <length-percentage> && hanging? && each-line? ]
+property	text-justify	[ auto | none | inter-word | inter-character ]
+property	text-orientation	[ mixed | upright | sideways ]
+property	text-overflow	[ [ clip | ellipsis ] | <string-token> | fade | fade( [ <length> | <percentage> ] ) ]{1,2}
+property	text-shadow	[ none | [ <length>{2,3} && <color>? ]# ]
+property	text-transform	[ none | [ [ capitalize | uppercase | lowercase | full-width ] || full-width || full-size-kana ] ]
+property	text-underline-position	[ auto | [ under || [ left | right ] ] ]
+property	top	<shared-74>
+property	touch-action	[ [ auto | none | manipulation ] | [ pan-x || pan-y ] ]
+property	transform	[ none | [ scale( <shared-103>#{1,2} ) | scalex( <shared-103> ) | scaley( <shared-103> ) | matrix3d( <number>#{16,16} ) | translate3d( [ <length-percentage> , <length-percentage> , <length> ] ) | translatez( <length> ) | scale3d( <shared-103>#{3,3} ) | scalez( <shared-103> ) | rotate3d( [ <number> , <number> , <number> , <shared-104> ] ) | rotatex( <shared-104> ) | rotatey( <shared-104> ) | rotatez( <shared-104> ) | perspective( [ <length> | none ] ) | matrix( <number>#{6,6} ) | translate( <length-percentage>#{1,2} ) | translatex( <length-percentage> ) | translatey( <length-percentage> ) | rotate( <shared-104> ) | skew( <shared-104>#{1,2} ) | skewx( <shared-104> ) | skewy( <shared-104> ) ]+ ]
+property	transform-box	[ content-box | border-box | fill-box | stroke-box | view-box ]
+property	transform-origin	[ [ center | [ left | right ] | [ top | bottom ] | <length-percentage> ] | [ [ center | [ left | right ] | <length-percentage> ] [ center | [ top | bottom ] | <length-percentage> ] <shared-105> ] | [ [ [ center | [ left | right ] ] && [ center | [ top | bottom ] ] ] <shared-105> ] ]
+property	transform-style	[ flat | preserve-3d ]
+property	transition	[ [ none | <shared-106> ] || <time> || <css-single-easing-function> || <time> ]#
+property	transition-delay	<time>#
+property	transition-duration	<time>#
+property	transition-property	[ none | <shared-106># ]
+property	transition-timing-function	<css-single-easing-function>#
+property	translate	[ none | [ <length-percentage> [ <length-percentage> <length>? ]? ] ]
+property	unicode-bidi	[ normal | embed | isolate | bidi-override | isolate-override | plaintext ]
+property	user-select	[ auto | text | none | contain | all ]
+property	vertical-align	[ [ baseline | sub | super | top | text-top | middle | bottom | text-bottom ] | <length-percentage> ]
+property	visibility	[ visible | hidden | collapse ]
+property	white-space	[ normal | pre | nowrap | pre-wrap | break-spaces | pre-line ]
+property	widows	<integer>
+property	width	<shared-55>
+property	word-break	[ normal | keep-all | break-all | break-word ]
+property	word-spacing	[ normal | <length> ]
+property	word-wrap	[ normal | break-word | anywhere ]
+property	writing-mode	[ horizontal-tb | vertical-rl | vertical-lr | sideways-rl | sideways-lr ]
+property	z-index	[ auto | <integer> ]
+page-property	bleed	[ auto | <length> ]
+page-property	marks	[ none | [ crop || cross ] ]
+page-property	page-orientation	[ upright | rotate-left | rotate-right ]
+page-property	size	[ <length>{1,2} | auto | [ [ a5 | a4 | a3 | b5 | b4 | jis-b5 | jis-b4 | letter | legal | ledger ] || [ portrait | landscape ] ] ]
+font-property	font-family	[ <own-string> | [ <own-ident> <ident-token>* ] ]
+font-property	font-feature-settings	[ normal | [ <feature-tag> [ <integer> | [ on | off ] ]? ]# ]
+font-property	font-stretch	[ normal | ultra-condensed | extra-condensed | condensed | semi-condensed | semi-expanded | expanded | extra-expanded | ultra-expanded ]
+font-property	font-style	[ normal | italic | oblique ]
+font-property	font-weight	[ [ normal | bold ] | <hundreds> ]
+font-property	src	[ [ <url:font> format( <string-token># )? ] | local( [ <string-token> | <ident-token>+ ] ) ]#
+font-property	unicode-range	<urange>#
+part	any-property	<css-wide-keywords>
+part	keyframe	[ [ from | to ] | <percentage-token> ]#
+part	keyframes	[ <custom-ident:initial inherit unset default revert none> | <string-token> ]
+part	media	<css-media-query-list-strict>
+part	namespace	[ <ident-token>? [ <url-string:namespace> | <url:namespace> ] ]
+part	supports	<shared-118>
+exact-part	page	[ [ <any-space> [ <shared-120>+ | [ <ident-token> <shared-120>* ] ] <any-space> ]# | <any-space> ]
+exact-part	selector	<css-selector>
+exact-part	selectors	[ <any-space> <css-selector-list> <any-space> ]
+exact-part	simple-selector	<css-simple-selector-seq>
+type	angle	[ <unit:deg grad rad turn> | <math> ]
+type	bg-position	[ [ center | [ left | right ] | [ top | bottom ] | <length-percentage> ] | [ [ center | [ left | right ] | <length-percentage> ] [ center | [ top | bottom ] | <length-percentage> ] ] | [ [ center | [ [ left | right ] <shared-31> ] ] && [ center | [ [ top | bottom ] <shared-31> ] ] ] ]
+type	calc-sum	[ <any-space> <shared-4> [ <space> [ '+' | '-' ] <space> <shared-4> ]* <any-space> ]
+type	color	[ <safe-color> | var( [ <custom-property> , <safe-color>? ] ) | light-dark( [ <safe-color> , <safe-color> ] ) ]
+type	color-words	[ aqua | black | blue | fuchsia | gray | green | lime | maroon | navy | olive | purple | red | silver | teal | white | yellow | aliceblue | antiquewhite | aquamarine | azure | beige | bisque | blanchedalmond | blueviolet | brown | burlywood | cadetblue | chartreuse | chocolate | coral | cornflowerblue | cornsilk | crimson | cyan | darkblue | darkcyan | darkgoldenrod | darkgray | darkgreen | darkgrey | darkkhaki | darkmagenta | darkolivegreen | darkorange | darkorchid | darkred | darksalmon | darkseagreen | darkslateblue | darkslategray | darkslategrey | darkturquoise | darkviolet | deeppink | deepskyblue | dimgray | dimgrey | dodgerblue | firebrick | floralwhite | forestgreen | gainsboro | ghostwhite | gold | goldenrod | greenyellow | grey | honeydew | hotpink | indianred | indigo | ivory | khaki | lavender | lavenderblush | lawngreen | lemonchiffon | lightblue | lightcoral | lightcyan | lightgoldenrodyellow | lightgray | lightgreen | lightgrey | lightpink | lightsalmon | lightseagreen | lightskyblue | lightslategray | lightslategrey | lightsteelblue | lightyellow | limegreen | linen | magenta | mediumaquamarine | mediumblue | mediumorchid | mediumpurple | mediumseagreen | mediumslateblue | mediumspringgreen | mediumturquoise | mediumvioletred | midnightblue | mintcream | mistyrose | moccasin | navajowhite | oldlace | olivedrab | orange | orangered | orchid | palegoldenrod | palegreen | paleturquoise | palevioletred | papayawhip | peachpuff | peru | pink | plum | powderblue | rebeccapurple | rosybrown | royalblue | saddlebrown | salmon | sandybrown | seagreen | seashell | sienna | skyblue | slateblue | slategray | slategrey | snow | springgreen | steelblue | tan | thistle | tomato | turquoise | violet | wheat | whitesmoke | yellowgreen | transparent | currentcolor | accentcolor | accentcolortext | activetext | buttonborder | buttonface | buttontext | canvas | canvastext | field | fieldtext | graytext | highlight | highlighttext | linktext | mark | marktext | selecteditem | selecteditemtext | visitedtext ]
+type	counter-style	[ <custom-ident:initial inherit unset default revert none> | symbols( [ [ [ numeric | alphabetic ] [ <string-token> | <image> ]{2,} ] | [ [ cyclic | symbolic | fixed ]? [ <string-token> | <image> ]+ ] ] ) ]
+type	css-anplus-b	[ [ odd | even ] | <integer-token> | <int-n> | <shared-122> | -n | <int-n-minus-digits> | [ <shared-121> <n-minus-digits> ] | <minus-n-minus-digits> | [ <int-n> <any-space> <signed-integer> ] | [ <shared-122> <any-space> <signed-integer> ] | [ -n <any-space> <signed-integer> ] | [ <int-n-minus> <any-space> <unsigned-integer> ] | [ [ <shared-121> n- ] <any-space> <unsigned-integer> ] | [ -n- <any-space> <unsigned-integer> ] | [ <int-n> <any-space> [ '+' | '-' ] <any-space> <unsigned-integer> ] | [ <shared-122> <any-space> [ '+' | '-' ] <any-space> <unsigned-integer> ] | [ -n <any-space> [ '+' | '-' ] <any-space> <unsigned-integer> ] ]
+type	css-attrib	\[ <shared-124> \]
+type	css-class	[ '.' <ident-token> ]
+type	css-media-query-list-strict	<css-media-query-strict>#{0,}
+type	css-media-query-strict	[ <shared-107> | [ [ not | only ]? [ all | print | screen | speech | tty | tv | projection | handheld | braille | embossed | aural ] [ and [ <shared-116> | [ <shared-115> <shared-117>* ] ] ]? ] ]
+type	css-namespace-prefix	[ [ <ident-token> | '*' ]? '|' ]
+type	css-optional-namespace-prefix	<css-namespace-prefix>?
+type	css-pseudo	[ <shared-125> | <shared-126> ]
+type	css-selector	[ <shared-128> <shared-129> ]
+type	css-selector-list	[ <shared-128> <shared-129> ]#
+type	css-simple-selector-seq	[ <shared-130> | <shared-131> ]
+type	css-single-easing-function	[ [ ease | linear | ease-in | ease-out | ease-in-out | step-start | step-end ] | steps( [ <integer> , [ jump-start | jump-end | jump-none | jump-both | start | end ]? ] ) | cubic-bezier( <number>#{4,4} ) ]
+type	css-type-selector	[ <css-optional-namespace-prefix> <ident-token> ]
+type	css-universal	[ <css-optional-namespace-prefix> '*' ]
+type	css-wide-keywords	[ initial | inherit | unset | revert ]
+type	image	[ <url:image> | linear-gradient( <shared-29> ) | radial-gradient( <shared-30> ) | repeating-linear-gradient( <shared-29> ) | repeating-radial-gradient( <shared-30> ) ]
+type	integer	[ <integer-token> | <math> ]
+type	length	[ <raw-length> | <math> ]
+type	length-percentage	[ [ <raw-length> | <percentage-token> ] | <math> ]
+type	math	[ calc/min/max/clamp/round/mod/rem/sin/cos/tan/asin/acos/atan/atan2/pow/sqrt/hypot/log/exp/abs/sign( <calc-sum> ) | calc/min/max/clamp/round/mod/rem/sin/cos/tan/asin/acos/atan/atan2/pow/sqrt/hypot/log/exp/abs/sign( [ <calc-sum> , <calc-sum> ] ) | calc/min/max/clamp/round/mod/rem/sin/cos/tan/asin/acos/atan/atan2/pow/sqrt/hypot/log/exp/abs/sign( <calc-sum># ) | calc/min/max/clamp/round/mod/rem/sin/cos/tan/asin/acos/atan/atan2/pow/sqrt/hypot/log/exp/abs/sign( [ <shared-5> , <calc-sum> , <shared-5> ] ) | calc/min/max/clamp/round/mod/rem/sin/cos/tan/asin/acos/atan/atan2/pow/sqrt/hypot/log/exp/abs/sign( [ [ nearest | up | down | to-zero ]? , <calc-sum> , <calc-sum>? ] ) | calc/min/max/clamp/round/mod/rem/sin/cos/tan/asin/acos/atan/atan2/pow/sqrt/hypot/log/exp/abs/sign( [ <calc-sum> , <calc-sum>? ] ) ]
+type	number	[ <number-token> | <math> ]
+type	number-percentage	[ <number> | <percentage> ]
+type	percentage	[ <percentage-token> | <math> ]
+type	position	[ [ left | center | right | top | bottom ] | <length-percentage> | [ [ left | center | right ] && [ top | center | bottom ] ] | [ [ [ left | center | right ] | <length-percentage> ] [ [ top | center | bottom ] | <length-percentage> ] ] | [ [ [ left | right ] <length-percentage> ] && [ [ top | bottom ] <length-percentage> ] ] ]
+type	ratio	[ <number-token> | [ <number-token> <any-space> '/' <any-space> <number-token> ] ]
+type	raw-length	[ <zero-token> | <unit:em rem ex rex cap rcap ch rch ic ric lh rlh vw svw lvw dvw vh svh lvh dvh vi svi lvi dvi vb svb lvb dvb vmin svmin lvmin dvmin vmax svmax lvmax dvmax cm mm Q in pc pt px> ]
+type	safe-color	[ <color-words> | <hex-colour> | rgb( <shared-8> ) | rgba( <shared-8> ) | hsl( <shared-14> ) | hsla( <shared-14> ) | hwb( [ <shared-15> <shared-7> <shared-7> <shared-13> ] ) | lab( <shared-16> ) | lch( <shared-17> ) | oklab( <shared-16> ) | oklch( <shared-17> ) | color( [ [ [ [ srgb | srgb-linear | display-p3 | a98-rgb | prophoto-rgb | rec2020 ] <shared-7>{3,3} ] | [ [ xyz | xyz-d50 | xyz-d65 ] <shared-7>{3,3} ] ] <shared-13> ] ) ]
+type	shared-1	[ <calc-sum> | none ]
+type	shared-3	[ <number> | <dimension-token> | <percentage> | [ e | pi | infinity | -infinity | nan ] | var( [ <custom-property> , <calc-sum>? ] ) | ( <calc-sum> ) ]
+type	shared-4	[ <shared-3> [ <any-space> [ '*' | '/' ] <any-space> <shared-3> ]* ]
+type	shared-5	[ <calc-sum> | none ]
+type	shared-6	<shared-7>?
+type	shared-7	[ [ <number-percentage> | var( [ <custom-property> , <number-percentage>? ] ) ] | none ]
+type	shared-8	[ [ <shared-11>#{3,3} , <shared-6> ] | [ <shared-10>#{3,3} , <shared-6> ] | [ <shared-7> <shared-7> <shared-7> <shared-13> ] ]
+type	shared-10	[ <number> | var( [ <custom-property> , <number>? ] ) ]
+type	shared-11	[ <percentage> | var( [ <custom-property> , <percentage>? ] ) ]
+type	shared-12	[ <angle> | <shared-10> ]
+type	shared-13	[ '/' [ <shared-7> | none ] ]?
+type	shared-14	[ [ <shared-12> , <shared-11> , <shared-11> , <shared-6> ] | [ <shared-15> <shared-7> <shared-7> <shared-13> ] ]
+type	shared-15	[ <shared-12> | none ]
+type	shared-16	[ <shared-7> <shared-7> <shared-7> <shared-13> ]
+type	shared-17	[ <shared-7> <shared-7> <shared-15> <shared-13> ]
+type	shared-18	[ [ first | last ]? && baseline ]
+type	shared-19	[ safe | unsafe ]?
+type	shared-20	[ <shared-19> [ center | start | end | self-start | self-end | flex-start | flex-end ] ]
+type	shared-22	[ infinite | <number> ]
+type	shared-23	[ none | <custom-ident:initial inherit unset default revert none> | <string-token> ]
+type	shared-25	[ <color> <length-percentage>? ]
+type	shared-27	[ at <position> ]
+type	shared-28	[ <shared-25> , [ <length-percentage>? , <shared-25> ]# ]
+type	shared-29	[ [ [ [ <zero-token> | <angle> ] | [ to [ [ left | right ] || [ top | bottom ] ] ] ] <comma-token> ]? <shared-28> ]
+type	shared-30	[ [ [ [ [ [ circle || <length> ] | [ ellipse || <length-percentage>{2,2} ] | [ [ circle | ellipse ] || [ closest-corner | closest-side | farthest-corner | farthest-side ] ] ] <shared-27>? ] | <shared-27> ] <comma-token> ]? <shared-28> ]
+type	shared-31	<length-percentage>?
+type	shared-32	[ none | <image> ]
+type	shared-33	[ [ <length-percentage> | auto ]{1,2} | [ cover | contain ] ]
+type	shared-34	[ [ repeat-x | repeat-y ] | [ repeat | space | round | no-repeat ]{1,2} ]
+type	shared-35	[ content-box | padding-box | border-box ]#
+type	shared-36	[ [ thin | medium | thick ] | <length> ]
+type	shared-37	[ <shared-36> || [ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ] || <color> ]
+type	shared-38	[ <shared-36> || [ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ] || <color> ]
+type	shared-39	<length-percentage>{1,2}
+type	shared-40	[ <length> | <percentage> | <number> | auto ]{1,4}
+type	shared-41	[ <length> | <number> ]{1,4}
+type	shared-42	[ stretch | repeat | round | space ]{1,2}
+type	shared-43	[ <number-percentage>{1,4} && fill? ]
+type	shared-44	[ none | <image> ]
+type	shared-45	<length-percentage>{1,4}
+type	shared-46	[ auto | <color> ]
+type	shared-47	[ <shared-45> [ '/' <shared-45> ]? ]
+type	shared-48	[ round <shared-47> ]?
+type	shared-49	[ <length-percentage> | [ closest-side | farthest-side ] ]
+type	shared-50	[ <length> | auto | [ max-content | min-content ] | fit-content( <length-percentage> ) | -moz-fit-content( <length-percentage> ) ]
+type	shared-51	[ <integer> | auto ]
+type	shared-52	[ auto? [ none | <length-percentage> ] ]
+type	shared-53	[ [ <custom-ident:initial inherit unset default revert none> <integer>? ]+ | none ]
+type	shared-54	<number-percentage>?
+type	shared-55	[ auto | <length-percentage> | [ max-content | min-content | stretch | fit-content | contain ] | <shared-87> | <shared-88> ]
+type	shared-56	[ content | <shared-55> ]
+type	shared-57	[ <string-token> | <ident-token>+ ]#
+type	shared-58	[ [ xx-small | x-small | small | medium | large | x-large | xx-large | larger | smaller ] | <length-percentage> ]
+type	shared-59	[ [ normal | bold | bolder | lighter ] | <hundreds> ]
+type	shared-60	[ normal | <length-percentage> ]
+type	shared-61	[ <length-percentage> | <flex> | [ min-content | max-content | auto ] ]
+type	shared-62	\[ <custom-ident:initial inherit unset default revert span>* \]?
+type	shared-63	[ <shared-61> | minmax( [ <shared-64> , <shared-61> ] ) | fit-content( <length-percentage> ) ]
+type	shared-64	[ <length-percentage> | [ min-content | max-content | auto ] ]
+type	shared-65	[ <length-percentage> | minmax( [ <length-percentage> , <shared-61> ] ) | minmax( [ <shared-64> , <length-percentage> ] ) ]
+type	shared-66	repeat( [ <integer> <comma-token> [ <shared-62> <shared-65> ]+ <shared-62> ] )
+type	shared-67	[ none | [ [ <shared-62> [ <shared-63> | repeat( [ <integer> <comma-token> [ <shared-62> <shared-63> ]+ <shared-62> ] ) ] ]+ <shared-62> ] | [ [ <shared-62> [ <shared-65> | <shared-66> ] ]* <shared-62> repeat( [ [ auto-fill | auto-fit ] <comma-token> [ <shared-62> <shared-65> ]+ <shared-62> ] ) [ <shared-62> [ <shared-65> | <shared-66> ] ]* <shared-62> ] ]
+type	shared-68	[ auto-flow && dense? ]
+type	shared-69	<shared-63>+
+type	shared-70	[ auto | <custom-ident:initial inherit unset default revert span> | [ <integer> && <custom-ident:initial inherit unset default revert span>? ] | [ span && [ <integer> || <custom-ident:initial inherit unset default revert span> ] ] ]
+type	shared-71	[ <shared-60> <shared-60>? ]
+type	shared-72	[ <shared-70> [ '/' <shared-70> ]? ]
+type	shared-73	[ none | [ <shared-67> '/' <shared-67> ] | [ [ <shared-62> <string-token> <shared-63>? <shared-62> ]+ [ '/' [ [ <shared-62> <shared-63> ]+ <shared-62> ] ]? ] ]
+type	shared-74	[ auto | <length-percentage> ]
+type	shared-75	<shared-74>{1,2}
+type	shared-76	[ <shared-19> [ center | start | end | self-start | self-end | flex-start | flex-end | left | right ] ]
+type	shared-77	[ [ none | auto ] | <string-token> ]
+type	shared-78	[ normal | <length> | <number-percentage> ]
+type	shared-79	[ <image> | none ]
+type	shared-80	[ <counter-style> | <string-token> | none ]
+type	shared-81	[ auto | <length-percentage> ]
+type	shared-82	[ <number-percentage>{1,4} fill? ]
+type	shared-83	[ none | <image> ]
+type	shared-84	[ none | <image> | <url:svg> ]
+type	shared-85	<shared-34>#
+type	shared-86	<shared-33>#
+type	shared-87	fit-content( <length-percentage> )
+type	shared-88	-moz-fit-content( <length-percentage> )
+type	shared-89	[ none | <length-percentage> | [ max-content | min-content | stretch | fit-content | contain ] | <shared-87> | <shared-88> ]
+type	shared-90	[ auto | [ <id> [ [ current | root ] | <string-token> ]? ] ]
+type	shared-91	[ invert | <color> ]
+type	shared-92	[ auto | [ none | hidden | dotted | dashed | solid | double | groove | ridge | inset | outset ] ]
+type	shared-93	[ [ content-box | padding-box | border-box ] || <length> ]
+type	shared-94	[ normal | <shared-18> | [ space-between | space-around | space-evenly | stretch ] | [ <shared-19> [ center | start | end | flex-start | flex-end ] ] ]
+type	shared-95	[ normal | [ space-between | space-around | space-evenly | stretch ] | [ <shared-19> [ center | start | end | flex-start | flex-end | left | right ] ] ]
+type	shared-96	[ [ normal | stretch ] | <shared-18> | <shared-20> ]
+type	shared-97	[ [ normal | stretch ] | <shared-18> | <shared-76> | legacy | [ legacy && [ left | right | center ] ] ]
+type	shared-98	[ [ auto | normal | stretch ] | <shared-18> | <shared-20> ]
+type	shared-99	[ [ auto | normal | stretch ] | <shared-18> | <shared-76> ]
+type	shared-100	[ inset( [ <length-percentage>{1,4} <shared-48> ] ) | xywh( [ <length-percentage>{2,2} <length-percentage>{2,2} <shared-48> ] ) | rect( [ [ <length-percentage> | auto ]{4,4} <shared-48> ] ) | circle( [ <shared-49>? [ at <position> ]? ] ) | ellipse( [ <shared-49>{2,2}? [ at <position> ]? ] ) | polygon( [ [ nonzero | evenodd ]? , <length-percentage>{2,2}# ] ) | path( [ [ nonzero | evenodd ]? , <string-token> ] ) ]
+type	shared-101	[ none | [ underline || overline || line-through ] ]
+type	shared-102	[ none | [ [ filled | open ] || [ dot | circle | double-circle | triangle | sesame ] ] | <string-token> ]
+type	shared-103	[ <number> | <percentage> ]
+type	shared-104	[ <zero-token> | <angle> ]
+type	shared-105	<length>?
+type	shared-106	[ all | <custom-ident:initial inherit unset default revert none> ]
+type	shared-107	[ <shared-116> | [ <shared-115> [ <shared-117>* | [ or <shared-115> ]* ] ] ]
+type	shared-109	[ <positive-integer> | <math> ]
+type	shared-110	[ <number> | <dimension-token> | <ident-token> | [ light | dark ] | [ <shared-109> '/' <shared-109> ] ]
+type	shared-111	[ '=' | [ [ '<' | '>' ] <shared-112> ] ]?
+type	shared-112	[ <no-space> '=' ]?
+type	shared-113	[ '<' <shared-112> ]
+type	shared-114	[ '>' <shared-112> ]
+type	shared-115	[ ( <shared-107> ) | ( [ [ [ width | height | aspect-ratio | resolution | color | color-index | monochrome | device-width | device-height | device-aspect-ratio | min-width | min-height | min-aspect-ratio | min-resolution | min-color | min-color-index | min-monochrome | min-device-width | min-device-height | min-device-aspect-ratio | max-width | max-height | max-aspect-ratio | max-resolution | max-color | max-color-index | max-monochrome | max-device-width | max-device-height | max-device-aspect-ratio | orientation | scan | grid | update | overflow-block | overflow-inline | color-gamut | pointer | hover | any-pointer | any-hover | scripting | prefers-color-scheme | prefers-reduced-motion | prefers-reduced-transparency | prefers-contrast | forced-colors ] <colon-token> <shared-110> ] | [ width | height | aspect-ratio | resolution | color | color-index | monochrome | device-width | device-height | device-aspect-ratio | min-width | min-height | min-aspect-ratio | min-resolution | min-color | min-color-index | min-monochrome | min-device-width | min-device-height | min-device-aspect-ratio | max-width | max-height | max-aspect-ratio | max-resolution | max-color | max-color-index | max-monochrome | max-device-width | max-device-height | max-device-aspect-ratio | orientation | scan | grid | update | overflow-block | overflow-inline | color-gamut | pointer | hover | any-pointer | any-hover | scripting | prefers-color-scheme | prefers-reduced-motion | prefers-reduced-transparency | prefers-contrast | forced-colors ] | [ [ width | height | aspect-ratio | resolution | color | color-index | monochrome | device-width | device-height | device-aspect-ratio | min-width | min-height | min-aspect-ratio | min-resolution | min-color | min-color-index | min-monochrome | min-device-width | min-device-height | min-device-aspect-ratio | max-width | max-height | max-aspect-ratio | max-resolution | max-color | max-color-index | max-monochrome | max-device-width | max-device-height | max-device-aspect-ratio | orientation | scan | grid | update | overflow-block | overflow-inline | color-gamut | pointer | hover | any-pointer | any-hover | scripting | prefers-color-scheme | prefers-reduced-motion | prefers-reduced-transparency | prefers-contrast | forced-colors ] <shared-111> <shared-110> ] | [ <shared-110> <shared-111> [ width | height | aspect-ratio | resolution | color | color-index | monochrome | device-width | device-height | device-aspect-ratio | min-width | min-height | min-aspect-ratio | min-resolution | min-color | min-color-index | min-monochrome | min-device-width | min-device-height | min-device-aspect-ratio | max-width | max-height | max-aspect-ratio | max-resolution | max-color | max-color-index | max-monochrome | max-device-width | max-device-height | max-device-aspect-ratio | orientation | scan | grid | update | overflow-block | overflow-inline | color-gamut | pointer | hover | any-pointer | any-hover | scripting | prefers-color-scheme | prefers-reduced-motion | prefers-reduced-transparency | prefers-contrast | forced-colors ] ] | [ <shared-110> <shared-113> [ width | height | aspect-ratio | resolution | color | color-index | monochrome | device-width | device-height | device-aspect-ratio | min-width | min-height | min-aspect-ratio | min-resolution | min-color | min-color-index | min-monochrome | min-device-width | min-device-height | min-device-aspect-ratio | max-width | max-height | max-aspect-ratio | max-resolution | max-color | max-color-index | max-monochrome | max-device-width | max-device-height | max-device-aspect-ratio | orientation | scan | grid | update | overflow-block | overflow-inline | color-gamut | pointer | hover | any-pointer | any-hover | scripting | prefers-color-scheme | prefers-reduced-motion | prefers-reduced-transparency | prefers-contrast | forced-colors ] <shared-113> <shared-110> ] | [ <shared-110> <shared-114> [ width | height | aspect-ratio | resolution | color | color-index | monochrome | device-width | device-height | device-aspect-ratio | min-width | min-height | min-aspect-ratio | min-resolution | min-color | min-color-index | min-monochrome | min-device-width | min-device-height | min-device-aspect-ratio | max-width | max-height | max-aspect-ratio | max-resolution | max-color | max-color-index | max-monochrome | max-device-width | max-device-height | max-device-aspect-ratio | orientation | scan | grid | update | overflow-block | overflow-inline | color-gamut | pointer | hover | any-pointer | any-hover | scripting | prefers-color-scheme | prefers-reduced-motion | prefers-reduced-transparency | prefers-contrast | forced-colors ] <shared-114> <shared-110> ] ] ) | <nothing> ]
+type	shared-116	[ not <shared-115> ]
+type	shared-117	[ and <shared-115> ]
+type	shared-118	[ [ not <space> <shared-119> ] | [ <shared-119> [ <space> and <space> <shared-119> ]+ ] | [ <shared-119> [ <space> or <space> <shared-119> ]+ ] | <shared-119> ]
+type	shared-119	[ ( <shared-118> ) | ( <declaration> ) | <nothing> ]
+type	shared-120	[ <colon-token> [ left | right | first | blank ] ]
+type	shared-121	'+'?
+type	shared-122	[ <shared-121> n ]
+type	shared-123	[ <any-space> <css-anplus-b> <any-space> ]
+type	shared-124	[ <any-space> [ <css-optional-namespace-prefix> <ident-token> ] <any-space> [ [ [ '^' | '$' | '*' | '~' | '|' ]? '=' ] <any-space> [ <ident-token> | <string-token> ] <any-space> ]? ]
+type	shared-125	[ <colon-token> [ [ link | visited | hover | active | focus | target | enabled | disabled | checked | indeterminate | root | first-child | last-child | first-of-type | last-of-type | only-child | only-of-type | empty | first-line | first-letter | before | after ] | lang( [ <any-space> <ident-token> <any-space> ] ) | dir( [ <any-space> [ ltr | rtl ] <any-space> ] ) | nth-child( <shared-123> ) | nth-last-child( <shared-123> ) | nth-of-type( <shared-123> ) | nth-last-of-type( <shared-123> ) ] ]
+type	shared-126	[ <colon-token> <colon-token> [ [ first-letter <colon-token> <colon-token> [ prefix | postfix ] ] | [ first-line | first-letter | before | after | selection | target-text | spelling-error | grammar-error | marker | placeholder | file-selector-button ] ] ]
+type	shared-127	[ <id> | [ '.' <ident-token> ] | \[ <shared-124> \] | [ <shared-125> | <shared-126> ] | [ <colon-token> not( [ <any-space> [ <css-type-selector> | <css-universal> | <id> | <css-class> | <css-attrib> | <css-pseudo> ] <any-space> ] ) ] ]
+type	shared-128	[ <shared-130> | <shared-131> ]
+type	shared-129	[ [ [ <any-space> [ '+' | '>' | '~' ] <any-space> ] | <space> ] <shared-128> ]*
+type	shared-130	[ [ <css-type-selector> | <css-universal> ] <shared-127>* ]
+type	shared-131	<shared-127>+
+type	time	[ <unit:s ms> | <math> ]

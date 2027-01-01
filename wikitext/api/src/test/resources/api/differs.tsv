@@ -1,0 +1,36 @@
+# The parts of our answers that differ from MediaWiki 1.47 for good (case, part, reason); a line no longer needed fails.
+expand-sort-keys	expandtemplates.categories	categories that only find pages with something in them are not told
+expand-time	expandtemplates.ttl	how long an answer lives is the shortest that any word of the time has
+parse-prop-categories	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+parse-page	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+parse-page-1	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+parse-all-1	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+parse-tool-pywikibot	parse.categories	categories by which MediaWiki finds pages with something in them are not told
+parse-prop-categorieshtml	parse.categorieshtml	the same categories
+parse-oldid	parse.text	MediaWiki tells its own cache in a comment
+parse-signature	*	nobody is logged in who could sign
+parse-style-twice	*	a style sheet always stands once in a page
+parse-effective	parse.langlinks	MediaWiki sorts them for `effectivelanglinks`, which is deprecated
+parse-english	parse.langlinks	texts of the interface are in the wiki's language only
+parse-english	parse.text	texts of the interface are in the wiki's language only
+parse-english	warnings.main	the warning that tells so
+parse-warnings	parse.parsewarnings	MediaWiki's advice to the editor of a page is not given
+parse-warnings	parse.parsewarningshtml	MediaWiki's advice to the editor of a page is not given
+parse-tool-vscode	parse.text	with `categorieshtml` or `subtitle` MediaWiki leaves the contents box to its skin; there are no skins
+parse-revision-unsaved	parse.text	who saved a page is not known
+parse-revision-unsaved	warnings.parse	the warning that tells so
+parse-model-css	*	only wikitext is rendered
+parse-model-user	*	only wikitext is rendered
+parse-model-module	*	only wikitext is rendered
+parse-model-module-page	*	only wikitext is rendered
+parse-model-asked	parse.text	MediaWiki takes pages of its interface that hold code for English ones
+parse-output	*	it is for MediaWiki's own code
+parse-pst-problems	parse.psttext	numbers of the database are not known
+parse-pst-problems	warnings.parse	the warning that tells so
+parse-error-wikitext	warnings	MediaWiki leaves the markup in values that it lists, which are escaped here as all others
+expand-deprecated-html	warnings	addresses in the texts of errors are no links
+parse-own-size-many	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
+parse-own-size-many-text	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
+parse-own-size-asked-missing	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
+parse-own-size-asked-missing-first	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
+parse-own-size-asked-itself	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category

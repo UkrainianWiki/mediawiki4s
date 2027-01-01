@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.MadeGraph
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Rule, RuleParser}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Decider, Facts, Statements}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** A made-up rulebook. */
 final case class MadeBook(
@@ -16,15 +17,16 @@ final case class MadeBook(
 ):
 
   def book: Rulebook = Rulebook(
-    WikiFile("en.example", "Category", "Root", Vector.empty, None),
+    WikiFile("en.example", "Category", CategoryName("Root"), Vector.empty, None),
     rules,
     marks,
     topics,
-    subjects,
+    subjects.map(CategoryName(_)),
     Vector.empty,
     foreign,
     Vector.empty,
-    local,
+    local.map(CategoryName(_)),
+    None,
     "version",
     Map.empty
   )

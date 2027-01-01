@@ -1,7 +1,8 @@
 # The metrics bot: an affiliate's yearly report, counted
 
-Date: 2026-12-24. Status: the owner chose the approach (a new layer here, wlx's caches read as they
-are). Step 1 is built.
+Date: 2026-12-24. Status: the owner chose the approach (a new layer here) and, on 2026-12-25,
+that contest objects are read from the page that wlx publishes, not from its cache files, which other operators
+do not have. Step 1 is built.
 
 ## Intent
 
@@ -65,10 +66,11 @@ explained (`bots/metrics/README.md`, "Checked against 2025").
   file of accounts and typed numbers, so nothing here has to change for them.
 - **Contribution per participant and contest points.** The next design: scalawiki's `ArticleStatBot`
   (the text of each person still in the article) moved here.
-- **Porting wlx.** It moves by its own design. This bot reads its cache files.
+- **Porting wlx.** It moves by its own design. This bot reads a page that it publishes.
 - Counting partnerships, organisers, course completion, satisfaction, volunteer hours or social media:
   they are typed in. So, at first, are Wikisource pages and Wikidata items.
-- Writing to a wiki, and a web page: a run writes files, and a person pastes the wikitable.
+- Writing to a wiki: a run writes files, and a person pastes the wikitable. (A web page was a non-goal too;
+  the bot has a local one since, `metrics ui`, by [its own design](2026-12-25-metrics-ui-design.md).)
 
 ## Anti-goals
 
@@ -78,8 +80,9 @@ explained (`bots/metrics/README.md`, "Checked against 2025").
 
 ## Approaches
 
-1. **A new layer here, wlx's caches read as they are (chosen by the owner).** No code is written twice,
-   and scalawiki's bots have one place to move to. It depends on the format of wlx's cache files.
+1. **A new layer here, wlx's published page read as it is (chosen by the owner).** No code is written twice,
+   and scalawiki's bots have one place to move to. It depends on the layout of the page that wlx's report
+   `MonumentsPicturedByRegion` writes.
 2. **Extend scalawiki.** `ArticleStatBot` and wlx are there, so it may be quicker for the first report,
    but the work would be ported within months. Not chosen.
 3. **SQL on Quarry.** A query reads one wiki, so people cannot be compared across wikis, and each
@@ -103,7 +106,7 @@ One row per **source**; an activity with several sources has several rows with t
 | `start`, `end` | first and last day, both included, in `--zone` (default UTC) |
 | `wiki` | `en.wikipedia`, `commons.wikimedia`, … (`Site.wikimediaWiki`) |
 | `source`, `value` | what to read, below |
-| `counts` | `created`, `improved` or `auto` for pages; empty for `hashtag` and `proofread`; empty (signed up) or `editors` for people; the metric's id (below) for a typed number |
+| `counts` | `created`, `improved` or `auto` for pages; empty or `sources` ([design](2026-12-26-added-sources-design.md)) for `hashtag`; empty for `proofread`; empty (signed up) or `editors` for people; the metric's id (below) for a typed number |
 | `cohort` | `yes` to follow this activity's editors for retention |
 | `within` | the activity this one is a part of (a contest's national part): shown, but not added to the sums again. When no activity that it is within is among the year's counts, it is added, and told |
 
@@ -122,7 +125,7 @@ counts: in that of its last day unless set otherwise.
 | `proofread` | a page of a Wikisource that links to the works, or `*` for any work | the scanned pages that the activity's editors by its other rows raised to proofread ([design](2026-12-24-edit-history-files-design.md#pages-proofread-on-wikisource)) |
 | `accounts` | a file beside the register, one name a line | accounts that signed up, or editors when `counts` is `editors`: then its `wiki`, if given, is where they are looked up |
 | `typed` | a whole number | a count entered by hand, for the metric in `counts` |
-| `wlx` | a wlx cache folder and campaign, `{folder}:{campaign}`; the year is the activity's | objects pictured, and for the first time |
+| `wlx` | the page of the contest's statistics on Commons that wlx writes; the year is that of the activity's last day | objects pictured, and for the first time |
 
 A category that has subcategories is told in the notes, since their pages are not counted.
 
@@ -136,13 +139,24 @@ pages; the affiliate's staff check them and supply the typed numbers.
 |---|---|
 | `programmes.tsv` | `programme`, `name`, `direction`, `overlap`: the affiliate's coefficient for the sum of the programme's editors (default 1; less for a programme of many small campaigns) |
 | `directions.tsv` | `direction`, `name`, `people`, `organisers`, `partnerships`: its coefficients (default 1); `partnerships_to`: what partnerships are rounded to (default 10) |
-| `targets.tsv` | `metric`, `programme` (empty for the whole affiliate), `target`, `basis`: `method` (default) or `exact` |
+| `targets.tsv` | `year` (a report uses those of its own year, another's only with `--targets-of`), `metric`, `programme` (empty for the whole affiliate), `target`, `basis`: `method` (default) or `exact` |
 
 Each file's header has every column listed for it, so that a misspelt one is not read as empty; a
 cell may be empty where there is a default, and columns of one's own are not read.
 
-A target of a programme is compared with the programme's row, before the direction's coefficients.
-The basis matters only for people.
+A target of a programme is compared with everybody who took part in that programme, before the direction's
+coefficients (the owner, 26 December 2026): its row and, beside it, what its row leaves out because it is a
+part of an activity of *another* programme, multiplied by the same `overlap`. A part of an activity of the
+same programme stays out, as in the row. The same holds for pages, files and typed numbers. The basis matters
+only for people.
+
+For example, a national contest has 138 participants, and is `within` an international contest of another
+programme that has 124 of them. Its programme's target is 150. The year and the directions have the
+international contest once, so the row of the national programme lacks the 138; its target is compared with all
+138, which is 92%, and the note says that 124 of them count in the year's totals under the other programme.
+The 14 left are those whom the other contest lacks: they are in the exact count of the year alone, and told.
+No total of the year or of a direction changes by this, so the figures beside the programmes' targets may add
+up to more than the year, and the report says so.
 
 ### `rules.tsv`, who counts
 
@@ -154,6 +168,7 @@ id; the narrowest wins), `value`, and `compare`, other values to count beside it
 | `photo-person` | `uploader`: the account that uploaded the file's first version; `author`: the account that the file page's author field links to, and the uploader where it links to none | `uploader` |
 | `new` | `wiki:{days}`: registered on the activity's wiki on or after its first day less so many days; `global:{days}`: the same for the unified account's registration; `no-edits-before:{days}`: no edit on any wiki before that day | `wiki:0` |
 | `improved` | `added:{bytes}`: the sum of the positive size changes of the person's edits is at least so much; `net:{bytes}`: the sum of all their size changes is; `edits:{n}`: at least so many edits. Reverted edits never count, nor do edits that only bring an earlier text back (the wiki tags them as an undo, a rollback or a manual revert) | `added:1000`, measured in step 1 |
+| `tagged` | `tag`: whoever made an edit with the hashtag; `source`: whoever added a source with one, where the register asks for sources ([design](2026-12-26-added-sources-design.md)) | `tag`, compared with `source` |
 | `year` | `end`, `start`: an activity across the new year counts whole in the year of its last or first day; `days`: in each year by its days there. A part goes with its whole ([design](2026-12-24-edit-history-files-design.md#the-year-of-an-activity-across-the-new-year)) | `end` |
 | `small-group` | the least number of people a retention group must have for its windows to be shown; `1` shows all | `10` |
 
@@ -197,7 +212,8 @@ new           marathon-2025   wiki:2
 | `pages_validated:wikisource` | counted for a `proofread` row only; shown for its activity, never added up | no |
 | `files` | counted | yes |
 | `edits` | counted for a `hashtag` only; shown for its activity, never added up | no |
-| `objects`, `objects_first` | wlx | yes |
+| `edits_with_sources`, `sources_added` | counted for a `hashtag` row with `counts` `sources` only; shown for its activity, never added up | no |
+| `objects`, `objects_first` | the totals on wlx's page, once for a page and a year; a part's are not added to its whole's | yes, but not beside a `wlx` row of the activity |
 | `organisers`, `partnerships` | – | only typed |
 
 Any other id may be typed (`course_completed`): it is shown for its activity and never added up. Typed
@@ -221,8 +237,10 @@ Printed in the report beside the numbers.
   of their own, "not matched to accounts", and never enter a unique count.
 - **New editor.** An editor who is new by the rule `new`. The built-in value is the rule of the Wiki Loves
   tool (<https://wikiloves.toolforge.org/>), and it came close to the published figures above. An account
-  without a known registration date is not new, and is told; so is one whose earlier edits cannot be
-  known, for `no-edits-before`, since its unified account is missing or hidden. For the year, a person is new when new in any
+  that a wiki has without a registration date is an old one, so not new: MediaWiki keeps the date since
+  its version 1.6 of 2006 (<https://www.mediawiki.org/wiki/Manual:User_table#user_registration>).
+  One whose newness cannot be known is not new, and is told: for `global` without a known date, for
+  `no-edits-before` when its unified account is missing or hidden. For the year, a person is new when new in any
   activity. **Returning** is the rest, as the affiliate reports it.
 - **Page created or improved.** `created` and `improved` take the organisers' word; the notes tell how
   many of the created were begun outside the dates, and how many of the improved have no edit in them
@@ -259,8 +277,14 @@ Printed in the report beside the numbers.
   activity's end (N = 1, 3, 6, 12). A window not yet over reads "not yet", never a partial figure,
   so a result does not depend on the day of the run. The month-1 window is the one that the General
   Support Fund asks for, "at least a month after the activities". New and
-  returning editors are shown apart. The report has the cohorts of its year and of the year before,
-  whose later windows have only now closed.
+  returning editors are shown apart; one of whom it is not known whether they are new is in neither,
+  nor are those typed as a number, and the notes tell how many of each.
+  The report has the cohorts of its year and of the year before,
+  whose later windows have only now closed. The year is that of the activity's last day and the cohort that of
+  the whole activity, whatever the rule `year` says; an activity that the report does not count, or not
+  whole, is counted once more for its cohort alone. Who edited in a window is told by the edit history
+  files of each wiki that the run reads from them, where their version covers the window; the wikis are asked
+  for the rest.
 
 ## Three figures for people
 
@@ -280,9 +304,11 @@ year's new are then at least, and its returning at most, so many.
 
 The accounts, pages and files of an activity `within` another are joined into the exact figure and the
 content, but not for a metric that the other types: that number has them already. What a third activity
-has too stays in through that one. A typed number of the other that cannot hold what was counted for its
+has too stays in through that one. Nor are the objects of its contests joined where the other has its own number
+of them, since a page's number does not tell which are the same: that is told. A typed number of the other that cannot hold what was counted for its
 part is told, and so is a number typed for the part of which the other has none, or fewer, since no
-total has it. The sum and the method take the other's own people alone, so people counted for the part
+total of the year has it. The notes say whether the figure that a target of the part's own programme is
+compared with has it, and tell of a number that this figure alone lacks. The sum and the method take the other's own people alone, so people counted for the part
 whom the other lacks, where it does not type how many it has, are only in the exact figure: they are told
 with their number, and the figures are marked.
 
@@ -315,7 +341,7 @@ and writes neither `report.wiki` nor `totals.tsv`.
 
 | file | holds | names |
 |---|---|---|
-| `report.wiki` | totals against targets, programmes, directions with their coefficients (so that the method can be worked out by hand), activities, retention, rules, date | none |
+| `report.wiki` | totals against targets (a programme's by all who took part in it), programmes, directions with their coefficients (so that the method can be worked out by hand), activities, retention, rules, date | none |
 | `totals.tsv`, `activity-figures.tsv`, `retention.tsv` | the same as data (`activity-figures.tsv` is not called `activities.tsv`, so that it and the register may be in one folder) | none |
 | `notes.txt` | what was left out or needs a look and why, as counts, by the chosen rules only | none |
 | `local/people.tsv` | account, activities, new or not: to check a number | **yes, keep local** |
@@ -323,10 +349,11 @@ and writes neither `report.wiki` nor `totals.tsv`.
 
 - `report.wiki` and the TSVs show a retention group (the new, or the returning, editors of a cohort)
   smaller than `small-group` as "fewer than {n}", without its windows, since such a row can point at a
-  person. The activities' own counts are shown whatever their size: the affiliate already publishes them.
+  person; its people are not asked about. The activities' own counts are shown whatever their size: the
+  affiliate already publishes them.
 - An activity that had not ended when it was counted, or when an answer used for it was read, is marked
-  not final in `activity-figures.tsv` (the column `final`) and in `notes.txt`; one that has not begun is
-  left out and told.
+  not final in `activity-figures.tsv` (the column `final`) and in `notes.txt`, and so is one whose
+  contest's page was last saved before its end; one that has not begun is left out and told.
 - A run without `--decisions` is refused over a folder whose `local/differences.tsv` holds a decision or
   a note. With it, a file there that says what the given one lacks is kept beside, and one changed during
   the run is kept, the new table written beside it.
@@ -345,7 +372,8 @@ account names; the README says so.
 
 **Credentials** are optional and only read (`Sites.reader`). The international contest has some 80,000
 files and 5,000 accounts, a few hundred requests; an improved article costs at least one request, since
-its revisions are read one page at a time; retention costs a few requests per person and wiki, so
+its revisions are read one page at a time; retention comes from the edit history files where
+they can tell it, and else costs a request or more for each 50 people (500 with high limits), window and wiki, so
 that contest is not a default cohort.
 
 ## Parts
@@ -355,8 +383,10 @@ that contest is not a default cohort.
 | `botsMetrics` (`bots/metrics/core`, package `bots.metrics`) | the register, the rules, the report; no `Main` |
 | `botsMetricsCli` (`bots/metrics/cli`) | the options (decline), `Main`, one jar |
 
-- `Register`, `RuleBook`, `Decisions`: files to checked values, no network. `AccountName` writes every
-  name one way.
+- `Register`, `RuleBook`, `Decisions`: files to checked values, no network. The library's
+  `UserName.typed` writes every name one way (amended 2026-12-25: it was the bot's own, with a list of
+  prefixes kept by hand). The prefixes of the wikis' languages come from the wikis' siteinfo, asked after
+  the files are read and only when a name has a prefix that is not `User:` (`TypedNames`).
 - `Wikis` and `WikiReads`: a port that gives plain values (an article's first revision, its edits, a
   file, an account). `CachedReads` keeps the answers. The live one, `LiveReads`, uses the bindings `CategoryMembers`, `EmbeddedIn`, `ImageInfo`,
   `Revisions`, `LogEvents`, `Links`, `Users`, `UserContribs` and, for `global`, the Wikimedia pack's `GlobalUserInfo`; specs use one in memory.
@@ -366,7 +396,8 @@ that contest is not a default cohort.
 - `HashtagTool`: the accounts the hashtag tool has for a tag, with their numbers of edits, from its CSV of users; it is sent the tag, the wiki and
   the days, nothing else.
 - `Retention`: cohorts and windows over the same port.
-- `WlxCache`: wlx's cached CSV files by column name. When wlx moves here, only this part changes.
+- `ContestPage`: the totals of a year on the page that wlx publishes, by the names of the columns; pure, and never a guess: whatever is
+  not as wlx writes it makes the number not known. When wlx moves here, only this part changes.
 - `Report` and `ReportFiles`: the files, through `tables`; `Engine`: the run.
 
 It follows the bots' rules: direct style, bindings and no raw calls, `FanOut` across wikis.
@@ -385,7 +416,7 @@ Each step is a pull request and useful alone.
 3. Retention. **Check: Wikimarathon 2025.** In the trial, of 45 newcomers who created an article, 3
    edited Ukrainian Wikipedia in the window at 3 months, 2 at 6 and 2 at 12. The check repeats it with a
    register that names that wiki alone and `new` set to `wiki:2`.
-4. Contest objects from wlx's cache.
+4. Contest objects from wlx's published page.
 
 If time runs short before the report, step 4 is postponed first, then step 3.
 

@@ -6,7 +6,7 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, PrepareError}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{Checking, Kept, PrepareError}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.VoteWikis.{main, reference, Day}
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryNode}
@@ -21,10 +21,10 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     val kept: Kept = Kept(folder)
 
     def keep(name: String, day: LocalDate): Unit =
-      keep(reference(name, day, Vector(101), Vector(102)), true)
+      keep(reference(name, day, Vector(101), Vector(102)), Checking.Checked)
 
-    def keep(made: FiledGraph, checked: Boolean): Unit =
-      kept.keep(made.graph, checked): Unit
+    def keep(made: FiledGraph, checking: Checking): Unit =
+      kept.keep(made.graph, checking): Unit
 
     def vote(): (Option[Vote], Vector[String]) =
       val (vote, notes) = References.vote(wiki.graph, topics, Set.empty, Wikis, kept)
@@ -88,8 +88,9 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
 
   it should "be noted when nothing says that their files were checked" in fixture { fx =>
     fx.keep("de.example", Day)
-    fx.keep("ru.example", Day)
-    fx.keep(reference("pl.example", Day, Vector(101), Vector(102)), false)
+    // Nothing can be done about a mounted copy.
+    fx.keep(reference("ru.example", Day, Vector(101), Vector(102)), Checking.Mounted)
+    fx.keep(reference("pl.example", Day, Vector(101), Vector(102)), Checking.Unchecked)
     val (_, notes) = fx.vote()
     notes shouldBe Vector(
       "reference pl.example: the run 20261201: its files are not known to have been checked"
@@ -116,8 +117,8 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
   it should "name the references that have no voice each time" in fixture { fx =>
     val wikis = Wikis :+ "fr.example"
     def items(from: Long) = (from to 110L).toVector
-    Wikis.foreach(name => fx.keep(reference(name, Day, Vector(101), items(102)), true))
-    fx.keep(reference("fr.example", Day, items(101), Vector.empty), true)
+    Wikis.foreach(name => fx.keep(reference(name, Day, Vector(101), items(102)), Checking.Checked))
+    fx.keep(reference("fr.example", Day, items(101), Vector.empty), Checking.Checked)
     def notes(local: Set[CategoryNode], voices: Int): Vector[String] =
       val (vote, found) = References.vote(wiki.graph, topics, local, wikis, fx.kept)
       vote.map(_.voices) shouldBe Some(Vector(voices))
@@ -150,7 +151,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
         vote.map(_.belongs(0, ArticleNode(0)))
       verdict() shouldBe Some(true)
       for name <- Vector("de.example", "ru.example") do
-        fx.keep(reference(name, Day, Vector.empty, Vector(101, 102, 103)), true)
+        fx.keep(reference(name, Day, Vector.empty, Vector(101, 102, 103)), Checking.Checked)
       verdict() shouldBe Some(false)
   }
 

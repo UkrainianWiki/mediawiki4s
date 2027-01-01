@@ -1,11 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.cli
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import java.time.{YearMonth, ZoneId}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{AffiliateFiles, HistoryChoice, Labels, Options}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.HistoryChoice
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Labels
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{AffiliateFiles, Options, TargetsFile}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.ProjectFolder
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
 class CommandLineSpec extends AnyFlatSpec with Matchers:
@@ -14,7 +17,13 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   private val Needed =
     Vector("--year", "2025", "--register", "activities.tsv", "--out", "report")
 
-  private def parse(args: String*) = CommandLine.parse(args, cache)
+  private def invoked(args: String*) = CommandLine.parse(args, cache)
+
+  /** What a line of a count gives. */
+  private def parse(args: String*) = invoked(args*).map {
+    case Invocation.Count(options) => options
+    case other                     => fail(s"not a count: $other")
+  }
 
   private def refused(args: String*): String =
     parse(args*).left.toOption.filterNot(_.helpWanted).get.text
@@ -33,7 +42,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
         keep = false,
         None,
         Labels.English,
-        HistoryChoice.Newest
+        HistoryChoice.Newest,
+        replicas = true
       )
     )
   }
@@ -57,6 +67,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       "directions.tsv",
       "--targets",
       "targets.tsv",
+      "--targets-of",
+      "2026",
       "--language",
       "uk",
       "--history-version",
@@ -77,13 +89,18 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
           AffiliateFiles(
             Path.of("programmes.tsv"),
             Path.of("directions.tsv"),
-            Some(Path.of("targets.tsv"))
+            Some(TargetsFile(Path.of("targets.tsv"), Some(2026)))
           )
         ),
         Labels.of("uk").toOption.get,
-        HistoryChoice.Of(HistoryVersion(YearMonth.of(2026, 11)))
+        HistoryChoice.Of(HistoryVersion(YearMonth.of(2026, 11))),
+        replicas = true
       )
     )
+  }
+
+  it should "turn the replicas off" in {
+    parse((Needed :+ "--no-replicas")*).map(_.replicas) shouldBe Right(false)
   }
 
   it should "refuse an unknown time zone" in {
@@ -100,6 +117,22 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       refused((Needed ++ some)*) should include(
         "--programmes and --directions go together, and --targets with them"
       )
+  }
+
+  it should "choose another year's targets only with the targets, by four digits" in {
+    val files = Vector("--programmes", "p.tsv", "--directions", "d.tsv")
+    val targets = Vector("--targets", "t.tsv")
+    def chosen(more: Vector[String]) =
+      parse((Needed ++ files ++ targets ++ more)*).map(_.affiliate.flatMap(_.targets).get.of)
+    chosen(Vector.empty) shouldBe Right(None)
+    chosen(Vector("--targets-of", "2024")) shouldBe Right(Some(2024))
+    for some <- Vector(Vector.empty, files) do
+      refused((Needed ++ some ++ Vector("--targets-of", "2024"))*) should include(
+        "--targets-of chooses a year of --targets: give both"
+      )
+    refused((Needed ++ files ++ targets ++ Vector("--targets-of", "24"))*) should include(
+      "--targets-of is a year of four digits"
+    )
   }
 
   it should "refuse a language without labels, naming those there are" in {
@@ -135,7 +168,79 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     val stop = parse("--help").left.getOrElse(fail("no help"))
     stop.helpWanted shouldBe true
     for flag <- Vector("--rules", "--decisions", "--not-people", "--zone", "--cache", "--keep") ++
-        Vector("--programmes", "--directions", "--targets", "--language") ++
+        Vector("--programmes", "--directions", "--targets", "--targets-of", "--language") ++
         Vector("--no-history", "--history-version")
     do stop.text should include(flag)
+  }
+
+  /** The text for a count's line whose one error is `error`: the count's usage follows it. */
+  private def before(error: String): String =
+    val text = refused()
+    s"$error\n\n" + text.substring(text.indexOf("Usage:"))
+
+  it should "name the page's command in the help alone, and not in a count's errors" in {
+    val help = parse("--help").left.getOrElse(fail("no help")).text
+    help should include("metrics ui")
+    refused() should not include "metrics ui"
+    refused() should startWith("Missing expected flag --year!")
+    refused((Needed :+ "--bogus")*) shouldBe before("Unexpected option: --bogus")
+  }
+
+  "The command ui" should "open the folder it is given, else the current one" in {
+    invoked("ui") shouldBe Right(Invocation.Ui(Path.of("."), browser = true))
+    invoked("ui", "report-files") shouldBe
+      Right(Invocation.Ui(Path.of("report-files"), browser = true))
+  }
+
+  it should "open no browser with --no-browser" in {
+    invoked("ui", "--no-browser") shouldBe Right(Invocation.Ui(Path.of("."), browser = false))
+    for words <- Vector(
+        Vector("report-files", "--no-browser"),
+        Vector("--no-browser", "report-files")
+      )
+    do
+      invoked(("ui" +: words)*) shouldBe
+        Right(Invocation.Ui(Path.of("report-files"), browser = false))
+  }
+
+  it should "refuse a second folder and an option of a count" in {
+    refused("ui", "a", "b") should include("Unexpected argument: b")
+    refused("ui", "--year", "2025") should include("Unexpected option: --year")
+    refused((Needed :+ "--no-browser")*) should include("--no-browser")
+  }
+
+  it should "give its own usage for --help" in {
+    val stop = invoked("ui", "--help").left.getOrElse(fail("no help"))
+    stop.helpWanted shouldBe true
+    for word <- Vector("metrics ui", "--no-browser", "folder") do stop.text should include(word)
+    stop.text should not include "--year"
+  }
+
+  "The page's options" should "be those of the command line for the same folder" in {
+    val dir = Files.createTempDirectory("metrics")
+    val decided = Files.createDirectories(dir.resolve("report-2025").resolve("local"))
+    val names =
+      Vector("activities.tsv", "programmes.tsv", "directions.tsv", "targets.tsv", "rules.tsv")
+    (names :+ "not-people.txt").foreach(name => Files.writeString(dir.resolve(name), ""))
+    Files.writeString(decided.resolve("differences.tsv"), "")
+    Files.writeString(dir.resolve("project.json"), """{"zone": "Europe/Paris", "language": "uk"}""")
+    def in(name: String) = dir.resolve(name).toString
+    val whole = Vector(
+      Vector("--year", "2025", "--register", in("activities.tsv")),
+      Vector("--programmes", in("programmes.tsv"), "--directions", in("directions.tsv")),
+      Vector("--targets", in("targets.tsv"), "--rules", in("rules.tsv")),
+      Vector("--not-people", in("not-people.txt"), "--out", in("report-2025")),
+      Vector("--decisions", decided.resolve("differences.tsv").toString),
+      Vector("--zone", "Europe/Paris", "--language", "uk")
+    ).flatten
+    val project = ProjectFolder(dir, cache)
+    project.options(2025, keep = false, history = true, None) shouldBe parse(whole*)
+    project.options(2025, keep = true, history = false, None) shouldBe
+      parse((whole ++ Vector("--keep", "--no-history"))*)
+    Files.writeString(
+      dir.resolve("targets.tsv"),
+      "year\tmetric\tprogramme\ttarget\tbasis\n2024\tfiles\t\t5\t\n"
+    )
+    project.options(2025, keep = false, history = true, Some(2024)) shouldBe
+      parse((whole ++ Vector("--targets-of", "2024"))*)
   }

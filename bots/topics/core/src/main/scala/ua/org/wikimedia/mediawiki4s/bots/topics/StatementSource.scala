@@ -12,6 +12,8 @@ import scala.concurrent.duration.*
 import sttp.client4.*
 import sttp.model.Uri.{QuerySegment, QuerySegmentEncoding}
 import sttp.model.{HeaderNames, Uri}
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
@@ -27,7 +29,11 @@ enum Scope:
   case TopicsOf(wiki: String)
 
 /** The statements with `property` of the items in `scope`. */
-final case class Wanted(property: Property, scope: Scope)
+final case class Wanted(property: Property, scope: Scope):
+
+  /** Whether it has every statement of `other`: it is the same set, or that of every item. */
+  def covers(other: Wanted): Boolean =
+    property == other.property && (scope == Scope.Whole || scope == other.scope)
 
 /** What a fetch tells of a set: its `attempt` (the first is 1) starts when `rows` is `None`, and
   * has given the set whole, in that many rows, when it is `Some`.
@@ -58,8 +64,13 @@ final case class StatementsError(property: Property, reason: String, unreachable
   * all. Nothing of an attempt that failed is held. Nothing here limits a body that stalls without
   * the connection being reset: the fetch then waits as long as `http` does.
   */
-final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => Unit):
+final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => Unit)
+    extends StatementAnswers:
   import StatementSource.*
+
+  val origin: StatementOrigin = StatementOrigin.Service
+
+  def day(today: LocalDate): LocalDate = today
 
   /** Waits between attempts with a sleep. */
   def this(http: Http, endpoint: Uri) =
@@ -115,8 +126,7 @@ final class StatementSource(http: Http, endpoint: Uri, pause: FiniteDuration => 
     val counted = count(property, countQuery(wanted))
     wanted match
       case Wanted(Property.InstanceOf, Scope.PagesOf(wiki)) if counted == 0 =>
-        val reason = s"no page of $wiki has a statement: is the wiki's name right?"
-        throw StatementsError(property, reason, false)
+        throw StatementAnswers.noPages(wiki)
       case _ => ()
     val gathered = Gathered()
     val sent = ask(property, rowsQuery(wanted)) { in =>
@@ -172,9 +182,17 @@ object StatementSource:
   val Wikidata: Uri = uri"https://query-next.wikidata.org/sparql"
 
   /** A source of [[Wikidata]]'s statements, over a new connection for each request
-    * ([[FreshConnections]]), with the User-Agent of `MEDIAWIKI4S_USER_AGENT`.
+    * ([[FreshConnections]]), which names `userAgent`.
     */
-  def wikidata: StatementSource = StatementSource(Http(FreshConnections()), Wikidata)
+  def wikidata(userAgent: UserAgent): StatementSource =
+    wikidata(userAgent, () => DefaultSyncBackend())
+
+  private[topics] def wikidata(
+      userAgent: UserAgent,
+      open: () => Backend[Identity]
+  ): StatementSource =
+    val http = Http(FreshConnections(open), userAgent, wait => Thread.sleep(wait.toMillis))
+    StatementSource(http, Wikidata)
 
   /** What a rule may ask of `wiki`'s categories and articles ([[Property.Rules]]). A `wiki` that is
     * not `{language}.{project}` is an `IllegalArgumentException`.
@@ -192,10 +210,10 @@ object StatementSource:
       Wanted(Property.InstanceOf, Scope.TopicsOf(wiki))
     )
 
-  /** What [[measure.Typed]] asks beside what [[forRules]] gives ([[Property.Judging]]): the chains
-    * that lead to a topic of every item, and of `wiki`'s pages what their own statements say. "Has
-    * part" (P527) is not among them: "part of" is mostly its mirror. A `wiki` as [[forRules]] takes
-    * it.
+  /** What judging articles by their statements asks beside what [[forRules]] gives
+    * ([[Property.Judging]]): the chains that lead to a topic of every item, and of `wiki`'s pages
+    * what their own statements say. "Has part" (P527) is not among them: "part of" is mostly its
+    * mirror. A `wiki` as [[forRules]] takes it.
     */
   def forJudging(wiki: String): Vector[Wanted] =
     requireWiki(wiki)
@@ -209,13 +227,21 @@ object StatementSource:
     )
     chains.map(Wanted(_, Scope.Whole)) ++ own.map(Wanted(_, Scope.PagesOf(wiki)))
 
-  /** The statements of `wiki`'s pages with those of `properties` that neither [[forRules]] nor
-    * [[forJudging]] gives; a `wiki` as [[forRules]] takes it.
+  /** `sets` without those that another of them has ([[Wanted.covers]]), each once. */
+  private[topics] def once(sets: Vector[Wanted]): Vector[Wanted] =
+    val each = sets.distinct
+    each.filterNot(set => each.exists(other => other != set && other.covers(set)))
+
+  /** The statements of `wiki`'s pages with those of `properties` that [[forRules]] does not give; a
+    * `wiki` as [[forRules]] takes it. Those of P361 are taken of the topics of its categories too:
+    * a rule asks what a category's main topic is a part of, and that has no page here in one of
+    * four cases. [[forJudging]] may have some of these sets, or a larger one ([[once]]).
     */
   def forTopics(wiki: String, properties: Set[Property]): Vector[Wanted] =
     requireWiki(wiki)
-    (properties -- Property.Rules -- Property.Judging).toVector.sorted
-      .map(Wanted(_, Scope.PagesOf(wiki)))
+    val others = (properties -- Property.Rules).toVector.sorted
+    others.map(Wanted(_, Scope.PagesOf(wiki))) ++
+      others.filter(_ == Property.PartOf).map(Wanted(_, Scope.TopicsOf(wiki)))
 
   /** A language code and a project; the name goes into the queries as it is. */
   private val WikiShape = """[A-Za-z0-9-]+\.[A-Za-z]+"""

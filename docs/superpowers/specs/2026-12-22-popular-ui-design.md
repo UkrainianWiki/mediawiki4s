@@ -51,10 +51,15 @@ now ships through the Community Edition since Oracle detached GraalVM from Java 
 
 Server:
 
-1. **The JDK's `com.sun.net.httpserver`, chosen.** In the JDK, no dependency; a virtual thread per
-   request (`Executors.newVirtualThreadPerTaskExecutor()`), which fits the bot's direct style. It
-   routes by path prefix and parses no forms; a small router and a reader of
-   `application/x-www-form-urlencoded` are written once.
+1. **The JDK's `com.sun.net.httpserver`, chosen, and replaced by Jetty 12.1 on 2026-12-30.** In the
+   JDK, no dependency; a thread per request, which fits the bot's direct style. It routes by path
+   prefix and parses no forms; a small router and a reader of `application/x-www-form-urlencoded`
+   are written once. But it reads and writes inside `synchronized`, so on Java 21 to 23 a virtual
+   thread that waits for its client holds a carrier, and the bot's own virtual threads may stop with
+   it; and it never lets a client go that stops in the middle of a request. Jetty's core, which the
+   server of the wikitext API uses already, has a time limit for that (30 s) and works in the native
+   executable. The router, the guard and the form reader stayed; a request still has a daemon thread
+   of the system, since the sign-in waits inside `synchronized` itself.
 2. **Latte http (`org.lattejava:http`), rejected.** No dependencies and virtual threads, but it
    requires Java 25 ("This library requires Java 25 or newer"), and the build is Java 21; version
    0.4.2 of 2026-12-21, two stars, and its README shows no routing, forms or streaming.
@@ -125,26 +130,48 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
 │             check: dumps 580 072 367, REST API 580 129 125, under 1% apart       │
 │ 3 Review    the table: place, title, views, mobile, flag, leave out, card name   │
 │ 4 Cards     the four previews, redrawn after each edit                           │
-│ 5 Write     [list → list-2026.txt]  [cards → cards-2026/]  [table → …tsv]        │
+│ 5 Write     folder [/home/…] [Browse…]  list-uk.wikipedia-2026.txt [Download] …  │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 1. **Run:** the command line's options as a form, checked by the same rules (`Options`): a refusal
    shows next to its field. The review table is a path on disk; an empty or missing file starts a
    new table.
-2. **Progress:** the run's lines as the command line prints them (`counted …`, the check, the
-   notes), and the files counted of all. A count runs on a thread of its own; closing the tab does
-   not stop it, and the page shows where it is when opened again. One count at a time: a second
-   `Count` while one runs is refused with a message, and so is a `Count` while a decision or a write
-   is being saved, so a count never reads the table without a decision made.
-3. **Review:** one row per article of the table. A change of `leave_out` or `card_name` is sent at
+   Amended 2026-12-25: the wiki is a language, found by its code or name, and a project; the
+   current year is counted up to yesterday; only the fields that the period and the kind of list
+   take are shown, those seldom changed are under "More settings", and a help button explains a
+   field; an empty review path is `review-{wiki}.tsv` in the folder the bot was started in, and the
+   field is under "More settings", since the Review step is where decisions are made. The steps are
+   tabs (radio buttons and CSS, no script). The cards' rows and, for `cards.csv`
+   alone, the bar width are set in the Cards step (`POST cards`) and the mobile limits in the Review
+   step (`POST flags`), both on an ended count and applied shortly after the typing stops.
+   The answer replaces the cards or the table, never the form, so that nothing typed meanwhile is
+   lost.
+2. **Progress:** the step the count is at (`Phase`, five in all), a bar with its percent (a moving
+   bar where nobody knows how much there is), the time so far and about how long the step still
+   takes, by its own pace (`Ongoing`; a month kept from an earlier count says nothing of the pace),
+   and the run's lines as the command line prints them. `Stop` (`POST count/stop`) interrupts the
+   count, which then ends as stopped, not as failed. A count runs on a thread of its own; closing the
+   tab does not stop it, and the page shows where it is when opened again. One count at a time: the
+   button `Count` is off while one runs, and a second count from another tab is refused with a
+   message, and so is a `Count` while a decision or a write is being saved, so a count never reads
+   the table without a decision made.
+3. **Review:** one row per article of the table, with a box to leave it out, ticked from the start
+   where the mobile limits flag the article and nobody decided, an optional reason and a card name
+   (amended 2026-12-26; before, a reason alone left an article out). A change of any of them is sent at
    once (`hx-post`, on `change`), applied to the run's table, saved to the table's file and answered
-   with the list's summary (`list: 48 of 50 …`, or `list short by 3: raise spare`) and the card
-   previews; nothing is swapped into the row, where the person may be typing in its other field.
+   with the list's summary (`list: 48 of 50 …`, or `list short by 3: raise Extra articles and count again`) and the card
+   previews; nothing is swapped into the row or the cards' settings, where the person may be typing.
 4. **Cards:** the four SVGs inline, as `CardSvg.render` draws them for the list's first card rows,
    the fonts and logos loaded once per server.
-5. **Write:** the list, the cards and the sheet, and the table, each to a path the person gives,
-   with what each wrote and any refusal (`--out` among the cards' files) shown in place.
+5. **Write:** the list, the cards and the sheet, and, when a path is given, a copy of the table, each
+   to a path the person gives (a folder gets the file inside it), with what each wrote and any
+   refusal (`--out` among the cards' files) shown in place. One that fails does not stop the others.
+   Amended 2026-12-26: they go into one folder (`WriteFiles` names them by wiki and period), typed or
+   chosen among the folders that the page lists (`POST write/folders`, `POST write/folder`, `Folders`),
+   since a browser tells no page the path of a folder picked in the system's dialog; a folder that is
+   not there is refused, never made. Each file is a download too (`GET download/…`, `Downloads`), made
+   when asked for. A list that the review holds back is told in the step at once.
 
 ## Safety
 
@@ -159,7 +186,7 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
 ## Testing
 
 - The router, the token and `Host` checks, the form reader and each handler are tested without a
-  socket where they can be, and once over the loopback with the JDK's server.
+  socket where they can be, and once over the loopback with the server itself.
 - Each page and fragment is parsed as HTML (well-formed, the ids htmx targets present), and a title
   holding `&`, `<` and quotes reaches the page escaped.
 - A run driven through the handlers with the fakes the bot's specs already use (`PageDirectory`,

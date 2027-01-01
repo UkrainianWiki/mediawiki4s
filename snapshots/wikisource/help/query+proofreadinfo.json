@@ -1,0 +1,119 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+proofreadinfo-summary",
+        "params": [
+          "prpi",
+          "proofreadinfo",
+          "query+proofreadinfo"
+        ]
+      },
+      {
+        "key": "apihelp-query+proofreadinfo-extended-description",
+        "params": [
+          "prpi",
+          "proofreadinfo",
+          "query+proofreadinfo"
+        ]
+      }
+    ],
+    "text": "Return information about configuration of ProofreadPage extension.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+proofreadinfo-example-1",
+            "params": [
+              "prpi",
+              "proofreadinfo",
+              "query+proofreadinfo"
+            ]
+          }
+        ],
+        "text": "Return default information"
+      },
+      "query": "action=query&meta=proofreadinfo"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+proofreadinfo-example-3",
+            "params": [
+              "prpi",
+              "proofreadinfo",
+              "query+proofreadinfo"
+            ]
+          }
+        ],
+        "text": "Return namespace information"
+      },
+      "query": "action=query&meta=proofreadinfo&prpiprop=namespaces"
+    }
+  ],
+  "helpurls": [],
+  "licenselink": "//en.wikisource.org/wiki/Special:Version/License/ProofreadPage",
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+proofreadinfo-param-prop",
+            "params": [
+              "prpi",
+              "prop",
+              "proofreadinfo",
+              "query+proofreadinfo"
+            ]
+          }
+        ],
+        "text": "Which proofread properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+proofreadinfo-paramvalue-prop-namespaces",
+                "params": [
+                  "prpi",
+                  "prop",
+                  "proofreadinfo",
+                  "query+proofreadinfo",
+                  "namespaces"
+                ]
+              }
+            ],
+            "text": "Information about \"Page\" and \"Index\" namespaces."
+          },
+          "value": "namespaces"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+proofreadinfo-paramvalue-prop-qualitylevels",
+                "params": [
+                  "prpi",
+                  "prop",
+                  "proofreadinfo",
+                  "query+proofreadinfo",
+                  "qualitylevels"
+                ]
+              }
+            ],
+            "text": "List of proofread quality levels."
+          },
+          "value": "qualitylevels"
+        }
+      ]
+    }
+  ],
+  "path": "query+proofreadinfo"
+}

@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.Property.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Concept, Mark, Percent}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, Scope, StatementSource, Wanted}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class TypedSpec extends AnyFlatSpec with Matchers:
 
@@ -136,13 +137,18 @@ class TypedSpec extends AnyFlatSpec with Matchers:
 
   it should "not be out of a topic by one that is nested with it or shares with it" in {
     val nested = Vector(
-      Mark.Nested("Birds", "Physics", "made up"),
-      Mark.Nested("Physics", "Chemistry", "made up")
+      Mark.Nested(CategoryName("Birds"), CategoryName("Physics"), "made up"),
+      Mark.Nested(CategoryName("Physics"), CategoryName("Chemistry"), "made up")
     )
     val inside = wiki.typed(nested, Vector.empty)
     // Birds lie in chemistry by two lines.
     Vector(ofChemistry, ofPhysics, ofBirds).map(inside.out(_).size) shouldBe Vector(0, 0, 0)
-    val share = Mark.Share("Physics", "Chemistry", Percent.parse("5%").get, "made up")
+    val share = Mark.Share(
+      CategoryName("Physics"),
+      CategoryName("Chemistry"),
+      Percent.parse("5%").get,
+      "made up"
+    )
     val shared = wiki.typed(Vector(share), Vector.empty)
     shared.out(ofChemistry).size shouldBe 0
     shared.out(ofPhysics).size shouldBe 0
@@ -166,7 +172,10 @@ class TypedSpec extends AnyFlatSpec with Matchers:
     // The concept's own article stays.
     why(locked, ofPhysics, Thing) shouldBe "part of: physics"
     // A line of the topic wins over it.
-    val taken = wiki.typed(Vector.empty, Vector(lock, Concept.In("Physics", ItemId(Thing), "x")))
+    val taken = wiki.typed(
+      Vector.empty,
+      Vector(lock, Concept.In(CategoryName("Physics"), ItemId(Thing), "x"))
+    )
     why(taken, ofPhysics, 115) shouldBe
       "class: stone, kind of thing, which concepts.tsv gives to the topic"
   }
@@ -178,8 +187,8 @@ class TypedSpec extends AnyFlatSpec with Matchers:
 
   "A concept" should "be added to one topic or taken from it" in {
     val lines = Vector(
-      Concept.In("Birds", ItemId(Unknown), "made up"),
-      Concept.Out("Physics", ItemId(Thing), "made up")
+      Concept.In(CategoryName("Birds"), ItemId(Unknown), "made up"),
+      Concept.Out(CategoryName("Physics"), ItemId(Thing), "made up")
     )
     val changed = wiki.typed(Vector.empty, lines)
     wiki.items(changed.in(ofBirds)) shouldBe Vector(112L)
@@ -224,7 +233,10 @@ class TypedSpec extends AnyFlatSpec with Matchers:
 
   they should "count only the articles that are in the topic" in {
     // The article about a concept taken from the topic names organic chemistry.
-    val taken = wiki.typed(Vector.empty, Vector(Concept.Out("Chemistry", ItemId(107), "made up")))
+    val taken = wiki.typed(
+      Vector.empty,
+      Vector(Concept.Out(CategoryName("Chemistry"), ItemId(107), "made up"))
+    )
     val organic = taken.widest(ofChemistry, 3).find(_.concept == ItemId(Organic))
     organic.map(wide => (wide.articles, wide.alone)) shouldBe Some((3, 2))
   }
@@ -249,7 +261,7 @@ class TypedSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "say so when a line takes from a topic what it is about" in {
-    val out = Concept.Out("Chemistry", ItemId(Chemistry), "made up")
+    val out = Concept.Out(CategoryName("Chemistry"), ItemId(Chemistry), "made up")
     val (some, notes) = Typed.of(wiki.facts, wiki.book(Vector.empty, Vector(out)))
     val judge = some.getOrElse(fail("nothing is judged"))
     notes.map(_.text) shouldBe Vector(
@@ -257,7 +269,7 @@ class TypedSpec extends AnyFlatSpec with Matchers:
     )
     // Neither what chemistry studies nor what names it.
     wiki.items(judge.in(ofChemistry)) shouldBe empty
-    val chemists = Concept.In("Chemistry", ItemId(Chemist), "made up")
+    val chemists = Concept.In(CategoryName("Chemistry"), ItemId(Chemist), "made up")
     val (both, silent) = Typed.of(wiki.facts, wiki.book(Vector.empty, Vector(out, chemists)))
     silent shouldBe empty
     both.map(judging => wiki.items(judging.in(ofChemistry))) shouldBe Some(Vector(100L, 106L, 114L))
@@ -279,7 +291,10 @@ class TypedSpec extends AnyFlatSpec with Matchers:
     )
     some.map(_.in(ofChemistry).size) shouldBe Some(0)
     // A line of concepts.tsv is enough.
-    val lined = nameless.book(Vector.empty, Vector(Concept.In("Chemistry", ItemId(Chemist), "x")))
+    val lined = nameless.book(
+      Vector.empty,
+      Vector(Concept.In(CategoryName("Chemistry"), ItemId(Chemist), "x"))
+    )
     val (judging, silent) = Typed.of(nameless.facts, lined)
     silent shouldBe empty
     judging.map(_.in(ofChemistry).size) shouldBe Some(1)

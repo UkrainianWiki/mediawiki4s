@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
 import ua.org.wikimedia.mediawiki4s.bots.topics.cycle.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.Judge
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class FindingTextsSpec extends AnyFlatSpec with Matchers:
 
@@ -85,7 +86,7 @@ class FindingTextsSpec extends AnyFlatSpec with Matchers:
 
   private val asked = made.decider(
     // Power is undecided over State too, so what is below it stays in the list.
-    Mark.Discuss("Topic", "Power", "is it?") +:
+    Mark.Discuss(CategoryName("Topic"), CategoryName("Power"), "is it?") +:
       MadeTopic.marks(Direction.Follow, Vector("Power" -> "Rulers"))
   )
 

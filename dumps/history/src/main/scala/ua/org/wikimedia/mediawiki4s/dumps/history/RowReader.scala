@@ -45,13 +45,13 @@ private[history] object RowReader:
       case Outside(at)    => Some(at)
 
   /** Reads the bytes of `buffer` from `from` to `until`, a row without its line end; `number` is
-    * the row's in the file `name`. A row whose time is not `inside` is not read further.
+    * the row's in the file of `part`. A row whose time is not `inside` is not read further.
     */
-  def read(buffer: Array[Byte], from: Int, until: Int, number: Long, name: PartName)(
+  def read(buffer: Array[Byte], from: Int, until: Int, number: Long, part: HistoryPart)(
       inside: Instant => Boolean
   ): Line =
-    val row = Row(buffer, from, columnEnds(buffer, from, until, number, name), number, name)
-    if !row.holds(Column.Wiki, name.database) then
+    val row = Row(buffer, from, columnEnds(buffer, from, until, number, part), number, part)
+    if !row.holds(Column.Wiki, part.name.database) then
       throw row.damaged(Column.Wiki, "is not the file's wiki")
     val time = row.time(Column.At)
     time.filterNot(inside) match
@@ -60,20 +60,20 @@ private[history] object RowReader:
       case None => edit(row, row.required(Column.At, time))
 
   /** The damage of the row `number`, whose time is before that of an earlier row. */
-  def early(name: PartName, number: Long): DumpError.Damaged =
-    damaged(name, number, Column.At, "is earlier than in a row before it")
+  def early(part: HistoryPart, number: Long): DumpError.Damaged =
+    damaged(part, number, Column.At, "is earlier than in a row before it")
 
-  def damaged(name: PartName, number: Long, what: String): DumpError.Damaged =
-    DumpError.Damaged(s"${name.fileName}: row $number: $what")
+  def damaged(part: HistoryPart, number: Long, what: String): DumpError.Damaged =
+    DumpError.Damaged(s"${part.path}: row $number: $what")
 
   /** The damage of a column, named by its number, counted from 0, and its name. */
   private def damaged(
-      name: PartName,
+      part: HistoryPart,
       number: Long,
       column: Column,
       what: String
   ): DumpError.Damaged =
-    damaged(name, number, s"column ${column.index} (${column.title}) $what")
+    damaged(part, number, s"column ${column.index} (${column.title}) $what")
 
   private val ColumnCount = 78
 
@@ -221,7 +221,7 @@ private[history] object RowReader:
       from: Int,
       until: Int,
       number: Long,
-      name: PartName
+      part: HistoryPart
   ): Array[Int] =
     val ends = new Array[Int](ColumnCount)
     @tailrec
@@ -233,7 +233,7 @@ private[history] object RowReader:
       else loop(at + 1, column)
     val columns = loop(from, 0)
     if columns != ColumnCount then
-      throw damaged(name, number, s"$columns columns, not $ColumnCount")
+      throw damaged(part, number, s"$columns columns, not $ColumnCount")
     ends
 
   /** The values of one line, each made only when it is asked for; an empty one is `None`. */
@@ -242,11 +242,11 @@ private[history] object RowReader:
       from: Int,
       ends: Array[Int],
       number: Long,
-      name: PartName
+      part: HistoryPart
   ):
 
     def damaged(column: Column, what: String): DumpError.Damaged =
-      RowReader.damaged(name, number, column, what)
+      RowReader.damaged(part, number, column, what)
 
     /** Whether the value is `text`, which is ASCII; no string is made of it. */
     def holds(column: Column, text: String): Boolean =

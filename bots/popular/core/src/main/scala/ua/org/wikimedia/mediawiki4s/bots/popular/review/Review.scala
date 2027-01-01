@@ -37,7 +37,8 @@ object Review:
   private val Percent = 100
 
   def apply(counted: Vector[Ranked], decisions: Vector[Decision], selection: Selection): Reviewed =
-    val stays = counted.filter(row => decisionOf(row.article, decisions).forall(_.leaveOut.isEmpty))
+    val stays =
+      counted.filter(row => decisionOf(row.article, decisions).forall(_.leaveOut.reason.isEmpty))
     val (list, shortBy) = selection match
       case Selection.Top(count) => (stays.take(count), math.max(0, count - stays.size))
       case Selection.AtLeast(_) => (stays, 0)
@@ -49,7 +50,7 @@ object Review:
       case _ => counted.size
     val leftOut = counted.take(end).flatMap { row =>
       decisionOf(row.article, decisions)
-        .flatMap(_.leaveOut)
+        .flatMap(_.leaveOut.reason)
         .map(why => LeftOut(row.article.title, row.views.total, Reason.Excluded(why)))
     }
     val cardNames = counted.flatMap { row =>
@@ -71,6 +72,29 @@ object Review:
       counted.size - end,
       conflicts
     )
+
+  /** `decisions` with the counted articles that `flag` marks and nobody decided on left out, as the
+    * review page has them. An article left out so by an earlier count is open again: `flag`
+    * decides.
+    */
+  def prefilled(
+      counted: Vector[Ranked],
+      decisions: Vector[Decision],
+      flag: MobileFlag
+  ): Vector[Decision] =
+    val open = decisions.map { decision =>
+      if decision.leaveOut == Verdict.Flagged then decision.copy(leaveOut = Verdict.Open)
+      else decision
+    }
+    counted.filter(row => flag.flags(row.views)).foldLeft(open) { (settled, row) =>
+      val article = row.article
+      decisionOf(article, settled) match
+        case None =>
+          settled :+ Decision(Some(article.pageId), article.title, None, Verdict.Flagged)
+        case Some(decision) if decision.leaveOut == Verdict.Open =>
+          settled.updated(settled.indexOf(decision), decision.copy(leaveOut = Verdict.Flagged))
+        case Some(_) => settled
+    }
 
   /** The table to write: the counted articles in their order with the decisions on them, then the
     * rows for articles this count does not have. `suggested` holds the suggested card names by page
@@ -94,7 +118,7 @@ object Review:
         flag.flags(row.views),
         suggested.get(row.article.pageId),
         decision.flatMap(_.cardName),
-        decision.flatMap(_.leaveOut)
+        decision.fold(Verdict.Open)(_.leaveOut)
       )
     }
     rows ++ kept(counted, decisions).map(decision =>

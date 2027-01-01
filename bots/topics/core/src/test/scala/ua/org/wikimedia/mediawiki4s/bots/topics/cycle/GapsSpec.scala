@@ -17,6 +17,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.{
   TopicList
 }
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, ItemId, LinkId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class GapsSpec extends AnyFlatSpec with Matchers:
 
@@ -41,7 +42,7 @@ class GapsSpec extends AnyFlatSpec with Matchers:
     MadeTopic.marks(Direction.Stop, links.toVector)
 
   "A gap" should "rank by the articles it settles, not by its links" in {
-    val small = Vector.tabulate(10)(at => s"Music_of_${at.toString}")
+    val small = Vector.tabulate(10)(at => s"Music of ${at.toString}")
     val made = MadeGraph(
       Vector("Music", "Rhythm", "Drums") ++ small,
       Vector("Music" -> "Rhythm", "Rhythm" -> "Drums", "Drums" -> "Rhythm") ++
@@ -63,7 +64,7 @@ class GapsSpec extends AnyFlatSpec with Matchers:
 
   it should "count an article of two of its links once" in {
     told(songs, gaps(songs, Vector("Songs"))) shouldBe Vector(
-      (Common.Word("songs"), Vector("Songs > New_songs" -> 5, "Songs > Old_songs" -> 3), 5)
+      (Common.Word("songs"), Vector("Songs > New songs" -> 5, "Songs > Old songs" -> 3), 5)
     )
   }
 
@@ -79,7 +80,7 @@ class GapsSpec extends AnyFlatSpec with Matchers:
       Gaps(Vector.empty, 0)
     val followed = follow("Songs" -> "New_songs", "Old_songs" -> "Lost_(songs)")
     told(songs, gaps(songs, Vector("Songs"), followed*)) shouldBe
-      Vector((Common.Word("songs"), Vector("Songs > Old_songs" -> 9), 9))
+      Vector((Common.Word("songs"), Vector("Songs > Old songs" -> 9), 9))
   }
 
   private val behind = MadeGraph(
@@ -89,7 +90,9 @@ class GapsSpec extends AnyFlatSpec with Matchers:
   )
 
   it should "not have the judges speak of what is behind a link to discuss" in {
-    val marks = Mark.Discuss("Topic", "Songs", "every song?") +: follow("Verse" -> "Songs")
+    val marks = Mark.Discuss(CategoryName("Topic"), CategoryName("Songs"), "every song?") +: follow(
+      "Verse" -> "Songs"
+    )
     val says = MadeJudgement(Set(0, 4), Set(1), Set(2, 3, 5))
     val judges = MadeJudges.of(behind.graph.articles, Vector(CategoryNode(0) -> says))
     val found = Gaps.of(decider(behind, Vector("Topic"), marks*), judges, Many, Many).findings
@@ -137,10 +140,10 @@ class GapsSpec extends AnyFlatSpec with Matchers:
   it should "be grouped by a statement of both when no word is shared" in {
     val wiki = SmallWiki(
       Vector(
-        SmallCategory("Physics", Some(11), 0),
-        SmallCategory("Optics", Some(12), 2),
-        SmallCategory("Sound", Some(13), 3),
-        SmallCategory("Lamps", Some(14), 4)
+        SmallCategory(CategoryName("Physics"), Some(11), 0),
+        SmallCategory(CategoryName("Optics"), Some(12), 2),
+        SmallCategory(CategoryName("Sound"), Some(13), 3),
+        SmallCategory(CategoryName("Lamps"), Some(14), 4)
       ),
       Vector(SmallLink(0, 1), SmallLink(0, 2), SmallLink(0, 3)),
       Vector(
@@ -221,7 +224,7 @@ class GapsSpec extends AnyFlatSpec with Matchers:
   they should "count a link as the topic's list does" in {
     val by = decider(songs, Vector("Songs"))
     val topic = CategoryNode(0)
-    val list = TopicList.of(songs.graph, by.facts.statements, by.topic(topic), topic, None)
+    val list = TopicList.of(songs.graph, by.facts.statements, by.topic(topic), topic, None, None)
     gaps(songs, Vector("Songs")).findings
       .flatMap(_.links)
       .map(of => of.link -> of.articles)

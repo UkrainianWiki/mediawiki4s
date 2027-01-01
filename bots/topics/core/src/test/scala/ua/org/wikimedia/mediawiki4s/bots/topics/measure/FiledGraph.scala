@@ -4,6 +4,7 @@ import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, ItemId}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 /** A made-up category, its item's number too. */
 final case class Filed(title: String, item: Option[Long])
@@ -31,16 +32,16 @@ final case class FiledGraph(
   val graph: CategoryGraph =
     val builder = CategoryGraph.Builder(wiki, day)
     categories.foreach { category =>
-      builder.category(pages(category.title), category.title)
+      builder.category(pages(category.title), CategoryName(category.title))
       category.item.foreach(item => builder.item(pages(category.title), ItemId(item)))
     }
     articles.zipWithIndex.foreach { (article, at) =>
       val id = PageId(FirstArticle + at)
-      builder.article(id, s"Article_${at.toString}")
+      builder.article(id, PageTitle(s"Article_${at.toString}"))
       article.item.foreach(item => builder.item(id, ItemId(item)))
-      article.in.foreach(builder.member(id, _))
+      article.in.foreach(title => builder.member(id, CategoryName(title)))
     }
-    links.foreach((parent, child) => builder.member(pages(child), parent))
+    links.foreach((parent, child) => builder.member(pages(child), CategoryName(parent)))
     builder.result()
 
   def node(title: String): CategoryNode = CategoryNode(categories.indexWhere(_.title == title))

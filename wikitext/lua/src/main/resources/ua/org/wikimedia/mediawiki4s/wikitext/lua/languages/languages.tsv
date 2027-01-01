@@ -1,0 +1,1491 @@
+code	is	now	bcp47	fallbacks	self
+aa	own,known,names				Qafár af
+aae	own,texts,known			it	Arbërisht
+ab	own,texts,known,names			ru	аԥсшәа
+abe	known				
+abq	known				
+abq-latn	known				
+abr	own,texts,known			tw,fr	Abron
+abs	own,texts,known			id	bahasa ambon
+abu	known				
+ace	own,texts,known			id	Acèh
+acf	own,texts,known				Kwéyòl Sent Lisi
+ach	known				
+acm	own,texts,known,rtl,names			ar	عراقي
+ada	known				
+adg	known				
+adj	known				
+ady	own,texts,known			ady-cyrl	адыгабзэ
+ady-cyrl	own,texts,known				адыгабзэ
+ady-latn	known				
+ae	known				
+aeb	own,texts,known,rtl			aeb-arab	تونسي / Tûnsî
+aeb-arab	own,texts,known,rtl			ar	تونسي
+aeb-latn	own,texts,known				Tûnsî
+aec	known				
+aee	known				
+aer	known				
+af	own,texts,known,names				Afrikaans
+afa	known				
+afh	known				
+agq	known				
+aha	known				
+ahr	known				
+aig	own,texts,known				Aanteegan an' Baabyuudan
+aii	texts,known,rtl				
+ain	known				
+ajg	known				
+ajp	known				
+ajp-arab	known				
+ajp-latn	known				
+ak	texts,known				
+akb	known				
+akk	known				
+akk-latn	known				
+akk-xsux	known				
+akz	known				
+alc	known				
+ale	known				
+ale-cyrl	known				
+alg	known				
+aln	own,texts,known			sq	Gegë
+alq	known				
+als	own,known	gsw	gsw		Alemannisch
+alt	own,texts,known			ru	алтай тил
+aly	known				
+am	own,texts,known,names				አማርኛ
+ami	own,texts,known			zh-tw,zh-hant,zh,zh-hans	Pangcah
+amx	known				
+an	own,texts,known,names			es	aragonés
+ane	known				
+ang	own,texts,known				Ænglisc
+ann	own,texts,known,names				Obolo
+anp	own,texts,known			hi	अंगिका
+apa	known				
+apc	own,texts,known,rtl,names			ar	شامي
+apc-arab	known				
+apc-latn	known				
+apw	known				
+ar	own,texts,known,rtl,names				العربية
+ar-001	known				
+arc	own,texts,known,rtl				ܐܪܡܝܐ
+are	known				
+arn	own,texts,known,names			es	mapudungun
+aro	known				
+arp	known				
+arq	own,texts,known,rtl			ar	جازايرية
+ars	known				
+art	known				
+arw	known				
+ary	own,texts,known,rtl			ar	الدارجة
+ary-arab	known				
+ary-latn	known				
+arz	own,texts,known,rtl			ar	مصرى
+as	own,texts,known,names				অসমীয়া
+asa	known				
+ase	own,texts,known				American sign language
+ast	own,texts,known,names				asturianu
+ath	known				
+ati	known				
+atj	own,texts,known			fr	Atikamekw
+atv	known				
+aus	known				
+av	own,texts,known			ru	авар
+avi	known				
+avk	own,texts,known			fr,es,ru	Kotava
+awa	own,texts,known			hi	अवधी
+axe	known				
+axl	known				
+ay	own,texts,known			es	Aymar aru
+ayh	texts,known,rtl				
+ayz	known				
+az	own,texts,known,names				azərbaycanca
+az-arab	known				
+az-cyrl	known				
+az-latn	known				
+azb	own,texts,known,rtl			fa	تۆرکجه
+azj	known				
+ba	own,texts,known,names			ru	башҡортса
+bad	known				
+bag	known				
+bai	known				
+bal	known				
+bal-latn	known				
+ban	own,texts,known			id	Basa Bali
+ban-bali	own,texts,known			ban	ᬩᬲᬩᬮᬶ
+bar	own,texts,known			de	Boarisch
+bas	known				
+bat	known				
+bat-smg	own,known	sgs	sgs		žemaitėška
+bax	known				
+bbc	own,texts,known			bbc-latn	Batak Toba
+bbc-batk	known				
+bbc-latn	own,texts,known			id	Batak Toba
+bbj	known				
+bcc	own,texts,known,rtl			fa	جهلسری بلوچی
+bci	own,texts,known			fr	wawle
+bcl	own,texts,known				Bikol Central
+bdr	own,texts,known			ms	Bajau Sama
+be	own,texts,known,names				беларуская
+be-tarask	own,texts,known,names			be	беларуская (тарашкевіца)
+be-x-old	own,known	be-tarask	be-tarask		беларуская (тарашкевіца)
+bej	known				
+bem	known				
+ber	known				
+bew	own,texts,known,names			id	Betawi
+bez	known				
+bfa	known				
+bfd	known				
+bfi	known				
+bfq	known				
+bft	texts,known,rtl				
+bft-tibt	known				
+bfw	known				
+bfz	known				
+bfz-deva	known				
+bfz-takr	known				
+bg	own,texts,known,names				български
+bgc	own,texts,known,names				हरियाणवी
+bgc-arab	texts,known,rtl				
+bgc-deva	known				
+bgn	own,texts,known,rtl,names			fa	روچ کپتین بلوچی
+bgp	known				
+bgq	known				
+bgq-arab	known				
+bgq-deva	known				
+bh	own,texts,known			bho	भोजपुरी
+bha	known				
+bhd	known				
+bhd-deva	known				
+bhd-takr	known				
+bho	own,texts,known,names				भोजपुरी
+bi	own,texts,known			en	Bislama
+bik	known				
+bin	known				
+bjj	known				
+bjn	own,texts,known			id	Banjar
+bkc	known				
+bkh	known				
+bkm	known				
+bkn	known				
+bla	known				
+blc	known				
+blk	own,texts,known			my	ပအိုဝ်ႏဘာႏသာႏ
+blo	known				
+blt	known				
+bm	own,texts,known,names			fr	bamanankan
+bn	own,texts,known,names				বাংলা
+bn-sylo	known				
+bnb	known				
+bnn	known				
+bnt	known				
+bny	known				
+bo	own,texts,known,names				བོད་ཡིག
+bol	own,texts,known				bòo pìkkà
+bom	known				
+bpy	own,texts,known			bn	বিষ্ণুপ্রিয়া মণিপুরী
+bqi	own,texts,known,rtl,names			fa	بختیاری
+bqz	known				
+br	own,texts,known,names				brezhoneg
+bra	known				
+brh	own,texts,known				Bráhuí
+brh-arab	known				
+brh-latn	known				
+brx	known				
+bs	own,texts,known,names				bosanski
+bse	known				
+bsk	known				
+bss	known				
+btd	known				
+bth	known				
+btk	known				
+btm	own,texts,known			id	Batak Mandailing
+bto	own,texts,known				Iriga Bicolano
+bts	known				
+btx	known				
+btz	known				
+bua	known				
+bug	own,texts,known			id	Basa Ugi
+bug-bugi	own,texts,known			id	ᨅᨔ ᨕᨘᨁᨗ
+bum	known				
+bvb	known				
+bwr	known				
+bxr	own,texts,known			ru	буряад
+byn	known				
+byv	known				
+bzj	known				
+bzs	known				
+ca	own,texts,known,names			oc	català
+cad	known				
+cai	known				
+cak	known				
+cal	known				
+car	known				
+cau	known				
+cay	known				
+cbk	known				
+cbk-zam	own,texts,known		cbk	es	Chavacano de Zamboanga
+cch	known				
+ccp	own,texts,known,names				𑄌𑄋𑄴𑄟𑄳𑄦
+ccp-beng	known				
+cdo	own,texts,known			cdo-latn,cdo-hant,nan-hant,zh-hant,zh,zh-hans	閩東語 / Mìng-dĕ̤ng-ngṳ̄
+cdo-hani	known				
+cdo-hant	own,texts,known			cdo,cdo-latn,nan-hant,zh-hant,zh,zh-hans	閩東語（傳統漢字）
+cdo-latn	own,texts,known			cdo,cdo-hant,nan-hant,zh-hant,zh,zh-hans	Mìng-dĕ̤ng-ngṳ̄ (Bàng-uâ-cê)
+cdz-beng	known				
+ce	own,texts,known,names			ru	нохчийн
+ceb	own,texts,known,names				Cebuano
+cel	known				
+cgg	known				
+ch	own,texts,known				Chamoru
+chb	known				
+chg	known				
+chk	known				
+chm	known				
+chn	own,texts,known				chinuk wawa
+cho	own,known,names				Chahta anumpa
+chp	known				
+chr	own,texts,known,names				ᏣᎳᎩ
+chy	own,texts,known				Tsetsêhestâhese
+cic	known				
+ciw	known				
+cja	known				
+cja-arab	known				
+cja-cham	known				
+cja-latn	known				
+cjm	known				
+cjm-arab	known				
+cjm-cham	known				
+cjm-latn	known				
+cjy	known				
+cjy-hans	known				
+cjy-hant	known				
+ckb	own,texts,known,rtl,names				کوردی
+ckb-arab	known				
+ckb-latn	known				
+cko	known				
+ckt	known				
+ckv	known				
+clc	known				
+cmc	known				
+cmg	known				
+cmn-latn-cn-pinyin	known				
+cmn-latn-tw-pinyin	known				
+cmn-latn-tw-tongyong	known				
+cmn-latn-tw-wadegile	known				
+cnh	known				
+cnr	known				
+cnr-cyrl	known				
+cnr-latn	known				
+cnx	known				
+co	own,texts,known,names			it	corsu
+coa	known				
+cop	own,texts,known,names				ϯⲙⲉⲧⲣⲉⲙⲛ̀ⲭⲏⲙⲓ
+cpe	known				
+cpf	known				
+cpp	known				
+cps	own,texts,known				Capiceño
+cpx	own,texts,known			cpx-hant,cpx-hans,cpx-latn,cdo,zh-hant,zh,zh-hans	莆仙語 / Pó-sing-gṳ̂
+cpx-hans	own,texts,known			cpx,cpx-hant,cpx-latn,cdo,zh-hans,zh,zh-hant	莆仙语（简体）
+cpx-hant	own,texts,known			cpx,cpx-hans,cpx-latn,cdo,zh-hant,zh,zh-hans	莆仙語（繁體）
+cpx-latn	own,known				Pó-sing-gṳ̂ (Báⁿ-uā-ci̍)
+cr	own,texts,known				Nēhiyawēwin / ᓀᐦᐃᔭᐍᐏᐣ
+cr-cans	known				
+cr-latn	known				
+crb	known				
+crg	known				
+crh	own,texts,known			crh-latn,tr	qırımtatarca
+crh-cyrl	own,texts,known			tr	къырымтатарджа (Кирилл)
+crh-latn	own,texts,known,names			tr	qırımtatarca (Latin)
+crh-ro	own,texts,known		crh-Latn-RO		tatarşa
+crj	known				
+crk	known				
+crl	known				
+crm	known				
+crp	known				
+crr	known				
+crs	known				
+cs	own,texts,known,names			sk	čeština
+csb	own,texts,known			pl	kaszëbsczi
+csw	known				
+ctg	known				
+cu	own,texts,known,names				словѣньскъ / ⰔⰎⰑⰂⰡⰐⰠⰔⰍⰟ
+cus	known				
+cv	own,texts,known,names			ru	чӑвашла
+cy	own,texts,known,names				Cymraeg
+da	own,texts,known,names				dansk
+dag	own,texts,known,names				dagbanli
+dak	known				
+dar	known				
+dav	known				
+day	known				
+dbj	known				
+ddn	known				
+de	own,texts,known,names				Deutsch
+de-1901	known				
+de-at	own,texts,known,names			de	Österreichisches Deutsch
+de-ch	own,texts,known,names			de	Schweizer Hochdeutsch
+de-formal	own,texts,known		de-x-formal	de	Deutsch (Sie-Form)
+del	known				
+den	known				
+dga	own,texts,known				Dagaare
+dgr	known				
+din	own,texts,known				Thuɔŋjäŋ
+diq	own,texts,known,names				Zazaki
+dje	known				
+djk	known				
+dkr	known				
+dlg	own,texts,known			ru	долган тыла
+dmg	known				
+dmv	known				
+doi	known				
+doi-arab	known				
+doi-deva	known				
+doi-dogr	known				
+dpp	known				
+dra	known				
+drg	known				
+dro	known				
+dru	known				
+dsb	own,texts,known,names			hsb,de	dolnoserbski
+dso	known				
+dtb	known				
+dtp	own,texts,known,names			ms	Kadazandusun
+dtr	known				
+dty	own,texts,known			ne	डोटेली
+dua	own,texts,known,names			fr	Duálá
+duf	known				
+dum	known				
+dv	own,texts,known,rtl,names				ދިވެހިބަސް
+dyo	known				
+dyu	known				
+dz	own,texts,known,names				ཇོང་ཁ
+dzg	known				
+ebu	known				
+ee	own,texts,known,names				eʋegbe
+efi	own,texts,known				Efịk
+egl	own,texts,known			it	Emiliàn
+egy	known				
+eka	known				
+ekp	known				
+el	own,texts,known,names				Ελληνικά
+el-cy	known				
+elm	known				
+elx	known				
+eme	known				
+eml	own,texts,known		egl	it	emiliàn e rumagnòl
+en	own,texts,known,names				English
+en-au	known				
+en-ca	own,texts,known,names			en	Canadian English
+en-dsrt	known				
+en-emodeng	known				
+en-gb	own,texts,known,names			en	British English
+en-in	known				
+en-jm	known				
+en-nz	known				
+en-rtl	texts,rtl		en-x-rtl		
+en-shaw	known				
+en-simple	known				
+en-uk	known				
+en-us	known				
+en-x-piglatin	known				
+enm	known				
+eo	own,texts,known,names				Esperanto
+eo-hsistemo	known				
+eo-shaw	known				
+eo-xsistemo	known				
+es	own,texts,known,names				español
+es-419	own,known,names				español de América Latina
+es-es	known				
+es-formal	own,texts,known		es-x-formal	es	español (formal)
+es-mx	known				
+es-ni	known				
+ess	known				
+esu	known				
+et	own,texts,known,names				eesti
+eto	known				
+ett	known				
+etu	known				
+eu	own,texts,known,names				euskara
+ewo	known				
+ext	own,texts,known			es	estremeñu
+eya	known				
+fa	own,texts,known,rtl,names				فارسی
+fa-034	known				
+fa-af	known				
+fab	known				
+fan	known				
+fat	own,texts,known				mfantse
+fax	known				
+fay	known				
+ff	own,texts,known,names				Fulfulde
+fi	own,texts,known,names				suomi
+fil	known				
+fit	own,texts,known			fi	meänkieli
+fiu	known				
+fiu-vro	own,known	vro	vro		võro
+fj	own,texts,known				Na Vosa Vakaviti
+fkv	known				
+fmp	known				
+fo	own,texts,known,names				føroyskt
+fon	own,texts,known			fr	fɔ̀ngbè
+fos	known				
+fr	own,texts,known,names				français
+fr-be	known				
+fr-ca	known				
+fr-ch	known				
+frc	own,texts,known			fr	français cadien
+frk	known				
+frm	known				
+fro	known				
+frp	own,texts,known			fr	arpetan
+frr	own,texts,known,names			de	Nordfriisk
+frs	own,texts,known			de	Oostfräisk
+fsl	known				
+fud	known				
+fuf	known				
+fur	own,texts,known,names			it	furlan
+fvr	own,texts,known				poor’íŋ belé’ŋ
+fy	own,texts,known,names				Frysk
+ga	own,texts,known,names				Gaeilge
+gaa	own,texts,known,names				Ga
+gag	own,texts,known			tr	Gagauz
+gah	known				
+gan	own,texts,known			gan-hant,gan-hans,zh-hant,zh,zh-hans	贛語
+gan-hans	own,texts,known			gan,gan-hant,zh-hans,zh,zh-hant	赣语（简体）
+gan-hant	own,texts,known			gan,gan-hans,zh-hant,zh,zh-hans	贛語（繁體）
+gay	known				
+gba	known				
+gbb	known				
+gbk	known				
+gbk-deva	known				
+gbk-takr	known				
+gbm	known				
+gbz	known				
+gcf	own,texts,known			fr	kréyòl Gwadloup
+gcr	own,texts,known			fr	kriyòl gwiyannen
+gd	own,texts,known,names				Gàidhlig
+gdo	known				
+gem	known				
+gez	known				
+gil	known				
+gju	known				
+gju-arab	known				
+gju-deva	known				
+gl	own,texts,known,names			pt	galego
+gld	own,texts,known			ru	на̄ни
+glh	known				
+glk	own,texts,known,rtl			fa	گیلکی
+gmh	known				
+gml	known				
+gmy	known				
+gn	own,texts,known,names			es	Avañe'ẽ
+gnq	known				
+goh	known				
+gom	own,texts,known			gom-deva,gom-latn	गोंयची कोंकणी / Gõychi Konknni
+gom-deva	own,texts,known,names			gom-latn	गोंयची कोंकणी
+gom-latn	own,texts,known,names				Gõychi Konknni
+gon	known				
+gor	own,texts,known			id	Bahasa Hulontalo
+got	own,texts,known				𐌲𐌿𐍄𐌹𐍃𐌺
+gpe	own,texts,known			en	Ghanaian Pidgin
+grb	known				
+grc	own,texts,known				Ἀρχαία ἑλληνικὴ
+gsg	known				
+gsw	own,texts,known,names			de	Alemannisch
+gsw-fr	known				
+gu	own,texts,known,names				ગુજરાતી
+guc	own,texts,known			es	wayuunaiki
+gum	known				
+gur	own,texts,known				farefare
+guw	own,texts,known,names				gungbe
+guz	known				
+gv	own,texts,known,names				Gaelg
+gwi	known				
+gya	known				
+ha	own,texts,known,names				Hausa
+ha-arab	known				
+ha-latn	known				
+ha-ne	known				
+hac	known				
+hai	known				
+hak	own,texts,known			hak-latn,hak-hant,hak-hans,zh-hant,zh,zh-hans	客家語 / Hak-kâ-ngî
+hak-hans	own,texts,known			hak,hak-hant,hak-latn,zh-hant,zh,zh-hans	客家语（简体）
+hak-hant	own,texts,known			hak,hak-hans,hak-latn,zh-hant,zh,zh-hans	客家語（繁體）
+hak-latn	own,texts,known			hak,hak-hant,hak-hans,zh-hant,zh,zh-hans	Hak-kâ-ngî (Pha̍k-fa-sṳ)
+hav	known				
+haw	own,texts,known,names				Hawaiʻi
+hax	known				
+haz	known				
+hbo	known				
+he	own,texts,known,rtl,names				עברית
+hea	known				
+hi	own,texts,known,names				हिन्दी
+hi-kthi	known				
+hi-latn	known				
+hif	own,texts,known			hif-latn	Fiji Hindi
+hif-deva	known				
+hif-latn	own,texts,known				Fiji Hindi
+hil	own,texts,known				Ilonggo
+him	known				
+hit	known				
+hit-latn	known				
+hit-xsux	known				
+hke	own,texts,known			fr	kihunde
+hmn	known				
+hne	known				
+hnj	known				
+hno	own,texts,known,rtl,names				ہندکو
+ho	own,known				Hiri Motu
+hoc	known				
+hoc-latn	own,texts,known				Ho
+hr	own,texts,known,names				hrvatski
+hr-glag	known				
+hrx	own,texts,known			de	Hunsrik
+hsb	own,texts,known,names			dsb,de	hornjoserbsce
+hsn	own,texts,known			zh-hant,zh,zh-hans	湘語
+hsn-hans	known				
+hsn-hant	known				
+ht	own,texts,known,names			fr	Kreyòl ayisyen
+hts	known,names				
+hu	own,texts,known,names				magyar
+hu-formal	own,texts,known		hu-x-formal	hu	magyar (formal)
+hup	known				
+hur	known				
+hy	own,texts,known,names				հայերեն
+hyw	own,texts,known,names			hy	Արեւմտահայերէն
+hz	own,known				Otsiherero
+ia	own,texts,known,names				interlingua
+iba	own,texts,known			ms	Jaku Iban
+ibb	own,texts,known				ibibio
+id	own,texts,known,names				Bahasa Indonesia
+ie	own,texts,known,names				Interlingue
+ifu	known				
+ig	own,texts,known,names				Igbo
+igb	known				
+igl	own,texts,known				Igala
+ii	own,texts,known,names			zh-cn,zh-hans,zh,zh-hant	ꆇꉙ
+ijo	known				
+ik	own,texts,known				Iñupiatun
+ike-cans	own,texts,known			iu	ᐃᓄᒃᑎᑐᑦ
+ike-latn	own,texts,known			iu	inuktitut
+ikt	known				
+ilo	own,texts,known				Ilokano
+inc	known				
+ine	known				
+inh	own,texts,known			ru	гӀалгӀай
+io	own,texts,known,names			eo	Ido
+ira	known				
+iro	known				
+is	own,texts,known,names				íslenska
+ish	known				
+isk-arab	known				
+isk-cyrl	known				
+isk-latn	known				
+ist	known				
+isu	known				
+isv	own,texts,known			isv-latn,isv-cyrl	medžuslovjansky
+isv-cyrl	own,texts,known			isv,isv-latn	меджусловјанскы
+isv-latn	own,texts,known			isv,isv-cyrl	medžuslovjansky
+it	own,texts,known,names				italiano
+iu	own,texts,known,names			ike-cans	ᐃᓄᒃᑎᑐᑦ / inuktitut
+ivb	known				
+izh	known				
+izr	known				
+ja	own,texts,known,names				日本語
+ja-hani	known				
+ja-hira	known				
+ja-hrkt	known				
+ja-kana	known				
+jac	known				
+jak	known				
+jam	own,texts,known			en	Patois
+jax	known				
+jbo	own,texts,known,names				la .lojban.
+jdt	known				
+jdt-cyrl	known				
+jgo	known				
+jje	known				
+jmc	known				
+jpr	known				
+jrb	known				
+juk	known				
+jut	own,texts,known			da	jysk
+jv	own,texts,known,names			id	Jawa
+jv-java	own,texts,known			jv	ꦗꦮ
+ka	own,texts,known,names				ქართული
+kaa	own,texts,known,names			kk-latn,kk-cyrl	Qaraqalpaqsha
+kab	own,texts,known,names			fr	Taqbaylit
+kac	known				
+kag	known				
+kai	own,texts,known				Karai-karai
+kaj	own,texts,known,names				Jju
+kam	known				
+kar	known				
+kaw	known				
+kbd	own,texts,known			kbd-cyrl	адыгэбзэ
+kbd-cyrl	own,texts,known				адыгэбзэ
+kbd-latn	known				
+kbl	known				
+kbp	own,texts,known			fr	Kabɩyɛ
+kcg	own,texts,known,names				Tyap
+kck	known				
+kde	known				
+kea	own,texts,known,names			pt	kabuverdianu
+kek	known				
+ken	known				
+ker	known				
+kfo	known				
+kfr	known				
+kg	own,texts,known				Kongo
+kge	own,texts,known			id	Kumoring
+kge-arab	known				
+kgg	known				
+kgp	known				
+kha	known				
+khi	known				
+kho	known				
+khq	known				
+khw	own,texts,known,rtl			ur	کھوار
+ki	own,texts,known,names				Gĩkũyũ
+kip	known				
+kiu	own,texts,known			tr	Kırmancki
+kix	known				
+kj	own,known				Kwanyama
+kjh	own,texts,known			ru	хакас
+kjp	own,texts,known			my	ဖၠုံလိက်
+kk	own,texts,known,names			kk-cyrl	қазақша
+kk-arab	own,texts,known,rtl,names			kk,kk-cyrl	قازاقشا (تٴوتە)
+kk-cn	own,texts,known,rtl		kk-Arab-CN	kk-arab,kk,kk-cyrl	قازاقشا (جۇنگو)
+kk-cyrl	own,texts,known,names			kk	қазақша (кирил)
+kk-kz	own,texts,known			kk-cyrl,kk	қазақша (Қазақстан)
+kk-latn	own,texts,known			kk,kk-cyrl	qazaqşa (latın)
+kk-tr	own,texts,known		kk-Latn-TR	kk-latn,kk,kk-cyrl	qazaqşa (Türkïya)
+kkj	known				
+kl	own,texts,known,names			da	kalaallisut
+kld	known				
+kln	known				
+kls	known				
+kls-arab	known				
+kls-latn	known				
+km	own,texts,known,names				ភាសាខ្មែរ
+kmb	known				
+kmr	known				
+kmr-arab	known				
+kmr-latn	known				
+kmz	known				
+kn	own,texts,known,names				ಕನ್ನಡ
+knc	own,texts,known				Yerwa Kanuri
+kne	known				
+knn	known				
+knq	known				
+ko	own,texts,known,names				한국어
+ko-cn	known				
+ko-hani	known				
+ko-kore	known				
+ko-kp	own,texts,known,names			ko	조선말
+ko-kr	known				
+koi	own,texts,known			ru	перем коми
+kok	known				
+kos	known				
+koy	known				
+kpe	known				
+kqr	known				
+kqt	known				
+kqv	known				
+kr	own,texts,known			knc	kanuri
+krc	own,texts,known			ru	къарачай-малкъар
+kri	own,texts,known				Krio
+krj	own,texts,known				Kinaray-a
+krl	own,texts,known			fi	karjal
+kro	known				
+kru	known				
+ks	own,texts,known,rtl,names				کٲشُر
+ks-arab	own,texts,known,rtl,names			ks	کٲشُر
+ks-deva	own,texts,known,names				कॉशुर
+ksb	known				
+ksf	known				
+ksh	own,texts,known,names			de	Ripoarisch
+ksw	own,texts,known			my	စှီၤ
+ksy-beng	known				
+ku	own,texts,known			ku-latn	kurdî
+ku-arab	own,texts,known,rtl			ku,ckb	کوردی (عەرەبی)
+ku-latn	own,texts,known,names			ku	kurdî (latînî)
+kum	own,texts,known			ru	къумукъ
+kus	own,texts,known				Kʋsaal
+kut	known				
+kv	own,texts,known			ru	коми
+kve	known				
+kw	own,texts,known,names				kernowek
+kwk	known				
+kxd	known				
+kxi	known				
+kxn	known				
+kxv	known				
+ky	own,texts,known,names				кыргызча
+kyw-beng	known				
+kyw-deva	known				
+la	own,texts,known,names				Latina
+lad	own,texts,known			es	Ladino
+lad-hebr	texts,known,rtl				
+lad-latn	known				
+lag	known				
+lah	known				
+laj	known				
+lam	known				
+lb	own,texts,known,names			de	Lëtzebuergesch
+lbe	own,texts,known			ru	лакку
+lcm	known				
+ldn	known				
+lem	known				
+lez	own,texts,known			ru	лезги
+lfn	own,texts,known				Lingua Franca Nova
+lg	own,texts,known,names				Luganda
+li	own,texts,known,names			nl	Limburgs
+li-be	known				
+li-nl	known				
+lij	own,texts,known,names			it	Ligure
+lij-mc	known				
+lil	known				
+liv	own,texts,known			et	Līvõ kēļ
+ljp	own,texts,known			id	Lampung Api
+lki	own,texts,known,rtl			fa	لەکی
+lkt	own,texts,known,names				Lakȟótiyapi
+lld	own,texts,known,names			it,rm,fur	Ladin
+lmn	known				
+lmn-deva	known				
+lmn-knda	known				
+lmn-taml	known				
+lmn-telu	known				
+lmo	own,texts,known,names			pms,eml,lij,vec,it	lombard
+ln	own,texts,known,names			fr	lingála
+lns	known				
+lo	own,texts,known,names				ລາວ
+lol	known				
+lom	known				
+lou	known,names				
+loz	own,texts,known				Silozi
+lrc	own,texts,known,rtl,names			fa	لۊری شومالی
+lsm	known				
+lt	own,texts,known,names				lietuvių
+ltg	own,texts,known,names			lv	latgaļu
+lu	known				
+lua	own,texts,known			fr	ciluba
+lud	known				
+lui	known				
+lun	known				
+luo	known				
+lus	own,texts,known				Mizo ţawng
+lut	known				
+luy	known				
+luz	own,texts,known,rtl			fa	لئری دوٙمینی
+lv	own,texts,known,names				latviešu
+lzh	own,texts,known			zh-hant,zh,zh-hans	文言
+lzz	own,texts,known,names			tr	Lazuri
+mad	own,texts,known			id	Madhurâ
+maf	known				
+mag	own,texts,known,names				मगही
+mai	own,texts,known,names			hi	मैथिली
+mak	known				
+mak-bugi	known				
+man	known				
+map	known				
+map-bms	own,texts,known		jv-x-bms	jv,id	Basa Banyumasan
+mas	known				
+maw	known				
+mcn	known				
+mcp	known				
+mde	known				
+mdf	own,texts,known,names			ru	мокшень
+mdh	known				
+mdr	known				
+men	known				
+mer	known				
+mey	texts,known,rtl				
+mfa	known				
+mfe	known				
+mg	own,texts,known,names			fr	Malagasy
+mga	known				
+mgh	known				
+mgo	known				
+mh	own,known				Ebon
+mhk	known				
+mhn	known				
+mhr	own,texts,known			ru	олык марий
+mi	own,texts,known,names				Māori
+mic	known				
+mid	known				
+min	own,texts,known			id	Minangkabau
+miq	known				
+mis	known				
+mix	known				
+mjd	known				
+mjx-beng	known				
+mk	own,texts,known,names				македонски
+mkh	known				
+ml	own,texts,known,names				മലയാളം
+mn	own,texts,known,names				монгол
+mn-cyrl	known				
+mn-mong	known				
+mnc	own,texts,known				manju gisun
+mnc-latn	own,texts,known			mnc	manju gisun
+mnc-mong	own,texts,known			mnc	ᠮᠠᠨᠵᡠ ᡤᡳᠰᡠᠨ
+mni	own,texts,known,names				ꯃꯤꯇꯩ ꯂꯣꯟ
+mni-beng	known,names				
+mnj	known				
+mno	known				
+mnq	known				
+mns	known				
+mnw	own,texts,known,names			my	ဘာသာမန်
+mo	own,texts,known		ro-Cyrl-MD	ro	молдовеняскэ
+moe	known				
+moh	known				
+mos	own,texts,known				moore
+mr	own,texts,known,names				मराठी
+mr-modi	known				
+mrh	own,texts,known,names				Mara
+mrj	own,texts,known			ru	кырык мары
+mrt	known				
+mrv	known				
+ms	own,texts,known,names				Bahasa Melayu
+ms-arab	own,texts,known,rtl,names			ms	بهاس ملايو
+msi	known				
+mt	own,texts,known,names				Malti
+mua	known				
+mui	own,texts,known,names			id	Baso Palembang
+mul	known				
+mun	known				
+mus	own,known,names				Mvskoke
+mvf	known				
+mvi	known				
+mvi-hira	known				
+mvv	known				
+mwl	own,texts,known			pt	Mirandés
+mwr	known				
+mwv	known				
+mww	known				
+mww-latn	known				
+my	own,texts,known,names				မြန်မာဘာသာ
+mye	known				
+myn	known				
+myv	own,texts,known,names			ru	эрзянь
+mzn	own,texts,known,rtl,names			fa	مازِرونی
+na	own,known				Dorerin Naoero
+nah	own,texts,known			es	Nāhuatl
+nai	known				
+nan	own,texts,known			nan-latn-pehoeji,nan-latn-tailo,nan-hant,cdo-hant,zh-hant,zh,zh-hans	閩南語 / Bân-lâm-gí
+nan-hani	known				
+nan-hans	known				
+nan-hant	own,texts,known,names			nan,nan-latn-pehoeji,nan-latn-tailo,cdo-hant,zh-hant,zh,zh-hans	閩南語（傳統漢字）
+nan-latn-pehoeji	own,texts,known			nan-latn,nan-latn-tailo,nan,nan-hant,cdo-hant,zh-hant,zh,zh-hans	Bân-lâm-gí (Pe̍h-ōe-jī)
+nan-latn-tailo	own,texts,known			nan-latn,nan-latn-pehoeji,nan,nan-hant,cdo,zh-hant,zh,zh-hans	Bân-lâm-gí (Tâi-lô)
+nap	own,texts,known			it	Napulitano
+naq	known				
+nb	own,texts,known,names			no,nn	norsk bokmål
+nd	known				
+nds	own,texts,known,names			de	Plattdüütsch
+nds-nl	own,texts,known,names			nl	Nedersaksies
+ne	own,texts,known,names				नेपाली
+new	own,texts,known				नेपाल भाषा
+ng	own,known				Oshiwambo
+nge	known				
+nia	own,texts,known			id	Li Niha
+nic	known				
+nit	own,texts,known				కొలామి
+niu	own,texts,known				Niuē
+njo	known				
+nl	own,texts,known,names				Nederlands
+nl-aw	known				
+nl-be	known				
+nl-cw	known				
+nl-informal	own,texts,known		nl-x-informal	nl	Nederlands (informeel)
+nl-nl	known				
+nl-sr	known				
+nl-sx	known				
+nl-u-sd-bebru	known				
+nla	known				
+nmg	known				
+nmz	own,texts,known				nawdm
+nn	own,texts,known,names			no,nb	norsk nynorsk
+nn-hognorsk	known				
+nnh	known				
+nnz	known				
+no	own,texts,known,names			nb,nn	norsk
+nod	own,texts,known				ᨣᩤᩴᨾᩮᩬᩥᨦ
+nod-thai	known				
+nog	own,texts,known				ногайша
+non	known				
+non-runr	known				
+nov	own,texts,known				Novial
+nqo	own,texts,known,rtl,names				ߒߞߏ
+nr	own,texts,known,names				isiNdebele seSewula
+nrf-gg	known				
+nrf-je	known				
+nrm	own,texts,known		nrf	nrf,fr	Nouormand
+nsk	known				
+nsl	known				
+nso	own,texts,known,names				Sesotho sa Leboa
+ntd	known				
+nub	known				
+nup	own,texts,known				Nupe
+nus	known				
+nv	own,texts,known,names				Diné bizaad
+nwc	known				
+nxm	known				
+ny	own,texts,known,names				Chi-Chewa
+nym	known				
+nyn	own,texts,known,names				runyankore
+nyo	own,texts,known			ttj,nyn,lg,sw	Orunyoro
+nys	own,texts,known				Nyunga
+nzi	known				
+obt	known				
+oc	own,texts,known,names			ca,fr	occitan
+oco	known				
+odt	known				
+ofs	known				
+oj	known				
+ojb	own,texts,known,names				Ojibwemowin
+ojc	known				
+ojp	known				
+ojp-hani	known				
+ojp-hira	known				
+ojs	known				
+ojw	known				
+oka	known				
+olo	own,texts,known			fi	livvinkarjala
+om	own,texts,known,names				Oromoo
+oma	known				
+onw	known				
+ood	known				
+or	own,texts,known,names				ଓଡ଼ିଆ
+os	own,texts,known,names			ru	ирон
+osa	known				
+osa-latn	known				
+osi	known				
+osx	known				
+ota	texts,known,rtl				
+otk	known				
+oto	known				
+ovd	known				
+owl	known				
+oym	known				
+pa	own,texts,known,names				ਪੰਜਾਬੀ
+pa-guru	known				
+paa	known				
+pag	own,texts,known				Pangasinan
+pal	known				
+pal-phli	known				
+pal-phlp	known				
+pal-phlv	known				
+pam	own,texts,known				Kapampangan
+pao	known				
+pap	own,texts,known,names				Papiamentu
+pap-aw	own,texts,known			pap	Papiamento (Aruba)
+paq	known				
+pau	known				
+pbb	known				
+pcd	own,texts,known,names			fr	Picard
+pcd-be	known				
+pcd-fr	known				
+pcm	own,texts,known,names				Naijá
+pdc	own,texts,known			de	Deitsch
+pdt	own,texts,known			de	Plautdietsch
+peo	known				
+pfl	own,texts,known			de	Pälzisch
+pgd	known				
+pgd-arab	known				
+pgd-deva	known				
+pgd-khar	known				
+pgl	known				
+phi	known				
+phl	known				
+phn	known				
+phn-latn	known				
+phn-phnx	known				
+phr	texts,known,rtl				
+pi	own,texts,known,names				पालि
+pi-sidd	known				
+pih	own,texts,known			en	Norfuk / Pitkern
+pis	known				
+pjt	known				
+pkc	known				
+pko	known				
+pks	known				
+pl	own,texts,known,names				polski
+plu	known				
+plv	known				
+plw	known				
+pms	own,texts,known,names			it	Piemontèis
+pnb	own,texts,known,rtl,names				پنجابی
+pnt	own,texts,known			el	Ποντιακά
+pon	known				
+pov	known				
+ppl	own,texts,known			es	Nawat
+ppu	known				
+pqm	known				
+pra	known				
+prc	known				
+prg	own,texts,known,names				prūsiskan
+pro	known				
+prs	texts,known,rtl				
+ps	own,texts,known,rtl,names				پښتو
+ps-af	known				
+ps-pk	known				
+psh	known				
+psi	known				
+psu	known				
+psu-arab	known				
+psu-brah	known				
+psu-deva	known				
+psu-guru	known				
+pt	own,texts,known,names			pt-br	português
+pt-ao1990	known				
+pt-br	own,texts,known,names			pt	português do Brasil
+pt-colb1945	known				
+pt-pt	known				
+pwn	own,texts,known			zh-tw,zh-hant,zh,zh-hans	pinayuanan
+pwo	known				
+pyu	known				
+pzh	known				
+qu	own,texts,known,names			qug,es	Runa Simi
+quc	known				
+qug	own,texts,known			qu,es	Runa shimi
+qwh	known				
+qxp	known				
+qxq	known				
+qya	known				
+rag	known				
+rah	known				
+raj	known				
+rap	known				
+rar	known				
+rcf	known				
+rej	known				
+rgn	own,texts,known			it	Rumagnôl
+rhg	known				
+rhg-arab	known				
+rhg-rohg	known				
+rif	own,texts,known,names				Tarifit
+rji	known				
+rki	own,texts,known				ရခိုင်
+rkt	known				
+rm	own,texts,known,names			de	rumantsch
+rm-puter	known				
+rm-rumgr	known				
+rm-surmiran	known				
+rm-sursilv	known				
+rm-sutsilv	known				
+rm-vallader	known				
+rmc	own,texts,known				romaňi čhib
+rmf	known				
+rmg	known				
+rml	known				
+rml-cyrl	known				
+rmn	known				
+rmo	known				
+rmw	known				
+rmy	own,texts,known			ro	romani čhib
+rn	own,texts,known,names				ikirundi
+rnp	known				
+ro	own,texts,known,names				română
+ro-md	known				
+roa	known				
+roa-rup	own,known	rup	rup		armãneashti
+roa-tara	own,texts,known,names		nap-x-tara	it	tarandíne
+rof	known				
+rom	known				
+rsk	own,texts,known			sr-ec,sr-cyrl	руски
+rtm	known				
+ru	own,texts,known,names				русский
+ru-petr1708	known				
+rue	own,texts,known			uk,ru	русиньскый
+rug	known				
+ruo	known				
+rup	own,texts,known			ro	armãneashti
+ruq	own,texts,known			ruq-latn,ro	Vlăheşte
+ruq-cyrl	own,texts,known			mk	Влахесте
+ruq-latn	own,texts,known			ro	Vlăheşte
+rut	own,texts,known			ru	мыхаӀбишды
+rw	own,texts,known,names				Ikinyarwanda
+rwk	known				
+rwr	known				
+rys	known				
+rys-hira	known				
+ryu	own,texts,known				うちなーぐち
+ryu-hira	known				
+sa	own,texts,known,names			hi	संस्कृतम्
+sa-sidd	known				
+sad	known				
+sah	own,texts,known,names			ru	саха тыла
+sai	known				
+sal	known				
+sam	known				
+saq	known				
+sas	own,texts,known			id	Sasak
+sat	own,texts,known,names				ᱥᱟᱱᱛᱟᱲᱤ
+sat-beng	known				
+sat-latn	known				
+sat-orya	known				
+saz	known				
+sba	known				
+sbp	known				
+sc	own,texts,known,names				sardu
+sci	known				
+scl	known				
+scn	own,texts,known,names			it	sicilianu
+sco	own,texts,known,names			en	Scots
+scz	known,names				
+sd	own,texts,known,rtl,names				سنڌي
+sd-deva	known				
+sd-gujr	known				
+sd-khoj	known				
+sd-sind	known				
+sdc	own,texts,known			it	Sassaresu
+sdh	own,texts,known,rtl,names			ckb,fa	کوردی خوارگ
+sdh-arab	known				
+sdh-latn	known				
+sdo	known				
+se	own,texts,known,names			nb,fi	davvisámegiella
+se-fi	own,texts,known,names			se,fi,sv	davvisámegiella (Suoma bealde)
+se-no	own,texts,known			se,nb,nn	davvisámegiella (Norgga bealde)
+se-se	own,texts,known			se,sv	davvisámegiella (Ruoŧa bealde)
+sea	known				
+see	known				
+seh	known				
+sei	own,texts,known				Cmique Itom
+sel	known				
+sem	known				
+ser	known				
+ses	own,texts,known,names			fr	Koyraboro Senni
+sfb	known				
+sg	own,texts,known,names			fr	Sängö
+sga	known				
+sgh	known				
+sgh-arab	known				
+sgh-cyrl	known				
+sgh-latn	known				
+sgn	known				
+sgs	own,texts,known			lt	žemaitėška
+sgy-arab	known				
+sgy-latn	known				
+sh	own,texts,known,names			sh-latn,bs,hr,sr-latn,sr-el,sh-cyrl,sr-cyrl,sr-ec	srpskohrvatski / српскохрватски
+sh-cyrl	own,texts,known			sr-cyrl,sr-ec,sr-latn,sr-el,sh,sh-latn,bs,hr	српскохрватски (ћирилица)
+sh-latn	own,texts,known			sh,bs,hr,sr-latn,sr-el,sh-cyrl,sr-cyrl,sr-ec	srpskohrvatski (latinica)
+shd	known				
+shi	own,texts,known,names			shi-latn,fr	Taclḥit
+shi-latn	own,known,names				Taclḥit
+shi-tfng	own,known				ⵜⴰⵛⵍⵃⵉⵜ
+shn	own,texts,known,names				တႆး
+shu	known				
+shy	own,texts,known			shy-latn	tacawit
+shy-arab	known				
+shy-latn	own,texts,known			fr	tacawit
+shy-tfng	known				
+si	own,texts,known,names				සිංහල
+sia	known				
+sid	known				
+simple	own,known		en-simple		Simple English
+sio	known				
+sit	known				
+sjd	own,texts,known,names			ru	кӣллт са̄мь кӣлл
+sje	own,texts,known,names				bidumsámegiella
+sjk	known				
+sjn	known				
+sjo	known				
+sjs	known				
+sjt	known				
+sju	known				
+sk	own,texts,known,names			cs	slovenčina
+skr	own,texts,known,rtl,names			skr-arab	سرائیکی
+skr-arab	own,texts,known,rtl,names			skr	سرائیکی
+sl	own,texts,known,names				slovenščina
+sla	known				
+slh	known				
+sli	own,texts,known			de	Schläsch
+slr	known				
+sly	known				
+sm	own,texts,known				Gagana Samoa
+sma	own,texts,known,names			sv,nb	åarjelsaemien
+smi	known				
+smj	known				
+smn	own,texts,known,names			fi	anarâškielâ
+sms	own,texts,known,names				nuõrttsääʹmǩiõll
+sn	own,texts,known,names				chiShona
+sne	known				
+snk	known				
+so	own,texts,known,names				Soomaaliga
+sog	known				
+son	known				
+spv	known,names				
+sq	own,texts,known,names				shqip
+sr	own,texts,known			sr-ec,sr-cyrl,sr-el,sr-latn	српски / srpski
+sr-cyrl	known,names				
+sr-ec	own,texts,known,names		sr-Cyrl	sr-cyrl,sr	српски (ћирилица)
+sr-el	own,texts,known		sr-Latn	sr-latn,sr	srpski (latinica)
+sr-latn	known				
+sr-me	known				
+srh-arab	known				
+srh-cyrl	known				
+srh-latn	known				
+srk	known				
+srn	own,texts,known			nl	Sranantongo
+sro	own,texts,known			it	sardu campidanesu
+srq	known				
+srr	known				
+ss	own,texts,known,names				SiSwati
+ssa	known				
+ssb	known				
+ssf	known				
+ssy	known				
+st	own,texts,known,names				Sesotho
+sth	known				
+stq	own,texts,known			de	Seeltersk
+str	known				
+sty	own,texts,known			ru	себертатар
+su	own,texts,known,names			id	Sunda
+suk	known				
+sus	known				
+sux	known				
+sux-latn	known				
+sux-xsux	known				
+suz	known				
+sv	own,texts,known,names				svenska
+sva	known				
+svm	known				
+sw	own,texts,known,names				Kiswahili
+sw-arab	known				
+sw-arab-cd	known				
+sw-arab-mz	known				
+sw-cd	known				
+swb	known				
+sxr	known				
+sxu	known				
+syc	known				
+syl	own,texts,known				ꠍꠤꠟꠐꠤ
+syl-beng	known				
+syl-sylo	known				
+syr	known				
+szl	own,texts,known,names			pl	ślůnski
+szy	own,texts,known			zh-tw,zh-hant,zh,zh-hans	Sakizaya
+ta	own,texts,known,names				தமிழ்
+tai	known				
+tao	known				
+tay	own,texts,known			zh-tw,zh-hant,zh,zh-hans	Tayal
+tbl	known				
+tce	known				
+tcy	own,texts,known			kn	ತುಳು
+tdd	own,texts,known				ᥖᥭᥰ ᥖᥬᥲ ᥑᥨᥒᥰ
+te	own,texts,known,names				తెలుగు
+tem	known				
+teo	known				
+ter	known				
+tet	own,texts,known			pt	tetun
+tg	own,texts,known			tg-cyrl	тоҷикӣ
+tg-cyrl	own,texts,known,names			tg	тоҷикӣ
+tg-latn	own,texts,known			tg	tojikī
+tgx	known				
+th	own,texts,known,names				ไทย
+thq	known				
+thr	known				
+tht	known				
+ti	own,texts,known,names				ትግርኛ
+tig	own,texts,known,names				ትግሬ
+tih	known				
+tiv	known				
+tji	known				
+tk	own,texts,known,names				Türkmençe
+tkl	known				
+tkr	known				
+tl	own,texts,known				Tagalog
+tlb	known				
+tlh	known				
+tlh-latn	known				
+tlh-piqd	known				
+tli	known				
+tly	own,texts,known,names				tolışi
+tly-cyrl	own,known				толыши
+tmh	known				
+tmr	texts,known,rtl				
+tn	own,texts,known,names				Setswana
+tnq	known				
+to	own,texts,known,names				lea faka-Tonga
+tog	known				
+toi	known				
+tok	own,texts,known,names				toki pona
+tpi	own,texts,known,names				Tok Pisin
+tr	own,texts,known,names				Türkçe
+trp	known				
+tru	own,texts,known				Ṫuroyo
+trv	own,texts,known,names			zh-tw,zh-hant,zh,zh-hans	Seediq
+trw	texts,known,rtl				
+ts	own,texts,known,names				Xitsonga
+tsd	known				
+tsg	known				
+tsi	known				
+tsu	known				
+tsw	known				
+tt	own,texts,known,names			tt-cyrl,ru	татарча / tatarça
+tt-cyrl	own,texts,known			ru	татарча
+tt-latn	own,texts,known				tatarça
+ttj	own,texts,known			nyo,nyn,lg,sw	Orutooro
+ttm	known				
+ttt	known				
+tui	known				
+tum	own,texts,known				chiTumbuka
+tup	known				
+tut	known				
+tvl	known				
+tvu	known				
+tw	own,texts,known				Twi
+twd	known				
+twq	known				
+txa	known				
+txg	known				
+txo-beng	known				
+txo-toto	known				
+txx	known				
+ty	own,texts,known			fr	reo tahiti
+tyv	own,texts,known,names			ru	тыва дыл
+tzl	known				
+tzm	own,texts,known,names				ⵜⴰⵎⴰⵣⵉⵖⵜ
+tzo	known				
+udm	own,texts,known			ru	удмурт
+ug	own,texts,known,rtl,names			ug-arab	ئۇيغۇرچە / Uyghurche
+ug-arab	own,texts,known,rtl,names				ئۇيغۇرچە
+ug-cyrl	known				
+ug-latn	own,texts,known				Uyghurche
+uga	known				
+uk	own,texts,known,names				українська
+ulc	known				
+uln	known				
+umb	known				
+umu	known				
+und	known				
+unr	known				
+unr-deva	known				
+unr-nagm	known				
+uon	known				
+ur	own,texts,known,rtl,names				اردو
+urk	known				
+ush	known				
+uun	known				
+uz	own,texts,known,names				oʻzbekcha / ўзбекча
+uz-cyrl	own,known,names				ўзбекча
+uz-latn	own,known				oʻzbekcha
+uzs	texts,known,rtl				
+vai	known				
+ve	own,texts,known,names				Tshivenda
+vec	own,texts,known,names			it	vèneto
+vep	own,texts,known			et	vepsän kel’
+vgt	known				
+vi	own,texts,known,names				Tiếng Việt
+vi-hani	known				
+vls	own,texts,known,names			nl	West-Vlams
+vls-be	known				
+vls-fr	known				
+vls-nl	known				
+vmf	own,texts,known			de	Mainfränkisch
+vmw	own,texts,known,names			pt	emakhuwa
+vo	own,texts,known,names				Volapük
+vot	own,texts,known			fi	Vaďďa
+vro	own,texts,known			et	võro
+vun	known				
+vut	known				
+wa	own,texts,known,names			fr	walon
+wae	known				
+wak	known				
+wal	own,texts,known,names				wolaytta
+war	own,texts,known				Winaray
+was	known				
+way	known				
+wbl-arab	known				
+wbl-arab-af	known				
+wbl-arab-cn	known				
+wbl-arab-pk	known				
+wbl-cyrl	known				
+wbl-latn	known				
+wbp	known				
+wen	known				
+wes	known				
+wlm	known				
+wls	own,texts,known			fr	Fakaʻuvea
+wlx	own,texts,known				waale
+wo	own,texts,known,names			fr	Wolof
+wsg	known				
+wsv	known				
+wuu	own,texts,known			wuu-hans,wuu-hant,zh-hans,zh,zh-hant	吴语
+wuu-hans	own,texts,known,names			wuu,wuu-hant,zh-hans,zh,zh-hant	吴语（简体）
+wuu-hant	own,texts,known			wuu,wuu-hans,zh-hant,zh,zh-hans	吳語（正體）
+wya	known				
+wyi	known				
+xal	own,texts,known			ru	хальмг
+xaq	known				
+xbm	known				
+xh	own,texts,known,names				isiXhosa
+xmf	own,texts,known			ka	მარგალური
+xmm	known				
+xnb	known				
+xno	known				
+xnr	known				
+xnr-deva	known				
+xnr-takr	known				
+xog	known				
+xon	known				
+xpu	known				
+xsu	known				
+xsy	own,texts,known				saisiyat
+yag	known				
+yah-cyrl	known				
+yah-latn	known				
+yai-cyrl	known				
+yai-latn	known				
+yao	known				
+yap	known				
+yas	known				
+yat	known				
+yav	known				
+ybb	known				
+ydd	known				
+ydg	known				
+yec	known				
+yi	own,texts,known,rtl,names			he	ייִדיש
+ykg	known				
+yo	own,texts,known,names				Yorùbá
+yoi	known				
+yoi-hira	known				
+yox	known				
+yox-hira	known				
+ypk	known				
+yrk	known				
+yrl	own,texts,known,names				Nhẽẽgatú
+yua	own,texts,known			es	maaya t’aan
+yue	own,texts,known,names			yue-hant,yue-hans	粵語
+yue-hans	own,texts,known,names			yue,yue-hant	粵语（简体）
+yue-hant	own,texts,known			yue,yue-hans	粵語（繁體）
+za	own,texts,known,names			zh-hans,zh,zh-hant	Vahcuengh
+zai	known				
+zap	known				
+zbl	known				
+zea	own,texts,known			nl	Zeêuws
+zen	known				
+zgh	own,texts,known,names				ⵜⴰⵎⴰⵣⵉⵖⵜ ⵜⴰⵏⴰⵡⴰⵢⵜ
+zgh-latn	own,known				tamaziɣt tanawayt
+zh	own,texts,known			zh-hans,zh-hant,zh-cn,zh-tw,zh-hk	中文
+zh-classical	own,known	lzh	lzh		文言
+zh-cn	own,texts,known		zh-Hans-CN	zh-hans,zh,zh-hant	中文（中国大陆）
+zh-hans	own,texts,known,names			zh-cn,zh,zh-hant	中文（简体）
+zh-hant	own,texts,known,names			zh-tw,zh-hk,zh,zh-hans	中文（繁體）
+zh-hk	own,texts,known		zh-Hant-HK	zh-hant,zh-tw,zh,zh-hans	中文（香港）
+zh-min-nan	own,known	nan	nan		Bân-lâm-gú
+zh-mo	own,texts,known		zh-Hant-MO	zh-hk,zh-hant,zh-tw,zh,zh-hans	中文（澳門）
+zh-my	own,texts,known		zh-Hans-MY	zh-sg,zh-hans,zh-cn,zh,zh-hant	中文（马来西亚）
+zh-sg	own,texts,known		zh-Hans-SG	zh-hans,zh-cn,zh,zh-hant	中文（新加坡）
+zh-tw	own,texts,known		zh-Hant-TW	zh-hant,zh-hk,zh,zh-hans	中文（臺灣）
+zh-yue	own,known	yue	yue		粵語
+zmi	known				
+znd	known				
+zpu	known				
+zu	own,texts,known,names				isiZulu
+zun	known				
+zxx	known				
+zza	known				

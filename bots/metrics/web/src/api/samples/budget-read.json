@@ -1,0 +1,224 @@
+{
+  "read": "00000000-0000-0000-0000-000000000001",
+  "problem": null,
+  "form": "report of expenses",
+  "sheet": "Report 2026",
+  "newFund": false,
+  "fund": {
+    "id": "main",
+    "name": "Main",
+    "currency": "USD",
+    "first": "2026-01-01",
+    "last": "2027-12-31",
+    "byYear": true
+  },
+  "fundInSheet": "Example grant",
+  "otherFunds": [],
+  "currency": "USD",
+  "local": null,
+  "rate": null,
+  "totals": [
+    {
+      "of": "reported",
+      "sum": "800"
+    }
+  ],
+  "added": [],
+  "changed": [
+    {
+      "before": {
+        "key": "example-contests",
+        "under": null,
+        "total": false,
+        "number": "1",
+        "name": "Example contests",
+        "requested": null,
+        "granted": "600",
+        "reported": null,
+        "pays": {
+          "programmes": [
+            "photos"
+          ],
+          "direction": null,
+          "inherited": false
+        },
+        "activity": "week",
+        "note": null
+      },
+      "now": {
+        "key": "example-contests",
+        "under": null,
+        "total": false,
+        "number": "1",
+        "name": "Example contests",
+        "requested": null,
+        "granted": "600",
+        "reported": "500",
+        "pays": {
+          "programmes": [
+            "photos"
+          ],
+          "direction": null,
+          "inherited": false
+        },
+        "activity": "week",
+        "note": null
+      }
+    },
+    {
+      "before": {
+        "key": "example-prizes",
+        "under": "example-contests",
+        "total": false,
+        "number": "1.1",
+        "name": "Example prizes",
+        "requested": null,
+        "granted": "400.5",
+        "reported": null,
+        "pays": null,
+        "activity": null,
+        "note": null
+      },
+      "now": {
+        "key": "example-prizes",
+        "under": "example-contests",
+        "total": false,
+        "number": "1.1",
+        "name": "Example prizes",
+        "requested": null,
+        "granted": "400.5",
+        "reported": "350.25",
+        "pays": null,
+        "activity": null,
+        "note": null
+      }
+    },
+    {
+      "before": {
+        "key": "example-postage",
+        "under": "example-contests",
+        "total": false,
+        "number": "1.2",
+        "name": "Example postage",
+        "requested": null,
+        "granted": "199.5",
+        "reported": null,
+        "pays": null,
+        "activity": null,
+        "note": "By weight"
+      },
+      "now": {
+        "key": "example-postage",
+        "under": "example-contests",
+        "total": false,
+        "number": "1.2",
+        "name": "Example postage",
+        "requested": null,
+        "granted": "199.5",
+        "reported": "149.75",
+        "pays": null,
+        "activity": null,
+        "note": "By weight"
+      }
+    },
+    {
+      "before": {
+        "key": "example-lessons",
+        "under": null,
+        "total": false,
+        "number": "2",
+        "name": "Example lessons",
+        "requested": null,
+        "granted": "400",
+        "reported": null,
+        "pays": null,
+        "activity": null,
+        "note": null
+      },
+      "now": {
+        "key": "example-lessons",
+        "under": null,
+        "total": false,
+        "number": "2",
+        "name": "Example lessons",
+        "requested": null,
+        "granted": "400",
+        "reported": "300",
+        "pays": null,
+        "activity": null,
+        "note": null
+      }
+    },
+    {
+      "before": {
+        "key": "total",
+        "under": null,
+        "total": true,
+        "number": null,
+        "name": "Total",
+        "requested": null,
+        "granted": "1000",
+        "reported": null,
+        "pays": null,
+        "activity": null,
+        "note": null
+      },
+      "now": {
+        "key": "total",
+        "under": null,
+        "total": true,
+        "number": null,
+        "name": "Total",
+        "requested": null,
+        "granted": "1000",
+        "reported": "800",
+        "pays": null,
+        "activity": null,
+        "note": null
+      }
+    }
+  ],
+  "sourcesOnly": 0,
+  "gone": [],
+  "staying": [],
+  "reworded": [],
+  "leavesGranted": true,
+  "grantedDiffers": [
+    {
+      "line": {
+        "key": "example-prizes",
+        "under": "example-contests",
+        "total": false,
+        "number": "1.1",
+        "name": "Example prizes",
+        "requested": null,
+        "granted": "400.5",
+        "reported": null,
+        "pays": null,
+        "activity": null,
+        "note": null
+      },
+      "budgeted": "390.5"
+    },
+    {
+      "line": {
+        "key": "example-postage",
+        "under": "example-contests",
+        "total": false,
+        "number": "1.2",
+        "name": "Example postage",
+        "requested": null,
+        "granted": "199.5",
+        "reported": null,
+        "pays": null,
+        "activity": null,
+        "note": "By weight"
+      },
+      "budgeted": "209.5"
+    }
+  ],
+  "revenues": 0,
+  "notRead": [],
+  "notes": [],
+  "proposedRate": null
+}

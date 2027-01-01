@@ -64,6 +64,7 @@ query+globalrenamestatus	GlobalRenameStatus
 query+globalusage	GlobalUsage
 query+globaluserinfo	GlobalUserInfo
 query+globalusers	GlobalUsers
+query+imageforpage	ImageForPage
 query+imageinfo	ImageInfo
 query+imageusage	ImageUsage
 query+iwbacklinks	IwBacklinks
@@ -75,6 +76,7 @@ query+linkshere	LinksHere
 query+logevents	LogEvents
 query+mostviewed	MostViewed
 query+mystashedfiles	MyStashedFiles
+query+pageassessments	PageAssessments
 query+pageimages	PageImages
 query+pagepropnames	PagePropNames
 query+pageprops	PageProps
@@ -82,6 +84,9 @@ query+pageswithprop	PagesWithProp
 query+pageterms	PageTerms
 query+pageviews	PageViews
 query+prefixsearch	PrefixSearch
+query+projectpages	ProjectPages
+query+proofreadinfo	ProofreadInfo
+query+proofreadpagesinindex	ProofreadPagesInIndex
 query+protectedtitles	ProtectedTitles
 query+querypage	QueryPage
 query+recentchanges	RecentChanges

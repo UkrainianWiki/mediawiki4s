@@ -1,0 +1,142 @@
+{
+  "name": "mwlib",
+  "version": "0.19.0",
+  "about": "of October 2026, from PyPI",
+  "url": "https://github.com/pediapress/mwlib",
+  "host": "en.wikipedia.org",
+  "purpose": "the Python library behind the books that Wikipedia printed: it makes PDF and OpenDocument files of articles",
+  "language": "Python",
+  "changed": "2026-10-30",
+  "told": [
+    "the wiki's siteinfo, in the form of the API that it takes from a wiki, and the pages of the case, by an object with the methods of its own `NuWiki`",
+    "the time and its zone, as those of the computer, and the wiki's language for its numbers, as its program `mw-render` sets it"
+  ],
+  "notes": [
+    "It writes PDF and OpenDocument and no HTML, so it was asked for expanded text only.",
+    "A function that it does not have leaves nothing in the text, nor does a template that is not there. It counts as said to be lacking when the parser looks for a template of that name and its own tables have no such function, or when it writes in its log that a word is a dummy.",
+    "The address of the wiki is that of the English Wikipedia, whatever wiki it is told of; it is read as our wiki's.",
+    "It has no place for the numbers of the wiki (`NUMBEROFARTICLES`): [the four that it has are 0 in its code](https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/templ/magics.py#L368-L386), and a call of one fails with a `TypeError`."
+  ],
+  "says": [
+    {
+      "row": "HTML",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71",
+      "note": "it writes PDF and OpenDocument"
+    },
+    {
+      "row": "text and headings",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
+    },
+    {
+      "row": "links",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
+    },
+    {
+      "row": "lists and tables",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
+    },
+    {
+      "row": "pictures and galleries",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
+    },
+    {
+      "row": "tree",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/refine/uparser.py#L56"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/nodes.py#L188-L198",
+      "note": "nodes of the tree; merged cells are left to the caller"
+    },
+    {
+      "row": "plain text",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/nodes.py#L61-L66",
+      "note": "`as_text` of a node"
+    },
+    {
+      "row": "footnotes",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2102-L2126",
+      "note": "in a PDF"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/tagext.py#L96"
+    },
+    {
+      "row": "image maps",
+      "answer": "partly",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2180-L2184",
+      "note": "in a PDF, as a picture without its areas"
+    },
+    {
+      "row": "timelines",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2659-L2661",
+      "note": "in a PDF, by the program Ploticus"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2042",
+      "note": "in a PDF"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/docs/commands.rst?plain=1#L18-L38"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/dumpparser.py#L9",
+      "note": "its reader of dumps knows an old form of them only (`export-0.3`)"
+    },
+    {
+      "row": "formulas",
+      "answer": "partly",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2592",
+      "note": "`<math>` in a PDF; `<chem>` is left out"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/extensions/mapframe.py#L15",
+      "note": "it knows `<mapframe>` and fetches its picture, but nothing calls the function that draws it"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71",
+      "note": "it writes PDF and OpenDocument, and no wikitext"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "dates"
+      ],
+      "note": "`#time` gives nothing on a wiki of MediaWiki 1.47: `#timef` has an option there that is called `time` too, and it takes the function's place in the parser's table of words. Without the words of `#timef` in the siteinfo it passes 5 of these 17 tests"
+    },
+    {
+      "rows": [
+        "tree"
+      ],
+      "note": "it reads a page in two steps, first the calls and then the page that they were expanded in, so a page that asks for calls and links at once has no right tree"
+    }
+  ]
+}

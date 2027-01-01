@@ -129,7 +129,7 @@ the TASTy contract, and IDE support is weaker than for plain code.
 | 16 | Dumps (XML, SQL, JSON), database access, the Wikidata entity model and a markup parser are separate later modules on the shared model, each with its own design when taken up | owner, 2026-11-30 |
 | 17 | The high-level object layer is its own project and artifact on top of the query engine, not part of `core` | owner, 2026-11-30 |
 | 18 | A user interface for querying and displaying entities may come on top of the object layer; to keep it possible, kinds and relations of the object layer are described as values, and platform-specific code stays behind `ApiRuntime` and the backend | owner raised it 2026-11-30; the two constraints are a call |
-| 19 | No wikitext parser of our own is planned; markup support starts from MediaWiki's own parsing (`parse`, `expandtemplates`, Parsoid HTML) and from the Sweble parser wrapped as an optional module, as legacy scalawiki already uses it | owner, 2026-11-30 |
+| 19 | A wikitext parser of our own, `mediawiki4s-wikitext`, checked against MediaWiki's preprocessor ([design](2026-12-26-wikitext-parser-design.md)); rendering and expansion stay MediaWiki's (`parse`, `expandtemplates`, Parsoid HTML). Until 2026-12-26: no parser of our own was planned, and Sweble was to be wrapped | owner, 2026-12-26; before that 2026-11-30 |
 | 20 | Object-layer handles belong to a source that lists the relations it can follow; one result type serves all sources; continuations can be stored and resumed; sources are addressed by site id | call, from the addendum |
 | 21 | The shared records hold a `Title` without prefix, a `Sha1` with one canonical encoding, five kinds of contributor and a `Visibility` | call, from the addendum's field mapping |
 | 22 | The shared model has a `FileSummary` (name, page id, file id, first and latest version, version count) and an `AccountRecord` with separate local and global ids | owner, 2026-11-30 |
@@ -844,7 +844,10 @@ The legacy project's Slick mirror was removed and is not a starting point.
 
 **Markup** (`wikitext`). Wikitext has no formal grammar: its meaning is defined by MediaWiki's
 own parser, templates expand before the surrounding text is parsed, and a template can emit syntax.
-A faithful parser of our own is therefore not planned. The module offers a small document model
+The owner decided on 2026-12-26 for a parser of our own all the same, checked against MediaWiki's preprocessor
+([design](2026-12-26-wikitext-parser-design.md)); which replaces routes 2 and 4 below for reading and changing
+page texts; routes 1 and 3 stay for what needs a wiki, rendering and expansion. The rest of this part is the plan before that: a faithful
+parser of our own was not planned. The module offers a small document model
 (templates with their parameters, links, sections, tables) and gets it from parsers that already
 exist, in this order:
 

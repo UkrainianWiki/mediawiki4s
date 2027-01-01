@@ -19,6 +19,16 @@ class BotConfigSpec extends AnyFlatSpec with Matchers:
     printed.result() shouldBe Vector("warning x from query")
   }
 
+  it should "name the project's page as a tool's contact unless the environment names another" in {
+    val project =
+      UserAgent("mediawiki4s-example/0.1 (https://github.com/UkrainianWiki/mediawiki4s)")
+    BotConfig.userAgent("example", Map.empty) shouldBe project
+    BotConfig.userAgent("example", Map("MEDIAWIKI4S_USER_AGENT" -> " ")) shouldBe project
+    project.hasContact shouldBe true
+    for own <- Vector(contact.value, "ExampleBot/1.0", UserAgent.Default.value) do
+      BotConfig.userAgent("example", Map("MEDIAWIKI4S_USER_AGENT" -> own)) shouldBe UserAgent(own)
+  }
+
   it should "refuse a Wikimedia host without an operator contact" in {
     val site = Site.wikimedia("examplewiki", "https://xx.wikipedia.org")
     site.endpoint.toString shouldBe "https://xx.wikipedia.org/w/api.php"

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream}
-import java.nio.file.{Files, Path}
+import java.nio.file.Path
 import java.time.format.DateTimeFormatter
 import java.time.{Instant, YearMonth, ZoneOffset}
 
@@ -27,13 +27,15 @@ object HistoryLines:
   def edit(page: Long, at: Instant, changes: (String, String)*): Array[Byte] =
     Rows.line(Seq("page" -> page.toString, "time" -> time(at), "tags" -> "") ++ changes*)
 
-  /** The file of `year` in `folder` with `lines`, which are in the order of time. */
+  /** The file of `year` in the folder of dumps `folder` with `lines`, which are in the order of
+    * time.
+    */
   def part(folder: Path, year: Int)(lines: Array[Byte]*): HistoryPart =
     part(folder, name(PartSpan.OfYear(year)))(lines*)
 
   /** The file `name` in `folder` with `lines`. */
   def part(folder: Path, name: PartName)(lines: Array[Byte]*): HistoryPart =
-    Files.write(folder.resolve(name.fileName), packed(lines*)): Unit
+    HistorySite.put(folder, name, packed(lines*)): Unit
     HistoryStore(folder).file(name)
 
   /** `lines` as the content of a file. */

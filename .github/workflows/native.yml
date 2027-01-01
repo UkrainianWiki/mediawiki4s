@@ -1,0 +1,274 @@
+# The popular bot's native executable (bots/popular/README.md): one job builds the bot's jar and the
+# jar of the check, and one job for each target compiles that jar with the pinned Liberica Native
+# Image Kit and runs the executable through a count, the cards and the UI against an offline stand-in
+# for the sites; its files must be the jar's byte for byte. Then, for a release's tag and a run started by
+# hand only, one job for each target puts the executable in the desktop app (apps/popular-desktop),
+# makes the installers, installs one and checks the installed app. No secret, and no request to a wiki.
+name: Native
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/native.yml"
+      - "build.sbt"
+      - "project/**"
+      - "bots/common/**"
+      - "bots/popular/**"
+      - "bots/ui/**"
+      - "api/cli/**"
+      - "api/core/src/main/**"
+      - "dumps/core/src/main/**"
+      - "api/ext-wikibase/src/main/**"
+      - "api/integrations/ox/src/main/**"
+      - "model/src/main/**"
+      - "dumps/pageviews/**"
+      - "tables/**"
+      - "api/testkit/**"
+      - "api/core/src/test/**"
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  jar:
+    name: native jar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SBT_OPTS: -Xmx4g
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      # The oldest Linux offered, whose glibc every newer one has. GitHub often has no free runner for
+      # macOS, so its targets are built only for a release and by hand.
+      - name: Targets
+        id: targets
+        env:
+          ALL: ${{ github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' }}
+          TARGETS: |
+            [
+              {"runner": "ubuntu-22.04", "target": "linux-x64", "kit": "linux-amd64.tar.gz", "sha256": "c1a45472d2b05c0a543e63f0ea60c77bbcd52ff81cb9187f9a315ed42a3b526a"},
+              {"runner": "ubuntu-22.04-arm", "target": "linux-arm64", "kit": "linux-aarch64.tar.gz", "sha256": "069305cde4bbf40b56cf7e4eeebbf33d58cab07fc4ea0e0ffdf83baf4aac532f"},
+              {"runner": "windows-2022", "target": "windows-x64", "kit": "windows-amd64.zip", "sha256": "098ec951ab177f63da5bd4d01b44012540adb5de56d01db2d777e9a588db5c7d"},
+              {"runner": "macos-15", "target": "macos-arm64", "kit": "macos-aarch64.tar.gz", "sha256": "80cf7d46681940c1592daa3f42ed359cd67d33c03b481274f6572ba1a43b3644"},
+              {"runner": "macos-15-intel", "target": "macos-x64", "kit": "macos-amd64.tar.gz", "sha256": "a9a650335e3e39ae50c544495b38eee85576f3122d8f386da74bad1bf7392fef"}
+            ]
+        run: |
+          jq --compact-output --argjson all "$ALL" \
+            'map(select($all or (.target | startswith("macos-") | not))) | "targets=\(.)"' --raw-output \
+            <<< "$TARGETS" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/scala
+      - name: Jars
+        run: |
+          sbt -Dsbt.color=false botsPopularCli/assembly botsPopularCli/Test/assembly
+          mkdir native
+          cp bots/popular/cli/target/*.jar \
+            bots/popular/cli/native-image.args bots/popular/cli/windows.manifest \
+            bots/popular/core/src/main/scala/ua/org/wikimedia/mediawiki4s/bots/popular/cards/Fonts.scala \
+            native
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: popular-jars
+          path: native
+          retention-days: 1
+          if-no-files-found: error
+
+  native:
+    name: native ${{ matrix.target }}
+    needs: jar
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.jar.outputs.targets) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: popular-jars
+      # By address and checksum: graalvm/setup-graalvm does not read the kit's four-part version
+      - name: Native Image Kit
+        env:
+          KIT: bellsoft-liberica-vm-openjdk25.0.5.1%2B6-25.0.5.1%2B1-${{ matrix.kit }}
+          RELEASE: https://github.com/bell-sw/LibericaNIK/releases/download/25.0.5.1%2B1-25.0.5.1%2B6
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          curl --silent --show-error --fail --location --retry 3 --output kit.archive "$RELEASE/$KIT"
+          # openssl is on every runner; macOS's sha256sum takes other options than Linux's
+          test "$(openssl dgst -sha256 -r kit.archive | cut -d ' ' -f 1)" = "$SHA256"
+          mkdir kit
+          case "$KIT" in
+            *.zip) 7z x -okit kit.archive > /dev/null ;;
+            *) tar -xzf kit.archive -C kit ;;
+          esac
+          rm kit.archive
+          # The one folder with java in it (macOS nests it deeper); lib/svm/bin has native-image alone
+          java="$(find kit -path '*/bin/java' -o -path '*/bin/java.exe')"
+          test "$(echo "$java" | wc -l)" -eq 1
+          echo "KIT_BIN=$(dirname "$java")" >> "$GITHUB_ENV"
+      - name: Fonts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fonts
+          key: popular-native-fonts-${{ hashFiles('Fonts.scala') }}
+          enableCrossOsArchive: true
+      - name: Executable
+        run: |
+          mkdir out
+          native_image="$KIT_BIN/native-image"
+          touch windows.args
+          if [ "$RUNNER_OS" = Windows ]; then
+            native_image="$native_image.cmd"
+            # As the sbt task does (windowsOptions in build.sbt)
+            echo "-H:NativeLinkerOption=/MANIFEST:EMBED" >> windows.args
+            manifest="$(cygpath -m "$PWD/windows.manifest")"
+            echo "-H:NativeLinkerOption=/MANIFESTINPUT:$manifest" >> windows.args
+          fi
+          "$native_image" @native-image.args @windows.args -jar mediawiki4s-popular.jar -o out/popular
+          ls -l out
+      - name: Check
+        run: |
+          executable=out/popular
+          if [ "$RUNNER_OS" = Windows ]; then executable=out/popular.exe; fi
+          "$KIT_BIN/java" -jar popular-native-check.jar "$executable" mediawiki4s-popular.jar fonts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: popular-${{ matrix.target }}
+          path: out
+          retention-days: 7
+          if-no-files-found: error
+
+  app:
+    name: app ${{ matrix.target }}
+    needs: [jar, native]
+    # A target without its executable (GitHub may have no free macOS runner) fails alone, at its download
+    if: >-
+      ${{ !cancelled() && needs.jar.result == 'success'
+      && (github.event_name == 'workflow_dispatch' || github.ref_type == 'tag') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.jar.outputs.targets) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTUP_TOOLCHAIN: 1.101.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: popular-${{ matrix.target }}
+          path: executable
+      - name: Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
+            build-essential file rpm xdotool xvfb
+      # Tauri takes the bot's executable under the target's name
+      - name: The bot
+        run: |
+          extension=""
+          if [ "$RUNNER_OS" = Windows ]; then extension=.exe; fi
+          mkdir apps/popular-desktop/src-tauri/binaries
+          bot="apps/popular-desktop/src-tauri/binaries/mediawiki4s-popular-bot"
+          bot="$bot-$(rustc --print host-tuple)$extension"
+          mv "executable/popular$extension" "$bot"
+          chmod +x "$bot"
+      # The bot needs it and a clean Windows lacks it; Microsoft lets an app carry it beside itself
+      - name: Visual C++ runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $studio = & $vswhere -latest -products * -property installationPath
+          $runtime = Get-Item "$studio/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" |
+            Sort-Object { [version]$_.Parent.Parent.Name } | Select-Object -Last 1
+          foreach ($file in "vcruntime140.dll", "vcruntime140_1.dll") {
+            Copy-Item "$($runtime.FullName)/$file" apps/popular-desktop/src-tauri/binaries -ErrorAction Stop
+          }
+      - name: Tests
+        working-directory: apps/popular-desktop/src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      # A Linux runner has no Secret Service; there the store is tried by hand (the app's README)
+      - name: Test of the credential store
+        if: runner.os != 'Linux'
+        working-directory: apps/popular-desktop/src-tauri
+        run: cargo test --locked -- --ignored
+      - name: Installers
+        working-directory: apps/popular-desktop
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          npm ci --no-fund --no-audit
+          npx tauri build --ci -- --locked
+          mkdir installers
+          find src-tauri/target/release/bundle -maxdepth 2 -type f \
+            \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.dmg' -o -name '*.msi' \) \
+            -exec cp {} installers \;
+          ls -l installers
+      - name: Check of the installed app (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install --yes ./apps/popular-desktop/installers/*.deb
+          xvfb-run --auto-servernum python3 scripts/check-popular-app.py /usr/bin/mediawiki4s-popular
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE"/apps/popular-desktop/installers/*.AppImage --appimage-extract > /dev/null
+          xvfb-run --auto-servernum python3 "$GITHUB_WORKSPACE/scripts/check-popular-app.py" \
+            squashfs-root/AppRun
+      - name: Check of the installed app (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" \
+            apps/popular-desktop/installers/*.dmg
+          codesign --verify --deep --strict "$RUNNER_TEMP/image/Popular articles.app"
+          python3 scripts/check-popular-app.py \
+            "$RUNNER_TEMP/image/Popular articles.app/Contents/MacOS/mediawiki4s-popular"
+      - name: Check of the installed app (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = (Get-Item apps/popular-desktop/installers/*.msi).FullName
+          $done = Start-Process msiexec -ArgumentList "/i `"$installer`" /qn" -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "msiexec: $($done.ExitCode)" }
+          $installed = "$env:ProgramFiles/Popular articles"
+          python scripts/check-popular-app.py "$installed/mediawiki4s-popular.exe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # This runner has the Visual C++ runtime, so see that the check misses it beside the app
+          Copy-Item $installed "$env:RUNNER_TEMP/bare" -Recurse
+          Remove-Item "$env:RUNNER_TEMP/bare/vcruntime*.dll"
+          $said = python scripts/check-popular-app.py "$env:RUNNER_TEMP/bare/mediawiki4s-popular.exe" 2>&1
+          "without the runtime: $said"
+          if ("$said" -notmatch "a clean Windows lacks") { exit 1 }
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: popular-app-${{ matrix.target }}
+          path: apps/popular-desktop/installers
+          retention-days: 7
+          if-no-files-found: error

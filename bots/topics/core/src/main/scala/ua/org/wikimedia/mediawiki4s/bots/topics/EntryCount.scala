@@ -47,7 +47,7 @@ object Lacking:
     */
   def notes(statements: Statements, book: Rulebook): Vector[Note] =
     rules(statements, book.rules) ++ book.topics.flatMap { file =>
-      ArticleStatements.missing(Titles.spaced(file.topic), statements, file.inside ++ file.outside)
+      ArticleStatements.missing(file.topic.value, statements, file.inside ++ file.outside)
     }
 
   /** The notes of the `rules` alone. */

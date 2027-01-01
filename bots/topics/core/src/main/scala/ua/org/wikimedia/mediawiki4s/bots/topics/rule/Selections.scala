@@ -52,5 +52,5 @@ private[topics] object Selections:
     val engine = RuleEngine(facts)
     val graph = facts.graph
     def run(rule: Rule, topic: Option[CategoryNode]): LinkSet =
-      kept(rule, topic.map(graph.title), graph.links)(engine.run(rule, topic))
+      kept(rule, topic.map(graph.name(_).value), graph.links)(engine.run(rule, topic))
     Selections(facts, run, engine.holds)

@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit.DAYS
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Note
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, Prepared}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{Checking, Kept, Prepared}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, ItemId}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
@@ -17,8 +17,8 @@ object References:
 
   /** For each of `wikis` the kept graph of the run of `day`, else of the run nearest to it, with a
     * note that says so, a warning when that is more than [[Prepared.Near]] days away; a graph whose
-    * run's files are not known to have been checked has a note too, and a wiki without a kept graph
-    * has one that says how to make one.
+    * run's files nothing is known of has a note too, one of a mounted copy of the site not, and a
+    * wiki without a kept graph has one that says how to make one.
     */
   def find(
       wikis: Vector[String],
@@ -40,7 +40,9 @@ object References:
             note(used + warning)
           }
           val unchecked =
-            Option.unless(kept.isChecked(wiki, run))(note(Prepared.unchecked(run)))
+            Option.when(kept.checking(wiki, run) == Checking.Unchecked) {
+              note(Prepared.unchecked(run))
+            }
           (Some(ReferenceRun(wiki, run)), other.toVector ++ unchecked)
     }
     (found.flatMap((run, _) => run), found.flatMap((_, notes) => notes))

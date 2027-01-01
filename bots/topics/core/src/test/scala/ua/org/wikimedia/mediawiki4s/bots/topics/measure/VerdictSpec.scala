@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, Percent}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, Rule}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class VerdictSpec extends AnyFlatSpec with Matchers:
 
@@ -409,24 +410,30 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
   }
 
   "A lock and a link" should "be judged by what they do" in {
-    val lock = Entry.OfMark(Mark.Lock("Vague", "made up"))
+    val lock = Entry.OfMark(Mark.Lock(CategoryName("Vague"), "made up"))
     acceptance(Verdict.of(lock, before, cut(0.0, 0.0))) shouldBe None
     def link(direction: Direction) =
-      Entry.OfMark(Mark.Link(direction, "Physics", "Optics", "made up"))
+      Entry.OfMark(Mark.Link(direction, CategoryName("Physics"), CategoryName("Optics"), "made up"))
     acceptance(Verdict.of(link(Direction.Stop), before, cut(0.0, 0.0))) shouldBe None
     left(Verdict.of(link(Direction.Follow), before, cut(0.0, 0.0))) should include("certain reach")
     acceptance(Verdict.of(link(Direction.Follow), before, better)) shouldBe None
   }
 
   "A link to discuss" should "have no verdict, whatever the numbers say" in {
-    val entry = Entry.OfMark(Mark.Discuss("Physics", "Optics", "is it physics?"))
+    val entry =
+      Entry.OfMark(Mark.Discuss(CategoryName("Physics"), CategoryName("Optics"), "is it physics?"))
     Vector(better, risen(-0.02), cut(0.0, 0.0), before).map(Verdict.of(entry, before, _)) shouldBe
       Vector.fill(4)(Verdict.ToDiscuss)
     Verdict.ToDiscuss.why should include("a question of scope")
   }
 
   "A share or a nested line" should "have no verdict, but the pairs it brings under a ceiling" in {
-    val share = Mark.Share("Physics", "Mathematics", Percent.parse("70%").get, "made up")
+    val share = Mark.Share(
+      CategoryName("Physics"),
+      CategoryName("Mathematics"),
+      Percent.parse("70%").get,
+      "made up"
+    )
     val declared = before.copy(overlapPossible =
       OverlapResult(0.85, 0.80, 0.60, Vector(pair(0.60).copy(ceiling = 0.7)))
     )
@@ -435,10 +442,10 @@ class VerdictSpec extends AnyFlatSpec with Matchers:
         what should include("possible overlap: Physics and Mathematics")
         what should not include "certain overlap"
       case other => fail(other.toString)
-    val nested = Mark.Nested("Mathematics", "Physics", "made up")
+    val nested = Mark.Nested(CategoryName("Mathematics"), CategoryName("Physics"), "made up")
     val inside = before.copy(overlapPossible = OverlapResult(0.0, 0.0, 0.0, Vector.empty))
     Verdict.of(Entry.OfMark(nested), before, inside).why should include("Physics and Mathematics")
-    val birds = Mark.Nested("Birds", "Biology", "made up")
+    val birds = Mark.Nested(CategoryName("Birds"), CategoryName("Biology"), "made up")
     Verdict.of(Entry.OfMark(birds), before, before.copy(inside = Vector.empty)).why shouldBe
       "Birds lies inside Biology, which is no finding any more"
     val avoid = Entry.OfMark(Mark.Avoid("P47", "made up"))

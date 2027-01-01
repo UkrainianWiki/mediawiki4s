@@ -1,0 +1,165 @@
+{
+  "name": "rWikiText",
+  "version": "1.0.1",
+  "makes": [
+    "html"
+  ],
+  "about": "of November 2026, from crates.io",
+  "url": "https://github.com/librewiki/rWikiText",
+  "purpose": "a Rust library that converts wikitext to HTML and Markdown, and back",
+  "language": "Rust",
+  "changed": "2026-12-08",
+  "told": [
+    "the pages and files of the case and the one picture of the probes, by its own `WikiData`, under the English names of namespaces, which it asks by",
+    "the title of the page, the wiki's language and the time (`WikiContext`). It has no place for a wiki's own names of functions and namespaces or its messages"
+  ],
+  "notes": [
+    "It puts templates and functions in on the way to HTML and gives no expanded text, so it was asked only the probes, each for its HTML.",
+    "Its README leaves the tags and parser functions of extensions out of the first release."
+  ],
+  "says": [
+    {
+      "row": "values in the text",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879",
+      "note": "not among the functions that it knows"
+    },
+    {
+      "row": "footnotes",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67",
+      "note": "not among the tags that it knows"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67",
+      "note": "not among the tags that it knows"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67",
+      "note": "not among the tags that it knows"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67",
+      "note": "not among the tags that it knows"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67",
+      "note": "not among the tags that it knows"
+    },
+    {
+      "row": "formulas",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67",
+      "note": "not among the tags that it knows"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67",
+      "note": "not among the tags that it knows"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67",
+      "note": "not among the tags that it knows"
+    },
+    {
+      "row": "others",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879",
+      "note": "not among the functions that it knows"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/wiki_data.rs#L14-L30",
+      "note": "a program gives it the pages, from where it likes"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/wiki_data.rs#L14-L30",
+      "note": "a program gives it the pages, from where it likes"
+    },
+    {
+      "row": "text functions",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879",
+      "note": "the official tests of the feature are all of functions of extensions, which it leaves out. Asked for the pages of these tests, it left all 8 calls as they are written. The case of letters and padding work, but these tests, by which the feature goes, do not ask for them"
+    },
+    {
+      "row": "conditions and calculation",
+      "answer": "partly",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37",
+      "note": "`#if`, `#ifeq`, `#ifexist` and `#switch`, no `#ifexpr` or `#iferror`"
+    },
+    {
+      "row": "dates",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879",
+      "note": "`#time` is of an extension. Asked for the pages of the feature's 17 official tests, it left all calls as they are written"
+    },
+    {
+      "row": "variables of page and wiki",
+      "answer": "partly",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37",
+      "note": "the title, the language and the time, under their English names"
+    },
+    {
+      "row": "tree",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298",
+      "note": "it gives the converted text, the categories and the like, and what was lost"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298"
+    },
+    {
+      "row": "plain text",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "partly",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/transclusion.rs#L318-L396",
+      "note": "by way of HTML: it makes a call again of what `data-mw` has"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/README.md?plain=1#L193",
+      "note": "it keeps what a page shows, not how it is written"
+    },
+    {
+      "row": "items of lists",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "links"
+      ],
+      "note": "with letters after a link in a language other than its own list it leaves the links of the paragraph as they are written, and says so"
+    },
+    {
+      "rows": [
+        "pictures and galleries"
+      ],
+      "note": "it knows pictures by the English names of the namespace only"
+    }
+  ]
+}

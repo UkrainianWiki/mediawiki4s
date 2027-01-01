@@ -5,6 +5,7 @@ import java.time.LocalDate
 import ua.org.wikimedia.mediawiki4s.bots.topics.LinkSet
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 /** A made-up graph. A category's place in `categories` is its number, and an article's place in
   * `articles`, which names each one's categories, is the article's.
@@ -23,18 +24,21 @@ final case class MadeGraph(
 
   val graph: CategoryGraph =
     val builder = CategoryGraph.Builder("en.example", LocalDate.of(2026, 1, 1))
-    categories.foreach(title => builder.category(pages(title), title))
+    categories.foreach(title => builder.category(pages(title), CategoryName(title)))
     articles.zipWithIndex.foreach { (of, at) =>
       val id = PageId(FirstArticle + at)
-      builder.article(id, s"Article_${at.toString}")
-      of.foreach(builder.member(id, _))
+      builder.article(id, PageTitle(s"Article_${at.toString}"))
+      of.foreach(title => builder.member(id, CategoryName(title)))
     }
-    links.foreach((parent, child) => builder.member(pages(child), parent))
+    links.foreach((parent, child) => builder.member(pages(child), CategoryName(parent)))
     builder.result()
 
-  def node(title: String): CategoryNode = CategoryNode(categories.indexOf(title))
+  def node(title: String): CategoryNode = named(CategoryName(title))
 
-  def nodes(titles: String*): Vector[CategoryNode] = titles.toVector.map(node)
+  def named(name: CategoryName): CategoryNode =
+    CategoryNode(categories.indexWhere(CategoryName(_) == name))
+
+  def nodes(titles: String*): Vector[CategoryNode] = titles.toVector.map(node(_))
 
   /** Every link of the graph. */
   def all: LinkSet = LinkSet.of(graph.links, (0 until graph.links).map(LinkId(_)))

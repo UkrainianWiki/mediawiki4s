@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** What fixed rules select on a fixed made-up wiki, written down: the selections that are kept
   * between commands are found again by [[RuleEngine.Format]], so when these change the number must
@@ -17,16 +18,16 @@ class RuleFormatSpec extends AnyFlatSpec with Matchers:
 
   private val wiki = SmallWiki(
     Vector(
-      SmallCategory("Наука", Some(101), 0),
-      SmallCategory("Фізика", Some(102), 2),
-      SmallCategory("Фізика_за_країною", Some(103), 0),
-      SmallCategory("Фізики", Some(104), 3),
-      SmallCategory("Історія_фізики", None, 1),
-      SmallCategory("1990_у_фізиці", Some(105), 1),
-      SmallCategory("1990-ті_у_фізиці", Some(106), 0),
-      SmallCategory("Оптика_(наука)", Some(107), 1),
-      SmallCategory("Конгрес_1990", Some(108), 4),
-      SmallCategory("Physics_\uD834\uDD1E", None, 0)
+      SmallCategory(CategoryName("Наука"), Some(101), 0),
+      SmallCategory(CategoryName("Фізика"), Some(102), 2),
+      SmallCategory(CategoryName("Фізика_за_країною"), Some(103), 0),
+      SmallCategory(CategoryName("Фізики"), Some(104), 3),
+      SmallCategory(CategoryName("Історія_фізики"), None, 1),
+      SmallCategory(CategoryName("1990_у_фізиці"), Some(105), 1),
+      SmallCategory(CategoryName("1990-ті_у_фізиці"), Some(106), 0),
+      SmallCategory(CategoryName("Оптика_(наука)"), Some(107), 1),
+      SmallCategory(CategoryName("Конгрес_1990"), Some(108), 4),
+      SmallCategory(CategoryName("Physics_\uD834\uDD1E"), None, 0)
     ),
     Vector(
       0 -> 1,

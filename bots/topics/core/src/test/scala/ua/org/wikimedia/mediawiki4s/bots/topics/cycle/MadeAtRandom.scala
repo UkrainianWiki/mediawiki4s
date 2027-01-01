@@ -5,6 +5,7 @@ import scala.util.Random
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Mark
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{MadeGraph, MadeJudgement}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, Rule}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** Small graphs with loops, rulebooks and judges, the same for the same `seed`. */
 final class MadeAtRandom(seed: Long):
@@ -30,7 +31,9 @@ final class MadeAtRandom(seed: Long):
     )
 
   def locks(made: MadeGraph): Vector[Mark] =
-    made.categories.filter(_ => random.nextInt(5) == 0).map(Mark.Lock(_, "made up"))
+    made.categories
+      .filter(_ => random.nextInt(5) == 0)
+      .map(title => Mark.Lock(CategoryName(title), "made up"))
 
   /** A rule that stops the links to all categories of one word: often several in a row. */
   def rule(): Rule = MadeBook.stopsNamed(Words(random.nextInt(Words.size)).capitalize)

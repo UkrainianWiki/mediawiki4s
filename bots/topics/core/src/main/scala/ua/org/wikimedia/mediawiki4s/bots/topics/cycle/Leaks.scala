@@ -106,13 +106,13 @@ object Leaks:
     val subjects = through.map(_.way.subject).distinct.size
     // The first of several as long: the ways are sorted.
     val example = through.map(_.way.links).maxBy(_.size)
-    val title = decider.facts.graph.title(category)
+    val name = decider.facts.graph.name(category)
     val told = s"${through.size.toString} ways lead through it to categories " +
       s"foreign to ${subjects.toString} subjects"
     val lock: Either[NoLock, Mark.Lock] =
       if decider.book.subjects.contains(category) then Left(NoLock.IsSubject)
       else if subjects == 1 then Left(NoLock.OneSubject)
-      else Right(Mark.Lock(title, told))
+      else Right(Mark.Lock(name, told))
     Place(
       Leak(
         category,

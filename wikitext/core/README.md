@@ -1,0 +1,160 @@
+# mediawiki4s-wikitext
+
+[How to depend on it](../../README.md#install). For programs in Java and Kotlin there is [`mediawiki4s-wikitext-java`](../java/README.md).
+
+## Reading wikitext
+
+Which tags, functions, variables and switches the wikitext modules have is on [a page of its own](../../docs/parser-features.md).
+
+`mediawiki4s-wikitext` finds the template calls, the links and the categories of a wikitext as MediaWiki reads them, inside other templates too. The text is read as its own page shows it, so a call inside `<includeonly>` is not found. Nor are calls through a redirect to a template: ask for each redirect's name too. A wiki is asked only for the names of its namespaces, once. `value` gives a parameter of a call as the template gets it, its text not expanded, and `values` gives all of them:
+
+```scala
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
+
+val syntax = WikiSyntax.wikimedia(Wiki("commons.wikimedia.org").site.titleCodec)
+val text = "{{Information|description=An example|author=[[User:ExampleUser|Example]]}}"
+val page = Wikitext.parse(text, syntax)
+val authors = page.templates("information").flatMap(_.value("author"))
+println(authors) // Vector([[User:ExampleUser|Example]])
+```
+
+`set` and `remove` change a parameter of a call, and `edited` gives the text with the changes. Each part of a text is known by its place in the source, so the rest stays as it was, blanks and comments too; only parameters without a name may get their numbers written out. A change after which the text would read otherwise than asked, such as a value with a `|` outside links and calls, is refused with an `IllegalArgumentException`. So is a change made for another `Document`: for a page that is read again, find the calls and make the changes anew. In a page that was broken before, a parameter may have swallowed other rows, as after a `<ref name="x">` that lacks its slash. A change that would take away other calls of the same template is refused too, unless you ask for it with `Swallowed.Drop` as the last argument.
+
+```scala
+val list = Wikitext.parse("{{Row|name=A|photo=|note=none}} {{Row|photo=B.jpg}}", syntax)
+val edits = list.templates("Row").filter(_.value("photo").contains("")).flatMap { row =>
+  Vector(row.set("photo", "Example.jpg"), row.remove("note"))
+}
+println(list.edited(edits)) // {{Row|name=A|photo=Example.jpg}} {{Row|photo=B.jpg}}
+```
+
+`links` gives the links, also those in a file's caption, and `categories` the categories that the text itself puts the page in, with their sort keys:
+
+```scala
+val article = Wikitext.parse(
+  "[[Example|An example]] [[File:Example.jpg|thumb|From [[A]]]] [[Category:Example files|key]]",
+  syntax
+)
+val links = article.links // read anew each time, so keep them
+println(links.map(link => article.text(link.target.span)))
+// Vector(Example, File:Example.jpg, A, Category:Example files)
+println(article.categories.map(category => category.name -> category.sortKey))
+// Vector((Example files,Some(key)))
+```
+
+`tables` gives the tables that the page writes as `{| … |}`, cut where MediaWiki cuts them. `rows` has the cells as the page has them, and `grid` a merged cell in every place that it covers. `column` gives the cells under a heading, and `records` the rows by their headings; both are `None` where the page does not tell the columns apart (`grid.isWhole` and `grid.lack` tell why), and where the headings do not name them: one is there twice, stands over several columns or has a second row of headings below it. `column` leaves out the rows that lack its cell, so take two values of one row from `records`. A cell's `text` is its wikitext, and `words` what a reader sees of it:
+
+```scala
+val results = Wikitext.parse(
+  """== Results ==
+    |{| class="wikitable"
+    |! Name !! Place !! Photos
+    ||-
+    || [[User:ExampleUser|Example]] || rowspan="2" | 1 || 12
+    ||-
+    || Another || 12
+    ||}""".stripMargin,
+  syntax
+)
+val table = results.tables.head
+println(table.rows(2).cells.map(_.text)) // Vector(Another, 12)
+println(table.column("Name").map(_.map(_.words))) // Some(Vector(Example, Another))
+println(table.grid.rows(2).map(_.cell.words)) // Vector(Another, 1, 12)
+println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
+```
+
+A template may make rows, and only the wiki knows them: a call where a row is expected is in the table's `loose`, and so is each line that begins with a call. **Look at `loose` before you count the rows:** where it is not empty, `column` and `records` may lack some of them. For those rows, and for the tables that a template makes as a whole, expand the page with [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates) and read the tables of that text in the same way: `Wikitext.parse(expanded, syntax).tables`. Tables written as HTML are not read, nor are rows and cells written as `<tr>` and `<td>` in a `{| … |}`, which some infoboxes have: their tags are in `loose`, and `column` and `records` give nothing for such a table.
+
+`lists` gives the lists that lines with `*`, `#`, `:` and `;` make, as MediaWiki makes them. An item has the `lists` under it, and its `text` and `words` leave them out. The categories at the end of a page belong to no item, so an edit at `span.end` stands before them. `; term : text` makes two items, and the first `isTerm`:
+
+```scala
+val city = Wikitext.parse(
+  """* [[Kyiv]]
+    |** [[Podil]]
+    |* [[Lviv]]
+    |
+    |; Area : 839 km²
+    |; Founded : 482""".stripMargin,
+  syntax
+)
+val cities = city.lists.head
+println(cities.items.map(_.words)) // Vector(Kyiv, Lviv)
+println(cities.items.head.lists.flatMap(_.items).map(_.text)) // Vector([[Podil]])
+println(city.lists(1).items.map(item => item.isTerm -> item.words))
+// Vector((true,Area), (false,839 km²), (true,Founded), (false,482))
+```
+
+A line without a mark ends a list, an empty one and a call alone on its line too. A template may make items, and unlike a table's `loose` nothing here tells of it: for a page with such calls read the lists of the expanded text. Lists written as HTML are not read.
+
+Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
+
+## Parameters and rows as values of your own
+
+`as` reads the parameters of a call into a named tuple, whose type tells the names and what each is. A name that the type lacks, such as `row.nmae`, does not compile:
+
+```scala
+import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.wikitext.{FieldNames, FieldReader, WikiSyntax, Wikitext}
+
+val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+val sites = Wikitext.parse(
+  "{{Row|ID=101|name=Old mill|area=12,5|photo=}} {{Row|ID=new|area=3|note=lost}}",
+  syntax
+)
+val rows = sites.templates("Row")
+for row <- rows.head.as[(name: String, photo: Option[String])]
+do println(s"${row.name}, ${row.photo}") // Old mill, None
+```
+
+`to` reads them into a case class. `FieldNames` has the wiki's names for the fields that are called otherwise there; a parameter without a name has its number. A class that refuses a value in its constructor, as with `require`, throws out of `to`. A parameter that is absent, empty or only blanks is `None` for an `Option`, and for any other type an error, also where the class has a default value. All the errors of a call are told at once. `String`, `Int`, `Long`, `BigDecimal` and an `Option` of these can be read; for a wiki that writes its numbers with another mark there is `FieldReader.decimal`, and for other types make a reader of your own, such as `FieldReader.text.emap(text => Year.parse(text).toRight("not a year"))`:
+
+```scala
+case class Site(id: Int, name: String, area: Option[BigDecimal])
+
+// this wiki writes 12,5
+given FieldReader[BigDecimal] = FieldReader.decimal(',')
+val names = FieldNames("id" -> "ID")
+println(rows.head.to[Site](names)) // Right(Site(101,Old mill,Some(12.5)))
+rows(1).to[Site](names).left.foreach(errors => println(errors.message))
+// ID: not a whole number: new
+// name: no such parameter
+```
+
+A number is digits with a sign and a point: `1 200`, `12,5` and `about 5` are errors, for only you know what they mean on your pages. The mark that you give to `decimal` never parts thousands: with a comma `1,200` is 1.200.
+
+`over` changes a value that you have. It reads only the fields that `FieldNames` has, so the others need no reader, and a field keeps its value where the page has none. `others` gives the parameters that `FieldNames` has no field for, so beside `to` also those that were read by a field's own name:
+
+```scala
+case class Listed(page: String, id: String, name: String, others: Map[String, String])
+
+val settings = Map("id" -> "ID", "name" -> "name") // from a file
+val listed = FieldNames.of(settings)
+val before = Listed(page = "Example list", id = "1", name = "", others = Map.empty)
+for site <- rows(1).over(before, listed)
+do println(site.copy(others = rows(1).others(listed)))
+// Listed(Example list,new,,VectorMap(area -> 3, note -> lost))
+```
+
+A name in `FieldNames` that is no field of the type is refused with an `IllegalArgumentException`. One that no page has, as a mistyped one, leaves its field empty in every row. So ask for these once over all the rows:
+
+```scala
+println(listed.unseen(rows)) // Set()
+println(FieldNames("name" -> "Name").unseen(rows)) // Set(Name)
+```
+
+A row that `records` gives for a table has the same methods, with the `words` of its cells as the texts:
+
+```scala
+val towns = Wikitext.parse("{|\n! Town !! People\n|-\n| [[Example]] || 1200\n|}", syntax)
+val people = towns.tables.head.records.map(_.map(_.as[(Town: String, People: Int)]))
+println(people) // Some(Vector(Right((Example,1200))))
+```
+
+Some cells are an error for every type but `TableCell`, which gives you the cell with its links and its source:
+
+- One that covers several columns, for each field that it reaches: tables have rows such as `| colspan="3" | Region A` as headings for the rows below. A cell that covers several rows is the value of each.
+- One with a picture and no words. A picture or a nested table beside words is left out and not told.
+- For a number, one with markup among the digits: `10<sup>6</sup>` is not 106, while `'''12'''` is 12.
+
+A cell behind the last heading is in neither the fields nor the `others`: it is in `grid` alone.

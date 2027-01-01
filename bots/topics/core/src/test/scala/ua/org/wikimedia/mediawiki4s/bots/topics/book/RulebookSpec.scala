@@ -11,9 +11,18 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, RuleParser}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, SmallCategory, SmallLink, SmallWiki}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{
+  ProjectName,
+  Property,
+  SmallCategory,
+  SmallLink,
+  SmallWiki
+}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames.{Kind, Level, Weight}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId, RatingNames, Ukrainian}
+import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 class RulebookSpec extends AnyFlatSpec with Matchers:
 
@@ -56,7 +65,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     "except\tАбстрактні_поняття\tits own",
     "link\tfollow\tКозацтво\tФізика\ta made-up link",
     "inside\tP641\tQ718\tplayed by them",
-    "outside\tP31\tQ16521\twith subclasses\tno living things"
+    "outside\tP31\tQ16521\twith subclasses\tno living things",
+    "project\tІсторія"
   )
 
   // A main subject may be a general one too.
@@ -74,6 +84,17 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     "lock\tQ223557\tanything one can touch",
     "topic\tФізика\tin\tQ483247\twhat physics studies",
     "topic\tКатегорія:Фізика\tout\tQ11023\tengineering is no physics"
+  )
+
+  private val Ratings = Vector(
+    "project\tпроєкту",
+    "kind\tВибрана стаття\tВибрані статті",
+    "kind\t-\tСтатті",
+    "level\tI\tI рівня",
+    "level\t-\tневідомого рівня",
+    "kind\tСписок\tСписки",
+    "importance\tвисока\tвисокої важливості",
+    "importance\t-\tневідомої важливості"
   )
 
   private val Full: Map[String, Vector[String]] = Map(
@@ -119,7 +140,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
   "The root" should "keep its first letter on a Wiktionary, as every category does" in {
     def root(wiki: String): String =
       val lines = Vector(s"root\tКатегорія:час", "prefix\tКатегорія", "references\tde.wikipedia")
-      book(Map("wiki.tsv" -> (lines :+ s"wiki\t$wiki"))).wiki.root
+      book(Map("wiki.tsv" -> (lines :+ s"wiki\t$wiki"))).wiki.root.value
     root("uk.wiktionary") shouldBe "час"
     root("uk.wikipedia") shouldBe "Час"
   }
@@ -127,10 +148,10 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
   "A book with another entry" should "hold one mark of a pair of categories, in any order" in {
     val percent = Percent.parse("30%").get
     val pairs = Vector(
-      Mark.Share("Фізика", "Хімія", percent, "made up"),
-      Mark.Share("Хімія", "Фізика", percent, "made up"),
-      Mark.Nested("Фізика", "Хімія", "made up"),
-      Mark.Nested("Хімія", "Фізика", "made up")
+      Mark.Share(CategoryName("Фізика"), CategoryName("Хімія"), percent, "made up"),
+      Mark.Share(CategoryName("Хімія"), CategoryName("Фізика"), percent, "made up"),
+      Mark.Nested(CategoryName("Фізика"), CategoryName("Хімія"), "made up"),
+      Mark.Nested(CategoryName("Хімія"), CategoryName("Фізика"), "made up")
     )
     val made = book(
       Full - "topics/kozatstvo.tsv" - "subjects.tsv" - "foreign.tsv" -
@@ -160,44 +181,63 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     read.wiki shouldBe WikiFile(
       "uk.wikipedia",
       "Категорія",
-      "Статті",
+      CategoryName("Статті"),
       Vector("de.wikipedia", "ru.wikipedia"),
       Some("за")
     )
     read.rules.map(_.name) shouldBe Vector("place-stop", "split-follow")
     read.marks shouldBe Vector(
-      Mark.Lock("Абстрактні_поняття", "holds structures of anything"),
-      Mark.Link(Direction.Stop, "Час", "Майбутнє", "planning hangs under it"),
-      Mark.Share("Фізика", "Хімія", Percent.parse("15%").get, "physical chemistry"),
-      Mark.Nested("Птахи", "Біологія", "birds are a part of biology"),
+      Mark.Lock(CategoryName("Абстрактні поняття"), "holds structures of anything"),
+      Mark.Link(
+        Direction.Stop,
+        CategoryName("Час"),
+        CategoryName("Майбутнє"),
+        "planning hangs under it"
+      ),
+      Mark.Share(
+        CategoryName("Фізика"),
+        CategoryName("Хімія"),
+        Percent.parse("15%").get,
+        "physical chemistry"
+      ),
+      Mark.Nested(CategoryName("Птахи"), CategoryName("Біологія"), "birds are a part of biology"),
       Mark.Avoid("P47", "neighbours share all")
     )
     read.concepts shouldBe Vector(
       Concept.Lock(ItemId(223557), "anything one can touch"),
-      Concept.In("Фізика", ItemId(483247), "what physics studies"),
-      Concept.Out("Фізика", ItemId(11023), "engineering is no physics")
+      Concept.In(CategoryName("Фізика"), ItemId(483247), "what physics studies"),
+      Concept.Out(CategoryName("Фізика"), ItemId(11023), "engineering is no physics")
     )
     read.topics shouldBe Vector(
       TopicFile(
-        "Козацтво",
+        CategoryName("Козацтво"),
         Vector(
           Except(Excepted.OfRule("place-stop"), "the places are the topic"),
-          Except(Excepted.OfLock("Абстрактні_поняття"), "its own")
+          Except(Excepted.OfLock(CategoryName("Абстрактні_поняття")), "its own")
         ),
         Vector(Statement(Property.parse("P641").get, ItemId(718), false, "played by them")),
         Vector(Statement(Property.InstanceOf, ItemId(16521), true, "no living things")),
-        Vector(Mark.Link(Direction.Follow, "Козацтво", "Фізика", "a made-up link"))
+        Vector(
+          Mark.Link(
+            Direction.Follow,
+            CategoryName("Козацтво"),
+            CategoryName("Фізика"),
+            "a made-up link"
+          )
+        ),
+        Some(OwnProject.Named("Історія")),
+        None
       )
     )
-    read.subjects shouldBe Vector("Фізика", "Хімія", "Козацтво")
-    read.main shouldBe Vector("Фізика", "Біологія")
-    read.local shouldBe Set("Козацтво")
-    read.foreign shouldBe Vector(ForeignPair("Фізика", "Майбутнє"))
+    read.subjects shouldBe Vector("Фізика", "Хімія", "Козацтво").map(CategoryName(_))
+    read.main shouldBe Vector("Фізика", "Біологія").map(CategoryName(_))
+    read.local shouldBe Set(CategoryName("Козацтво"))
+    read.foreign shouldBe Vector(ForeignPair(CategoryName("Фізика"), CategoryName("Майбутнє")))
   }
 
   it should "take the word of a split as a title keeps it, and do without one" in {
     def split(lines: Vector[String]) = book(Map("wiki.tsv" -> lines)).wiki.split
-    split(Wiki.updated(4, "split\t по роках ")) shouldBe Some("по_роках")
+    split(Wiki.updated(4, "split\t по роках ")) shouldBe Some("по роках")
     split(Wiki.take(4)) shouldBe None
     errors(Map("wiki.tsv" -> (Wiki :+ "split\tза"))) shouldBe
       Vector("wiki.tsv:6: a second split line")
@@ -212,24 +252,24 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "Category:Час_життя",
       "Час життя",
       " категорія: Час  життя "
-    ).map(wiki.category).distinct shouldBe Vector(Some("Час_життя"))
-    wiki.category("час") shouldBe Some("Час")
-    wiki.category("Категорія:час") shouldBe Some("Час")
-    wiki.category("ßa") shouldBe Some("ßa")
-    wiki.category("2001: odyssey") shouldBe Some("2001:_odyssey")
+    ).map(wiki.category).distinct shouldBe Vector(Some(CategoryName("Час життя")))
+    wiki.category("час") shouldBe Some(CategoryName("Час"))
+    wiki.category("Категорія:час") shouldBe Some(CategoryName("Час"))
+    wiki.category("ßa") shouldBe Some(CategoryName("ßa"))
+    wiki.category("2001: odyssey") shouldBe Some(CategoryName("2001: odyssey"))
     wiki.category("") shouldBe None
     wiki.category("Категорія:") shouldBe None
   }
 
   it should "keep the first letter's case on a Wiktionary" in {
     val wiki = book(Map("wiki.tsv" -> Wiki.updated(0, "wiki\tuk.wiktionary"))).wiki
-    wiki.category("Категорія:час") shouldBe Some("час")
+    wiki.category("Категорія:час") shouldBe Some(CategoryName("час"))
   }
 
   it should "read an article's title with every word before a colon a part of it" in {
     val wiki = book(Map("wiki.tsv" -> Wiki)).wiki
-    wiki.article(" час  життя") shouldBe Some("Час_життя")
-    wiki.article("Категорія:Час") shouldBe Some("Категорія:Час")
+    wiki.article(" час  життя") shouldBe Some(PageTitle("Час життя"))
+    wiki.article("Категорія:Час") shouldBe Some(PageTitle("Категорія:Час"))
     wiki.article(" ") shouldBe None
   }
 
@@ -240,8 +280,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "\u200eЧас життя\u200f",
       "Категорія : Час __ життя",
       "Category\u00a0: Час_ життя"
-    ).map(wiki.category).distinct shouldBe Vector(Some("Час_життя"))
-    wiki.category("Краи\u0306") shouldBe Some("Край")
+    ).map(wiki.category).distinct shouldBe Vector(Some(CategoryName("Час життя")))
+    wiki.category("Краи\u0306") shouldBe Some(CategoryName("Край"))
     wiki.category("\u200e") shouldBe None
   }
 
@@ -389,7 +429,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     val read = book(
       Full ++ Map("marks.tsv" -> (Marks :+ line), "topics/kozatstvo.tsv" -> (Cossacks :+ line))
     )
-    val mark = Mark.Discuss("Час", "Фізика", question)
+    val mark = Mark.Discuss(CategoryName("Час"), CategoryName("Фізика"), question)
     read.marks.last shouldBe mark
     read.topics.head.marks.last shouldBe mark
     mark.name shouldBe "link discuss Час > Фізика"
@@ -403,7 +443,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       Full ++ Map("marks.tsv" -> (Marks :+ twice), "topics/kozatstvo.tsv" -> (Cossacks :+ own))
     ) shouldBe Vector(
       "marks.tsv:8: a second link from Час to Майбутнє, the first at line 4",
-      "topics/kozatstvo.tsv:7: a second link from Козацтво to Фізика, the first at line 4"
+      "topics/kozatstvo.tsv:8: a second link from Козацтво to Фізика, the first at line 4"
     )
   }
 
@@ -428,7 +468,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     val read = book(Full)
     read.marks.foreach(mark => Mark.read(mark.line, read.wiki) shouldBe Right(mark))
     Mark.read(" lock \tкатегорія:час\t a reason \r\n", read.wiki) shouldBe
-      Right(Mark.Lock("Час", "a reason"))
+      Right(Mark.Lock(CategoryName("Час"), "a reason"))
   }
 
   it should "be refused as in marks.tsv, without a line" in {
@@ -555,13 +595,13 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "subjects.tsv:6: both is not general, local or main",
       "subjects.tsv:7: a second subject Фізика, the first at line 1",
       "subjects.tsv:8: a second main subject Біологія, the first at line 5",
-      "topics/kozatstvo.tsv:7: none-such names no rule and no lock",
-      "topics/kozatstvo.tsv:8: X31 is not a property",
-      "topics/kozatstvo.tsv:9: P5 is not an item",
-      "topics/kozatstvo.tsv:10: P47 is avoided: neighbours share all",
-      "topics/kozatstvo.tsv:11: no reason",
-      "topics/kozatstvo.tsv:12: a second topic line",
-      "topics/kozatstvo.tsv:13: a second link from Козацтво to Фізика, the first at line 4",
+      "topics/kozatstvo.tsv:8: none-such names no rule and no lock",
+      "topics/kozatstvo.tsv:9: X31 is not a property",
+      "topics/kozatstvo.tsv:10: P5 is not an item",
+      "topics/kozatstvo.tsv:11: P47 is avoided: neighbours share all",
+      "topics/kozatstvo.tsv:12: no reason",
+      "topics/kozatstvo.tsv:13: a second topic line",
+      "topics/kozatstvo.tsv:14: a second link from Козацтво to Фізика, the first at line 4",
       "topics/other.tsv:1: a second file of the topic Козацтво, the first is topics/kozatstvo.tsv",
       "topics/untitled.tsv:1: the first line is: topic, category",
       "wiki.tsv:6: a second root line",
@@ -602,10 +642,115 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "Козацтво",
       "Біологія",
       "Птахи"
-    ).map(SmallCategory(_, None, 0)),
+    ).map(title => SmallCategory(CategoryName(title), None, 0)),
     Vector(SmallLink(2, 3), SmallLink(6, 4), SmallLink(0, 2)),
     Vector.empty
   )
+
+  "The names of ratings" should "have their ranks from the order of the lines" in {
+    book(Full).ratings shouldBe None
+    book(Full + ("ratings.tsv" -> Ratings)).ratings shouldBe Some(
+      RatingNames(
+        "проєкту",
+        Vector(
+          Kind(Some(Quality("Вибрана стаття", 0)), "Вибрані статті"),
+          Kind(None, "Статті"),
+          Kind(Some(Quality("Список", 2)), "Списки")
+        ),
+        Vector(Level(Some(Quality("I", 1)), "I рівня"), Level(None, "невідомого рівня")),
+        Vector(
+          Weight(Some(Importance("висока", 0)), "високої важливості"),
+          Weight(None, "невідомої важливості")
+        )
+      )
+    )
+  }
+
+  they should "be those of the Ukrainian Wikipedia in the rulebook that comes with the tool" in {
+    val folder = Path.of("bots/topics/rules/uk.wikipedia")
+    Rulebook.read(folder).toOption.get.ratings shouldBe Some(Ukrainian.Names)
+  }
+
+  they should "be a part of the version" in {
+    book(Full + ("ratings.tsv" -> Ratings)).version should not be book(Full).version
+  }
+
+  they should "be refused with every mistake and its line" in {
+    val more = Vector(
+      "project\tпроекту",
+      "colour\tred",
+      "level\tII",
+      "level\tII\t",
+      "level\t\tII рівня",
+      "level\tII\tI рівня",
+      "kind\tI\tСтатейки",
+      "importance\tвисока\tвеликої важливості",
+      "kind\t-\tСтатті"
+    )
+    errors(Full + ("ratings.tsv" -> (Ratings ++ more))) shouldBe Vector(
+      "ratings.tsv:9: a second project line",
+      "ratings.tsv:10: unknown word colour",
+      "ratings.tsv:11: a line is: level, its word or -, how a name ends",
+      "ratings.tsv:12: a line is: level, its word or -, how a name ends",
+      "ratings.tsv:13: a line is: level, its word or -, how a name ends",
+      "ratings.tsv:14: a second level I рівня, the first at line 4",
+      "ratings.tsv:15: a second quality I, the first at line 4",
+      "ratings.tsv:16: a second importance висока, the first at line 7",
+      "ratings.tsv:17: a second kind Статті, the first at line 3"
+    )
+    errors(Full + ("ratings.tsv" -> Vector("project"))) shouldBe Vector(
+      "ratings.tsv: no kind line",
+      "ratings.tsv:1: a line is: project, the word before a project's name"
+    )
+    errors(Full + ("ratings.tsv" -> Vector.empty)) shouldBe
+      Vector("ratings.tsv: no project line", "ratings.tsv: no kind line")
+  }
+
+  "The project of a topic" should "be named once" in {
+    val lines = Cossacks ++ Vector("project\tФізика", "project")
+    errors(Full + ("topics/kozatstvo.tsv" -> lines)) shouldBe Vector(
+      "topics/kozatstvo.tsv:8: a second project line",
+      "topics/kozatstvo.tsv:9: a line is: project, its name on the wiki or -",
+      "topics/kozatstvo.tsv:9: a second project line"
+    )
+  }
+
+  it should "be told to be none by a dash" in {
+    val files = Full + ("topics/kozatstvo.tsv" -> (Cossacks.filterNot(
+      _.startsWith("project")
+    ) :+ "project\t-"))
+    book(files).topics.head.project shouldBe Some(OwnProject.NoProject)
+  }
+
+  "The project of another wiki" should "stand beside the topic's own" in {
+    val files = Full + ("topics/kozatstvo.tsv" -> (Cossacks :+ "project\ten.wikipedia\tCossacks"))
+    val read = book(files)
+    read.topics.head.project shouldBe Some(OwnProject.Named("Історія"))
+    read.topics.head.beside shouldBe Some(ProjectName("en.wikipedia", "Cossacks"))
+    val (resolved, _) = read.resolve(Graph.graph)
+    resolved.topics.values.head.beside shouldBe Some(ProjectName("en.wikipedia", "Cossacks"))
+  }
+
+  it should "be named once, with a wiki that is another" in {
+    val own = book(Full).wiki.wiki
+    val lines = Cossacks ++ Vector(
+      "project\ten.wikipedia\tCossacks",
+      "project\tpl.wikipedia\tKozacy",
+      "project\tenglish\tChess",
+      s"project\t$own\tФізика",
+      "project\ten.wikipedia\tA\tB"
+    )
+    val second = "a second project of another wiki"
+    errors(Full + ("topics/kozatstvo.tsv" -> lines)) shouldBe Vector(
+      s"topics/kozatstvo.tsv:9: $second",
+      "topics/kozatstvo.tsv:10: english is not a wiki's name, such as en.wikipedia; the line of the wiki's own project is: project, its name or -",
+      s"topics/kozatstvo.tsv:10: $second",
+      s"topics/kozatstvo.tsv:11: $own is the wiki of the rulebook: leave it out",
+      s"topics/kozatstvo.tsv:11: $second",
+      "topics/kozatstvo.tsv:12: a line is: project, another wiki, its project's name there; the line of the wiki's own project is: project, its name or -",
+      s"topics/kozatstvo.tsv:12: $second"
+    )
+  }
 
   "Resolving" should "put nodes in the place of titles" in {
     val wiki = Graph
@@ -638,6 +783,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     topic.links.keySet shouldBe Set(link("Козацтво", "Фізика"))
     topic.inside shouldBe read.topics.head.inside
     topic.outside shouldBe read.topics.head.outside
+    topic.project shouldBe Some(OwnProject.Named("Історія"))
   }
 
   it should "note what is gone and keep the rest" in {

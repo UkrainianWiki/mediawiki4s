@@ -1,0 +1,29 @@
+# wikitext/core
+
+`wikitextCore` (`mediawiki4s-wikitext`, package `wikitext`, on `model` alone): a parser of our own, which reads wikitext as MediaWiki 1.47 does and changes the values of calls ([the design](../../docs/superpowers/specs/2026-12-26-wikitext-parser-design.md); [decisions and gaps](DECISIONS.md)).
+
+[`wikitext/java`](../java/CLAUDE.md) gives the same to programs in Java: its `FacesSpec` fails for a public member that is added here and not there.
+
+## Reading
+
+- `Wikitext.parse(source, syntax)` gives a `Document` for any text and never fails. It reads the page as it is viewed: an `<includeonly>` is one `Ignored` node, and a call in it is not found. `Wikitext.parseTranscluded` reads it as the pages that call it get it, for reading only.
+- **It reads only as far as it is asked.** Calls, values and changes seldom need the links, and code here must not ask for `nodes`, `all` or `links` where the readings without links do: that reads the page a second time.
+- `nodes` and `all` give `Node`s, each a `Span` of the source; no depth takes stack. An `Extension` has `children` only for the tags that hold wikitext, a list kept by hand.
+- `templates` gives functions and variables too. `TemplateCall.title` is `None` where no page of this wiki is called or only the wiki can tell. Nothing is expanded.
+- `tables` is a reading of its own beside the tree (`TableReader` on `SourceLines`), joined to the nodes by places (`TableCell.contains`). `lists` is one too (`ListReader`, with `TermColons` for the `:` of `; term : text`). `Quotes` and `DefinitionColon` are here because the renderer needs them as well.
+- `TemplateCall` and `TableRecord` (a row of `Table.records`, still a `Map` of its cells) are `Fields`: `as`, `to` and `over` read them into a named tuple or a case class by `FieldReader`s and `FieldNames`, and tell all `FieldErrors`. Only the names and the readers are inlined (`FieldPlan`); the reading is an ordinary method.
+- `WikiSyntax` is what a wiki decides: `of(titles, words)` with the wiki's own words is exact, `wikimedia(titles)` knows the English ones only.
+- Not there yet: links to the web, HTML tags, bold and italic (stage 2).
+
+## Editing
+
+`TemplateCall.set` and `remove` alone make an `Edit`, and `Document.edited` puts edits in and changes nothing else. These are refused with an `IllegalArgumentException` that names no value:
+
+- an edit of another document, of one parsed from the same text too (`Document.Mark`);
+- a change after which the page would read otherwise than promised (`Surroundings`; the scaladoc of `set` and `remove` lists the cases), and any on a page read with `parseTranscluded`;
+- edits that overlap;
+- one that would take away other calls of the same template, which a tag that is not closed makes a part of the value (`Surroundings.holdsCallOf`, with `HiddenCalls` and `CallNames` for those that the parser does not read), unless it is given `Swallowed.Drop`. A call without a `title` has no such guard.
+
+## Tests
+
+`SavedTreesSpec` compares the trees with MediaWiki's, `TokenSuiteSpec` and `SwebleSuiteSpec` run the suites of two other parsers, `EditPropertySpec` holds what an edit promises, `HostileInputSpec` the time for long and deep texts. A text that finds a bug goes into the table of `TreeReaderSpec`.

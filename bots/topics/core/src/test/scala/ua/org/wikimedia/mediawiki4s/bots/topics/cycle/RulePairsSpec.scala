@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Rule, RuleParser}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class RulePairsSpec extends AnyFlatSpec with Matchers:
 
@@ -22,7 +23,8 @@ class RulePairsSpec extends AnyFlatSpec with Matchers:
 
   // Under Root: Red_lamp, Red_door, Blue_lamp, Hill.
   private val facts = SmallWiki(
-    Vector("Root", "Red_lamp", "Red_door", "Blue_lamp", "Hill").map(SmallCategory(_, None, 0)),
+    Vector("Root", "Red_lamp", "Red_door", "Blue_lamp", "Hill")
+      .map(title => SmallCategory(CategoryName(title), None, 0)),
     Vector(1, 2, 3, 4).map(SmallLink(0, _)),
     Vector.empty
   ).facts
@@ -112,7 +114,7 @@ class RulePairsSpec extends AnyFlatSpec with Matchers:
         val without = rest.decider(decider.facts)
         need.alone shouldBe
           links.count(link => without.wiki.state(link) != decider.wiki.state(link))
-        val topics = book.subjects.flatMap(decider.facts.graph.category).distinct
+        val topics = book.book.subjects.flatMap(decider.facts.graph.category).distinct
         val both = (without.wiki, decider.wiki) +:
           topics.map(topic => (without.topic(topic), decider.topic(topic)))
         need.contested shouldBe links.count { link =>

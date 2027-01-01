@@ -164,9 +164,13 @@ val response = wiki.request(
 println(response.body)
 ```
 
+## Templates of a page's text
+
+`mediawiki4s-wikitext` ([README](../wikitext/core/README.md#reading-wikitext)) takes the place of the old `TemplateParser` and `SwebleParser`, with a parser of its own and none of Sweble's types. `Wikitext.parse(text, syntax)` gives a `Document`: `templates(name)` are the calls of a template, `value` and `values` of a call its parameters, `links` the links, and `edited` the page's text with parameters set (`TemplateCall.set`) or removed. A template's name is compared as the wiki compares it, and calls inside other templates are found too. A parameter without a name is numbered among those without one (`{{T|a=x|y}}` has `1`, where the old one had `2`). Comments are not in names and values. For tables (`TableParser`) there are `tables` and their `records`. `to`, `as` and `over` read a call or a record into a case class or a named tuple by the wiki's names, which takes the place of code such as `WlxTemplateParser` and `WlxTableParser` ([how](../wikitext/core/README.md#parameters-and-rows-as-values-of-your-own)).
+
 ## A response cache around the bot
 
-The library has none. Cache in your code, keyed by what `wiki.pages.revisionIds` gives: a page is unchanged while its revision id is.
+`mediawiki4s-cache` keeps a wiki's answers in a folder for a time you choose, for the blocking backend ([README](../api/cache/README.md#keeping-answers)). To keep a page for as long as it is unchanged, cache in your code, keyed by what `wiki.pages.revisionIds` gives: a page is unchanged while its revision id is.
 
 ## Process-wide switches for dry run and write limits
 

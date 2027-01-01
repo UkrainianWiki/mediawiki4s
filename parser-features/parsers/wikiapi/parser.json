@@ -1,0 +1,151 @@
+{
+  "name": "wikiapi",
+  "version": "1.20.0-55a7733",
+  "about": "of October 2026, with its library CeJS of December 2026: the newest commits of both, since the releases of wikiapi on npm end in February 2024",
+  "url": "https://github.com/kanasimi/wikiapi",
+  "language": "JavaScript",
+  "changed": "2026-10-16",
+  "purpose": "a JavaScript library for bots, whose parser (of CeJS, by the same authors) reads and changes wikitext and puts templates in",
+  "told": [
+    "the wiki's settings, its numbers and the pages of the case, by an API like MediaWiki's in its own container, where it asks for them itself",
+    "the language of the wiki, which it otherwise takes from an address like `uk.wikipedia.org`",
+    "the title of the page"
+  ],
+  "notes": [
+    "It puts templates in only with a wiki's API at hand. To read and change a page it needs none.",
+    "It knows functions and variables by their English names only, though the API tells it the others: a function by another name stays as it is written, and a call such as `{{ВР:а}}` is taken for a template that does not exist.",
+    "A template that the wiki does not have leaves nothing in the text, where MediaWiki writes a link to it.",
+    "It writes the numbers of the wiki (`NUMBEROFARTICLES`) with the marks of English, `1,234,567`, whatever the wiki's language is.",
+    "It runs no Lua. For some templates and modules of the Chinese and English Wikipedias it has functions of its own in JavaScript.",
+    "It tells no places in the text. In the tree they were counted from the texts of its parts, which stand one after another."
+  ],
+  "says": [
+    {
+      "row": "HTML",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML of its own: for that it asks the wiki"
+    },
+    {
+      "row": "text and headings",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML of its own: for that it asks the wiki"
+    },
+    {
+      "row": "links",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML of its own: for that it asks the wiki"
+    },
+    {
+      "row": "lists and tables",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML of its own: for that it asks the wiki"
+    },
+    {
+      "row": "pictures and galleries",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML of its own: for that it asks the wiki"
+    },
+    {
+      "row": "footnotes",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML; its tree has the tag with what stands in it"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML; its tree has the tag with what stands in it"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML; its tree has the tag with what stands in it"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML; its tree has the tag with what stands in it"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML; its tree has the tag with what stands in it"
+    },
+    {
+      "row": "formulas",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML; its tree has the tag with what stands in it"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML; its tree has the tag with what stands in it"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908",
+      "note": "it writes no HTML; its tree has the tag with what stands in it"
+    },
+    {
+      "row": "others",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/parser/evaluate.js#L2241-L3195",
+      "note": "not among the functions that it evaluates, and of tags and switches it writes nothing"
+    },
+    {
+      "row": "variants of a script",
+      "answer": "no",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L2022-L2071",
+      "note": "its tree has the parts between `-{` and `}-`; to change a page to another script it asks the wiki"
+    },
+    {
+      "row": "plain text",
+      "answer": "partly",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/parser/section.js#L447-L456",
+      "note": "the marks of headings, footnotes with their tags, formulas and calls stay in it"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "yes",
+      "url": "https://github.com/kanasimi/wikiapi/blob/55a77333f77845248e82b8623b1bf5485d00094c/README.md?plain=1#L18-L23"
+    },
+    {
+      "row": "a dump",
+      "answer": "yes",
+      "url": "https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L3520-L3570",
+      "note": "`CeL.wiki.read_dump` reads the pages of an unpacked XML file"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "numbers, dates, plurals and cases of a language"
+      ],
+      "note": "numbers have the marks of some languages; months have English and Chinese names, and a number in other languages; plurals have two forms"
+    },
+    {
+      "rows": [
+        "rows and cells of tables"
+      ],
+      "note": "a comment before the first cell is taken for a cell"
+    },
+    {
+      "rows": [
+        "dates"
+      ],
+      "note": "`#time` knows the letters Y, y, L, n, m, F, j, d, H, i, s, c and U"
+    }
+  ]
+}

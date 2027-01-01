@@ -17,7 +17,6 @@ the rulebooks.
 
 ```bash
 sbt botsTopicsCli/assembly
-export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
 JAR=bots/topics/cli/target/mediawiki4s-topics.jar
 
 # Once for each run of the dumps: the category graph, and Wikidata's statements of today
@@ -36,8 +35,18 @@ java -jar "$JAR" explain --wiki uk.wikipedia --topic Фізика --article "М�
 java -Xmx4g -jar "$JAR" wrongs Філософія --wiki uk.wikipedia
 ```
 
-Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent; without one
-`prepare` does not start.
+Only `prepare` uses the network. It downloads the dumps' tables, unless it finds them
+[mounted on Toolforge](#on-toolforge).
+Wikimedia asks every program for a contact in its
+[User-Agent](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy),
+the place it writes to when a program causes trouble. The tool names this project's page. To give your own,
+which is better when you run it often or on a server, set it before the start:
+
+```bash
+export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
+```
+
+A User-Agent set without a contact is refused.
 
 ## The commands
 
@@ -48,9 +57,12 @@ Only `prepare` uses the network. Wikimedia asks for a contact in the User-Agent;
 | `--rules DIR` | all | the rulebook's folder (`bots/topics/rules/{wiki}` below the current folder) |
 | `--folder DIR` | all | read the run's files from this folder ([Without the network](#without-the-network)) |
 | `--statements FILE` | all but `prepare` | the statements' file (the newest that is kept) |
+| `--wikidata DIR` | `prepare` | take the statements from a dump of Wikidata, not from its query service ([From a dump of Wikidata](#from-a-dump-of-wikidata)) |
+| `--no-replicas` | `prepare` | read the projects of other wikis from their API alone ([From the replicas](#from-the-replicas)) |
 | `--topic CATEGORY` | `list`, `explain` | any category of the wiki, with or without `Категорія:`, with spaces or underscores |
 | `--out FILE` | `list` | where the certain articles go; `FILE.about.txt` is written beside it |
 | `--undecided FILE` | `list` | write the undecided and contradictory articles too, to a file of their own |
+| `--beside FILE` | `list` | write where the articles of a project of another wiki stand in the topic ([Beside another wiki](#beside-another-wiki)) |
 | `--past-discussed` | `list` | follow the [links to discuss](#discuss), as if the wiki had decided so; no file is changed |
 | `--wikitext` | `discuss` | as a wiki table to paste |
 | `--graph-only` | `prepare` | make the graph alone: no statements, and no rulebook is needed |
@@ -67,10 +79,11 @@ in the file about a list, as escapes such as `\u202e`; a list itself keeps title
 Exit statuses:
 
 - 0: done;
-- 2: a wrong option, a mistake in the rulebook, an entry that `accept` does not take, a topic, article or run that is not there, a wiki
+- 2: a wrong option, a `MEDIAWIKI4S_DUMPS` that names no folder, a `MEDIAWIKI4S_REPLICA_TUNNEL` that does not read or has no account, a mistake in the rulebook, an entry that `accept` does not take, a topic, article or run that is not there, a wiki
   without a complete run, a graph or statements that must be prepared first, or a statements' file that
   is damaged, of an older form or another wiki's;
-- 1: a dump, the service's answer or the reading or writing of a file failed, a rule failed or took too
+- 1: a dump, the service's answer or the reading or writing of a file failed (the line names the file
+  or the folder), a rule failed or took too
   long, the output was closed before all was written, or java had too little memory;
 - 3: anything else, such as no connection to the dumps' site or to Wikidata's service.
 
@@ -91,6 +104,26 @@ the run 20261115 of uk.wikipedia cannot be used: it is not there; complete runs 
 The site removes its runs after some months. When it no longer has the run of `--run` but the graph of
 it is kept, that graph stays, and `prepare` goes on to the statements.
 
+Its first line says where it reads the dumps:
+
+```text
+looking for the run; source: the dumps' site; a table that is not kept yet is downloaded
+```
+
+When the rulebook has a [`ratings.tsv`](#a-rulebook), it also reads from the same run what the wiki's
+projects say of the articles, which takes about as long as the graph. They are kept beside the
+graph, and made again when `ratings.tsv` changes. Categories whose names almost fit that file are
+told: the wiki may have a new grade. A graph that was kept before has no ratings until `prepare` runs
+again; when the site has its run no more, `prepare` says so and goes on without them.
+
+When a topic's file names a [project of another wiki](#beside-another-wiki), `prepare` reads that project
+from [the wiki's replica](#from-the-replicas) or its API, once a day. One that cannot be read, or that has no articles, is told, and
+`prepare` goes on:
+
+```text
+project Chess of en.wikipedia, read from the wiki's API: 8,105 articles, 86 of them without an item, kept in {file}
+```
+
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
 ask, what articles are judged by (occupation, field of work, genre, main subject and sport of the wiki's pages;
 every "part of", "facet of" and "studied by"), and the statements with every other property that a topic's file
@@ -101,19 +134,62 @@ says which wiki it is for and what was fetched: when the rulebook has come to ne
 day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
 
 With `--graph-only` it stops after the graph. A wiki whose tree is only compared with needs no more,
-and it needs no rulebook of its own:
+and it needs no rulebook of its own. `--wikidata` cannot stand beside it:
 
 ```bash
 java -Xmx4g -jar "$JAR" prepare --graph-only --wiki pl.wikipedia
 ```
+
+#### From a dump of Wikidata
+
+`--wikidata DIR` takes the statements from a folder of the links between Wikidata's items, and asks the
+query service nothing. [`ItemLinks.make`](../../dumps/wikidata/README.md) makes such a folder of a dump
+of Wikidata, once for all wikis and all properties: half an hour, 2 GB.
+
+```bash
+java -Xmx4g -jar "$JAR" prepare --wiki uk.wikipedia --run 20261201 --wikidata DIR
+```
+
+These statements are of the dump's day. So the statements for an old run can be made at any time, if
+there is a dump of about its day. `status`, and the file beside a list, tell the day and the source,
+and whether the dump was cut short. Statements of a cut dump are never taken as kept: the next
+`prepare --wikidata` makes them again.
+
+The other commands take the statements of the newest day, whatever their source. When there are newer
+ones than those just made, `prepare` says so and gives the `--statements` option that takes these.
+One file is kept for a day. When both sources have the same day, or a cut dump gives a set that the
+kept file lacks, the one that was there is kept as `statements-{wiki}-{yyyyMMdd}.service.tsv.gz` or `….dump.tsv.gz`, which `--statements` takes. One that
+was put aside before is never written over: the next is `….service-2.tsv.gz`.
+
+#### From the replicas
+
+The [wiki replicas](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas), Wikimedia's copies of the
+wikis' databases, give such a project in one question, where the API takes many. `prepare` reads them
+when it can reach them, and the line then says `read from the replicas`:
+
+- on [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Toolforge), by itself, with the account that
+  Toolforge gives (`TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, or the file `replica.my.cnf`);
+- elsewhere with such an account through an SSH tunnel, which you open and describe in
+  `MEDIAWIKI4S_REPLICA_TUNNEL`, as `enwiki=3310`
+  ([how to open it](../../database/README.md#the-wiki-replicas)).
+
+When a replica does not give the project, `prepare` tells why and asks the API:
+
+```text
+project Chess of en.wikipedia is not read from the replicas: cannot reach {host}
+```
+
+`--no-replicas` asks the API alone. Only these projects are read from the replicas; the graph is always
+made of the dumps.
 
 ### status
 
 ```text
 wiki        uk.wikipedia
 run         20261201: 425,493 categories, 1,445,165 articles, 1,062,849 links
-statements  20261224
-rulebook    9343e5f69de0
+ratings     829,431 articles, by 150 projects
+statements  20261224, from Wikidata's query service
+rulebook    f5ccb50ebb5e
 cache       18 kept selections of rules, 2.4 MB
 
 links                   count   share
@@ -169,8 +245,9 @@ the rules select without a topic, so `NOT EXISTS` about `?topic` keeps nothing o
 ```text
 topic       Музика
 run         20261201 of uk.wikipedia
-statements  20261224
-rulebook    9343e5f69de0
+statements  20261224, from Wikidata's query service
+rulebook    f5ccb50ebb5e
+project     Музика, by the topic's name
 articles    39,130 certain, 7,827 undecided (0 of them contradictory), 0 left out by outside
 categories  6,548 over followed links, 10,522 over all that are not stopped
 links       14,273 followed, 554 stopped, 5,570 undecided, of those from these categories
@@ -184,11 +261,24 @@ undecided links that would settle the most articles:
 
 The same text is in `muzyka.tsv.about.txt`. The ten links are where a new entry helps this topic
 most. The list is tab-separated: `page_id`, `title`, `item` (Wikidata's), `part`, `way` (the
-categories from the topic to the article) and `entries` (what decided each link of the way):
+categories from the topic to the article), `entries` (what decided each link of the way), `quality`,
+`importance` and `ratings`:
 
 ```text
-1273218	Анна Моффо	Q235105	certain	Музика > Музика за країною > Опера за країною > Оперні співаки за країною > Італійські оперні співаки	head-follow | split-follow | split-follow | head-follow
+1273218	Анна Моффо	Q235105	certain	Музика > Музика за країною > Опера за країною > Оперні співаки за країною > Італійські оперні співаки	head-follow | split-follow | split-follow | head-follow	III	середня	Музика: III, середня
 ```
+
+`ratings` has what every project of the wiki says of the article, its quality and then its
+importance: `Київ: II, низька | Фізика: III, ?`, where `?` is a grade that the project says is
+unknown. Of these, `quality` is that of the topic's own project, and when it has none the best that
+any project gives. `importance` is that of the topic's own project alone, since what matters to
+another says nothing of this topic. The topic's own
+project is the one that its file [names](#a-rulebook), else the one with exactly the name of the
+topic's category; the summary's line `project` says which it is and why. When there is neither,
+`importance` is empty and `list` says so. It then also tells the project that has rated much of the
+topic and little else, if there is one, but does not use it: a wider project's importance is not
+the topic's. An article that nobody has rated has three empty cells; when all are empty
+because no ratings are kept, `list` says so.
 
 When a [link to discuss](#discuss) keeps articles out, `to discuss` tells how many, each article once: those that are only behind
 such links, and so in no part of the list, and those that an undecided link brings too, which stay in the undecided part. The line below it tells
@@ -199,6 +289,50 @@ A file that is there already is replaced whole or not at all. The undecided part
 large: that of "Фізика" takes over 700 MB, for each row has its way. An
 output may not be a file that the tool reads, nor stand in the rulebook's folder or in that of the
 kept files.
+
+### Beside another wiki
+
+A project of another wiki, such as WikiProject Chess of the English Wikipedia, has its own view of
+what belongs to a subject, how good each article is and how much it matters. `--beside FILE` writes its
+articles to a file of their own, each with its place in the topic here. The project is named by a line
+of the [topic's file](#a-rulebook), and `prepare` reads it:
+
+```bash
+java -jar "$JAR" list --wiki uk.wikipedia --topic Шахи --out shakhy.tsv --beside chess.tsv
+```
+
+The articles are matched by their Wikidata items. The columns are `part`, `page_id`, `title`, `item`,
+`their_title`, `their_quality`, `their_importance`, `quality` and `importance`. The words of the other
+wiki are in the columns `their_…` alone; `quality` and `importance` are this wiki's, as in the list. The
+rows are in the order of their importance, then of their quality: what matters most there comes first.
+
+| `part` | Meaning |
+|---|---|
+| `certain`, `undecided`, `contradictory` | the article is in that part of the topic's list |
+| `elsewhere` | the article is here, but the topic does not bring it, or an `outside` line leaves it out |
+| `missing` | no article here has that item |
+
+The summary counts them:
+
+```text
+beside      Chess of en.wikipedia, 20261231: 8,105 articles, 86 of them without an item
+  1,798 certain, 412 undecided, 0 contradictory, 58 elsewhere, 5,751 missing
+```
+
+What to know when reading it:
+
+- Their importance is for readers of that wiki, and for that project. The English one says little of
+  subjects of Ukraine.
+- A good article there is a source to translate or to compare with. It says nothing of ours.
+- An article here without an item, or with a wrong one, has its subject counted as `missing`. An
+  article there without an item is only counted, in no row.
+- "Here" is this wiki on the day of the run, while the project is as `prepare` read it. An article
+  written since the run is still `missing`: look before you write one.
+- Many projects give no importance. The summary then says so.
+- The order knows the words of the English Wikipedia (`Top`, `High`, `FA`, `GA`…). For a wiki that uses
+  others, the rows are in the order of the titles there.
+- Only wikis with the extension PageAssessments have such projects. The project's name is written as
+  that wiki writes it, capitals too.
 
 ### explain
 
@@ -467,6 +601,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 | `topics/{name}.tsv` | what holds for one topic only |
 | `log.tsv` | what was accepted and rejected; written by the tool alone |
 | `rejected/{name}.rq` | rules that `reject` took out, and old texts that `accept` replaced; not read |
+| `ratings.tsv` | how the wiki names the categories of the articles that its projects have rated: `project`, the word before a project's name; `kind`, `level` and `importance`, each with a grade's word, or `-` for none, and how a name begins or ends. The best grade comes first, `kind` and `level` in one order. A wiki without the file has no ratings |
 | `foreign.tsv` | subject, category plainly not of it: for the checks |
 | `concepts.tsv` | for the checks, which judge articles by Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
 
@@ -490,6 +625,22 @@ outside	P31	Q5	people are not wanted in this list
 ```
 
 `with subclasses` is optional and takes the item's subclasses in too.
+
+One more line names the wiki's project for the topic, whose ratings the [list](#list) shows first. It
+is needed only when the project has another name than the topic's category:
+
+```text
+project	Залізниця
+```
+
+`project	-` says that the topic has no project, not even one with its name.
+
+A `project` line of three cells names a project of another wiki, to [compare the topic
+with](#beside-another-wiki). It may stand beside the line of the wiki's own:
+
+```text
+project	en.wikipedia	Chess
+```
 
 ### Concepts
 
@@ -550,8 +701,8 @@ What a rule may say:
   `Категорія:`), `schema:about` (its item), `mediawiki:pages` and `mediawiki:subcategories` (how many
   it has);
 - `wdt:` with P31 (instance of), P279 (subclass of), P301 (a category's main topic), P425 (field of an
-  occupation), P971 (the topics a category combines) and P4224 (what a category contains), and `wd:`
-  with an item;
+  occupation), P971 (the topics a category combines), P4224 (what a category contains) and P361 (part
+  of), and `wd:` with an item;
 - paths with `/`, `|` and parentheses, and `*` or `+` on one `wdt:` property;
 - `FILTER` with `=`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`, `+`, `-`, `CONTAINS`, `STRSTARTS`,
   `STRENDS`, `REGEX`, `LCASE`, `SUBSTR`, `STRLEN`, `REPLACE`, `STRBEFORE`, `CONCAT`, and `EXISTS` and
@@ -567,16 +718,19 @@ selects and decides.
 |---|---|---|
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
-| the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 62 MB |
+| the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day | 62 MB |
 | the same | `statements-….tsv.gz.mediawiki4s-copy`, the same statements in a form that is read in half a second instead of five | 120 MB |
 | the same | `selection-{wiki}-….links`, the links that one rule selects, one for each text of a rule that was run | 133 KB each |
-| `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded | the sizes that the dumps' site gives |
+| the same | `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, a project of another wiki, one for each day read | under 1 MB |
+| the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run with its `dumpstatus.json` | empty |
+| `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded, laid out as at the dumps' site: `ukwiki/20261201/ukwiki-20261201-page.sql.gz` | the sizes that the dumps' site gives |
 
 `$XDG_CACHE_HOME` takes the place of `~/.cache` when it is set. Nothing is removed by itself but the selections (below). Any of
 these files can be deleted at any time: `prepare` makes them again, but the statements will be those
 of that day. The copy of the statements needs no `prepare`:
 the next command makes it from the text, also when the text is another one than it was made of. A file given with `--statements` gets such
-a copy beside it too, unless its folder cannot be written to. A file named `.mediawiki4s-….part` is left by a program that was killed and is safe to
+a copy beside it too, unless its folder cannot be written to. Tables that an older version of the tool kept in `~/.cache/mediawiki4s/dumps` itself, all
+side by side, are not read any more and never deleted: remove them by hand. A file named `.mediawiki4s-….part` is left by a program that was killed and is safe to
 delete.
 
 **What a rule selected is kept**, so the next command does not run the rule again; that saves over a second of each. The file's name is made
@@ -584,9 +738,10 @@ of the rule's text, the topic when the rule needs it, and the very graph and sta
 file never has to be deleted for being old. `status` tells what they take. `prepare` removes those whose graph or statements are not
 kept any more, those run on a file given with `--statements` among them, and says so. With `--folder` none are kept.
 
-**The statements' day matters.** They are always Wikidata's of the day they were fetched, whatever
-the run. When the two are more than 45 days apart, every command warns, and so does the file beside a
-list. To work on an old run again, keep the statements of its time and give them with `--statements`.
+**The statements' day matters.** The query service gives those of the day it is asked, whatever the
+run, a dump those of its own day. When the two are more than 45 days apart, every command warns, and so does the file beside a
+list. To work on an old run again, keep the statements of its time and give them with `--statements`,
+or take them from [a dump](#from-a-dump-of-wikidata) of that time.
 
 Memory and time on ukwiki, on a desktop of 6 cores: `status`, `rules`, `list` and `explain` take three to
 six seconds, most of it for loading, and run with `-Xmx1g`; the others need `-Xmx4g`: `test` of a rule takes 5 seconds, of a lock on a wide category up to
@@ -596,9 +751,10 @@ tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed
 
 ## Without the network
 
-With `--folder DIR` nothing at all is asked of the network. The folder holds the files of any number
-of wikis and runs, named as the dumps' site names them (`ukwiki-20261201-page.sql.gz`) or as
-`~/.cache/mediawiki4s/dumps` does.
+With `--folder DIR` nothing at all is asked of the network. With `--wikidata DIR` beside it the
+statements are made too. The folder holds the files of any number
+of wikis and runs where the dumps' site has them, as `~/.cache/mediawiki4s/dumps` does:
+`DIR/ukwiki/20261201/ukwiki-20261201-page.sql.gz`.
 
 ```bash
 java -Xmx4g -jar "$JAR" prepare --wiki uk.wikipedia --folder DIR
@@ -611,12 +767,34 @@ graph of 425,493 categories, 1,445,165 articles and 1,062,849 links kept in {fil
 statements left as they are, since --folder asks nothing of the network: none are kept, so run: java -jar bots/topics/cli/target/mediawiki4s-topics.jar prepare --wiki uk.wikipedia
 ```
 
-With the run's `ukwiki-20261201-dumpstatus.json` beside them the files are checked by their size and
+With the run's `dumpstatus.json` beside them the files are checked by their size and
 SHA-1. Without it every command that uses the kept graph says that they are not known to have been, and
-so does the file beside a list, until a `prepare` over the network makes that graph again from checked
-files. The newest run of a folder is the newest with all four tables; an older run, whose
+so does the file beside a list, until a `prepare` without `--folder` makes that graph again from the
+dumps' site, or from a [mounted](#on-toolforge) copy of it. The newest run of a folder is the newest with all four tables; an older run, whose
 `categorylinks` names a category by its title and needs no `linktarget`, is taken with `--run`. The other commands take `--folder` too, but then read the run's tables each time; after a
 `prepare` with it they need it no more.
+
+## On Toolforge
+
+[Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has the dumps in a folder,
+`/public/dumps/public`. When that is there, `prepare` reads the run from it and downloads no table:
+
+```text
+looking for the run; source: the dumps in /public/dumps/public
+```
+
+`MEDIAWIKI4S_DUMPS` names another folder laid out as the dumps' site is, on any computer. One that is not
+there is refused before anything is done, and a run or a file that the folder lacks is told, never
+downloaded instead. The folder is only read. `MEDIAWIKI4S_DUMPS=site` takes the site although
+`/public/dumps/public` is there, as when the folder is behind it. `--folder` goes before all of these. The statements still come from
+Wikidata's service, or with `--wikidata` from a dump of it.
+
+Nobody checks these files by their SHA-1, only by their size, so `prepare` and `status` say that they are
+not known to have been checked. `list` and `explain` do not, since nothing can be done about it there. The
+graph of a run is made once and kept, as anywhere. Of a run without a `dumpstatus.json`, which is taken only
+with `--run`, not even the sizes are compared: every command says so, and each `prepare` makes the graph
+again. So it does with a graph that `--folder` made of such files. When a `prepare` with the same kept files later reads
+the dumps' site instead, it makes that graph again from checked files.
 
 ## What is not there yet
 
@@ -633,8 +811,13 @@ files. The newest run of a folder is the newest with all four tables; an older r
 - The stop rules leave a kind of thing undecided, so more is reached than belongs: over undecided links
   "Фізика" reaches more than half of all articles, much of it through "Оптика".
 - A rule sees one link, not the way that led to it: "below people only people" cannot be written.
-- Statements can only be fetched as they are today, not as they were at an older run.
-- A rule cannot use the properties that only the judging of articles asks for, P361 (part of) among them.
+- The query service gives only the statements of today. For an older run there must be a dump of
+  Wikidata of its time.
+- The query service leaves out the items that are scholarly articles, a dump has them: 39 with a page on
+  ukwiki.
+- A rule cannot use the properties that only the judging of articles asks for, but for P361 (part of).
+- Statements that an older version of the tool kept have P361 of the wiki's pages alone or not at all, and nothing says
+  so when a rule names it: run `prepare` again.
 - Without `--folder`, `prepare` always takes a run too: statements alone cannot be fetched.
 - A connection that stalls without breaking, while the statements are fetched, is waited for without
   a limit: stop `prepare` with Ctrl-C and run it again.
@@ -645,8 +828,9 @@ files. The newest run of a folder is the newest with all four tables; an older r
   with the flag `x`. A rule whose `REPLACE` or `CONCAT` makes a text of more than 10,000 characters
   fails.
 - A title's first letter is raised as MediaWiki does it, but for Georgian, whose Mkhedruli letters
-  Java raises and MediaWiki does not, and for Turkish and Azerbaijani wikis, where MediaWiki raises `i`
-  to `İ` and the tool to `I`.
+  Java raises and MediaWiki does not, for a few letters that MediaWiki writes otherwise (`ǆ`, `ﬁ`,
+  `ŉ`), and for wikis in Turkish, Azerbaijani, Crimean Tatar and Karakalpak, where MediaWiki raises
+  `i` to `İ` or `ı` to `Í`.
 - Hidden categories and categories without a page are not in the graph. An article is found by its
   own title only, not by a redirect's.
 - The kept graph has no checksum: a byte changed inside a title or a number is not noticed.

@@ -8,6 +8,8 @@ import java.util.{Comparator, HexFormat}
 
 import scala.util.Using
 
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
+
 /** What several specs of the dumps need. */
 object DumpTesting:
 
@@ -23,6 +25,14 @@ object DumpTesting:
     val bytes = ByteArrayOutputStream()
     Using.resource(GZIPOutputStream(bytes))(_.write(text))
     bytes.toByteArray
+
+  /** `bytes` packed as one bzip2 stream in the smallest blocks, of 100 kB. */
+  def bzip2(bytes: Array[Byte]): Array[Byte] =
+    val packed = ByteArrayOutputStream()
+    Using.resource(BZip2CompressorOutputStream(packed, SmallestBlocks))(_.write(bytes))
+    packed.toByteArray
+
+  private val SmallestBlocks = 1
 
   /** What `test` gives in a new folder, removed with all it holds afterwards. */
   def temporary[A](test: Path => A): A =

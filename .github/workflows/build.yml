@@ -1,7 +1,10 @@
 # Checks formatting (sources and build files), compiles and tests: the commands a contributor runs
-# locally (CONTRIBUTING.md, "CI"). The job uses no secrets, so it also runs for a PR from a fork,
-# and it never sets MEDIAWIKI4S_INTEGRATION, so tests tagged Integration (the ones that call a live
+# locally (CONTRIBUTING.md, "CI"). The jobs use no secrets, so they also run for a PR from a fork,
+# and they never set MEDIAWIKI4S_INTEGRATION, so tests tagged Integration (the ones that call a live
 # wiki) do not run here. The job names are stable, so a branch ruleset can require them.
+#
+# The job "web" checks and tests the two npm projects, the metrics bot's page and the monument lists
+# editor.
 #
 # The job "generated" regenerates the request classes from the committed snapshots
 # (sbt generateModules) and fails when that changes, or adds, any file: a generated file is never
@@ -28,29 +31,101 @@ env:
   SBT_OPTS: -Xmx4g
 
 jobs:
-  build:
-    name: build
+  # Compiles everything once, from nothing, for the jobs "style", "test" and "jars", which run side by
+  # side after it. The archive keeps the times of the files, by which sbt knows its own classes.
+  compile:
+    name: compile
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: ./.github/actions/scala
+        id: scala
+      # All that the build's projects need, in one place and with patience: Maven Central refuses at times
+      - name: Libraries
+        if: steps.scala.outputs.complete != 'true'
+        run: |
+          for pause in 60 180 0; do
+            sbt -Dsbt.color=false update && exit
+            sleep "$pause"
+          done
+          exit 1
+      - name: Compile
+        run: sbt -Dsbt.color=false Test/compile
+      # What the other jobs' tools load when they run: Scalafmt, Scalafix with its rules, MiMa and TASTy-MiMa, and the
+      # compiler of the job "smoke". Their verdict is told by the jobs themselves.
+      - name: Libraries of the tools
+        if: steps.scala.outputs.complete != 'true'
+        run: |
+          sbt -Dsbt.color=false scalafmtSbtCheck || true
+          sbt -Dsbt.color=false "model/scalafixAll --check" || true
+          sbt -Dsbt.color=false compatCheck || true
+          sbt -Dsbt.color=false 'set model / scalaVersion := "3.10.1"' model/update model/scalaCompilerBridgeBinaryJar || true
+      - name: Store the libraries
+        if: steps.scala.outputs.complete != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          distribution: temurin
-          java-version: 21
-          cache: sbt
-      - uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+          path: ${{ steps.scala.outputs.paths }}
+          key: ${{ steps.scala.outputs.key }}
+      - name: Pack
+        run: |
+          find . -type d -name target -prune -print0 |
+            tar --create --zstd --file "$RUNNER_TEMP/compiled.tar.zst" --null --files-from -
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compiled
+          path: ${{ runner.temp }}/compiled.tar.zst
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  style:
+    name: style
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/compiled
+      # What mediawiki4s and other parsers of wikitext support (parser-features/README.md): is the page up to date?
+      - name: Parser features
+        run: |
+          python3 -I -m unittest discover parser-features/tests
+          python3 -I parser-features/names.py --check
+          python3 -I parser-features/make.py --check
+      - name: Formatting
+        run: sbt -Dsbt.color=false scalafmtCheckAll scalafmtSbtCheck
+      - name: Code style
+        run: sbt -Dsbt.color=false "scalafixAll --check"
+
+  test:
+    name: test (${{ matrix.part }})
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # testOthers is of build.sbt: the tests of every project outside bots and wikitext
+        include:
+          - part: bots
+            task: bots/test
+          - part: wikitext
+            task: wikitext/test
+          - part: others
+            task: testOthers
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/compiled
       # zsh and fish let CompletionSpec check the stubs' syntax (it skips a shell that is absent)
       - name: Shells
         run: sudo apt-get update && sudo apt-get install --yes zsh fish
-      - name: Formatting
-        run: sbt -Dsbt.color=false scalafmtCheckAll scalafmtSbtCheck
-      - name: Compile
-        run: sbt -Dsbt.color=false Test/compile
-      - name: Code style
-        run: sbt -Dsbt.color=false "scalafixAll --check"
       # The popular bot's specs measure with its six pinned fonts, fetched once into the bot's cache
       # (TestFonts; under CI a missing font fails the spec); the pins live in Fonts.scala
       - name: Fonts
@@ -58,15 +133,104 @@ jobs:
         with:
           path: ~/.cache/mediawiki4s/pageviews/fonts
           key: popular-fonts-${{ hashFiles('bots/popular/core/src/main/scala/**/cards/Fonts.scala') }}
+      # The wikitext parser's specs run MediaWiki's tests and those of other parsers, downloaded once into the
+      # cache folder; the pins live in SuiteFiles.scala
+      - name: Wikitext suites
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/mediawiki4s/suites
+          key: wikitext-suites-${{ hashFiles('wikitext/core/src/test/scala/**/suites/SuiteFiles.scala') }}
       - name: Test
-        run: sbt -Dsbt.color=false test
-      # The popular and the metrics bots' and the topics tool's jars build and start (their READMEs)
+        env:
+          TASK: ${{ matrix.task }}
+        run: sbt -Dsbt.color=false "$TASK"
+
+  jars:
+    name: jars
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/compiled
+      # For the page in the metrics bot's jar ("Bot jar")
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: bots/metrics/web/.node-version
+          cache: npm
+          cache-dependency-path: bots/metrics/web/package-lock.json
+      # The popular and the metrics bots', the topics tool's and the wikitext server's jars build and start.
+      # The metrics bot's page is served from its jar, and the bot ends well as its input closes.
       - name: Bot jar
         run: |
-          sbt -Dsbt.color=false botsPopularCli/assembly botsMetricsCli/assembly botsTopicsCli/assembly
+          sbt -Dsbt.color=false botsPopularCli/assembly botsMetricsCli/assembly botsTopicsCli/assembly wikitextServer/assembly
           java -jar bots/popular/cli/target/mediawiki4s-popular.jar --help > /dev/null
           java -jar bots/metrics/cli/target/mediawiki4s-metrics.jar --help > /dev/null
           java -jar bots/topics/cli/target/mediawiki4s-topics.jar --help > /dev/null
+          java -jar wikitext/server/target/mediawiki4s-wikitext-server.jar --help > /dev/null
+          for jar in {bots/*/cli,wikitext/server}/target/mediawiki4s-*.jar; do
+            if unzip -l "$jar" | grep --quiet '\.tasty$'; then echo "$jar has the compiler's files"; exit 1; fi
+          done
+          mkdir "$RUNNER_TEMP/project"
+          coproc BOT {
+            exec java -jar bots/metrics/cli/target/mediawiki4s-metrics.jar ui "$RUNNER_TEMP/project" --no-browser
+          }
+          bot="$BOT_PID"
+          read -r -t 60 address <&"${BOT[0]}"
+          page="$(curl --silent --show-error --fail "$address")"
+          script="$(grep --only-matching --max-count=1 'assets/[^"]*\.js' <<< "$page")"
+          curl --silent --show-error --fail --output /dev/null "$address$script"
+          curl --silent --show-error --fail --output /dev/null "${address}licences.txt"
+          exec {BOT[1]}>&-
+          wait "$bot"
+
+  # The check that the ruleset of main requires. It runs also when one of the others failed, since a job
+  # that is skipped counts as passed.
+  build:
+    name: build
+    needs: [compile, style, test, jars]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All passed
+        env:
+          PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+        run: |
+          echo "all passed: $PASSED"
+          [ "$PASSED" = true ]
+
+  # The checks and tests of the two npm projects, which need no Scala: beside the build, not in it.
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: bots/metrics/web/.node-version
+          cache: npm
+          cache-dependency-path: |
+            bots/metrics/web/package-lock.json
+            apps/monument-lists/package-lock.json
+      - name: Metrics page
+        working-directory: bots/metrics/web
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run check
+          npm test
+      - name: Monument lists editor
+        working-directory: apps/monument-lists
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run check
+          npm test
+          npm run build:gadget
 
   # The binary (MiMa) and TASTy (TASTy-MiMa) compatibility of every published artifact with the last
   # release (docs/compatibility.md). Until a baseline is set in build.sbt both checks pass without
@@ -79,12 +243,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: sbt
-      - uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+      - uses: ./.github/actions/scala
       - name: Compatibility
         run: sbt -Dsbt.color=false compatCheck
 
@@ -102,12 +261,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: sbt
-      - uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+      - uses: ./.github/actions/scala
       - name: Publish locally
         run: sbt -Dsbt.color=false 'set ThisBuild / version := "0.0.0-SMOKE"' publishLocal
       - name: Resolve the Scala version
@@ -121,6 +275,32 @@ jobs:
       - name: Run the smoke project
         working-directory: smoke
         run: sbt -Dsbt.color=false -Dsmoke.scala="$SMOKE_SCALA" -Dsmoke.version=0.0.0-SMOKE run
+      # smoke/scala-cli: a script on the artifacts that were published locally
+      - name: Run the script with Scala CLI
+        if: matrix.scala == 'build'
+        working-directory: smoke/scala-cli
+        env:
+          VERSION: v1.20.0
+          SHA256: 851f337e64168fcb884d747ec44d45ced66b4426ce2b0a1b95c920118e197d29
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/scala-cli.gz" \
+            "https://github.com/VirtusLab/scala-cli/releases/download/$VERSION/scala-cli-x86_64-pc-linux.gz"
+          echo "$SHA256  $RUNNER_TEMP/scala-cli.gz" | sha256sum -c
+          gunzip "$RUNNER_TEMP/scala-cli.gz"
+          chmod +x "$RUNNER_TEMP/scala-cli"
+          "$RUNNER_TEMP/scala-cli" run --server=false values.scala | tee "$RUNNER_TEMP/values.txt"
+          grep -qx 'Example: 1650' "$RUNNER_TEMP/values.txt"
+      # smoke/java: a program in Java and one in Kotlin, by Gradle, on the artifact for them
+      - name: Publish for Gradle
+        if: matrix.scala == 'build'
+        run: |
+          sbt -Dsbt.color=false 'set ThisBuild / version := "0.0.0-SMOKE"' \
+            'set Seq(model, wikitextCore, wikitextJava).map(_ / publishTo := Some(MavenCache("smoke", file("smoke/java/target/repository"))))' \
+            model/publish wikitextCore/publish wikitextJava/publish
+      - name: Run the programs in Java and Kotlin
+        if: matrix.scala == 'build'
+        working-directory: smoke/java
+        run: gradle --no-daemon --console=plain run runKotlin
 
   generated:
     name: generated
@@ -133,12 +313,7 @@ jobs:
       # The same Java distribution and major version as the build job, and as local generation:
       # the generator escapes characters by the JDK's Unicode tables, so another JDK major could
       # render a different file and fail this check for a tree that is up to date.
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: sbt
-      - uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+      - uses: ./.github/actions/scala
       - name: Regenerate
         run: sbt -Dsbt.color=false generateModules
       - name: Regenerate the coverage report

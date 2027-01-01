@@ -1,0 +1,86 @@
+{
+  "name": "wikitextprocessor",
+  "version": "76598f8",
+  "about": "of 2026-12, the newest commit",
+  "url": "https://github.com/tatuylonen/wikitextprocessor",
+  "purpose": "a Python package that expands the templates and modules of a dump's pages to take data out of them",
+  "language": "Python",
+  "changed": "2026-12-15",
+  "host": "{language}.wikipedia.org",
+  "told": [
+    "the language of the wiki",
+    "the wiki's names of namespaces, tags of extensions and prefixes of other wikis",
+    "the wiki's names of functions with a `#`, as aliases; it takes none for other functions and for variables",
+    "the pages of the case, as from a dump",
+    "the wiki's own texts of some messages, as pages of the namespace MediaWiki",
+    "the items and properties of the case, in the tables where it keeps what Wikidata has answered"
+  ],
+  "notes": [
+    "It has the addresses of Wikimedia's wikis built in: `uk.wikipedia.org` in its answers is read as the address of our wiki.",
+    "It asks Wikidata over the network for what its tables lack. Here the network says at once that Wikidata has nothing.",
+    "Some 150 cases of the Ukrainian wiki call a function or a variable by a Ukrainian name without `#`, which it cannot be told. Nearly all of them are wrong.",
+    "A part of its `mw.wikibase` always gives the same: `isValidEntityId` true, `entityExists` false, `getBadges`, `getBestStatements` and `getPropertyOrder` an empty table, `getGlobalSiteId` `enwiktionary`, and `getEntityUrl`, `getLabelByLang`, `resolvePropertyId`, `getReferencedEntityId` and all that writes a value (`formatValue`, `renderSnak`) nil.",
+    "It makes the id of its own wiki of the language and the project, `ukwikipedia`, which is the id of no wiki, so `getSitelink` without a wiki finds nothing.",
+    "Its `node_to_html` was asked for the probes that want HTML. It expands the templates and leaves the marks of wikitext as they are, as a comment in its code says.",
+    "It has no place for the numbers of the wiki (`NUMBEROFARTICLES`): it [counts the pages that it was given](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/parserfns.py#L1718-L1727), and has only pages and articles."
+  ],
+  "says": [
+    {
+      "row": "tree",
+      "answer": "yes",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L12-L13"
+    },
+    {
+      "row": "plain text",
+      "answer": "partly",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L2039-L2046",
+      "note": "it takes out tags and links, but on a page that we tried the marks of bold text, headings and tables stayed"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "yes",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L540-L546",
+      "note": "nodes of the tree; merged cells are left to the caller"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "partly",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L238-L246",
+      "note": "`node_to_wikitext` writes a tree back as wikitext; to change the tree is left to the program"
+    },
+    {
+      "row": "variants of a script",
+      "answer": "no",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L1751-L1755"
+    },
+    {
+      "row": "a dump",
+      "answer": "yes",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L3-L11"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/node_expand.py#L87-L92",
+      "note": "headings and tables are written in its own form"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "HTML",
+        "text and headings",
+        "links",
+        "lists and tables",
+        "pictures and galleries"
+      ],
+      "note": "one lack is behind the \"no\": its `node_to_html` leaves the marks of wikitext (`'''`, `==`, `[[`, `{|`) as they are, as a comment in its code says. Its strength is the expansion of templates and modules"
+    },
+    {
+      "rows": [
+        "Scribunto's libraries"
+      ],
+      "note": "272 of the 588 tests that it does not pass are of `mw.uri`, one library that has 30 % of Scribunto's tests: its `mw.uri.new` gives nothing back, and does not end for an address with a `?` (107 tests ran past our 10 seconds, alone too). 30 others ask for the text of an error, and all that it has otherwise there is how it writes the place of the error"
+    }
+  ]
+}

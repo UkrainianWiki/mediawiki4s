@@ -7,11 +7,14 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entry, Mark, Percent}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class VerdictLogSpec extends AnyFlatSpec with Matchers:
 
   private val Run = LocalDate.of(2026, 12, 1)
-  private val slide = Entry.OfMark(Mark.Link(Direction.Stop, "Physics", "Optics", "a slide"))
+  private val slide = Entry.OfMark(
+    Mark.Link(Direction.Stop, CategoryName("Physics"), CategoryName("Optics"), "a slide")
+  )
   private val rule = Entry.OfRule(MadeBook.stopsNamed("Light"))
 
   private def line(day: Int, ruling: Ruling, entry: Entry, reason: String): LogLine =
@@ -70,7 +73,9 @@ class VerdictLogSpec extends AnyFlatSpec with Matchers:
 
   it should "name a share by its ceiling and in one order" in {
     def share(a: String, b: String, ceiling: String) =
-      Entry.OfMark(Mark.Share(a, b, Percent.parse(ceiling).get, "close"))
+      Entry.OfMark(
+        Mark.Share(CategoryName(a), CategoryName(b), Percent.parse(ceiling).get, "close")
+      )
     val one = share("Physics", "Chemistry", "15%")
     val turned = share("Chemistry", "Physics", "15%")
     VerdictLog.named(one) shouldBe "share Chemistry, Physics 15%"
@@ -89,8 +94,12 @@ class VerdictLogSpec extends AnyFlatSpec with Matchers:
   }
 
   "An entry" should "have the same SHA-256 whatever reason a mark is given" in {
-    val other = Entry.OfMark(Mark.Link(Direction.Stop, "Physics", "Optics", "other words"))
-    val turned = Entry.OfMark(Mark.Link(Direction.Follow, "Physics", "Optics", "a slide"))
+    val other = Entry.OfMark(
+      Mark.Link(Direction.Stop, CategoryName("Physics"), CategoryName("Optics"), "other words")
+    )
+    val turned = Entry.OfMark(
+      Mark.Link(Direction.Follow, CategoryName("Physics"), CategoryName("Optics"), "a slide")
+    )
     VerdictLog.sha256(other) shouldBe VerdictLog.sha256(slide)
     VerdictLog.sha256(turned) should not be VerdictLog.sha256(slide)
     VerdictLog.sha256(slide) should fullyMatch regex "[0-9a-f]{64}"

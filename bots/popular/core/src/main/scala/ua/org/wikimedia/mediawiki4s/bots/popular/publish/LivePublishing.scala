@@ -5,7 +5,9 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.collection.mutable.ArrayBuffer
 import scala.util.control.NonFatal
 
-import sttp.client4.Backend
+import sttp.capabilities.Effect
+import sttp.client4.wrappers.DelegateBackend
+import sttp.client4.{Backend, GenericRequest, Response}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.bots.popular.Publish
@@ -143,7 +145,9 @@ final class LivePublishing private (
   private def written[A](stopped: => A)(write: => A): A =
     if !confirm then write
     else if stop.requested then stopped
-    else stop.duringWrites(write)
+    else
+      try stop.duringWrites(write)
+      catch case _: NotSent => stopped
 
   /** Logs out of every session opened, ignoring any failure. */
   def close(): Unit = sessions.reverse.foreach(Sites.logOut)
@@ -163,6 +167,20 @@ object LivePublishing:
     * a refusal, since it may come after the file was stored, so its outcome is not known.
     */
   private val InternalError = "internal_api_error_"
+
+  /** A request of a write that the stop came before. */
+  private final class NotSent extends RuntimeException(Stopped)
+
+  /** `delegate`, sending nothing more of a write once a stop is asked: a write waits its turn
+    * ([[WikiConfig.writeInterval]]) and reads first inside its window. One that is being sent goes
+    * on, and what is outside a window, a logout, is still sent.
+    */
+  private final class UntilStopped(delegate: Backend[Identity], stop: StopSignal)
+      extends DelegateBackend[Identity, Any](delegate)
+      with Backend[Identity]:
+    def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Response[T] =
+      if stop.requested && stop.inWriteWindow then throw NotSent()
+      delegate.send(request)
 
   private def fileTitle(name: String): FileTitle = File(name)
 
@@ -225,11 +243,12 @@ object LivePublishing:
       publish: Publish,
       wikis: Wikis,
       comment: String,
-      backend: Backend[Identity],
+      sending: Backend[Identity],
       credentials: Option[Credentials],
       stop: StopSignal
   )(using ApiRuntime[Identity]): LivePublishing =
     refuseAnonymousConfirm(publish, credentials)
+    val backend = UntilStopped(sending, stop)
     val dryRun = !publish.confirm
     val wikiConfig = wikis.wikiConfig.copy(dryRun = dryRun)
     val commonsConfig = wikis.commonsConfig.copy(dryRun = dryRun)

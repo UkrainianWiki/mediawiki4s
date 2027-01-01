@@ -1,0 +1,110 @@
+{"id": "call-formatnum-1", "kind": "call", "name": "formatnum", "as": "text", "title": "Zz", "text": "{{formatnum:1234567.891}}", "pages": {}}
+{"id": "call-formatnum-2", "kind": "call", "name": "formatnum", "as": "text", "title": "Zz", "text": "{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}", "pages": {}}
+{"id": "call-formatnum-3", "kind": "call", "name": "formatnum", "as": "text", "title": "Zz", "text": "{{formatnum:1234567.891|NOSEP}}", "pages": {}}
+{"id": "call-formatnum-4", "kind": "call", "name": "formatnum", "as": "text", "title": "Zz", "text": "{{formatnum:{{formatnum:1234567.891}}|R}}", "pages": {}}
+{"id": "call-formatnum-5", "kind": "call", "name": "formatnum", "as": "text", "title": "Zz", "text": "{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}", "pages": {}}
+{"id": "call-formatnum-6", "kind": "call", "name": "formatnum", "as": "text", "title": "Zz", "text": "{{formatnum:abc 12}}", "pages": {}}
+{"id": "call-plural-1", "kind": "call", "name": "plural", "as": "text", "title": "Zz", "text": "{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}", "pages": {}}
+{"id": "call-plural-2", "kind": "call", "name": "plural", "as": "text", "title": "Zz", "text": "{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}", "pages": {}}
+{"id": "call-plural-3", "kind": "call", "name": "plural", "as": "text", "title": "Zz", "text": "{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}", "pages": {}}
+{"id": "call-plural-4", "kind": "call", "name": "plural", "as": "text", "title": "Zz", "text": "{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}", "pages": {}}
+{"id": "call-time-1", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}", "pages": {}}
+{"id": "call-time-2", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}", "pages": {}}
+{"id": "call-time-3", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}", "pages": {}}
+{"id": "call-time-4", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}", "pages": {}}
+{"id": "call-time-5", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:j F Y, H:i|2026-03-05 07:08}}", "pages": {}}
+{"id": "call-time-6", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:xnY xNY xrY xhY|2026-03-05}}", "pages": {}}
+{"id": "call-time-7", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:xjj xjF xjn xjY|2026-03-05}}", "pages": {}}
+{"id": "call-time-8", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:xij xiF xin xiY xiy|2026-03-05}}", "pages": {}}
+{"id": "call-time-9", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:xkY xoY xtY|2026-03-05}}", "pages": {}}
+{"id": "call-time-10", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:xmj xmF xmn xmY|2026-03-05}}", "pages": {}}
+{"id": "call-time-11", "kind": "call", "name": "time", "as": "text", "title": "Zz", "text": "{{#time:a A|2026-03-05 15:00}}", "pages": {}}
+{"id": "call-currentmonthname-1", "kind": "call", "name": "currentmonthname", "as": "text", "title": "Zz", "text": "{{CURRENTMONTHNAME}}", "pages": {}}
+{"id": "call-currentdayname-1", "kind": "call", "name": "currentdayname", "as": "text", "title": "Zz", "text": "{{CURRENTDAYNAME}}", "pages": {}}
+{"id": "call-currentyear-1", "kind": "call", "name": "currentyear", "as": "text", "title": "Zz", "text": "{{CURRENTYEAR}}", "pages": {}}
+{"id": "call-currenttime-1", "kind": "call", "name": "currenttime", "as": "text", "title": "Zz", "text": "{{CURRENTTIME}}", "pages": {}}
+{"id": "call-directionmark-1", "kind": "call", "name": "directionmark", "as": "text", "title": "Zz", "text": "a{{DIRMARK}}b", "pages": {}}
+{"id": "call-directionmark-2", "kind": "call", "name": "directionmark", "as": "text", "title": "Zz", "text": "{{DIRECTIONMARK}}", "pages": {}}
+{"id": "call-dir-1", "kind": "call", "name": "dir", "as": "text", "title": "Zz", "text": "{{#dir:}}", "pages": {}}
+{"id": "call-dir-2", "kind": "call", "name": "dir", "as": "text", "title": "Zz", "text": "{{#dir:ar}}{{#dir:en}}", "pages": {}}
+{"id": "call-padleft-1", "kind": "call", "name": "padleft", "as": "text", "title": "Zz", "text": "{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}", "pages": {}}
+{"id": "call-numberofarticles-1", "kind": "call", "name": "numberofarticles", "as": "text", "title": "Zz", "text": "{{NUMBEROFARTICLES}}", "pages": {}}
+{"id": "call-grammar-1", "kind": "call", "name": "grammar", "as": "text", "title": "Zz", "text": "{{grammar:genitive|Wikipedia}}", "pages": {}}
+{"id": "call-grammar-2", "kind": "call", "name": "grammar", "as": "text", "title": "Zz", "text": "{{grammar:місцевий|Вікіпедія}}", "pages": {}}
+{"id": "call-grammar-3", "kind": "call", "name": "grammar", "as": "text", "title": "Zz", "text": "{{grammar:genitive|Википедија}}", "pages": {}}
+{"id": "call-grammar-4", "kind": "call", "name": "grammar", "as": "text", "title": "Zz", "text": "{{grammar:dative|Вікісловник}}", "pages": {}}
+{"id": "call-ucfirst-1", "kind": "call", "name": "ucfirst", "as": "text", "title": "Zz", "text": "{{ucfirst:istanbul}}", "pages": {}}
+{"id": "call-ucfirst-2", "kind": "call", "name": "ucfirst", "as": "text", "title": "Zz", "text": "{{ucfirst:ISIK}}", "pages": {}}
+{"id": "call-ucfirst-3", "kind": "call", "name": "ucfirst", "as": "text", "title": "Zz", "text": "{{ucfirst:ıi}}", "pages": {}}
+{"id": "call-ucfirst-4", "kind": "call", "name": "ucfirst", "as": "text", "title": "Zz", "text": "{{ucfirst:IİIı}}", "pages": {}}
+{"id": "call-ucfirst-5", "kind": "call", "name": "ucfirst", "as": "text", "title": "Zz", "text": "{{ucfirst:ǆ ß}}", "pages": {}}
+{"id": "call-ucfirst-6", "kind": "call", "name": "ucfirst", "as": "text", "title": "Zz", "text": "{{ucfirst:ქართული}}", "pages": {}}
+{"id": "call-ucfirst-7", "kind": "call", "name": "ucfirst", "as": "text", "title": "Zz", "text": "{{ucfirst:ᲥᲐᲠᲗᲣᲚᲘ}}", "pages": {}}
+{"id": "call-ucfirst-8", "kind": "call", "name": "ucfirst", "as": "text", "title": "Zz", "text": "{{ucfirst:ïjs}}", "pages": {}}
+{"id": "call-ucfirst-9", "kind": "call", "name": "ucfirst", "as": "text", "title": "Zz", "text": "{{ucfirst:ijs}}", "pages": {}}
+{"id": "call-ucfirst-10", "kind": "call", "name": "ucfirst", "as": "text", "title": "Zz", "text": "{{ucfirst:ΑΣ}}", "pages": {}}
+{"id": "call-lcfirst-1", "kind": "call", "name": "lcfirst", "as": "text", "title": "Zz", "text": "{{lcfirst:istanbul}}", "pages": {}}
+{"id": "call-lcfirst-2", "kind": "call", "name": "lcfirst", "as": "text", "title": "Zz", "text": "{{lcfirst:ISIK}}", "pages": {}}
+{"id": "call-lcfirst-3", "kind": "call", "name": "lcfirst", "as": "text", "title": "Zz", "text": "{{lcfirst:ıi}}", "pages": {}}
+{"id": "call-lcfirst-4", "kind": "call", "name": "lcfirst", "as": "text", "title": "Zz", "text": "{{lcfirst:IİIı}}", "pages": {}}
+{"id": "call-lcfirst-5", "kind": "call", "name": "lcfirst", "as": "text", "title": "Zz", "text": "{{lcfirst:ǆ ß}}", "pages": {}}
+{"id": "call-lcfirst-6", "kind": "call", "name": "lcfirst", "as": "text", "title": "Zz", "text": "{{lcfirst:ქართული}}", "pages": {}}
+{"id": "call-lcfirst-7", "kind": "call", "name": "lcfirst", "as": "text", "title": "Zz", "text": "{{lcfirst:ᲥᲐᲠᲗᲣᲚᲘ}}", "pages": {}}
+{"id": "call-lcfirst-8", "kind": "call", "name": "lcfirst", "as": "text", "title": "Zz", "text": "{{lcfirst:ïjs}}", "pages": {}}
+{"id": "call-lcfirst-9", "kind": "call", "name": "lcfirst", "as": "text", "title": "Zz", "text": "{{lcfirst:ijs}}", "pages": {}}
+{"id": "call-lcfirst-10", "kind": "call", "name": "lcfirst", "as": "text", "title": "Zz", "text": "{{lcfirst:ΑΣ}}", "pages": {}}
+{"id": "call-uc-1", "kind": "call", "name": "uc", "as": "text", "title": "Zz", "text": "{{uc:istanbul}}", "pages": {}}
+{"id": "call-uc-2", "kind": "call", "name": "uc", "as": "text", "title": "Zz", "text": "{{uc:ISIK}}", "pages": {}}
+{"id": "call-uc-3", "kind": "call", "name": "uc", "as": "text", "title": "Zz", "text": "{{uc:ıi}}", "pages": {}}
+{"id": "call-uc-4", "kind": "call", "name": "uc", "as": "text", "title": "Zz", "text": "{{uc:IİIı}}", "pages": {}}
+{"id": "call-uc-5", "kind": "call", "name": "uc", "as": "text", "title": "Zz", "text": "{{uc:ǆ ß}}", "pages": {}}
+{"id": "call-uc-6", "kind": "call", "name": "uc", "as": "text", "title": "Zz", "text": "{{uc:ქართული}}", "pages": {}}
+{"id": "call-uc-7", "kind": "call", "name": "uc", "as": "text", "title": "Zz", "text": "{{uc:ᲥᲐᲠᲗᲣᲚᲘ}}", "pages": {}}
+{"id": "call-uc-8", "kind": "call", "name": "uc", "as": "text", "title": "Zz", "text": "{{uc:ïjs}}", "pages": {}}
+{"id": "call-uc-9", "kind": "call", "name": "uc", "as": "text", "title": "Zz", "text": "{{uc:ijs}}", "pages": {}}
+{"id": "call-uc-10", "kind": "call", "name": "uc", "as": "text", "title": "Zz", "text": "{{uc:ΑΣ}}", "pages": {}}
+{"id": "call-lc-1", "kind": "call", "name": "lc", "as": "text", "title": "Zz", "text": "{{lc:istanbul}}", "pages": {}}
+{"id": "call-lc-2", "kind": "call", "name": "lc", "as": "text", "title": "Zz", "text": "{{lc:ISIK}}", "pages": {}}
+{"id": "call-lc-3", "kind": "call", "name": "lc", "as": "text", "title": "Zz", "text": "{{lc:ıi}}", "pages": {}}
+{"id": "call-lc-4", "kind": "call", "name": "lc", "as": "text", "title": "Zz", "text": "{{lc:IİIı}}", "pages": {}}
+{"id": "call-lc-5", "kind": "call", "name": "lc", "as": "text", "title": "Zz", "text": "{{lc:ǆ ß}}", "pages": {}}
+{"id": "call-lc-6", "kind": "call", "name": "lc", "as": "text", "title": "Zz", "text": "{{lc:ქართული}}", "pages": {}}
+{"id": "call-lc-7", "kind": "call", "name": "lc", "as": "text", "title": "Zz", "text": "{{lc:ᲥᲐᲠᲗᲣᲚᲘ}}", "pages": {}}
+{"id": "call-lc-8", "kind": "call", "name": "lc", "as": "text", "title": "Zz", "text": "{{lc:ïjs}}", "pages": {}}
+{"id": "call-lc-9", "kind": "call", "name": "lc", "as": "text", "title": "Zz", "text": "{{lc:ijs}}", "pages": {}}
+{"id": "call-lc-10", "kind": "call", "name": "lc", "as": "text", "title": "Zz", "text": "{{lc:ΑΣ}}", "pages": {}}
+{"id": "call-pagename-1", "kind": "call", "name": "pagename", "as": "text", "title": "istanbul", "text": "{{PAGENAME}}", "pages": {}}
+{"id": "call-pagename-2", "kind": "call", "name": "pagename", "as": "text", "title": "ısparta", "text": "{{PAGENAME}}", "pages": {}}
+{"id": "call-pagename-3", "kind": "call", "name": "pagename", "as": "text", "title": "ქართული", "text": "{{PAGENAME}}", "pages": {}}
+{"id": "call-pagename-4", "kind": "call", "name": "pagename", "as": "text", "title": "ijs", "text": "{{PAGENAME}}", "pages": {}}
+{"id": "call-pagename-5", "kind": "call", "name": "pagename", "as": "text", "title": "Zz", "text": "{{PAGENAME:istanbul}}", "pages": {}}
+{"id": "call-pagename-6", "kind": "call", "name": "pagename", "as": "text", "title": "Zz", "text": "{{PAGENAME:ısparta}}", "pages": {}}
+{"id": "call-fullpagename-1", "kind": "call", "name": "fullpagename", "as": "text", "title": "Category:istanbul", "text": "{{FULLPAGENAME}}", "pages": {}}
+{"id": "call-fullpagename-2", "kind": "call", "name": "fullpagename", "as": "text", "title": "Zz", "text": "{{FULLPAGENAME:ქართული}}", "pages": {}}
+{"id": "call-fullpagename-3", "kind": "call", "name": "fullpagename", "as": "text", "title": "Zz", "text": "{{FULLPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-pagenamee-1", "kind": "call", "name": "pagenamee", "as": "text", "title": "Zz", "text": "{{PAGENAMEE:ქართული}}|{{PAGENAMEE:istanbul}}", "pages": {}}
+{"id": "call-fullpagenamee-1", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Zz", "text": "{{FULLPAGENAMEE:ქართული}}|{{FULLPAGENAMEE:istanbul}}", "pages": {}}
+{"id": "call-basepagename-1", "kind": "call", "name": "basepagename", "as": "text", "title": "Zz", "text": "{{BASEPAGENAME:ქართული}}|{{BASEPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-rootpagename-1", "kind": "call", "name": "rootpagename", "as": "text", "title": "Zz", "text": "{{ROOTPAGENAME:ქართული}}|{{ROOTPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-subpagename-1", "kind": "call", "name": "subpagename", "as": "text", "title": "Zz", "text": "{{SUBPAGENAME:ქართული}}|{{SUBPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-subjectpagename-1", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Zz", "text": "{{SUBJECTPAGENAME:ქართული}}|{{SUBJECTPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-talkpagename-1", "kind": "call", "name": "talkpagename", "as": "text", "title": "Zz", "text": "{{TALKPAGENAME:ქართული}}|{{TALKPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-localurl-1", "kind": "call", "name": "localurl", "as": "text", "title": "Zz", "text": "{{LOCALURL:ქართული}}|{{LOCALURL:istanbul}}", "pages": {}}
+{"id": "call-ns-1", "kind": "call", "name": "ns", "as": "text", "title": "Zz", "text": "{{ns:1}} {{ns:6}} {{ns:14}}", "pages": {}}
+{"id": "call-int-1", "kind": "call", "name": "int", "as": "text", "title": "Zz", "text": "{{int:edit}}", "pages": {}}
+{"id": "call-language-1", "kind": "call", "name": "language", "as": "text", "title": "Zz", "text": "{{#language:}}", "pages": {}}
+{"id": "call-language-2", "kind": "call", "name": "language", "as": "text", "title": "Zz", "text": "{{#language:de}}", "pages": {}}
+{"id": "call-sitename-1", "kind": "call", "name": "sitename", "as": "text", "title": "Zz", "text": "{{SITENAME}}", "pages": {}}
+{"id": "html-langconvert-1", "kind": "tag", "name": "langconvert", "as": "html", "title": "Zz", "text": "<langconvert from=\"sr-ec\" to=\"sr-el\">Абв</langconvert>", "pages": {}}
+{"id": "html-ref-1", "kind": "tag", "name": "ref", "as": "html", "title": "Zz", "text": "a<ref>b</ref><ref name=\"c\">d</ref><ref name=\"c\" />", "pages": {}}
+{"id": "switch-nocontentconvert-1", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "-{abc}-", "pages": {}}
+{"id": "switch-nocontentconvert-2", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "-{sr-ec:а; sr-el:b; zh-hans:国; zh-hant:國; crh-latn:c; crh-cyrl:ц}-", "pages": {}}
+{"id": "switch-nocontentconvert-3", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "Абв Abc 国 Къырым", "pages": {}}
+{"id": "switch-nocontentconvert-4", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "__NOCONTENTCONVERT__Абв 国 -{x}-", "pages": {}}
+{"id": "switch-notitleconvert-1", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "-{T|zh:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-2", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "__NOTITLECONVERT__-{T|zh:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-3", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "-{T|sr:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-4", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "__NOTITLECONVERT__-{T|sr:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-5", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "-{T|crh:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-6", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "__NOTITLECONVERT__-{T|crh:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-7", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "__NOTITLECONVERT__-{x}-", "pages": {}}

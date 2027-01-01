@@ -18,7 +18,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
-import ua.org.wikimedia.mediawiki4s.bots.ui.Server
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
@@ -32,7 +31,7 @@ class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val all = Using.resource(Files.walk(folder))(_.iterator.asScala.toVector)
     all.sortBy(_.getNameCount)(using Ordering.Int.reverse).foreach(Files.delete)
 
-  private final case class Started(server: Server, lines: Vector[String], opened: Vector[URI])
+  private final case class Started(server: Ui, lines: Vector[String], opened: Vector[URI])
 
   private def started(sources: Sources): Started =
     val lines = ConcurrentLinkedQueue[String]()
@@ -43,6 +42,7 @@ class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         () => today,
         folder.resolve("cache"),
         lines.add(_): Unit,
+        None,
         opened.add(_): Unit
       )
     Started(server, lines.asScala.toVector, opened.asScala.toVector)
@@ -93,14 +93,13 @@ class UiSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       def cardAssets(cache: Path, tell: Event => Unit): CardAssets = fake.cardAssets(cache, tell)
     serving(sources) { (ui, client) =>
       val body = form(
-        "wiki" -> "xx.wiki",
+        "language" -> "xx.wiki",
         "period" -> "dates",
         "from" -> "2026-01-01",
         "to" -> "2026-02-01",
         "selection" -> "top",
         "top" -> "1",
         "spare" -> "1",
-        "card-rows" -> "1",
         "review" -> folder.resolve("review.tsv").toString
       )
       val request = HttpRequest

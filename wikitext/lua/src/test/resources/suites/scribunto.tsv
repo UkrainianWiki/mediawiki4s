@@ -1,0 +1,42 @@
+suite	test	reason
+Common	setfenv global	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv invalid level	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv invalid environment	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv on unprotected past protected	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv from inside protected	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv protected function	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv on a non-function	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	getfenv(1)	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	getfenv(0)	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	getfenv with tail call	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	table.move copies to another table	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move overlapping, destination after source	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move overlapping, destination before source	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move long range overlapping, destination after source	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move long range overlapping, destination before source	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move long range to another table	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move empty range	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move only moves integer keys in range	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move ignores metamethods	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move huge range on a small table	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move non-table source	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move non-table destination	newer than LuaSandbox 4.1.4, with which modules are compared
+TextLibrary	unstrip (nowiki)	action=expandtemplates, which we follow, keeps the tag; a page as it is viewed has only the text
+UriLibrary	uri.anchorEncode	the test is about a wiki that writes the names of sections in the older way ($wgFragmentMode legacy), as neither Wikimedia nor MediaWiki does unless it is told to
+LanguageLibrary	lang:formatDuration	the wiki's words for lengths of time are not here, which is a problem
+LanguageLibrary	lang:formatDuration (hours and minutes)	the wiki's words for lengths of time are not here, which is a problem
+MessageLibrary	exists (2)	a message that was not given is a problem: it may be one of the wiki
+MessageLibrary	inLanguage	the texts of the wiki in another language are not here, which is a problem
+SiteLibrary	interwikiMap (type error 1)	the addresses of other wikis are not here: a module that asks for them is a problem
+SiteLibrary	interwikiMap (type error 2)	the addresses of other wikis are not here: a module that asks for them is a problem
+SiteLibrary	interwikiMap (unknown filter 1)	the addresses of other wikis are not here: a module that asks for them is a problem
+SiteLibrary	interwikiMap (unknown filter 2)	the addresses of other wikis are not here: a module that asks for them is a problem
+TitleLibrary	title.new with nonexistent pageid	a page asked for by its number, which no source is asked for: a problem
+TitleLibrary	title.new with existing pageid	a page asked for by its number, which no source is asked for: a problem
+TitleLibrary	.protectionLevels	the test gives pages that are not there protections from edits and moves, which a wiki does not have; `modules/facts.jsonl` has the real ones
+TitleLibrary	.cascadingProtection	only the wiki can tell it, which is a problem
+TitleLibrary	Title.categories	only the wiki can tell it, which is a problem
+TitleLibrary	Title.visibleCategories	only the wiki can tell it, which is a problem
+TitleLibrary	Title.visibleCategories (empty)	only the wiki can tell it, which is a problem
+TitleLibrary	.getContent()	which namespaces give no content ($wgNonincludableNamespaces) is not known here
+TitleLibrary	.content	which namespaces give no content ($wgNonincludableNamespaces) is not known here

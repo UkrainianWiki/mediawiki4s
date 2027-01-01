@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.{ForeignPair, Mark, TopicFi
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.MadeGraph
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class LeaksSpec extends AnyFlatSpec with Matchers:
 
@@ -26,13 +27,14 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
   )
   private val made = MadeGraph(titles, links, Vector.empty)
   private val subjects = Vector("Physics", "Biology", "Music")
-  private val foreign = subjects.map(ForeignPair(_, "Ranks"))
+  private val foreign =
+    subjects.map(title => ForeignPair(CategoryName(title), CategoryName("Ranks")))
 
   private def found(of: MadeGraph, marks: Mark*): Leaks =
     Leaks.of(MadeBook.of(subjects, marks.toVector).copy(foreign = foreign).decider(of), Many)
 
   private def titlesOf(of: MadeGraph, leaks: Leaks): Vector[(String, Int, Int)] =
-    leaks.findings.map(leak => (of.graph.title(leak.category), leak.ways, leak.subjects))
+    leaks.findings.map(leak => (of.graph.name(leak.category).value, leak.ways, leak.subjects))
 
   private def names(of: MadeGraph, way: Vector[LinkId]): Vector[String] =
     way.map(MadeTopic.name(of, _))
@@ -56,7 +58,7 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
   }
 
   "A lock" should "be offered neither for a subject nor where one subject alone goes astray" in {
-    val locks = found(made).findings.map(leak => made.graph.title(leak.category) -> leak.lock)
+    val locks = found(made).findings.map(leak => made.graph.name(leak.category).value -> leak.lock)
     locks.collect { case (title, Left(no)) => title -> no } shouldBe
       Vector("Optics" -> NoLock.OneSubject, "Songs" -> NoLock.OneSubject)
     val more = MadeBook.of(subjects :+ "Notions", Vector.empty).copy(foreign = foreign)
@@ -77,7 +79,7 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
   )
   private val twoSubjects = MadeBook
     .of(Vector("Physics", "Biology"), Vector.empty)
-    .copy(foreign = Vector("Physics", "Biology").map(ForeignPair(_, "Ranks")))
+    .copy(foreign = foreign.take(2))
 
   "Of a short and a long way the short one" should "be read" in {
     titlesOf(twoWays, Leaks.of(twoSubjects.decider(twoWays), Many)) shouldBe
@@ -86,7 +88,8 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
 
   "A stop in a subject's own file" should "turn the way of that subject alone" in {
     val stop = MadeTopic.marks(Direction.Stop, Vector("Physics" -> "Teams"))
-    val file = TopicFile("Physics", Vector.empty, Vector.empty, Vector.empty, stop)
+    val file =
+      TopicFile(CategoryName("Physics"), Vector.empty, Vector.empty, Vector.empty, stop, None, None)
     val leaks = Leaks.of(twoSubjects.copy(topics = Vector(file)).decider(twoWays), Many)
     titlesOf(twoWays, leaks) shouldBe
       Vector(("Notions", 1, 1), ("Order", 1, 1), ("Teams", 1, 1))
@@ -98,8 +101,9 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
   }
 
   they should "count more than subjects" in {
-    val pairs = Vector("Ranks", "Order").map(ForeignPair("Physics", _)) :+
-      ForeignPair("Biology", "Notions")
+    val pairs =
+      Vector("Ranks", "Order").map(to => ForeignPair(CategoryName("Physics"), CategoryName(to))) :+
+        ForeignPair(CategoryName("Biology"), CategoryName("Notions"))
     val leaks =
       Leaks.of(MadeBook.of(subjects, Vector.empty).copy(foreign = pairs).decider(made), Many)
     titlesOf(made, leaks) shouldBe Vector(("Optics", 2, 1), ("Notions", 2, 1), ("Order", 1, 1))
@@ -121,7 +125,10 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
       val one = random.graph()
       val graph = one.graph
       val names = one.categories.take(3)
-      val pairs = names.flatMap(s => one.categories.drop(3).takeRight(4).map(ForeignPair(s, _)))
+      val pairs = for
+        name <- names
+        other <- one.categories.drop(3).takeRight(4)
+      yield ForeignPair(CategoryName(name), CategoryName(other))
       val book =
         MadeBook.of(names, random.locks(one) ++ random.stops(one)).copy(foreign = pairs)
       val decider = book.decider(one)
@@ -144,8 +151,8 @@ class LeaksSpec extends AnyFlatSpec with Matchers:
         }
 
       val found = pairs.flatMap { pair =>
-        val subject = one.node(pair.subject)
-        way(subject, one.node(pair.category)).map(subject -> _)
+        val subject = one.named(pair.subject)
+        way(subject, one.named(pair.category)).map(subject -> _)
       }
       val expected = found
         .flatMap((subject, links) => links.dropRight(1).map(graph.child(_) -> (subject -> links)))

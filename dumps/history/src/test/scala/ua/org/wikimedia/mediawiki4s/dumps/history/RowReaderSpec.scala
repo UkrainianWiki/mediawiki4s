@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps.history
 
+import java.nio.file.Path
 import java.time.{Instant, YearMonth}
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -15,6 +16,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
 
   private val Name =
     PartName(HistoryVersion(YearMonth.of(2026, 11)), Rows.Wiki, PartSpan.OfYear(2025))
+  private val Part = HistoryPart(Name, Path.of("history", Name.fileName))
 
   private val RowNumber = 4321L
 
@@ -22,7 +24,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
   private val Saved = Instant.parse("2025-03-04T05:06:07Z")
 
   private def read(line: Array[Byte]): Line =
-    RowReader.read(line, 0, line.length, RowNumber, Name)(_ => true)
+    RowReader.read(line, 0, line.length, RowNumber, Part)(_ => true)
 
   private def row(changes: (String, String)*): RevisionRow =
     read(Rows.line(changes*)) match
@@ -57,7 +59,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     val line = Rows.line("tags" -> "minor")
     val buffer = before ++ line ++ "\tthe row after it".getBytes
     val end = before.length + line.length
-    RowReader.read(buffer, before.length, end, RowNumber, Name)(_ => true) shouldBe Line.Revision(
+    RowReader.read(buffer, before.length, end, RowNumber, Part)(_ => true) shouldBe Line.Revision(
       row("tags" -> "minor")
     )
   }
@@ -270,7 +272,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     val short = damage(Rows.bytes(values.init))
     val long = damage(Rows.bytes(values :+ "more"))
     for message <- Seq(short, long) do
-      message should include(Name.fileName)
+      message should include(Part.path.toString)
       message should include(RowNumber.toString)
     short should include("77 columns")
     long should include("79 columns")
@@ -308,7 +310,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     for (field, value, column) <- cases do
       withClue(s"$field '$value': ") {
         val message = damage(Rows.line(field -> value))
-        message should include(Name.fileName)
+        message should include(Part.path.toString)
         message should include(RowNumber.toString)
         message should include(s"($column)")
         if value.length > 1 then message should not include value
@@ -335,7 +337,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
     do
       withClue(field) {
         damage(malformed(field -> "Example#value")) should endWith(
-          s"${Name.fileName}: row $RowNumber: $column is not UTF-8"
+          s"${Part.path}: row $RowNumber: $column is not UTF-8"
         )
       }
   }
@@ -346,7 +348,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
 
   it should "not be read in a row outside the span" in {
     val line = malformed("title" -> "Example#", "summary" -> "#")
-    RowReader.read(line, 0, line.length, RowNumber, Name)(_ => false) shouldBe Line.Outside(Saved)
+    RowReader.read(line, 0, line.length, RowNumber, Part)(_ => false) shouldBe Line.Outside(Saved)
   }
 
   "A U+FFFD that the file has" should "be kept" in {
@@ -355,7 +357,7 @@ class RowReaderSpec extends AnyFlatSpec with Matchers:
 
   "A row outside the span" should "be Outside, its columns, wiki and time checked and no more" in {
     def outside(line: Array[Byte]): Line =
-      RowReader.read(line, 0, line.length, RowNumber, Name)(_ => false)
+      RowReader.read(line, 0, line.length, RowNumber, Part)(_ => false)
     outside(Rows.line("page" -> "12x34", "pageDeleted" -> "perhaps")) shouldBe Line.Outside(Saved)
     outside(Rows.line("entity" -> "page", "time" -> "")) shouldBe Line.Other(None)
     for line <- Seq(

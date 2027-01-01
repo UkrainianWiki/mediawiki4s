@@ -1,0 +1,19 @@
+file	from	to	reason
+calls	226	285	load and string.dump
+closure	26	29	weak tables
+closure	155	419	coroutines
+constructs	189	189	debug.getinfo
+errors	107	107	the collectgarbage of this test does nothing
+errors	111	111	io
+errors	141	167	debug.getinfo
+errors	171	172	a handler that fails ends LuaSandbox
+errors	182	182	a handler that fails ends LuaSandbox
+events	301	318	newproxy
+events	328	355	debug.setmetatable
+literals	100	120	debug.getinfo
+literals	143	157	coroutines
+literals	161	173	os.setlocale
+math	124	142	io
+math	162	163	another file
+strings	95	96	LuaSandbox's tostring gives no addresses
+strings	147	172	os.setlocale

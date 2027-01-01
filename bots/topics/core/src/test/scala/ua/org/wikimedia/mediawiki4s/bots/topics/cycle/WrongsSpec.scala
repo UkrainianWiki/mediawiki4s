@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.{
   Wanted
 }
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class WrongsSpec extends AnyFlatSpec with Matchers:
 
@@ -77,7 +78,9 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
       Vector.empty
     )
     // Verse is undecided, and so are the songs that it brings too.
-    val asked = made.decider(Vector(Mark.Discuss("Topic", "Songs", "every song?")))
+    val asked = made.decider(
+      Vector(Mark.Discuss(CategoryName("Topic"), CategoryName("Songs"), "every song?"))
+    )
     val of = Wrongs.of(asked, made.judges, 0, Many)
     (of.whole, of.toDiscuss) shouldBe ((12, 30))
     of.findings.map(one => (made.name(one.link), one.brings)) shouldBe
@@ -270,10 +273,10 @@ class WrongsSpec extends AnyFlatSpec with Matchers:
   "A link's relation" should "be what Wikidata says of its two main topics" in {
     val wiki = SmallWiki(
       Vector(
-        SmallCategory("Physics", Some(11), 0),
-        SmallCategory("Optics", Some(12), 0),
-        SmallCategory("Lamps", Some(13), 0),
-        SmallCategory("Other", None, 0)
+        SmallCategory(CategoryName("Physics"), Some(11), 0),
+        SmallCategory(CategoryName("Optics"), Some(12), 0),
+        SmallCategory(CategoryName("Lamps"), Some(13), 0),
+        SmallCategory(CategoryName("Other"), None, 0)
       ),
       Vector(SmallLink(0, 1), SmallLink(1, 2), SmallLink(1, 3)),
       Vector(

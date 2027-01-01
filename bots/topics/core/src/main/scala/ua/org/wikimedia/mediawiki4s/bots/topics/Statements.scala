@@ -23,11 +23,14 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
   *   the wiki whose pages the statements are about, `{language}.{project}`
   * @param fetched
   *   the sets that were asked for, whether they had statements or not
+  * @param origin
+  *   where they are from
   */
 final class Statements private (
     val wiki: String,
     val date: LocalDate,
     val fetched: Vector[Wanted],
+    val origin: StatementOrigin,
     private val properties: Map[Property, Statements.Index]
 ):
 
@@ -50,9 +53,7 @@ final class Statements private (
   /** Whether the statements of the set `wanted` were asked for: the set itself, or its property for
     * every item.
     */
-  def isFetched(wanted: Wanted): Boolean = fetched.exists { set =>
-    set.property == wanted.property && (set.scope == Scope.Whole || set.scope == wanted.scope)
-  }
+  def isFetched(wanted: Wanted): Boolean = fetched.exists(_.covers(wanted))
 
   /** The other halves of the pairs in `sorted` whose upper half is `key`. */
   private def others(sorted: Array[Long], key: ItemId): IArray[ItemId] =
@@ -107,16 +108,21 @@ object Statements:
   private def pair(upper: Long, lower: Long): Long = (upper << HalfBits) | lower
 
   /** A builder of the statements for `wiki` as they were on `date`, of the sets `fetched`, none of
-    * which may be of another wiki.
+    * which may be of another wiki, from `origin`.
     */
-  def builder(wiki: String, date: LocalDate, fetched: Vector[Wanted]): Builder =
+  def builder(
+      wiki: String,
+      date: LocalDate,
+      fetched: Vector[Wanted],
+      origin: StatementOrigin = StatementOrigin.Service
+  ): Builder =
     val ofWiki = fetched.map(_.scope).forall {
       case Scope.Whole          => true
       case Scope.PagesOf(name)  => name == wiki
       case Scope.TopicsOf(name) => name == wiki
     }
     require(ofWiki, "a set of another wiki")
-    Builder(wiki, date, fetched)
+    Builder(wiki, date, fetched, origin)
 
   /** The statements that [[Statements.sorted]] gave as `pairs`, whose arrays are not used by
     * anybody else.
@@ -125,10 +131,11 @@ object Statements:
       wiki: String,
       date: LocalDate,
       fetched: Vector[Wanted],
+      origin: StatementOrigin,
       pairs: Vector[(Property, Array[Long])]
   ): Statements =
     val indexes = AtOnce(pairs)((property, byItem) => property -> Index(byItem, turned(byItem)))
-    Statements(wiki, date, fetched, indexes.toMap)
+    Statements(wiki, date, fetched, origin, indexes.toMap)
 
   /** Pairs sorted by the one half, sorted by the other. */
   private def turned(byItem: Array[Long]): Array[Long] =
@@ -147,7 +154,12 @@ object Statements:
   def read(file: Path): Either[ReadError, Statements] = StatementsFile.read(file)
 
   /** Gathers statements in any order, repeated ones too. */
-  final class Builder private[Statements] (wiki: String, date: LocalDate, fetched: Vector[Wanted]):
+  final class Builder private[Statements] (
+      wiki: String,
+      date: LocalDate,
+      fetched: Vector[Wanted],
+      origin: StatementOrigin
+  ):
 
     // Each property's (item, value) pairs, as they were added.
     private val added = mutable.Map.empty[Property, mutable.ArrayBuilder.ofLong]
@@ -168,7 +180,7 @@ object Statements:
         pairs.addAll(byItem)
         property -> Index(byItem, turned(byItem))
       }
-      Statements(wiki, date, fetched, indexes.toMap)
+      Statements(wiki, date, fetched, origin, indexes.toMap)
 
     /** `pairs` sorted, each once, in an array of its own; `pairs` is sorted in place. */
     private def distinct(pairs: Array[Long]): Array[Long] =

@@ -1,0 +1,179 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html
+
+import scala.util.Random
+
+/** Texts made at random of what one step of the parser looks at, by the name of the step. */
+object RandomMarkup:
+
+  private val Texts = Vector("a", "b c", " ", "\n", "\n", "\t", "ї", "&nbsp;", "1")
+
+  private val Pieces: Map[String, Vector[String]] = Map(
+    "tables" -> (Vector(
+      "\n{|",
+      "\n{| ",
+      "\n|}",
+      "\n|-",
+      "\n|---",
+      "\n|",
+      "\n| ",
+      "\n!",
+      "\n|+",
+      "||"
+    )
+      ++ Vector("!!", "|", "!", "\n:{|", "\n:: {|", "\n|-", "\n|", "[[a|b]]", "-{", " style=\"a\" ")
+      ++ Vector(
+        "class=b",
+        "<b title=\"!!\">",
+        "<",
+        ">",
+        "|||",
+        "colspan=2|",
+        "}",
+        "\n |",
+        "\n  {|"
+      )),
+    "rules" -> Vector("----", "\n-----", "\n----", "-", "\n--", "--"),
+    "switches" -> (Vector("__TOC__", "__toc__", "__ЗМІСТ__", "__зміст__", "__NOTOC__", "__notoc__")
+      ++ Vector(
+        "__HIDDENCAT__",
+        "__hiddencat__",
+        "__NOINDEX__",
+        "_",
+        "__",
+        "TOC",
+        "__NOEDITSECTION__"
+      )
+      ++ Vector("__БЕЗ_ЗМІСТУ__", "__ІНДЕКС__", "__FORCETOC__")),
+    "quotes" -> Vector(
+      "'",
+      "''",
+      "''",
+      "'''",
+      "'''",
+      "''''",
+      "'''''",
+      "''''''",
+      " ",
+      "0",
+      " a",
+      " ab"
+    ),
+    "headings" -> Vector(
+      "=",
+      "==",
+      "===",
+      "\n=",
+      "\n==",
+      "\n===",
+      "======",
+      "\n=======",
+      "== ",
+      " =="
+    ),
+    "blocks" -> (Vector(
+      "\n*",
+      "\n#",
+      "\n:",
+      "\n;",
+      "*",
+      "#",
+      ":",
+      ";",
+      ": ",
+      "\n ",
+      "\n ",
+      "\n\n",
+      "\n"
+    )
+      ++ Vector("<b>", "</b>", "<br />", "<br>", "<pre>", "</pre>", "<div>", "</div>", "<table>")
+      ++ Vector(
+        "</table>",
+        "<td>",
+        "</td>",
+        "<tr>",
+        "<blockquote>",
+        "</blockquote>",
+        "<h2>",
+        "</h2>"
+      )
+      ++ Vector(
+        "<p>",
+        "</p>",
+        "<ul>",
+        "<li>",
+        "</li>",
+        "<hr />",
+        "<style a>",
+        "</style>",
+        "-{",
+        "}-"
+      )
+      ++ Vector(
+        "<link rel=\"a\">",
+        "<a href=\"b:c\">",
+        "</a>",
+        "<!--",
+        "-->",
+        "<center>",
+        "<figure>"
+      )
+      ++ Vector("<meta property=\"mw:a\">", "<TD>", "<table", "<tdx>", "<", ">", "/>"))
+  )
+
+  val Names: Vector[String] = Pieces.keys.toVector.sorted
+
+  /** `count` texts for each step in turn, with its name. */
+  def texts(seed: Long, count: Int): Vector[(String, String)] =
+    val random = Random(seed)
+    Vector.tabulate(count): n =>
+      val name = Names(n % Names.size)
+      val length = 1 + random.nextInt(if random.nextInt(4) == 0 then 40 else 12)
+      name -> Vector
+        .fill(length)(one(random, if random.nextInt(3) == 0 then Texts else Pieces(name)))
+        .mkString
+
+  private val OfLists =
+    (Vector(
+      "\n*",
+      "\n#",
+      "\n:",
+      "\n;",
+      "\n* a",
+      "\n** b",
+      "\n*: c",
+      "\n; d : e",
+      "\n;; f",
+      "*",
+      "#"
+    )
+      ++ Vector(":", ";", " : ", ": ", "\n", "\n\n", "\n ", "<b>", "</b>", "''", ", ''")
+      ++ Vector(
+        "<br />",
+        "<span title=\"a:b\">",
+        "</span>",
+        "<span/>",
+        "<div>",
+        "</div>",
+        "-{",
+        "}-"
+      )
+      ++ Vector(
+        "<pre>",
+        "<!--c-->",
+        "\n<!--c-->",
+        "<",
+        ">",
+        "\n{|",
+        "\n|",
+        "\n|}",
+        "\n=="
+      ))
+
+  /** `count` texts of lists. */
+  def lists(seed: Long, count: Int): Vector[String] =
+    val random = Random(seed)
+    Vector.fill(count):
+      val length = 1 + random.nextInt(if random.nextInt(4) == 0 then 40 else 12)
+      Vector.fill(length)(one(random, if random.nextInt(4) == 0 then Texts else OfLists)).mkString
+
+  private def one(random: Random, all: Vector[String]): String = all(random.nextInt(all.size))

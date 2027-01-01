@@ -1,0 +1,152 @@
+{
+  "photoTemplates": ["UkrainianNaturalHeritageSite"],
+  "areaField": "площа",
+  "summaryTag": "#monumentlists",
+  "displayOptions": ["міні", "мініатюра", "рамка", "безрамки", "ліворуч", "праворуч", "центр"],
+  "aliases": { "row": ["WLE-рядок", "WLE рядок"], "header": ["WLE-шапка"] },
+  "filePrefixes": ["Файл", "Зображення"],
+  "categoryPrefixes": ["Категорія"],
+  "prefixes": [
+    "Шаблон",
+    "Template"
+  ],
+  "idPattern": "^\\d\\d-\\d{3}-\\d{4}$",
+  "idPrefixLength": 6,
+  "idSeparator": "-",
+  "idSeries": [
+    { "from": 5001, "to": 8999, "label": { "uk": "звичайні", "en": "ordinary" } }
+  ],
+  "bounds": [
+    44.0,
+    22.0,
+    52.5,
+    40.3
+  ],
+  "columns": [
+    "ID",
+    "фото",
+    "галерея",
+    "назва",
+    "розташування",
+    "тип",
+    "площа",
+    "постанова",
+    "широта",
+    "довгота",
+    "wikidata"
+  ],
+  "order": [
+    "ID",
+    "wikidata",
+    "назва",
+    "постанова",
+    "розташування",
+    "користувач",
+    "площа",
+    "широта",
+    "довгота",
+    "тип",
+    "підтип",
+    "фото",
+    "галерея"
+  ],
+  "fields": {
+    "ID": {
+      "label": {
+        "uk": "ID",
+        "en": "ID"
+      }
+    },
+    "wikidata": {
+      "label": {
+        "uk": "Вікідані",
+        "en": "Wikidata"
+      }
+    },
+    "назва": {
+      "label": {
+        "uk": "Назва",
+        "en": "Name"
+      }
+    },
+    "постанова": {
+      "label": {
+        "uk": "Постанова",
+        "en": "Decree"
+      }
+    },
+    "розташування": {
+      "label": {
+        "uk": "Розташування",
+        "en": "Location"
+      }
+    },
+    "користувач": {
+      "label": {
+        "uk": "Користувач",
+        "en": "Land user"
+      }
+    },
+    "площа": {
+      "label": {
+        "uk": "Площа, га",
+        "en": "Area, ha"
+      }
+    },
+    "широта": {
+      "label": {
+        "uk": "Широта",
+        "en": "Latitude"
+      }
+    },
+    "довгота": {
+      "label": {
+        "uk": "Довгота",
+        "en": "Longitude"
+      }
+    },
+    "тип": {
+      "label": {
+        "uk": "Тип",
+        "en": "Type"
+      }
+    },
+    "підтип": {
+      "label": {
+        "uk": "Підтип",
+        "en": "Subtype"
+      }
+    },
+    "фото": {
+      "label": {
+        "uk": "Фото",
+        "en": "Photo"
+      }
+    },
+    "галерея": {
+      "label": {
+        "uk": "Галерея",
+        "en": "Gallery"
+      }
+    },
+    "скасовано": {
+      "label": {
+        "uk": "Скасовано",
+        "en": "Status revoked"
+      },
+      "kind": "flag"
+    },
+    "опис": {
+      "label": {
+        "uk": "Опис",
+        "en": "Description"
+      }
+    },
+    "причина_скасування": {
+      "label": {
+        "uk": "Причина скасування",
+        "en": "Revocation reason"
+      }
+    }
+  }
+}

@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Mark, Percent}
 import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, MadeGraph, Walks}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class OverlapsSpec extends AnyFlatSpec with Matchers:
 
@@ -64,11 +65,12 @@ class OverlapsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be none for a nested pair or one below its ceiling" in {
-    val nested = Mark.Nested("Physics", "Chemistry", "made up")
+    val nested = Mark.Nested(CategoryName("Physics"), CategoryName("Chemistry"), "made up")
     found(made, nested) shouldBe Overlaps(Vector.empty, 0)
     val declared = found(made).findings.head.possible.get.declare
     found(made, declared) shouldBe Overlaps(Vector.empty, 0)
-    val less = Mark.Share("Physics", "Chemistry", percent("39%"), "made up")
+    val less =
+      Mark.Share(CategoryName("Physics"), CategoryName("Chemistry"), percent("39%"), "made up")
     // The three certain ones, of 23, are below it.
     found(made, less).findings.map(of => (of.certain, of.possible.map(_.overlap.shared))) shouldBe
       Vector((None, Some(13)))

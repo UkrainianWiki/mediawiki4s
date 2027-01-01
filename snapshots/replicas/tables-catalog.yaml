@@ -1,0 +1,1988 @@
+# SPDX-License-Identifier: Apache-2.0
+---
+version: "1"
+tables:
+  - name: site_identifiers
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: updatelog
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: actor
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: user_former_groups
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: user_editcount
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: bot_passwords
+    source: core
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: comment
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: slots
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: site_stats
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: user_properties
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: log_search
+    source: core
+    canonicality: canonical
+    visibility: private
+  - name: change_tag
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: content
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: l10n_cache
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: redirect
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: pagelinks
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: templatelinks
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: imagelinks
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: langlinks
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: iwlinks
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: existencelinks
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: category
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: watchlist_expiry
+    source: core
+    canonicality: canonical
+    visibility: private
+  - name: change_tag_def
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: ipblocks_restrictions
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: querycache
+    source: core
+    canonicality: derivative
+    visibility: private
+  - name: querycachetwo
+    source: core
+    canonicality: derivative
+    visibility: private
+  - name: page_restrictions
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: user_groups
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: querycache_info
+    source: core
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: watchlist
+    source: core
+    canonicality: canonical
+    visibility: private
+  - name: watchlist_label
+    source: core
+    canonicality: canonical
+    visibility: private
+  - name: watchlist_label_member
+    source: core
+    canonicality: canonical
+    visibility: private
+  - name: sites
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: user_newtalk
+    source: core
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: interwiki
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: protected_titles
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: externallinks
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: ip_changes
+    source: core
+    canonicality: derivative
+    visibility: partially public
+  - name: page_props
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: job
+    source: core
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: slot_roles
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: content_models
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: categorylinks
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: logging
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: uploadstash
+    source: core
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: filearchive
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: text
+    source: core
+    canonicality: canonical
+    visibility: private
+  - name: oldimage
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: objectcache
+    source: core
+    canonicality: derivative
+    visibility: private
+  - name: block
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: block_target
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: image
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: recentchanges
+    source: core
+    canonicality: canonical with acceptable loss
+    visibility: partially public
+  - name: archive
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: page
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: user
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: user_autocreate_serial
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: revision
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: searchindex
+    source: core
+    canonicality: derivative
+    visibility: public
+  - name: linktarget
+    source: core
+    canonicality: derivative
+    visibility: partially public
+  - name: file
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: filerevision
+    source: core
+    canonicality: canonical
+    visibility: partially public
+  - name: filetypes
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: collation
+    source: core
+    canonicality: canonical
+    visibility: public
+  - name: abuse_filter
+    source: abuse_filter
+    canonicality: canonical
+    visibility: partially public
+  - name: abuse_filter_action
+    source: abuse_filter
+    canonicality: canonical
+    visibility: partially public
+  - name: abuse_filter_log
+    source: abuse_filter
+    canonicality: canonical
+    visibility: partially public
+  - name: abuse_filter_history
+    source: abuse_filter
+    canonicality: canonical
+    visibility: partially public
+  - name: babel
+    source: babel
+    canonicality: derivative
+    visibility: public
+  - name: betafeatures_user_counts
+    source: betafeatures
+    canonicality: derivative
+    visibility: private
+  - name: bounce_records
+    source: bounce_handler
+    canonicality: canonical with acceptable loss
+    visibility: private
+    databases:
+      - dbname: wikishared
+        cluster: x1
+  - name: campaign_events
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: partially public
+  - name: ce_participants
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: partially public
+  - name: ce_organizers
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: partially public
+  - name: ce_address
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: partially public
+  - name: ce_event_address
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: public
+  - name: ce_tracking_tools
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: partially public
+  - name: ce_event_questions
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: partially public
+  - name: ce_question_answers
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: private
+  - name: ce_question_aggregation
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: private
+  - name: ce_invitation_lists
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: private
+  - name: ce_invitation_list_articles
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: private
+  - name: ce_invitation_list_users
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: private
+  - name: ce_event_wikis
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: partially public
+  - name: ce_event_topics
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: partially public
+  - name: ce_event_contributions
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical with acceptable loss
+    visibility: partially public
+  - name: ce_worklists
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: ce_worklist_events
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: public
+  - name: ce_worklist_pages
+    source: campaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: cn_notices
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_assignments
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_templates
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_notice_languages
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_notice_countries
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_notice_regions
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_template_mixins
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_notice_mixins
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_notice_mixin_params
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_known_devices
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_template_devices
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_known_mobile_carriers
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_notice_mobile_carriers
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_notice_log
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_template_log
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cn_notice_projects
+    source: central_notice
+    databases:
+      - dbname: metawiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: localnames
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: private
+  - name: globaluser
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: partially public
+  - name: localuser
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: partially public
+  - name: global_user_groups
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: public
+  - name: global_group_permissions
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: public
+  - name: wikiset
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: public
+  - name: global_group_restrictions
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: public
+  - name: renameuser_status
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: public
+  - name: renameuser_queue
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: private
+  - name: global_edit_count
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: private
+  - name: global_user_autocreate_serial
+    source: centralauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+    canonicality: canonical
+    visibility: private
+  - name: cu_changes
+    source: checkuser
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: cu_log_event
+    source: checkuser
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: cu_private_event
+    source: checkuser
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: cu_useragent
+    source: checkuser
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: cu_useragent_clienthints
+    source: checkuser
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: cu_useragent_clienthints_map
+    source: checkuser
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: cu_log
+    source: checkuser
+    canonicality: canonical
+    visibility: private
+  - name: cuci_temp_edit
+    source: checkuser
+    canonicality: derivative
+    visibility: private
+    databases:
+      - dbname: wikishared
+        cluster: x1
+  - name: cuci_user
+    source: checkuser
+    canonicality: derivative
+    visibility: private
+    databases:
+      - dbname: wikishared
+        cluster: x1
+  - name: cuci_wiki_map
+    source: checkuser
+    canonicality: canonical with acceptable loss
+    visibility: private
+    databases:
+      - dbname: wikishared
+        cluster: x1
+  - name: cusi_case
+    source: checkuser_suggestedinvestigations
+    canonicality: canonical with acceptable loss
+    visibility: private
+    databases:
+      - dblist: checkuser-suggested-investigations
+        cluster: x1
+  - name: cusi_user
+    source: checkuser_suggestedinvestigations
+    canonicality: canonical with acceptable loss
+    visibility: private
+    databases:
+      - dblist: checkuser-suggested-investigations
+        cluster: x1
+  - name: cusi_signal
+    source: checkuser_suggestedinvestigations
+    canonicality: canonical with acceptable loss
+    visibility: private
+    databases:
+      - dblist: checkuser-suggested-investigations
+        cluster: x1
+  - name: cusi_case_property
+    source: checkuser_suggestedinvestigations
+    canonicality: derivative
+    visibility: private
+    databases:
+      - dblist: checkuser-suggested-investigations
+        cluster: x1
+  - name: cognate_pages
+    source: cognate
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: cognate_sites
+    source: cognate
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: cognate_titles
+    source: cognate
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: communityrequests_entities
+    source: communityrequests
+    databases:
+      - dbname: metawiki
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: communityrequests_translations
+    source: communityrequests
+    databases:
+      - dbname: metawiki
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: communityrequests_tags
+    source: communityrequests
+    databases:
+      - dbname: metawiki
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: communityrequests_counters
+    source: communityrequests
+    databases:
+      - dbname: metawiki
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: cx_corpora
+    source: contenttranslation
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+    canonicality: canonical
+    # It is not really private but it's pretty big and
+    # no use in wikireplicas. So let's just not replicate it.
+    visibility: private
+  - name: cx_lists
+    source: contenttranslation
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: private
+  - name: cx_notification_log
+    source: contenttranslation
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+    canonicality: canonical with acceptable loss
+    visibility: public
+  - name: cx_section_translations
+    source: contenttranslation
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cx_significant_edits
+    source: contenttranslation
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: cx_suggestions
+    source: contenttranslation
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: private
+  - name: cx_translations
+    source: contenttranslation
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: cx_translators
+    source: contenttranslation
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: public
+  - name: srcwork
+    source: credit_source
+    dblist: wikivoyage
+    canonicality: canonical
+    visibility: public
+  - name: revsrc
+    source: credit_source
+    dblist: wikivoyage
+    canonicality: canonical
+    visibility: public
+  - name: swsite
+    source: credit_source
+    dblist: wikivoyage
+    canonicality: canonical
+    visibility: public
+  - name: discussiontools_items
+    source: discussiontools
+    canonicality: derivative
+    visibility: partially public
+  - name: discussiontools_item_ids
+    source: discussiontools
+    canonicality: derivative
+    visibility: partially public
+  - name: discussiontools_item_pages
+    source: discussiontools
+    canonicality: derivative
+    visibility: partially public
+  - name: discussiontools_item_revisions
+    source: discussiontools
+    canonicality: derivative
+    visibility: partially public
+  - name: discussiontools_subscription
+    source: discussiontools_subscription
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: echo_event
+    source: echo
+    databases:
+      - dblist: all
+        cluster: x1
+      - dbname: labswiki
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: metawiki
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: echo_notification
+    source: echo
+    databases:
+      - dblist: all
+        cluster: x1
+      - dbname: labswiki
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: metawiki
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: echo_email_batch
+    source: echo
+    databases:
+      - dblist: all
+        cluster: x1
+      - dbname: labswiki
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: metawiki
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: echo_target_page
+    source: echo
+    databases:
+      - dblist: all
+        cluster: x1
+      - dbname: labswiki
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: metawiki
+    canonicality: canonical with acceptable loss
+    visibility: private
+  - name: echo_push_provider
+    source: echo
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: canonical
+    visibility: private
+  - name: echo_push_subscription
+    source: echo
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: canonical
+    visibility: private
+  - name: echo_push_topic
+    source: echo
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: canonical
+    visibility: private
+  - name: echo_unread_wikis
+    source: echo_sharedtracking
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: derivative
+    visibility: private
+  - name: entityschema_id_counter
+    source: entityschema
+    dblist: wikidata
+    canonicality: derivative
+    visibility: public
+  - name: flaggedpages
+    source: flaggedrevs
+    canonicality: derivative
+    visibility: public
+    dblist: flaggedrevs
+  - name: flaggedrevs
+    source: flaggedrevs
+    canonicality: canonical with acceptable loss
+    visibility: public
+    dblist: flaggedrevs
+  - name: flaggedpage_config
+    source: flaggedrevs
+    canonicality: canonical with acceptable loss
+    visibility: public
+    dblist: flaggedrevs
+  - name: flaggedrevs_promote
+    source: flaggedrevs
+    canonicality: derivative
+    visibility: public
+    dblist: flaggedrevs
+  - name: flaggedrevs_statistics
+    source: flaggedrevs
+    canonicality: derivative
+    visibility: public
+    dblist: flaggedrevs
+  - name: flow_ext_ref
+    source: flow
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: flowdb
+        cluster: x1
+      - dbname: officewiki
+  - name: flow_revision
+    source: flow
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: flowdb
+        cluster: x1
+      - dbname: officewiki
+  - name: flow_topic_list
+    source: flow
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: flowdb
+        cluster: x1
+      - dbname: officewiki
+  - name: flow_tree_node
+    source: flow
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: flowdb
+        cluster: x1
+      - dbname: officewiki
+  - name: flow_tree_revision
+    source: flow
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: flowdb
+        cluster: x1
+      - dbname: officewiki
+  - name: flow_wiki_ref
+    source: flow
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: flowdb
+        cluster: x1
+      - dbname: officewiki
+  - name: flow_workflow
+    source: flow
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: flowdb
+        cluster: x1
+      - dbname: officewiki
+  - name: geo_tags
+    source: geo_data
+    canonicality: derivative
+    visibility: public
+  - name: global_block_whitelist
+    source: globalblock_whitelist
+    canonicality: canonical
+    visibility: public
+  - name: globalblocks
+    source: globalblocking
+    canonicality: canonical
+    visibility: partially public
+    databases:
+      - dbname: centralauth
+        cluster: s7
+  - name: global_block_local_status
+    source: globalblocking
+    canonicality: canonical
+    visibility: partially public
+    databases:
+      - dbname: centralauth
+        cluster: s7
+  - name: globalimagelinks
+    source: globalusage
+    databases:
+      - dbname: commonswiki
+      - dbname: testcommonswiki
+    canonicality: derivative
+    visibility: public
+  - name: growthexperiments_link_recommendations
+    source: growthexperiments
+    databases:
+      - dblist: wikipedia
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: growthexperiments_link_submissions
+    source: growthexperiments
+    databases:
+      - dblist: wikipedia
+        cluster: x1
+    canonicality: canonical
+    visibility: partially public
+  - name: growthexperiments_mentee_data
+    source: growthexperiments
+    databases:
+      - dblist: wikipedia
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: growthexperiments_mentor_mentee
+    source: growthexperiments
+    databases:
+      - dblist: wikipedia
+        cluster: x1
+    canonicality: canonical
+    visibility: public
+  - name: growthexperiments_user_impact
+    source: growthexperiments
+    databases:
+      - dblist: wikipedia
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: globaljsonlinks
+    source: jsonconfig
+    databases:
+      - dbname: commonswiki
+        cluster: x1
+      - dbname: testcommonswiki
+    canonicality: derivative
+    visibility: public
+  - name: globaljsonlinks_wiki
+    source: jsonconfig
+    databases:
+      - dbname: commonswiki
+        cluster: x1
+      - dbname: testcommonswiki
+    canonicality: derivative
+    visibility: public
+  - name: globaljsonlinks_target
+    source: jsonconfig
+    databases:
+      - dbname: commonswiki
+        cluster: x1
+      - dbname: testcommonswiki
+    canonicality: derivative
+    visibility: public
+  - name: linter
+    source: linter
+    canonicality: derivative
+    visibility: public
+  - name: thread
+    source: liquidthreads
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: enwikinews
+      - dbname: enwiktionary
+      - dbname: fiwikimedia
+      - dbname: huwiki
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: ptwikibooks
+      - dbname: sewikimedia
+      - dbname: strategywiki
+      - dbname: svwikisource
+      - dbname: test2wiki
+      - dbname: testwiki
+      - dbname: wikimania2010wiki
+  - name: user_message_state
+    source: liquidthreads
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: enwikinews
+      - dbname: enwiktionary
+      - dbname: fiwikimedia
+      - dbname: huwiki
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: ptwikibooks
+      - dbname: sewikimedia
+      - dbname: strategywiki
+      - dbname: svwikisource
+      - dbname: test2wiki
+      - dbname: testwiki
+      - dbname: wikimania2010wiki
+  - name: thread_history
+    source: liquidthreads
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: enwikinews
+      - dbname: enwiktionary
+      - dbname: fiwikimedia
+      - dbname: huwiki
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: ptwikibooks
+      - dbname: sewikimedia
+      - dbname: strategywiki
+      - dbname: svwikisource
+      - dbname: test2wiki
+      - dbname: testwiki
+      - dbname: wikimania2010wiki
+  - name: thread_pending_relationship
+    source: liquidthreads
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: enwikinews
+      - dbname: enwiktionary
+      - dbname: fiwikimedia
+      - dbname: huwiki
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: ptwikibooks
+      - dbname: sewikimedia
+      - dbname: strategywiki
+      - dbname: svwikisource
+      - dbname: test2wiki
+      - dbname: testwiki
+      - dbname: wikimania2010wiki
+  - name: thread_reaction
+    source: liquidthreads
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: enwikinews
+      - dbname: enwiktionary
+      - dbname: fiwikimedia
+      - dbname: huwiki
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: ptwikibooks
+      - dbname: sewikimedia
+      - dbname: strategywiki
+      - dbname: svwikisource
+      - dbname: test2wiki
+      - dbname: testwiki
+      - dbname: wikimania2010wiki
+  - name: loginnotify_seen_net
+    source: loginnotify
+    canonicality: canonical with acceptable loss
+    visibility: private
+    databases:
+      - dblist: fishbowl
+      - dblist: private
+      - dbname: wikishared
+        cluster: x1
+  - name: mediamoderation_scan
+    source: mediamoderation
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dblist: all
+        cluster: x1
+  - name: nl_newsletters
+    source: newsletter
+    databases:
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: testwiki
+    canonicality: derivative
+    visibility: partially public
+  - name: nl_issues
+    source: newsletter
+    databases:
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: testwiki
+    canonicality: canonical with acceptable loss
+    visibility: partially public
+  - name: nl_publishers
+    source: newsletter
+    databases:
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: testwiki
+    canonicality: derivative
+    visibility: partially public
+  - name: nl_subscriptions
+    source: newsletter
+    databases:
+      - dbname: mediawikiwiki
+      - dbname: officewiki
+      - dbname: testwiki
+    canonicality: canonical
+    visibility: private
+  - name: oathauth_types
+    source: oathauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+      - dblist: fishbowl
+      - dblist: private
+    canonicality: canonical
+    visibility: private
+  - name: oathauth_devices
+    source: oathauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+      - dblist: fishbowl
+      - dblist: private
+    canonicality: canonical
+    visibility: private
+  - name: oathauth_user_handles
+    source: oathauth
+    databases:
+      - dbname: centralauth
+        cluster: s7
+      - dblist: fishbowl
+      - dblist: private
+    canonicality: canonical
+    visibility: private
+  - name: oauth_registered_consumer
+    source: oauth
+    databases:
+      - dbname: metawiki
+    canonicality: canonical
+    visibility: private
+  - name: oauth_accepted_consumer
+    source: oauth
+    databases:
+      - dbname: metawiki
+    canonicality: canonical
+    visibility: private
+  - name: oauth2_access_tokens
+    source: oauth
+    databases:
+      - dbname: metawiki
+    canonicality: canonical
+    visibility: private
+  - name: oauth_ratelimit_client_tier
+    source: oauth_ratelimiter
+    databases:
+      - dbname: metawiki
+    canonicality: canonical
+    visibility: private
+  - name: ores_classification
+    source: ores
+    canonicality: derivative
+    visibility: public
+    dblist: ores
+  - name: ores_model
+    source: ores
+    canonicality: derivative
+    visibility: public
+    dblist: ores
+  - name: page_assessments
+    source: pageassessments
+    canonicality: derivative
+    visibility: public
+    databases:
+      - dbname: arwiki
+      - dbname: enwiki
+      - dbname: enwikivoyage
+      - dbname: frwiki
+      - dbname: newiki
+      - dbname: huwiki
+      - dbname: testwiki
+      - dbname: trwiki
+      - dbname: zhwiki
+  - name: page_assessments_projects
+    source: pageassessments
+    canonicality: derivative
+    visibility: public
+    databases:
+      - dbname: arwiki
+      - dbname: enwiki
+      - dbname: enwikivoyage
+      - dbname: frwiki
+      - dbname: newiki
+      - dbname: huwiki
+      - dbname: testwiki
+      - dbname: trwiki
+      - dbname: zhwiki
+  - name: pagetriage_page
+    source: pagetriage
+    canonicality: canonical
+    visibility: public
+    databases:
+      - dbname: enwiki
+      - dbname: testwiki
+      - dbname: test2wiki
+  - name: pagetriage_page_tags
+    source: pagetriage
+    canonicality: canonical
+    visibility: public
+    databases:
+      - dbname: enwiki
+      - dbname: testwiki
+      - dbname: test2wiki
+  - name: pagetriage_tags
+    source: pagetriage
+    canonicality: canonical
+    visibility: public
+    databases:
+      - dbname: enwiki
+      - dbname: testwiki
+      - dbname: test2wiki
+  - name: pr_index
+    source: proofread
+    canonicality: derivative
+    visibility: public
+    dblist: wikisource
+  - name: wbs_propertypairs
+    source: property_suggester
+    dblist: wikidata
+    canonicality: derivative
+    visibility: public
+  - name: reading_list
+    source: readinglists
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: wikishared
+        cluster: x1
+  - name: reading_list_entry
+    source: readinglists
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: wikishared
+        cluster: x1
+  - name: reading_list_project
+    source: readinglists
+    canonicality: canonical
+    visibility: public
+    databases:
+      - dbname: wikishared
+        cluster: x1
+  - name: securepoll_entity
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_properties
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_questions
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_options
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_lists
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_log
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_msgs
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_elections
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_voters
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_votes
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_strike
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: securepoll_cookie_match
+    source: securepoll_main
+    canonicality: canonical
+    visibility: private
+  - name: spoofuser
+    source: spoofuser
+    canonicality: derivative
+    visibility: private
+  - name: transcode
+    source: timed_media_handler
+    canonicality: canonical with acceptable loss
+    visibility: public
+  - name: translate_cache
+    source: translate
+    canonicality: canonical
+    visibility: private
+    dblist: translate
+  - name: revtag
+    source: translate
+    canonicality: derivative
+    visibility: public
+    dblist: translate
+  - name: translate_groupreviews
+    source: translate
+    canonicality: derivative
+    visibility: public
+    dblist: translate
+  - name: translate_groupstats
+    source: translate
+    canonicality: derivative
+    visibility: public
+    dblist: translate
+  - name: translate_message_group_subscriptions
+    source: translate
+    canonicality: canonical
+    visibility: private
+    dblist: translate
+  - name: translate_messageindex
+    source: translate
+    canonicality: derivative
+    visibility: public
+    dblist: translate
+  - name: translate_metadata
+    source: translate
+    canonicality: derivative
+    visibility: public
+    dblist: translate
+  - name: translate_reviews
+    source: translate
+    canonicality: derivative
+    visibility: public
+    dblist: translate
+  - name: translate_sections
+    source: translate
+    canonicality: derivative
+    visibility: public
+    dblist: translate
+  - name: translate_translatable_bundles
+    source: translate
+    canonicality: derivative
+    visibility: public
+    dblist: translate
+  - name: uw_campaigns
+    source: uploadwizard
+    canonicality: canonical
+    visibility: private
+    databases:
+      - dbname: commonswiki
+      - dbname: testcommonswiki
+      - dbname: donatewiki
+      - dbname: foundationwiki
+      - dbname: test2wiki
+      - dbname: testwiki
+      - dbname: rowiki
+  - name: urlshortcodes
+    source: urlshortener
+    canonicality: canonical
+    visibility: partially public
+    databases:
+      - dbname: wikishared
+        cluster: x1
+  - name: wb_changes
+    source: wb_changes
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: partially public
+  - name: wb_changes_subscription
+    source: wb_changes_subscription
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: wb_id_counters
+    source: wb_id_counters
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: wb_items_per_site
+    source: wb_items_per_site
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: wb_property_info
+    source: wb_property_info
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: abstractwiki_integrations
+    source: wiki_lambda_abstractwiki_integrations
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: abstractwiki_render_status
+    source: wiki_lambda_abstractwiki_render_status
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: wikifunctions_usage
+    source: wiki_lambda_usage
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: wikifunctions_usage_wikis
+    source: wiki_lambda_usage_wikis
+    databases:
+      - dbname: wikishared
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: wikilambda_zlanguages
+    source: wiki_lambda_zlanguages
+    databases:
+      - dbname: wikifunctionswiki
+    canonicality: derivative
+    visibility: public
+  - name: wikilambda_zobject_function_join
+    source: wiki_lambda_zobject_function_join
+    databases:
+      - dbname: wikifunctionswiki
+    canonicality: derivative
+    visibility: public
+  - name: wikilambda_zobject_join
+    source: wiki_lambda_zobject_join
+    databases:
+      - dbname: wikifunctionswiki
+    canonicality: derivative
+    visibility: public
+  - name: wikilambda_zobject_label_conflicts
+    source: wiki_lambda_zobject_label_conflicts
+    databases:
+      - dbname: wikifunctionswiki
+    canonicality: derivative
+    visibility: public
+  - name: wikilambda_zobject_labels
+    source: wiki_lambda_zobject_labels
+    databases:
+      - dbname: wikifunctionswiki
+    canonicality: derivative
+    visibility: public
+  - name: wikilambda_ztester_results
+    source: wiki_lambda_ztester_results
+    databases:
+      - dbname: wikifunctionswiki
+    canonicality: canonical with acceptable loss
+    visibility: public
+  - name: wbc_entity_usage
+    source: wikibase_client
+    databases:
+      - dblist: wikidataclient
+        cluster: x1
+    canonicality: derivative
+    visibility: public
+  - name: wbqc_constraints
+    source: wikibase_quality_constraints
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: wbt_item_terms
+    source: wikibase_term_store
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: wbt_property_terms
+    source: wikibase_term_store
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: wbt_term_in_lang
+    source: wikibase_term_store
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: wbt_text
+    source: wikibase_term_store
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: wbt_text_in_lang
+    source: wikibase_term_store
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: wbt_type
+    source: wikibase_term_store
+    dblist: wikibaserepo
+    canonicality: derivative
+    visibility: public
+  - name: wikilove_log
+    source: wikilove
+    dblist: wikilove
+    canonicality: canonical
+    visibility: public
+  - name: abuse_review_case
+    source: wikimediaantiabuse
+    canonicality: canonical with acceptable loss
+    visibility: private
+    databases:
+      - dblist: wikimediaantiabuse-abusereview
+        cluster: x1
+  - name: abuse_review_case_property
+    source: wikimediaantiabuse
+    canonicality: derivative
+    visibility: private
+    databases:
+      - dblist: wikimediaantiabuse-abusereview
+        cluster: x1
+  - name: wikimedia_campaign_events_grant
+    source: wikimediacampaignevents
+    databases:
+      - dbname: wikishared
+        cluster: x1
+      - dbname: testwiki
+        cluster: x1
+      - dbname: test2wiki
+        cluster: x1
+      - dbname: officewiki
+        cluster: x1
+    canonicality: canonical
+    visibility: private
+
+sources:
+  core:
+    - path: sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/core/+/refs/heads/master/sql/tables.json
+  abuse_filter:
+    - path: extensions/AbuseFilter/db_patches/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/AbuseFilter/+/master/db_patches/tables.json
+  babel:
+    - path: extensions/Babel/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Babel/+/master/sql/tables.json
+  betafeatures:
+    - path: extensions/BetaFeatures/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/BetaFeatures/+/master/sql/tables.json
+  bounce_handler:
+    - path: extensions/BounceHandler/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/BounceHandler/+/master/sql/tables.json
+  campaignevents:
+    - path: extensions/CampaignEvents/db_patches/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/CampaignEvents/+/master/db_patches/tables.json
+  central_notice:
+    - path: extensions/CentralNotice/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/CentralNotice/+/master/sql/tables.json
+  centralauth:
+    - path: extensions/CentralAuth/schema/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/CentralAuth/+/master/schema/tables.json
+  checkuser:
+    - path: extensions/CheckUser/schema/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/CheckUser/+/master/schema/tables.json
+  checkuser_suggestedinvestigations:
+    - path: extensions/CheckUser/schema/tables-virtual-checkuser.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/CheckUser/+/master/schema/tables-virtual-checkuser.json
+  cognate:
+    - path: extensions/Cognate/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Cognate/+/master/sql/tables.json
+  communityrequests:
+    - path: extensions/CommunityRequests/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/CommunityRequests/+/master/sql/tables.json
+  contenttranslation:
+    - path: extensions/ContentTranslation/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/ContentTranslation/+/master/sql/tables.json
+  credit_source:
+    - path: extensions/CreditsSource/schema/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/CreditsSource/+/master/schema/tables.json
+  discussiontools:
+    - path: extensions/DiscussionTools/sql/discussiontools_persistent.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/DiscussionTools/+/master/sql/discussiontools_persistent.json
+  discussiontools_subscription:
+    - path: extensions/DiscussionTools/sql/discussiontools_subscription.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/DiscussionTools/+/master/sql/discussiontools_subscription.json
+  echo:
+    - path: extensions/Echo/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Echo/+/master/sql/tables.json
+  echo_sharedtracking:
+    - path: extensions/Echo/sql/tables-sharedtracking.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Echo/+/master/sql/tables-sharedtracking.json
+  entityschema:
+    - path: extensions/EntitySchema/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/EntitySchema/+/refs/heads/master/sql/tables.json
+  flaggedrevs:
+    - path: extensions/FlaggedRevs/includes/backend/schema/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/FlaggedRevs/+/master/includes/backend/schema/tables.json
+  flow:
+    - path: extensions/Flow/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Flow/+/master/sql/tables.json
+  geo_data:
+    - path: extensions/GeoData/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/GeoData/+/master/sql/tables.json
+  globalblock_whitelist:
+    - path: extensions/GlobalBlocking/sql/tables-global_block_whitelist.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/GlobalBlocking/+/master/sql/tables-global_block_whitelist.json
+  globalblocking:
+    - path: extensions/GlobalBlocking/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/GlobalBlocking/+/master/sql/tables.json
+  globalusage:
+    - path: extensions/GlobalUsage/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/GlobalUsage/+/refs/heads/master/sql/tables.json
+  growthexperiments:
+    - path: extensions/GrowthExperiments/sql/growthexperiments_link_recommendations.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/GrowthExperiments/+/refs/heads/master/sql/growthexperiments_link_recommendations.json
+    - path: extensions/GrowthExperiments/sql/growthexperiments_link_submissions.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/GrowthExperiments/+/refs/heads/master/sql/growthexperiments_link_submissions.json
+    - path: extensions/GrowthExperiments/sql/growthexperiments_mentee_data.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/GrowthExperiments/+/refs/heads/master/sql/growthexperiments_mentee_data.json
+    - path: extensions/GrowthExperiments/sql/growthexperiments_mentor_mentee.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/GrowthExperiments/+/refs/heads/master/sql/growthexperiments_mentor_mentee.json
+    - path: extensions/GrowthExperiments/sql/growthexperiments_user_impact.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/GrowthExperiments/+/refs/heads/master/sql/growthexperiments_user_impact.json
+  jsonconfig:
+    - path: extensions/JsonConfig/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/JsonConfig/+/refs/heads/master/sql/tables.json
+  linter:
+    - path: extensions/Linter/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Linter/+/master/sql/tables.json
+  liquidthreads:
+    - path: extensions/LiquidThreads/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/LiquidThreads/+/master/sql/tables.json
+  loginnotify:
+    - path: extensions/LoginNotify/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/LoginNotify/+/master/sql/tables.json
+  mediamoderation:
+    - path: extensions/MediaModeration/schema/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/MediaModeration/+/master/schema/tables.json
+  newsletter:
+    - path: extensions/Newsletter/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Newsletter/+/refs/heads/master/sql/tables.json
+  oathauth:
+    - path: extensions/OATHAuth/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/OATHAuth/+/refs/heads/master/sql/tables.json
+  oauth:
+    - path: extensions/OAuth/schema/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/OAuth/+/refs/heads/master/schema/tables.json
+  oauth_ratelimiter:
+    - path: extensions/OAuthRateLimiter/schema/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/OAuthRateLimiter/+/refs/heads/master/schema/tables.json
+  ores:
+    - path: extensions/ORES/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/ORES/+/master/sql/tables.json
+  pageassessments:
+    - path: extensions/PageAssessments/db/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/PageAssessments/+/master/db/tables.json
+  pagetriage:
+    - path: extensions/PageTriage/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/PageTriage/+/master/sql/tables.json
+  proofread:
+    - path: extensions/ProofreadPage/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/ProofreadPage/+/master/sql/tables.json
+  property_suggester:
+    - path: extensions/PropertySuggester/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/PropertySuggester/+/refs/heads/master/sql/tables.json
+  readinglists:
+    - path: extensions/ReadingLists/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/ReadingLists/+/master/sql/tables.json
+  securepoll_main:
+    - path: extensions/SecurePoll/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/SecurePoll/+/master/sql/tables.json
+  spoofuser:
+    - path: extensions/AntiSpoof/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/AntiSpoof/+/master/sql/tables.json
+  timed_media_handler:
+    - path: extensions/TimedMediaHandler/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/TimedMediaHandler/+/master/sql/tables.json
+  translate:
+    - path: extensions/Translate/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Translate/+/master/sql/tables.json
+  uploadwizard:
+    - path: extensions/UploadWizard/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/UploadWizard/+/master/sql/tables.json
+  urlshortener:
+    - path: extensions/UrlShortener/schemas/table.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/UrlShortener/+/master/schemas/table.json
+  wb_changes:
+    - path: extensions/Wikibase/repo/sql/abstract/wb_changes.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Wikibase/+/master/repo/sql/abstract/wb_changes.json
+  wb_changes_subscription:
+    - path: extensions/Wikibase/repo/sql/abstract/wb_changes_subscription.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Wikibase/+/master/repo/sql/abstract/wb_changes_subscription.json
+  wb_id_counters:
+    - path: extensions/Wikibase/repo/sql/abstract/wb_id_counters.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Wikibase/+/master/repo/sql/abstract/wb_id_counters.json
+  wb_items_per_site:
+    - path: extensions/Wikibase/repo/sql/abstract/wb_items_per_site.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Wikibase/+/master/repo/sql/abstract/wb_items_per_site.json
+  wb_property_info:
+    - path: extensions/Wikibase/repo/sql/abstract/wb_property_info.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Wikibase/+/master/repo/sql/abstract/wb_property_info.json
+  wiki_lambda_abstractwiki_integrations:
+    - path: extensions/WikiLambda/sql/table-abstractwiki_integrations.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-abstractwiki_integrations.json
+  wiki_lambda_abstractwiki_render_status:
+    - path: extensions/WikiLambda/sql/table-abstractwiki_render_status.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-abstractwiki_render_status.json
+  wiki_lambda_client_usage:
+    - path: extensions/WikiLambda/sql/table-usage.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-usage.json
+  wiki_lambda_usage:
+    - path: extensions/WikLambda/sql/table-wikifunctions_usage.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-wikifunctions_usage.json
+  wiki_lambda_usage_wikis:
+    - path: extensions/WikLambda/sql/table-wikifunctions_usage_wikis.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-wikifunctions_usage_wikis.json
+  wiki_lambda_zlanguages:
+    - path: extensions/WikiLambda/sql/table-zlanguages.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-zlanguages.json
+  wiki_lambda_zobject_function_join:
+    - path: extensions/WikiLambda/sql/table-zobject_function_join.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-zobject_function_join.json
+  wiki_lambda_zobject_join:
+    - path: extensions/WikiLambda/sql/table-zobject_join.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-zobject_join.json
+  wiki_lambda_zobject_label_conflicts:
+    - path: extensions/WikiLambda/sql/table-zobject_label_conflicts.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-zobject_label_conflicts.json
+  wiki_lambda_zobject_labels:
+    - path: extensions/WikiLambda/sql/table-zobject_labels.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-zobject_labels.json
+  wiki_lambda_ztester_results:
+    - path: extensions/WikiLambda/sql/table-ztester_results.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLambda/+/refs/heads/master/sql/table-ztester_results.json
+  wikibase_client:
+    - path: extensions/Wikibase/client/sql/abstract/entity_usage.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Wikibase/+/master/client/sql/abstract/entity_usage.json
+  wikibase_quality_constraints:
+    - path: extensions/WikibaseQualityConstraints/sql/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikibaseQualityConstraints/+/refs/heads/master/sql/tables.json
+  wikibase_term_store:
+    - path: extensions/Wikibase/repo/sql/abstract/term_store.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/Wikibase/+/master/repo/sql/abstract/term_store.json
+  wikilove:
+    - path: extensions/WikiLove/patches/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikiLove/+/master/patches/tables.json
+  wikimediaantiabuse:
+    - path: extensions/WikimediaAntiAbuse/schema/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikimediaAntiAbuse/+/master/schema/tables.json
+  wikimediacampaignevents:
+    - path: extensions/WikimediaCampaignEvents/db_patches/tables.json
+      gerrit: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikimediaCampaignEvents/+/master/db_patches/tables.json
+dropped_tables:
+  # only tables that have been dropped in code but not yet in production
+  - cur
+  - hidden
+  - historical_thread
+  - oathauth_users

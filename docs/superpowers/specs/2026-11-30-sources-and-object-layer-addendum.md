@@ -353,7 +353,7 @@ val rows = uk.template("Template:Example list row").transclusions
   .map(page => Wikitext.parse(page.text).templates("Example list row").map(Monument.fromTemplate))
 ```
 
-Needs the markup module with the Sweble adapter. `Monument` stays in the application.
+Needs the markup module ([a parser of our own](2026-12-26-wikitext-parser-design.md) since 2026-12-26). `Monument` stays in the application.
 
 **E. Rewrite a template parameter on many pages, serially, with conflict retry (bots).**
 

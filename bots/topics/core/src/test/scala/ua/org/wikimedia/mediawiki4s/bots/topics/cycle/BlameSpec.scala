@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.measure.{ArticleSet, MadeGraph, 
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.bots.topics.{ArticleCategories, By, Decider, LinkSet, State}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class BlameSpec extends AnyFlatSpec with Matchers:
 
@@ -117,11 +118,13 @@ class BlameSpec extends AnyFlatSpec with Matchers:
     )
     val subjects = Vector("Other", "Keep")
     val own = TopicFile(
-      "Keep",
+      CategoryName("Keep"),
       Vector.empty,
       Vector.empty,
       Vector.empty,
-      MadeTopic.marks(Direction.Follow, Vector("Keep" -> "A"))
+      MadeTopic.marks(Direction.Follow, Vector("Keep" -> "A")),
+      None,
+      None
     )
     val before = MadeTopic.decider(kept, subjects, Vector.empty, Vector.empty, Vector(own))
     val stops = Vector("Keep" -> "A", "Keep" -> "B")
@@ -163,7 +166,7 @@ class BlameSpec extends AnyFlatSpec with Matchers:
       Vector(Blame.of(open, shut), Blame.of(shut, open)).map(_.possible).map { moved =>
         Vector(moved.opened, moved.closed).map { shift =>
           val causes = shift.causes.map { cause =>
-            val parts = cause.parts.map(p => (of.graph.title(p.topic), p.articles)).toSet
+            val parts = cause.parts.map(p => (of.graph.name(p.topic).value, p.articles)).toSet
             (MadeTopic.name(of, cause.link), parts, cause.soFar)
           }
           (shift.whole, causes, shift.remainder)

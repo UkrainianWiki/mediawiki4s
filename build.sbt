@@ -27,15 +27,23 @@ val OxVersion = "1.1.3"
 val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
+// BSD-2, with native code for the common systems and no dependency of its own.
+val ZstdJniVersion = "1.6.0-3"
 val JenaVersion = "6.4.0"
-// The slf4j API that jena-arq brings.
+// Only the core of Jetty, without servlets: the server of the wikitext API and of the bots' pages.
+val JettyVersion = "12.1.16"
+// The annotations that tell Kotlin what is never null: javac alone needs them.
+val JSpecifyVersion = "1.0.0"
+val MariadbVersion = "3.5.3"
+// The slf4j API that jena-arq brings; the replicas' tests take its silent logger.
 val Slf4jVersion = "2.0.18"
 
 // Live-API tests (Integration) and disposable-container tests (Container) run only on request.
 lazy val integrationSettings = Seq(
   Test / testOptions ++= Seq(
     "MEDIAWIKI4S_INTEGRATION" -> "ua.org.wikimedia.mediawiki4s.Integration",
-    "MEDIAWIKI4S_CONTAINER" -> "ua.org.wikimedia.mediawiki4s.Container"
+    "MEDIAWIKI4S_CONTAINER" -> "ua.org.wikimedia.mediawiki4s.Container",
+    "MEDIAWIKI4S_REPLICA" -> "ua.org.wikimedia.mediawiki4s.Replica"
   ).collect {
     case (variable, tag) if !sys.env.get(variable).contains("1") =>
       Tests.Argument(TestFrameworks.ScalaTest, "-l", tag)
@@ -53,6 +61,227 @@ lazy val model = project
     name := "mediawiki4s-model",
     description := "Shared data model of mediawiki4s: ids, titles, namespaces and page, revision, file and account records, without HTTP or JSON"
   )
+
+// A parser of wikitext of our own, in which every node is a span of the source. Pure, on the shared
+// model; its specs read cases and trees in JSON (ujson) and unpack the archives of two other
+// parsers' test suites (commons-compress).
+lazy val wikitextCore = project
+  .in(file("wikitext/core"))
+  .dependsOn(model)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext",
+    description := "A parser of wikitext for mediawiki4s: a page's templates and links as spans of its source",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// The parser for programs in Java and Kotlin: Java's own types over `wikitextCore`, in Java. Its specs
+// compare the two, and read what wikis say of themselves with core.
+lazy val wikitextJava = project
+  .in(file("wikitext/java"))
+  .dependsOn(wikitextCore % "compile->compile;test->test", core % Test)
+  .settings(
+    compatSettings,
+    styleChecks,
+    javaArtifact,
+    name := "mediawiki4s-wikitext-java",
+    description := "The parser of wikitext of mediawiki4s for programs in Java and Kotlin",
+    libraryDependencies ++= Seq(
+      "org.jspecify" % "jspecify" % JSpecifyVersion % CompileOnly,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// A page's templates expanded without a wiki, by the parser above; its specs read the wiki's own
+// description of itself with core.
+lazy val wikitextExpand = project
+  .in(file("wikitext/expand"))
+  .dependsOn(wikitextCore, core % Test)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-expand",
+    description := "The templates of a wikitext page expanded without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// What languages are called in all languages: files alone, for a caller who wants them.
+lazy val wikitextLanguageNames = project
+  .in(file("wikitext/language-names"))
+  .dependsOn(wikitextExpand)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-language-names",
+    description := "What languages are called in each language, as on Wikimedia's wikis, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The Lua modules of a wiki (Scribunto) run without it, by a Lua 5.1 of our own; its specs read
+// cases in JSON and unpack Lua's own test suite.
+lazy val wikitextLua = project
+  .in(file("wikitext/lua"))
+  .dependsOn(
+    wikitextExpand % "compile->compile;test->test",
+    wikitextCore % "test->test",
+    wikitextLanguageNames % Test
+  )
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-lua",
+    description := "The Lua modules of a wikitext page run without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// What the Lua modules of a page take from Wikidata, from a source that the caller gives.
+lazy val wikitextWikidata = project
+  .in(file("wikitext/wikidata"))
+  .dependsOn(wikitextLua % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-wikidata",
+    description := "What the Lua modules of a wikitext page take from Wikidata, without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1",
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// A formula in TeX as the MathML of the extension Math, on no library; its specs read cases in JSON
+// and the extension's own tests, fetched as the test suites of the parsers are.
+lazy val wikitextMath = project
+  .in(file("wikitext/math"))
+  .dependsOn(wikitextCore % "test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-math",
+    description := "Formulas in TeX as the MathML that MediaWiki writes, made without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// The HTML of a page, made of its expanded text as MediaWiki's classic parser makes it; its specs
+// read cases in JSON.
+lazy val wikitextHtml = project
+  .in(file("wikitext/html"))
+  .dependsOn(
+    wikitextExpand % "compile->compile;test->test",
+    wikitextMath,
+    wikitextCore % "test->test",
+    wikitextLua % Test,
+    wikitextWikidata % Test
+  )
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-html",
+    description := "The HTML of a wikitext page made without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// MediaWiki's `action=parse` and `action=expandtemplates` answered by the modules above, without
+// HTTP; apidocs has the parameters that a request may have.
+lazy val wikitextApi = project
+  .in(file("wikitext/api"))
+  .dependsOn(
+    wikitextExpand % "compile->compile;test->test",
+    wikitextHtml % "compile->compile;test->test",
+    wikitextLanguageNames,
+    wikitextLua,
+    wikitextWikidata,
+    extWikibase,
+    apidocs,
+    core % "compile->compile;test->test"
+  )
+  .settings(
+    compatSettings,
+    integrationSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-api",
+    description := "Answers to the requests of MediaWiki's API that render wikitext, made without a wiki, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The API above behind HTTP, for one wiki whose templates it asks for: a program to run.
+lazy val wikitextServer = project
+  .in(file("wikitext/server"))
+  .dependsOn(wikitextApi % "compile->compile;test->test", cli)
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-server",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.wikitext.server.Main"),
+    botJar,
+    assembly / assemblyJarName := "mediawiki4s-wikitext-server.jar",
+    libraryDependencies ++= Seq(
+      "org.eclipse.jetty" % "jetty-server" % JettyVersion,
+      // Jetty logs through slf4j: what fails is told by the server itself.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// What parser-features/ asks of the modules above: their answers to its cases. Not published, so it
+// may read cases with what their tests have for that.
+lazy val wikitextTools = project
+  .in(file("wikitext/tools"))
+  .dependsOn(
+    wikitextHtml % "compile->test",
+    wikitextLua % "compile->test",
+    wikitextWikidata % "compile->test",
+    wikitextLanguageNames,
+    core,
+    dumpsPages % "compile->compile;test->test"
+  )
+  .settings(
+    compatNotPublished,
+    styleChecks,
+    name := "mediawiki4s-wikitext-tools",
+    publish / skip := true,
+    // Of its own JVM: in one that sbt has used for long, Java may name a time zone otherwise.
+    fork := true,
+    run / baseDirectory := (ThisBuild / baseDirectory).value,
+    Test / baseDirectory := (ThisBuild / baseDirectory).value,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+lazy val wikitext = project
+  .in(file("wikitext"))
+  .aggregate(
+    wikitextCore,
+    wikitextJava,
+    wikitextExpand,
+    wikitextLanguageNames,
+    wikitextLua,
+    wikitextWikidata,
+    wikitextMath,
+    wikitextHtml,
+    wikitextApi,
+    wikitextServer,
+    wikitextTools
+  )
+  .settings(compatNotPublished, publish / skip := true)
 
 // Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV
 // or JSON and read back from CSV or TSV by its header. The base module depends on nothing; CSV and
@@ -118,6 +347,28 @@ lazy val compatSettings = Seq(
   ))
 )
 
+// Libraries that a project is compiled with and that its POM does not name.
+lazy val CompileOnly = config("compile-only").hide
+
+// An artifact written in Java, after `compatSettings`: its name has no Scala version, MiMa asks for it
+// so, and it has no TASTy. javac and javadoc take no warning.
+lazy val javaArtifact = Seq(
+  crossPaths := false,
+  ivyConfigurations += CompileOnly,
+  Compile / unmanagedClasspath ++=
+    update.value.select(configurationFilter(CompileOnly.name)).map(Attributed.blank),
+  // A spec that reads the annotations sees none without their classes.
+  Test / unmanagedClasspath ++=
+    update.value.select(configurationFilter(CompileOnly.name)).map(Attributed.blank),
+  Compile / javacOptions := Seq("--release", "21", "-Xlint:all", "-Werror"),
+  Compile / doc / javacOptions := Seq("--release", "21", "-Xdoclint:all", "-Werror", "-quiet"),
+  mimaPreviousArtifacts := {
+    val (org, module) = (organization.value, moduleName.value)
+    CompatBaseline.map(version => org % module % version).toSet
+  },
+  tastyMiMaPreviousArtifacts := Set.empty
+)
+
 // Unpublished projects have no baseline: both gates pass on them without analysing.
 lazy val compatNotPublished = Seq(
   mimaPreviousArtifacts := Set.empty,
@@ -125,7 +376,7 @@ lazy val compatNotPublished = Seq(
 )
 
 lazy val core = project
-  .in(file("core"))
+  .in(file("api/core"))
   .dependsOn(model)
   .settings(
     compatSettings,
@@ -135,7 +386,7 @@ lazy val core = project
     description := "MediaWiki Action API client for Scala 3: request pipeline, query engine, session and typed module bindings",
     // sbt forbids core(test) -> testkit -> core, so core's tests compile the kit's sources
     Test / unmanagedSourceDirectories +=
-      (ThisBuild / baseDirectory).value / "testkit" / "src" / "main" / "scala",
+      (ThisBuild / baseDirectory).value / "api" / "testkit" / "src" / "main" / "scala",
     Test / unmanagedResourceDirectories += (ThisBuild / baseDirectory).value / "snapshots",
     // open-enums.tsv, against which GeneratedSetBehaviours pins every generated ParamMeta.open
     Test / unmanagedResourceDirectories +=
@@ -150,7 +401,7 @@ lazy val core = project
   )
 
 lazy val testkit = project
-  .in(file("testkit"))
+  .in(file("api/testkit"))
   .dependsOn(core)
   .settings(
     compatSettings,
@@ -160,7 +411,7 @@ lazy val testkit = project
   )
 
 lazy val cats = project
-  .in(file("integrations/cats"))
+  .in(file("api/integrations/cats"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -177,7 +428,7 @@ lazy val cats = project
   )
 
 lazy val zio = project
-  .in(file("integrations/zio"))
+  .in(file("api/integrations/zio"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -194,7 +445,7 @@ lazy val zio = project
   )
 
 lazy val pekko = project
-  .in(file("integrations/pekko"))
+  .in(file("api/integrations/pekko"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -210,7 +461,7 @@ lazy val pekko = project
   )
 
 lazy val ox = project
-  .in(file("integrations/ox"))
+  .in(file("api/integrations/ox"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -227,7 +478,7 @@ lazy val ox = project
 // Extension packs: modules that a MediaWiki extension adds, generated from a set recorded from the
 // wiki named in the set's set.json. Their tests reuse core's (GeneratedSetBehaviours, the kit).
 lazy val extWikibase = project
-  .in(file("ext-wikibase"))
+  .in(file("api/ext-wikibase"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -239,14 +490,26 @@ lazy val extWikibase = project
   )
 
 lazy val extWikimedia = project
-  .in(file("ext-wikimedia"))
+  .in(file("api/ext-wikimedia"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
     integrationSettings,
     styleChecks,
     name := "mediawiki4s-ext-wikimedia",
-    description := "Wikimedia extension modules for mediawiki4s, generated from a commons.wikimedia.org snapshot",
+    description := "Wikimedia extension modules for mediawiki4s, generated from snapshots of commons.wikimedia.org and en.wikipedia.org",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+lazy val extWikisource = project
+  .in(file("api/ext-wikisource"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    integrationSettings,
+    styleChecks,
+    name := "mediawiki4s-ext-wikisource",
+    description := "Wikisource's ProofreadPage modules for mediawiki4s, generated from an en.wikisource.org snapshot",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
@@ -279,6 +542,11 @@ lazy val codegen = project
 // sbt "snapshotParamInfo core" records snapshots/core from its source (see snapshots/core/set.json).
 addCommandAlias("snapshotParamInfo", "codegen/run snapshot")
 
+// sbt "snapshotGroups core" records snapshots/core/groups.json: which parameters of each module
+// exclude each other, probed in the running container as its admin (MEDIAWIKI4S_CONTAINER=1 and
+// the variables of scripts/mediawiki-container.sh env); it writes to that wiki, never another.
+addCommandAlias("snapshotGroups", "codegen/run snapshot-groups")
+
 // sbt snapshotTables records snapshots/tables: the schema files that its sources.tsv lists and the
 // CREATE TABLE of every table in the wikis' dumps.
 addCommandAlias("snapshotTables", "codegen/run snapshot-tables")
@@ -293,15 +561,33 @@ addCommandAlias("coverageReport", "codegen/run coverage")
 // sbt compatCheck compares the binary and TASTy interfaces with CompatBaseline (docs/compatibility.md).
 addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
 
+// sbt testOthers runs the tests of every project that is in neither "bots/test" nor "wikitext/test": the
+// three parts of "test", for CI's three machines. A new project is in one of them by itself.
+lazy val testOthers = taskKey[Unit]("Runs the tests of the projects outside bots and wikitext")
+
+testOthers := (Test / test)
+  .all(
+    ScopeFilter(
+      inAggregates(LocalProject("root")) --
+        inAggregates(LocalProject("bots")) -- inAggregates(LocalProject("wikitext"))
+    )
+  )
+  .value
+
 // The API's own documentation of every generated module, read at run time from the docs resources
-// that sbt generateModules writes to apidocs/src/main/resources (one docs.json per set), its text as
-// plain text or Markdown, a request as code over the generated classes, and the check of a request
-// against the recorded parameters.
+// that sbt generateModules writes to api/apidocs/src/main/resources (one docs.json per set), its
+// text as plain text or Markdown, a request as code over the generated classes, and the check of a
+// request against the recorded parameters.
 lazy val apidocs = project
-  .in(file("apidocs"))
+  .in(file("api/apidocs"))
   // core's tests for TypedBindingsSpec, which finds the bindings through core's BindingStyle; the
   // packs only for the tests: the generated examples of their sets build their classes.
-  .dependsOn(core % "compile->compile;test->test", extWikibase % Test, extWikimedia % Test)
+  .dependsOn(
+    core % "compile->compile;test->test",
+    extWikibase % Test,
+    extWikimedia % Test,
+    extWikisource % Test
+  )
   .settings(
     compatSettings,
     styleChecks,
@@ -314,7 +600,7 @@ lazy val apidocs = project
 // apidocs' test sources (generated/{Set}Examples.scala), where ExamplesSpec compiles and checks
 // them. sbt generateModules runs it after the generator has written the docs resources.
 lazy val apidocsGen = project
-  .in(file("apidocs/gen"))
+  .in(file("api/apidocs/gen"))
   .dependsOn(apidocs)
   .settings(
     compatNotPublished,
@@ -327,7 +613,8 @@ lazy val apidocsGen = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
-// Unpublished: the snippets of the README and the migration guide, compiled and never run.
+// Unpublished: the snippets of the READMEs and the migration guide, compiled and never run, those of
+// Java too.
 lazy val examples = project
   .in(file("examples"))
   .dependsOn(
@@ -336,8 +623,21 @@ lazy val examples = project
     extWikibase,
     extWikimedia,
     pageviews,
+    cache,
+    wikitextCore,
+    wikitextJava,
+    wikitextExpand,
+    wikitextLanguageNames,
+    wikitextLua,
+    wikitextWikidata,
+    wikitextMath,
+    wikitextHtml,
+    wikitextApi,
     dumpsCategories,
     dumpsHistory,
+    dumpsPages,
+    dumpsWikidata,
+    replicas,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
     cli % "compile->compile;test->test"
@@ -351,7 +651,7 @@ lazy val examples = project
     name := "mediawiki4s-examples",
     publish / skip := true,
     Test / fork := true,
-    // DocSnippetsSpec reads README.md and docs/ from the repository root
+    // DocSnippetsSpec reads the READMEs and docs/ from the repository root
     Test / baseDirectory := (ThisBuild / baseDirectory).value,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
@@ -399,12 +699,13 @@ lazy val botsChecks = Seq(
 // The reusable command-line layer (terminal, masking, signals, exit statuses) and the mwx tool, a raw
 // API explorer with troubleshooting tools; direct style on Wiki[Identity].
 lazy val cli = project
-  .in(file("cli"))
+  .in(file("api/cli"))
   .dependsOn(
     core % "compile->compile;test->test",
     apidocs,
     extWikibase,
     extWikimedia,
+    extWikisource,
     tablesCsv,
     tablesJson
   )
@@ -472,7 +773,10 @@ lazy val dumpsCore = project
     styleChecks,
     name := "mediawiki4s-dumps",
     description := "Database dumps of Wikimedia wikis for mediawiki4s: a table's rows as they stream, and the dumps' runs",
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 lazy val dumpsCategories = project
@@ -500,14 +804,68 @@ lazy val dumpsHistory = project
     )
   )
 
+lazy val dumpsPages = project
+  .in(file("dumps/pages"))
+  .dependsOn(dumpsCore % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-dumps-pages",
+    description := "The text of a wiki's pages, read from Wikimedia's content file exports, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+lazy val dumpsWikidata = project
+  .in(file("dumps/wikidata"))
+  // The renderer's module in the tests alone: the store must answer as its texts of entities do.
+  .dependsOn(dumpsCore % "compile->compile;test->test", wikitextWikidata % "test->compile")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-dumps-wikidata",
+    description := "The items of Wikidata's dump, and a store of those that chosen wikis use, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.github.luben" % "zstd-jni" % ZstdJniVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 lazy val dumps = project
   .in(file("dumps"))
-  .aggregate(dumpsCore, dumpsCategories, dumpsHistory)
+  .aggregate(dumpsCore, dumpsCategories, dumpsHistory, dumpsPages, dumpsWikidata, pageviews)
+  .settings(compatNotPublished, publish / skip := true)
+
+// Wikimedia's wiki replicas and a tool's own database on Toolforge, over plain JDBC, in direct style.
+lazy val replicas = project
+  .in(file("database/replicas"))
+  .dependsOn(
+    core % "compile->compile;test->test",
+    dumpsCore,
+    // The API's answers that the live spec compares with.
+    extWikimedia % "test->compile"
+  )
+  .settings(
+    compatSettings,
+    styleChecks,
+    integrationSettings,
+    name := "mediawiki4s-replicas",
+    description := "Typed lookups on Wikimedia's wiki replicas, and a tool's own database on Toolforge, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "org.mariadb.jdbc" % "mariadb-java-client" % MariadbVersion,
+      // The driver logs each error of a server, else to the console: silent in the tests alone.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+lazy val database = project
+  .in(file("database"))
+  .aggregate(replicas)
   .settings(compatNotPublished, publish / skip := true)
 
 // Page views: Wikimedia's analytics API and one wiki's part of the pageview dumps, in direct style.
 lazy val pageviews = project
-  .in(file("pageviews"))
+  .in(file("dumps/pageviews"))
   .dependsOn(core % "compile->compile;test->test", dumpsCore)
   .settings(
     compatSettings,
@@ -517,13 +875,33 @@ lazy val pageviews = project
     description := "Page views of Wikimedia wikis for mediawiki4s: the analytics API and one wiki's part of the pageview dumps",
     libraryDependencies ++= Seq(
       "com.softwaremill.ox" %% "core" % OxVersion,
-      "org.apache.commons" % "commons-compress" % CommonsCompressVersion,
+      // The tests pack files with it; what unpacks them is dumpsCore's.
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion % Test,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     )
   )
 
-// The popular-articles bot: the most read articles of a wiki over a period. It only reads. The
-// engine, without a `main`, argument reading or console.
+// A wiki's answers kept in a folder, as a backend that is asked only for what is not there. A module
+// of its own, since sttp's caching backend brings jsoniter-scala and the slf4j API.
+lazy val cache = project
+  .in(file("api/cache"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-cache",
+    description := "Keeps the answers of a MediaWiki API in a folder, so that mediawiki4s sends no read twice",
+    libraryDependencies ++= Seq(
+      "com.softwaremill.sttp.client4" %% "caching-backend" % SttpVersion,
+      // sttp's caching logs through slf4j: nothing is logged here, and no line says so.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// The popular-articles bot: the most read articles of a wiki over a period. It writes to a
+// wiki only when asked to publish and to confirm. The engine, without a `main`, argument reading or
+// console.
 lazy val botsPopular = project
   .in(file("bots/popular/core"))
   .dependsOn(
@@ -558,7 +936,12 @@ lazy val botsUi = project
     botsChecks,
     name := "mediawiki4s-bots-ui",
     publish / skip := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      "org.eclipse.jetty" % "jetty-server" % JettyVersion,
+      // Jetty logs through slf4j: what fails is told by the server itself.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 // The popular bot's local web UI, on the engine.
@@ -578,7 +961,13 @@ lazy val botsPopularUi = project
 // The popular bot's command line: decline, `Main` and the one jar.
 lazy val botsPopularCli = project
   .in(file("bots/popular/cli"))
-  .dependsOn(botsPopular % "compile->compile;test->test", botsPopularUi, cli)
+  .dependsOn(
+    botsPopular % "compile->compile;test->test",
+    botsPopularUi,
+    cli,
+    // The dump files made in memory (DumpBytes), for the offline stand-in of the sites.
+    pageviews % "test->test"
+  )
   .settings(
     compatNotPublished,
     integrationSettings,
@@ -588,9 +977,16 @@ lazy val botsPopularCli = project
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.popular.cli.Main"),
     run / fork := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    // OfflineRunSpec starts the bot from the class path of the JVM it runs in.
+    Test / fork := true,
+    libraryDependencies ++= Seq(
+      // As for botsUi, whose Runtime libraries do not come with it into the jar.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    ),
     botJar,
-    assembly / assemblyJarName := "mediawiki4s-popular.jar"
+    assembly / assemblyJarName := "mediawiki4s-popular.jar",
+    nativeExecutable
   )
 
 // The metrics bot: an affiliate's year counted from a register of its activities. It only reads. The
@@ -600,11 +996,15 @@ lazy val botsMetrics = project
   .in(file("bots/metrics/core"))
   .dependsOn(
     botsCommon % "compile->compile;test->test",
+    cache % "compile->compile;test->test",
     dumpsCore,
     dumpsHistory % "compile->compile;test->test",
     extWikimedia,
+    extWikisource,
+    replicas % "compile->compile;test->test",
     tablesCore,
-    tablesCsv
+    tablesCsv,
+    wikitextCore
   )
   .settings(
     compatNotPublished,
@@ -613,13 +1013,32 @@ lazy val botsMetrics = project
     botsChecks,
     name := "mediawiki4s-bots-metrics",
     publish / skip := true,
+    libraryDependencies ++= Seq(
+      // sttp's caching logs through slf4j: nothing is logged, and no line says that there is no logger.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// The metrics bot's local page, on the engine: the project's folder and the run in progress.
+lazy val botsMetricsUi = project
+  .in(file("bots/metrics/ui"))
+  .dependsOn(botsMetrics % "compile->compile;test->test", botsUi % "compile->compile;test->test")
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-metrics-ui",
+    publish / skip := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
-// The metrics bot's command line: decline, `Main` and the one jar; dumpsCore for the cache's folder.
+// The metrics bot's command line: decline, `Main` and the one jar with the page (`metricsPage`);
+// dumpsCore for the cache's folder and the source of the history files.
 lazy val botsMetricsCli = project
   .in(file("bots/metrics/cli"))
-  .dependsOn(botsMetrics % "compile->compile;test->test", cli, dumpsCore)
+  .dependsOn(botsMetrics % "compile->compile;test->test", botsMetricsUi, cli, dumpsCore)
   .settings(
     compatNotPublished,
     integrationSettings,
@@ -629,10 +1048,126 @@ lazy val botsMetricsCli = project
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.metrics.cli.Main"),
     run / fork := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    libraryDependencies ++= Seq(
+      // As for botsMetrics, whose Runtime libraries do not come with it into the jar.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    ),
     botJar,
-    assembly / assemblyJarName := "mediawiki4s-metrics.jar"
+    assembly / assemblyJarName := "mediawiki4s-metrics.jar",
+    pageOfMetrics
   )
+
+lazy val metricsPage =
+  taskKey[File]("The metrics bot's page, built by npm: the folder to put on a class path")
+
+/** The metrics bot's page (`bots/metrics/web`), built only for the jar and for `run`, so that
+  * nothing else needs Node, and only when a file of it changed since it was built last.
+  */
+lazy val pageOfMetrics: Seq[Setting[?]] = Seq(
+  metricsPage := {
+    val web = (ThisBuild / baseDirectory).value / "bots" / "metrics" / "web"
+    val dist = web / "dist"
+    val log = streams.value.log
+    val built = FileFunction.cached(
+      streams.value.cacheDirectory / "page",
+      FilesInfo.hash,
+      FilesInfo.hash
+    ) { _ =>
+      npm(web, log, "ci", "--ignore-scripts", "--no-fund", "--no-audit")
+      npm(web, log, "run", "build")
+      dist.allPaths.filter(_.isFile).get().toSet
+    }
+    val sources = IO.listFiles(web).toSet -- Set(dist, web / "node_modules")
+    built(sources.flatMap(_.allPaths.filter(_.isFile).get()))
+    dist
+  },
+  assembly / fullClasspath += Attributed.blank(metricsPage.value),
+  Compile / run / fullClasspath := (Runtime / fullClasspath).value :+
+    Attributed.blank(metricsPage.value),
+  Compile / run := Defaults
+    .runTask(
+      Compile / run / fullClasspath,
+      Compile / run / mainClass,
+      Compile / run / runner
+    )
+    .evaluated
+)
+
+/** Runs npm in `folder`. */
+def npm(folder: File, log: Logger, words: String*): Unit = {
+  import scala.sys.process.{Process, ProcessLogger}
+  val program = if (scala.util.Properties.isWin) "npm.cmd" else "npm"
+  val status =
+    try Process(program +: words, folder) ! ProcessLogger(line => log.info(line))
+    catch {
+      case _: java.io.IOException =>
+        throw new MessageOnlyException("the metrics page needs Node 26 and npm")
+    }
+  if (status != 0)
+    throw new MessageOnlyException(s"npm ${words.mkString(" ")} failed ($status)")
+}
+
+lazy val nativeImage = taskKey[File]("The popular bot as an executable that needs no Java")
+lazy val nativeTrace = taskKey[Unit]("Record the executable's reachability metadata")
+
+/** The folder of the native image kit, as `GRAALVM_HOME` gives it. */
+def nativeKit(): File =
+  sys.env.get("GRAALVM_HOME").map(file).getOrElse {
+    throw new MessageOnlyException(
+      "set GRAALVM_HOME to the folder of a Liberica Native Image Kit (bots/popular/README.md)"
+    )
+  }
+
+/** The manifest linked into the executable for Windows, as native.yml does it too. */
+def windowsOptions(manifest: File): Seq[String] =
+  Seq("/MANIFEST:EMBED", s"/MANIFESTINPUT:${manifest.getPath}")
+    .map(option => s"-H:NativeLinkerOption=$option")
+
+/** The popular bot's native executable (`nativeImage`), the metadata it needs (`nativeTrace`, whose
+  * file is committed) and the jar of its check (`Test/assembly`), which CI runs beside each
+  * target's executable.
+  */
+lazy val nativeExecutable: Seq[Setting[?]] = Seq(
+  nativeImage := {
+    val folder = target.value / "native"
+    IO.delete(folder)
+    IO.createDirectory(folder)
+    val windows = scala.util.Properties.isWin
+    val command = Seq(
+      (nativeKit() / "bin" / (if (windows) "native-image.cmd" else "native-image")).getPath,
+      s"@${(baseDirectory.value / "native-image.args").getPath}"
+    ) ++ (if (windows) windowsOptions(baseDirectory.value / "windows.manifest") else Nil) ++ Seq(
+      "-jar",
+      assembly.value.getPath,
+      "-o",
+      (folder / "popular").getPath
+    )
+    val status = scala.sys.process.Process(command).!(streams.value.log)
+    if (status != 0) throw new MessageOnlyException(s"native-image failed ($status)")
+    folder / (if (windows) "popular.exe" else "popular")
+  },
+  nativeTrace := Def.taskDyn {
+    val cache = sys.env.get("XDG_CACHE_HOME").map(file).getOrElse(Path.userHome / ".cache")
+    val metadata = (Compile / resourceDirectory).value /
+      "META-INF" / "native-image" / "ua.org.wikimedia" / "popular"
+    val words = Seq(
+      nativeKit(),
+      assembly.value,
+      cache / "mediawiki4s" / "pageviews" / "fonts",
+      metadata
+    ).map(path => '"' + path.getPath + '"').mkString(" ")
+    (Test / runMain).toTask(
+      s" ua.org.wikimedia.mediawiki4s.bots.popular.cli.offline.NativeTrace $words"
+    )
+  }.value
+) ++ inConfig(Test)(baseAssemblySettings) ++ Seq(
+  Test / assembly / assemblyOutputPath := target.value / "popular-native-check.jar",
+  Test / assembly / mainClass :=
+    Some("ua.org.wikimedia.mediawiki4s.bots.popular.cli.offline.NativeCheck"),
+  Test / assembly / test := {},
+  Test / assembly / assemblyMergeStrategy := (assembly / assemblyMergeStrategy).value
+)
 
 /** One jar to run a bot with `java -jar` (`sbt {project}/assembly`); the project names it. CI's
   * test runs the tests.
@@ -646,6 +1181,8 @@ lazy val botJar: Seq[Setting[?]] = Seq(
     case PathList("META-INF", "versions", _, "module-info.class") => MergeStrategy.discard
     // Libraries find their parts by these files: every line of each is kept.
     case PathList("META-INF", "services", _*) => MergeStrategy.filterDistinctLines
+    // Only the Scala compiler reads these, a third of the jar. The published artifacts keep theirs.
+    case other if other.endsWith(".tasty") => MergeStrategy.discard
     case PathList(path @ _*) if LicenceFiles.contains(path.last.toUpperCase) =>
       MergeStrategy.rename
     case other =>
@@ -665,6 +1202,9 @@ lazy val botsTopics = project
   .dependsOn(
     botsCommon % "compile->compile;test->test",
     dumpsCategories % "compile->compile;test->test",
+    dumpsWikidata % "compile->compile;test->test",
+    extWikimedia,
+    replicas,
     tablesCore
   )
   .settings(
@@ -739,34 +1279,46 @@ lazy val bots = project
     botsPopularUi,
     botsPopularCli,
     botsMetrics,
+    botsMetricsUi,
     botsMetricsCli,
     botsTopics,
     botsTopicsCli
   )
   .settings(compatNotPublished, publish / skip := true)
 
-// The effect-library adapters live under integrations/; the aggregate itself is not published.
+// The effect-library adapters live under api/integrations/; the aggregate itself is not published.
 lazy val integrations = project
-  .in(file("integrations"))
+  .in(file("api/integrations"))
   .aggregate(cats, zio, pekko, ox)
+  .settings(compatNotPublished, publish / skip := true)
+
+// The API client's modules live under api/; the aggregate itself is not published.
+lazy val api = project
+  .in(file("api"))
+  .aggregate(
+    core,
+    testkit,
+    integrations,
+    extWikibase,
+    extWikimedia,
+    extWikisource,
+    cache,
+    apidocs,
+    apidocsGen,
+    cli
+  )
   .settings(compatNotPublished, publish / skip := true)
 
 lazy val root = project
   .in(file("."))
   .aggregate(
     model,
+    wikitext,
     tables,
-    core,
-    testkit,
-    integrations,
-    extWikibase,
-    extWikimedia,
+    api,
     dumps,
-    pageviews,
+    database,
     benchmarks,
-    apidocs,
-    apidocsGen,
-    cli,
     codegen,
     examples,
     bots
