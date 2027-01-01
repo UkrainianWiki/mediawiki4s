@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   BindingStyle,
+  IdKeyCheck,
   ModuleUnavailable,
   PageProps,
   PagePropsParams,
@@ -144,6 +145,14 @@ class AssessmentsBindingsSpec extends AnyFlatSpec with Matchers:
 
   private val objects =
     BindingStyle.bindingObjects(files, "ua.org.wikimedia.mediawiki4s.wikimedia.assessments")
+
+  they should "read every id key as the kind id-keys.tsv gives it" in {
+    val fields = IdKeyCheck.fields(objects)
+    val modules = SetSnapshot("assessments").paths.toSet
+    fields.map(_.key) shouldBe Vector("pageid", "ns", "title")
+    IdKeyCheck.mismatches(fields, IdKeyCheck.lines, IdKeyCheck.LeftOut) shouldBe empty
+    IdKeyCheck.unused(fields, IdKeyCheck.lines, modules, wildcards = false) shouldBe empty
+  }
 
   they should "state their response tier once, on a line of its own" in {
     BindingStyle.statedTiers(files) shouldBe Map("ProjectPages" -> "fixed")

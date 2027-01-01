@@ -165,11 +165,11 @@ These stay as they are, each with the rule's exception and its reason in Task 5:
 **Interfaces:**
 - Produces: `IdKeyCheck.declared(module: String, binding: AnyRef): Vector[Keyed]`, the public (in bytecode) zero-argument members that give a `DeclaredKey` or a `Vector` of them, `Keyed.key` being the whole path. `fields(objects)` includes them.
 
-- [ ] **Step 1: Write the failing tests** in `IdKeyCheckSpec`, on sample objects: a declared key of another kind than its line, one without a line, a line that nothing declares, and a nested path each give one problem that names the module and the path; a key held in a `lazy val` and one in a `Vector` are found; a shared line (`*`) matches `pageid` at the top of an answer and not `links[].pageid`.
-- [ ] **Step 2: See them fail; Step 3: implement.** A nested line is now read by a declared key as a plain one is by a field. Remove from `ReadOutside` and `Nested` every entry that names a reader; those of modules without a binding stay. Run `session.UserInfo`'s keys as the module `query+userinfo`.
-- [ ] **Step 4: Run** `sbt core/test extWikimedia/test extWikibase/test extWikisource/test`. Expected: PASS. A problem it finds in a real decoder is a finding: report it, do not only silence it.
-- [ ] **Step 5: Mutation check.** Change `Edit`'s `newrevid` key to read a `PageId` with the decoder adapted, see the check fail with `edit` and `newrevid` in its message, and put it back.
-- [ ] **Step 6: Commit:** `test(core): IdKeyCheck holds the decoders' declared keys to id-keys.tsv`
+- [x] **Step 1: Write the failing tests** in `IdKeyCheckSpec`, on sample objects: a declared key of another kind than its line, one without a line, a line that nothing declares, and a nested path each give one problem that names the module and the path; a key held in a `lazy val` and one in a `Vector` are found; a shared line (`*`) matches `pageid` at the top of an answer and not `links[].pageid`.
+- [x] **Step 2: See them fail; Step 3: implement.** A nested line is now read by a declared key as a plain one is by a field. Remove from `ReadOutside` and `Nested` every entry that names a reader; those of modules without a binding stay. Run `session.UserInfo`'s keys as the module `query+userinfo`.
+- [x] **Step 4: Run** `sbt core/test extWikimedia/test extWikibase/test extWikisource/test`. Expected: PASS. A problem it finds in a real decoder is a finding: report it, do not only silence it.
+- [x] **Step 5: Mutation check.** Change `Edit`'s `newrevid` key to read a `PageId` with the decoder adapted, see the check fail with `edit` and `newrevid` in its message, and put it back.
+- [x] **Step 6: Commit:** `test(core): IdKeyCheck holds the decoders' declared keys to id-keys.tsv`
 
 ### Task 5: the rule, and the documents
 

@@ -1,10 +1,17 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import java.nio.file.Files
+
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate}
+import ua.org.wikimedia.mediawiki4s.session.UserInfo as SessionUserInfo
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Binding-like objects that the check must refuse or read in full. */
 object IdKeyCheckSamples:
@@ -35,6 +42,35 @@ object IdKeyCheckSamples:
   object ActorAlone:
     val user: Fields[Tuple, Tuple] =
       new Fields(Vector(Fields.Spec("user", Gate.Always, _ => 0, Vector("user", "userid"), None)))
+
+  /** Declared keys as bindings hold them: by themselves, in a lazy val, in a `Vector`. */
+  object Declares:
+    private[mediawiki4s] val PageIdKey: DeclaredKey[PageId] = DeclaredKey[PageId]("pageid")
+    private[mediawiki4s] lazy val LaterKey: DeclaredKey[UserId] = DeclaredKey[UserId]("userid")
+    private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =
+      Vector(DeclaredKey[PageTitle]("title").at("links[]"), PageIdKey.at("links[]"))
+
+  /** A private key, which no reflection over the public members finds. */
+  object HidesPrivate:
+    private val HiddenKey: DeclaredKey[PageId] = DeclaredKey[PageId]("pageid")
+    def read(row: ujson.Obj): PageId = HiddenKey.required(row)
+
+  /** A key in an object of its own. */
+  object HidesNested:
+    object Inner:
+      private[mediawiki4s] val HiddenKey: DeclaredKey[PageId] = DeclaredKey[PageId]("pageid")
+
+  /** A key in a collection that is no `Vector`. */
+  object HidesInMap:
+    private[mediawiki4s] val byName: Map[String, DeclaredKey[PageId]] =
+      Map("page" -> DeclaredKey[PageId]("pageid"))
+
+  /** A model with a key that its `keys` leaves out. */
+  object ForgetsOne:
+    private val TitleKey: DeclaredKey[PageTitle] = DeclaredKey[PageTitle]("title")
+    private val PageIdKey: DeclaredKey[PageId] = DeclaredKey[PageId]("pageid")
+    private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = Vector(TitleKey)
+    def read(row: ujson.Obj): PageId = PageIdKey.required(row)
 
   /** Two selections whose fields share a label and a gate but read different keys. */
   object SameLabel:
@@ -135,16 +171,61 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Vector("query+allpages title: no line of id-keys.tsv")
   }
 
-  it should "find a stale entry of the left-out table and a nested line without its reader" in {
+  it should "find a stale entry of the left-out table" in {
     val leftOut = Vector(("query+blocks", "id", "a block id"))
     IdKeyCheck.staleLeftOut(Vector.empty, leftOut, Set("query+blocks")) should have size 1
     IdKeyCheck.staleLeftOut(Vector.empty, leftOut, Set("query+info")) shouldBe empty
-    val nested = Vector(IdKeyCheck.Line("query+globaluserinfo", "merged[].id", "UserId"))
-    IdKeyCheck.nestedProblems(nested, Vector.empty) should have size 1
-    IdKeyCheck.nestedProblems(
-      Vector.empty,
-      Vector(("query+globaluserinfo", "merged[].id", "a reader"))
-    ) should have size 1
+  }
+
+  it should "find every declared key, in a lazy val and in a Vector too, by its whole path" in {
+    IdKeyCheck.declared("query+links", IdKeyCheckSamples.Declares) shouldBe Vector(
+      IdKeyCheck.Keyed("query+links", "LaterKey", "userid", Some("UserId")),
+      IdKeyCheck.Keyed("query+links", "PageIdKey", "pageid", Some("PageId")),
+      IdKeyCheck.Keyed("query+links", "keys", "links[].title", Some("PageTitle")),
+      IdKeyCheck.Keyed("query+links", "keys", "links[].pageid", Some("PageId"))
+    )
+  }
+
+  it should "refuse a declared key that it cannot read, naming the member" in {
+    def refused(binding: AnyRef): String =
+      (the[IllegalStateException] thrownBy IdKeyCheck.declared("query+links", binding)).getMessage
+    for binding <- Vector(
+        IdKeyCheckSamples.HidesPrivate,
+        IdKeyCheckSamples.HidesNested
+      )
+    do refused(binding) should (include("query+links") and include("HiddenKey"))
+    refused(IdKeyCheckSamples.HidesInMap) should include("byName")
+  }
+
+  it should "hold a declared key to its line, a nested one by its whole path" in {
+    val nested = IdKeyCheck.Line("parse", "links[].title", "PageTitle")
+    val shared = IdKeyCheck.Line("*", "pageid", "PageId")
+    def key(path: String, kind: String) = IdKeyCheck.Keyed("parse", "keys", path, Some(kind))
+    def problems(keyed: IdKeyCheck.Keyed*) =
+      IdKeyCheck.mismatches(keyed, Vector(nested, shared), Vector.empty)
+    problems(key("links[].title", "PageTitle"), key("pageid", "PageId")) shouldBe empty
+    for wrong <- Vector(
+        key("links[].title", "FileTitle"),
+        key("links[].name", "PageTitle"),
+        key("links[].pageid", "PageId")
+      )
+    do
+      withClue(wrong)(problems(wrong) should have size 1)
+      problems(wrong).head should (include("parse") and include(wrong.key))
+  }
+
+  it should "find a nested line that no declared key reads" in {
+    val lines = Vector(IdKeyCheck.Line("parse", "links[].title", "PageTitle"))
+    def unused(keyed: IdKeyCheck.Keyed*) =
+      IdKeyCheck.unused(keyed, lines, Set("parse"), wildcards = false, Vector.empty)
+    unused() shouldBe Vector("parse\tlinks[].title\tPageTitle: no field reads it")
+    unused(IdKeyCheck.Keyed("parse", "keys", "links[].title", Some("PageTitle"))) shouldBe empty
+  }
+
+  it should "find a model's key that its keys leave out" in {
+    IdKeyCheck.unlisted(IdKeyCheckSamples.Declares) should not be empty
+    IdKeyCheck.unlisted(IdKeyCheckSamples.ForgetsOne).head should
+      (include("ForgetsOne") and include("pageid"))
   }
 
   it should "refuse a binding object without a params class, naming it" in {
@@ -192,17 +273,41 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
   )
 
   "The core bindings" should "read every id key as the kind id-keys.tsv gives it" in {
-    val fields = IdKeyCheck.fields(objects)
+    // modules.UserInfo decodes through the session's model, which holds the key
+    val fields =
+      IdKeyCheck.fields(objects) ++ IdKeyCheck.declared(UserInfoParams.meta.path, SessionUserInfo)
     val modules = CoreSnapshot.paths.toSet
     fields should contain(
       IdKeyCheck.Keyed("query+revisions", "parentid", "parentid", Some("RevisionId"))
     )
+    fields should contain(IdKeyCheck.Keyed("parse", "keys", "links[].title", Some("PageTitle")))
     fields should contain(IdKeyCheck.Keyed("compare", "prev", "prev", Some("RevisionId")))
     IdKeyCheck.mismatches(fields, IdKeyCheck.lines, IdKeyCheck.LeftOut) shouldBe empty
     IdKeyCheck.unused(fields, IdKeyCheck.lines, modules, wildcards = true) shouldBe empty
     IdKeyCheck.staleLeftOut(fields, IdKeyCheck.LeftOut, modules) shouldBe empty
-    IdKeyCheck.nestedProblems(IdKeyCheck.lines, IdKeyCheck.Nested) shouldBe empty
     IdKeyCheck.staleReadOutside(IdKeyCheck.lines, IdKeyCheck.ReadOutside) shouldBe empty
+    val read = fields.map(f => (f.module, f.key)).toSet
+    IdKeyCheck.ReadOutside.collect { case (m, path, _) if read((m, path)) => (m, path) } shouldBe
+      empty
+  }
+
+  "The models" should "list every key they read" in {
+    val dir =
+      BindingStyle.sourceDir("api/core", "src/main/scala/ua/org/wikimedia/mediawiki4s/model")
+    val models =
+      Using.resource(Files.list(dir))(_.iterator.asScala.filter(Files.isRegularFile(_)).toVector)
+    val objectName = """(?m)^(?:private\[mediawiki4s\] )?object (\w+):""".r
+    val companions =
+      for
+        file <- models
+        text = Files.readString(file)
+        if text.contains("DeclaredKey")
+        found <- objectName.findAllMatchIn(text)
+      yield Class.forName(s"ua.org.wikimedia.mediawiki4s.model.${found.group(1)}$$")
+    companions.size should be > 10
+    companions.flatMap { cls =>
+      IdKeyCheck.unlisted(cls.getField("MODULE$").get(null)) // scalafix:ok DisableSyntax.null
+    } shouldBe empty
   }
 
   it should "name only modules of the recorded sets" in {
