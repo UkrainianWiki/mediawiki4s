@@ -8,12 +8,15 @@ package ua.org.wikimedia.mediawiki4s.codegen
   * Its contract, every object's keys written sorted:
   *
   *   - the file: `generatedBy`, `set`, `mediawiki` (the version the snapshot was recorded from),
-  *     `package` (of the generated classes) and `modules`, in path order;
+  *     `package` (of the generated classes), `modules`, in path order, and `sharedAnswerKeys`, the
+  *     keys every module's answer may have (`id-keys.tsv`'s `*` lines), each `path` and `kind`;
   *   - a module: `path`, `name`, `prefix`, `group` (`main`, `action`, `prop`, `list`, `meta` or the
   *     snapshot's own group), `generator`, `dynamicParameters` (the module takes parameters its
   *     metadata does not list, `dynamicparameters` of the module file), `className`, `licenseTag`,
   *     `licenseLink`, `helpUrls`, `description`, `examples` (`query` and `description`),
-  *     `parameters`, in the class's order, `groups` and `sums`;
+  *     `parameters`, in the class's order, `groups`, `sums` and `answerKeys` (its own lines of
+  *     `id-keys.tsv`, in the table's order, each `path` and `kind`: an id type's name, `Namespace`
+  *     or a title type's name);
   *   - a group: `check` (`only`, `max`, `least` or `conflict`), `members` and `trigger` (wire
   *     names, `trigger` `null` for none), `recorded` (`true` for a group of `groups.json` or of a
   *     `php` line of `sum-params.tsv`, which come first in that order, `false` for an `alone` group
@@ -87,6 +90,18 @@ object DocsResource:
       rendered: Vector[Rendered],
       table: SumParams
   ): String =
+    render(set, models, rendered, table, IdKeys.Empty)
+
+  /** The resource of a set whose `php` lines are in `table`, with the answer keys of `answerKeys`:
+    * each module's own lines as its `answerKeys`, the `*` lines as the set's `sharedAnswerKeys`.
+    */
+  def render(
+      set: SnapshotSet,
+      models: Vector[ApiModule],
+      rendered: Vector[Rendered],
+      table: SumParams,
+      answerKeys: IdKeys
+  ): String =
     val config = set.config
     if models.size != rendered.size then
       throw GenerationError(
@@ -96,20 +111,37 @@ object DocsResource:
       "generatedBy" -> s"sbt generateModules from snapshots/${config.name}/manifest.json",
       "mediawiki" -> set.manifest.mediawiki,
       "modules" -> ujson.Arr.from(
-        models.zip(rendered).map((model, output) => module(model, output, Sums.php(model, table)))
+        models.zip(rendered).map { (model, output) =>
+          module(
+            model,
+            output,
+            Sums.php(model, table),
+            answerKeys.rules.filter(_.module == model.path)
+          )
+        }
       ),
       "package" -> config.pkg,
-      "set" -> config.name
+      "set" -> config.name,
+      "sharedAnswerKeys" -> keys(answerKeys.rules.filter(_.module == IdKeys.AnyModule))
     )
     val text = ujson.write(json, indent = Indent, escapeUnicode = false, sortKeys = true)
     // The writer opens the object on a line of its own; the first key goes beside the brace, so
     // that the file starts with the mark.
     "{" + text.stripPrefix("{\n" + " " * Indent) + "\n"
 
+  /** Answer keys as the resource writes them: each its path and its kind, in the table's order. */
+  private def keys(rules: Vector[IdKeys.Rule]): ujson.Value =
+    ujson.Arr.from(rules.map(r => ujson.Obj("kind" -> r.kind, "path" -> r.path)))
+
   /** A group of the resource: what it is, whether it is recorded, and its sum's index. */
   private final case class DocGroup(group: RecordedGroup, recorded: Boolean, sum: Option[Int])
 
-  private def module(model: ApiModule, output: Rendered, php: Vector[RecordedGroup]): ujson.Value =
+  private def module(
+      model: ApiModule,
+      output: Rendered,
+      php: Vector[RecordedGroup],
+      answerKeys: Vector[IdKeys.Rule]
+  ): ujson.Value =
     val sums = output.sums
     val params = output.params
     // The arguments of `apply` in order: each argument, and an `only` sum where its first member is.
@@ -132,6 +164,7 @@ object DocsResource:
     val wireOf = model.allParameters.map(p => p.name -> p.wireName).toMap
     def wire(name: String) = ujson.Str(wireOf.getOrElse(name, name))
     ujson.Obj(
+      "answerKeys" -> keys(answerKeys),
       "groups" -> ujson.Arr.from(groups.map { g =>
         ujson.Obj(
           "check" -> g.group.check.wire,
