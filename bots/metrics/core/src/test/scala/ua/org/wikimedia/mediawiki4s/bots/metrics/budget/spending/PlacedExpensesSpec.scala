@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending
 
-import java.lang.management.ManagementFactory
 import java.time.{LocalDate, YearMonth}
 
 import scala.concurrent.duration.DurationInt
@@ -17,6 +16,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.statement.{
   PaymentWords,
   Told
 }
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.LargeTable
 
 /** Made-up expenses and the lines of a made-up budget. */
 class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
@@ -698,27 +698,38 @@ class PlacedExpensesSpec extends AnyFlatSpec with Matchers:
     seen shouldBe UnusedReason.values.toSet - LinesDiffer - SumsDiffer
   }
 
-  "Ten thousand rows" should "find their lines among two hundred within a second" in {
-    val lines = Vector.tabulate(200)(at =>
-      of2026(s"line-$at", s"${at / 20 + 1}.${at % 20 + 1}", s"Example costs of the event $at")
+  /** How `rows`, which write a line in `ways` ways that no line has, are put on so many `lines`. */
+  private def manyPlaced(rows: Int, lines: Int, ways: Int): () => PlacedExpenses =
+    val budget = Ours.copy(lines =
+      Vector.tabulate(lines)(at =>
+        of2026(s"line-$at", s"${at / 20 + 1}.${at % 20 + 1}", s"Example costs of the event $at")
+      )
     )
-    val budget = Ours.copy(lines = lines)
-    // The time of this thread alone, since other suites run beside it.
-    val threads = ManagementFactory.getThreadMXBean
-    def ways(of: Int): Vector[WrittenWay] =
-      val rows = Vector.tabulate(10_000)(at => row(s"Costs number ${at % of} for examples", "12.1"))
-      def once(): (Long, Vector[WrittenWay]) =
-        val began = threads.getCurrentThreadCpuTime
-        val read =
-          Expenses.placed(Vector(table(rows*)), budget, Vector.empty, Vector.empty, AtRate, Today)
-        (threads.getCurrentThreadCpuTime - began, read.ways)
-      val (nanos, read) = Vector.fill(3)(once()).minBy((nanos, _) => nanos)
-      nanos should be < 1.second.toNanos
-      read
+    val all =
+      Vector.tabulate(rows)(at => row(s"Costs number ${at % ways} for examples", "12.1"))
+    () => Expenses.placed(Vector(table(all*)), budget, Vector.empty, Vector.empty, AtRate, Today)
+
+  "Ten thousand rows" should "find their lines among two hundred without trying each with each" in {
+    def ways(of: Int): Vector[WrittenWay] = manyPlaced(10_000, 200, of)().ways
     ways(500).count(_.likely.isDefined) shouldBe 500
     // As when the wrong column is chosen for the line.
     val many = ways(9_999)
     many should have size 9_999
     many.count(_.likely.isDefined) shouldBe 500
     many.headOption.flatMap(_.likely) shouldBe defined
+
+    Vector(500, 9_999).foreach { of =>
+      // By what is allocated, which does not depend on how busy the machine is.
+      def work(rows: Int, lines: Int): Long =
+        val placed = manyPlaced(rows, lines, of)
+        LargeTable.allocated(placed())
+      val whole = work(10_000, 200)
+      withClue(s"$of ways, a quarter of the rows: ")(whole should be < work(2_500, 200) * 5)
+      withClue(s"$of ways, a quarter of the lines: ")(
+        whole should be < work(10_000, 50) * 3 / 2
+      )
+      // What allocates nothing. It takes 0.7 s, and was seen to take twice that on a busy machine.
+      val placed = manyPlaced(10_000, 200, of)
+      Vector.fill(3)(LargeTable.worked(placed())).min should be < 5.seconds.toNanos
+    }
   }
