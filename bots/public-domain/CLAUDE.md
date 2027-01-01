@@ -9,6 +9,7 @@ It lists the authors whose works become free in Ukraine on 1 January of a year (
 - **The bot writes to no wiki.** It reads and writes files.
 - **A list is never capped.** A hard case is listed with its review reason, never dropped.
 - **Nothing is filled in from memory:** every fact names its source, and what the sources do not settle is a review reason that a person closes in the decisions file. Copyright law stays in this bot, not in the library.
+- **Wikidata's dump (`--wikidata`, `DumpCandidates`) only names candidates:** no fact is taken from it, since it is some days old.
 
 ## The rule of a row
 
