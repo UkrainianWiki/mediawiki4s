@@ -862,7 +862,7 @@ and the output says so.
 - `dumps/categories` (published, `mediawiki4s-dumps-categories`, on `dumps/core`): a `CategoryGraph` of one run.
 - `bots/topics/core` (unpublished): the facts, the rulebook, the engine that runs the rules and decides links,
   the leaks, the test of an entry, the lists.
-- `bots/topics/cli` (unpublished): `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `test`, `accept`, `reject`, `diff`, `list`, `explain`, `status`, `rules`.
+- `bots/topics/cli` (unpublished): `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `discuss`, `test`, `accept`, `reject`, `diff`, `list`, `explain`, `status`, `rules`, `prepare`.
 - `bots/topics/rules/{wiki}/`: the rules, the marks, the topics' files, the foreign pairs and the log.
 
 In order, each usable alone: the graph and the facts, with `explain`; the rulebook with every kind of entry, and

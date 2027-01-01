@@ -519,6 +519,8 @@ of it, and that there is no link to discuss, is told on the standard error, so t
 
 ### test, accept and reject
 
+The examples of this section and the next are of ukwiki's run of 2026-12-01 with a larger rulebook than this repository's, so the numbers of yours will differ.
+
 They try one **entry** of the rulebook: a rule, given as its `.rq` file, or a line of `marks.tsv`, in quotes and with ` | `
 or tabs between its cells. `test` writes nothing:
 
@@ -529,19 +531,23 @@ java -Xmx4g -jar "$JAR" test --wiki uk.wikipedia 'link | stop | Методоло
 ```text
 would be accepted: possible overlap falls and hardly anything is lost
 entry       link stop Методологія філософії > Аналіз
-
+it is in marks.tsv already, with the reason: holds the analysis of every science
+…
 it speaks of 1 link and decides 1 of them, 1 of which nothing else decides
 no other entry says the opposite of one of its links
 …
-articles of  certain  come  go  with undecided   come       go
------------  -------  ----  --  --------------  -----  -------
-Філософія      5,545     0   0       1,034,514      0  -17,193
+articles of  certain  come  go  with undecided   come      go
+-----------  -------  ----  --  --------------  -----  ------
+Філософія      3,824     0   0         928,816      0  -4,366
 23 subjects without a change
+
+what the judges say of the articles that come or go, all subjects together:
+  certain and undecided, 4,366 go: 4 belong, 68 differ between the wikis, 2,605 clearly wrong, 1,689 not judged
 …
-certain and undecided articles: 0 come and 17,193 go
-  links by closing take away 17,193:
-  1. Методологія філософії > Аналіз: 17,193 (100.0% so far)
-     of Філософія 17,193
+certain and undecided articles: 0 come and 4,366 go
+  links by closing take away 4,366, each counted with those above it done:
+  1. Методологія філософії > Аналіз: 4,366 (100.0% so far)
+     of Філософія 4,366
      way: Філософія > Методологія філософії > Аналіз
 …
 ```
@@ -578,8 +584,7 @@ java -Xmx4g -jar "$JAR" test --wiki uk.wikipedia "$(sed -n 12p cuts.txt)"
 else of it. A line for one topic alone goes into the topic's own file by hand, which no command tries; `diff now {folder}` with a changed copy of the rulebook does.
 
 **Links to discuss.** What is behind them is judged on neither side, and `test` tells for which topics and how many articles. Leaving
-them out moves the numbers by itself, so scores with links to discuss are not to be compared with scores without them, or with others: biology's
-`score` is 0.329 with six such lines and 0.209 without them, and its list is no better for it. An entry can open or close another way to such
+them out moves the numbers by itself, so scores with links to discuss are not to be compared with scores without them, or with others. An entry can open or close another way to such
 articles. Then a `warning:` says how many of the articles that come or go nobody has judged, a line below the table says it by
 subject, and `accept` needs `--reason`.
 
@@ -632,7 +637,7 @@ name when one of that name is there already; the reason that a line of `marks.ts
 says the same, whatever its reason and the order of a `share`'s pair.
 
 Two commands never write to one rulebook at a time: one waits, up to 30 seconds, until the other is done. The file
-`.lock` that is left in the folder means nothing by itself and is not in the repository.
+`.lock` that is left in the folder means nothing by itself and is not in the repository. A killed command may leave files `.mediawiki4s-….part` there too, which nothing reads and which can be deleted.
 
 `log.tsv` has a line for each entry accepted or rejected, and none is ever changed: `date`, `run`, `rulebook` (the
 version it was tried on), `verdict`, `entry`, `sha256`, then `right`, `found`, `score`, `reach`, `overlap` and `settled`, each
@@ -657,12 +662,12 @@ A  wide.rq
 B  bots/topics/rules/uk.wikipedia/rules/event-stop.rq
 
 only in A, 20 of 6,437 links, drawn at random and the same each time:
-  Бог у християнстві > Трійця: now undecided
-  Освіта в Європі > Освіта у Фінляндії: now followed by head-follow
+  Захоплення > Кулінарія: now undecided
+  Історія за країною > Історія Ямайки: now followed by split-follow
 …
-certain and undecided articles: 1,164,386 come and 0 go
-  links by opening bring 1,164,386, each counted with those above it done:
-  1. Сприйняття > Спостереження: 182,656 (15.7% so far)
+certain and undecided articles: 771,157 come and 0 go
+  links by opening bring 771,157, each counted with those above it done:
+  1. Сприйняття > Спостереження: 185,069 (24.0% so far)
 …
 ```
 
@@ -847,7 +852,7 @@ selects and decides.
 | the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day | 62 MB |
 | the same | `statements-….tsv.gz.mediawiki4s-copy`, the same statements in a form that is read faster | 120 MB |
 | the same | `selection-{wiki}-….links`, the links that one rule selects, one for each text of a rule that was run | 133 KB each |
-| the same | `vote-{wiki}-{yyyyMMdd}.bin`, what the wikis of `references` say of the subjects, made by the first command that judges | 34 MB |
+| the same | `vote-{wiki}-{yyyyMMdd}.bin`, what the wikis of `references` say of the subjects, made by the first command that judges | 14 MB |
 | the same | `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, a project of another wiki, one for each day read | under 1 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run with its `dumpstatus.json` | empty |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded, laid out as at the dumps' site: `ukwiki/20261201/ukwiki-20261201-page.sql.gz` | the sizes that the dumps' site gives |
@@ -875,7 +880,8 @@ computer that other programs kept busy, `status` took 10.8 to 11.9 seconds when 
 3.9 to 4.7 from then on, most of it for loading (three runs each, with the statements for judging in the file); a list whose undecided articles are written takes longer, and an idle computer less; making the graph takes half a minute once the
 tables are there, with `-Xmx4g`. The commands that look for findings need `-Xmx4g`. With everything kept,
 on the same busy computer, `leaks` took 3 to 4 seconds, `gaps`, `overlaps` and `discuss` 7 to 10, `cuts` 13 to 16, and `wrongs` of a wide topic 9 to 11,
-or up to 33 when others used all the processors. The first that judges makes the vote of the other wikis too, which made `wrongs` take 21 to 36. A larger wiki takes more: enwiki's graph needed about 10 GB.
+or up to 33 when others used all the processors. The first that judges makes the vote of the other wikis too, which made `wrongs` take 21 to 36. With a rulebook of 173 entries `rules` took 4 seconds, `diff --blame` 5 to 6,
+and `test --all` 37 to 42, three runs each on that computer. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network
 
