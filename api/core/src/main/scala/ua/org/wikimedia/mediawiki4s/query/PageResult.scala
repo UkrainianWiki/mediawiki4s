@@ -84,6 +84,9 @@ object PageResult:
   private[mediawiki4s] def fromPage[R, P](
       page: ujson.Obj
   )(found: => R, known: => P): PageResult[R, P] =
+    // The page object of every query's page set, which is the answer of no module that id-keys.tsv
+    // could name.
+    // scalafix:off NoHandReadId
     def fail(what: String) =
       throw new NoSuchElementException(s"page without $what: ${ApiResponse.shown(page)}")
     def title = str(page, "title").map(PageTitle(_))
@@ -101,6 +104,7 @@ object PageResult:
         .collect { case ujson.Num(n) => PageId(n.toLong) }
         .getOrElse(fail("pageid"))
       Found(id, ns, required, found, page)
+    // scalafix:on NoHandReadId
 
 /** One answer's view of one page, as `fragments` gives it: the page classified as that answer shows
   * it, its props read as slices, since a page's data may be spread over the answers of its batch. A

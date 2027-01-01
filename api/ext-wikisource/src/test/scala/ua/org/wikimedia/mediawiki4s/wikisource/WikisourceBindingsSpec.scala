@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   BindingStyle,
+  DeclaredKeyUses,
   IdKeyCheck,
   ModuleUnavailable,
   SetSnapshot
@@ -86,6 +87,17 @@ class WikisourceBindingsSpec extends AnyFlatSpec with Matchers:
       )
     )(_.query.titles(titles).prop(Proofread()).pages.all)
     e.getMessage should include("5 is not the number of a page's level")
+  }
+
+  it should "fail naming itself, the key and the row for a status without its text" in {
+    val e = the[DecodeError] thrownBy on(
+      status(
+        """{"batchcomplete":true,"query":{"pages":[{"pageid":101,"ns":104,
+          |"title":"Page:Example.djvu/1","proofread":{"quality":4}}]}}"""
+      )
+    )(_.query.titles(titles).prop(Proofread()).pages.all)
+    e.getMessage should
+      include("""proofread: key proofread.quality_text is absent in {"quality":4}""")
   }
 
   it should "be unavailable on a wiki without the extension" in {
@@ -235,6 +247,17 @@ class WikisourceBindingsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "fail naming itself, the key and the row for a namespace without its id" in {
+    val e = the[DecodeError] thrownBy on(
+      info(
+        """{"batchcomplete":true,"query":{"proofreadqualitylevels":[],
+          |"proofreadnamespaces":{"index":{"id":252},"page":{}}}}"""
+      )
+    )(_.call(ProofreadInfo()))
+    e.getMessage should
+      include("proofreadinfo: key proofreadnamespaces.page.id is absent in {}")
+  }
+
   it should "be unavailable on a wiki without the extension" in {
     the[ModuleUnavailable] thrownBy on(info(unrecognized("proofreadinfo")))(
       _.call(ProofreadInfo())
@@ -308,4 +331,8 @@ class WikisourceBindingsSpec extends AnyFlatSpec with Matchers:
     IdKeyCheck.mismatches(fields, IdKeyCheck.lines, IdKeyCheck.LeftOut) shouldBe empty
     IdKeyCheck.unused(fields, IdKeyCheck.lines, modules, wildcards = false) shouldBe empty
     IdKeyCheck.staleLeftOut(fields, IdKeyCheck.LeftOut, modules) shouldBe empty
+  }
+
+  it should "declare the keys it reads, as the pack's models do" in {
+    DeclaredKeyUses.problems("api/ext-wikisource", "wikisource") shouldBe empty
   }

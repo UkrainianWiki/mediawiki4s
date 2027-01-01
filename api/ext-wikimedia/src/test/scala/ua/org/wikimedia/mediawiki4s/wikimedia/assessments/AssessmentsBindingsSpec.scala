@@ -3,10 +3,12 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.assessments
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   BindingStyle,
+  IdKeyCheck,
   ModuleUnavailable,
   PageProps,
   PagePropsParams,
@@ -126,6 +128,14 @@ class AssessmentsBindingsSpec extends AnyFlatSpec with Matchers:
     ProjectPages("A|B").params should contain("wppprojects" -> Multi(Seq("A|B")))
   }
 
+  it should "fail naming itself, the key and the row for a page without its id" in {
+    val answer = """{"query":{"projects":{"Physics":[{"ns":0,"title":"Atom"}]}}}"""
+    val thrown = the[IllegalArgumentException] thrownBy
+      ProjectPages("Physics").decodeBatch(ApiResponse(ujson.read(answer), Nil, None, true))
+    thrown.getMessage shouldBe
+      """projectpages: key pageid is absent in {"ns":0,"title":"Atom"}"""
+  }
+
   // Against the snapshot
 
   "The set's bindings" should "send only what the snapshot lists" in {
@@ -144,6 +154,14 @@ class AssessmentsBindingsSpec extends AnyFlatSpec with Matchers:
 
   private val objects =
     BindingStyle.bindingObjects(files, "ua.org.wikimedia.mediawiki4s.wikimedia.assessments")
+
+  they should "read every id key as the kind id-keys.tsv gives it" in {
+    val fields = IdKeyCheck.fields(objects)
+    val modules = SetSnapshot("assessments").paths.toSet
+    fields.map(_.key) shouldBe Vector("pageid", "ns", "title")
+    IdKeyCheck.mismatches(fields, IdKeyCheck.lines, IdKeyCheck.LeftOut) shouldBe empty
+    IdKeyCheck.unused(fields, IdKeyCheck.lines, modules, wildcards = false) shouldBe empty
+  }
 
   they should "state their response tier once, on a line of its own" in {
     BindingStyle.statedTiers(files) shouldBe Map("ProjectPages" -> "fixed")

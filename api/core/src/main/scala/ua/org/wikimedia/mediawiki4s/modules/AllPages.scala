@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.PageEntry
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, GeneratorModule, ListModule}
 
 import BindingSupport.{readObject, sized}
 
@@ -22,6 +22,8 @@ export generated.AllPagesParams
   * `redirects` (`apierror-allpages-generator-redirects`).
   */
 object AllPages:
+
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = PageEntry.keys
 
   /** The pages of the main namespace, `aplimit=max`. */
   def apply(): ListModule[PageEntry] & GeneratorModule = apply(AllPagesParams())

@@ -7,7 +7,7 @@ import ua.org.wikimedia.mediawiki4s.id.{BlockId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, required}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.session.UserInfo.HighMultiValueLimit
 import ua.org.wikimedia.mediawiki4s.user.UserName
@@ -36,6 +36,9 @@ export generated.UsersParams
   * }}}
   */
 object Users:
+
+  private[mediawiki4s] val UserIdKey: DeclaredKey[UserId] = DeclaredKey[UserId]("userid")
+  private[mediawiki4s] val BlockIdKey: DeclaredKey[BlockId] = DeclaredKey[BlockId]("blockid")
 
   /** Always sent for a found user: the id and the name. */
   val identity: Fields["userid" *: "name" *: EmptyTuple, UserId *: UserName *: EmptyTuple] =
@@ -154,7 +157,7 @@ object Users:
     else if present(obj, "missing") then
       obj.value.get("name") match
         case Some(name) => UserLookup.MissingName(UserName(name.str))
-        case None       => UserLookup.MissingId(UserId(key(obj, "userid").num.toLong))
+        case None       => UserLookup.MissingId(UserIdKey.required(obj))
     else UserLookup.Found(fields.decode(obj))
 
   private def present(obj: ujson.Obj, key: String): Boolean =
@@ -177,7 +180,7 @@ object Users:
   private def readBlock(obj: ujson.Obj): Option[UserBlock] =
     obj.value.get("blockexpiry").filter(_ != ujson.Null).map { expiry =>
       UserBlock(
-        obj.value.get("blockid").collect { case ujson.Num(n) => BlockId(n.toLong) },
+        BlockIdKey.optional(obj),
         obj.value.get("blockedby").collect { case ujson.Str(by) if by.nonEmpty => UserName(by) },
         obj("blockreason").str,
         Instant.parse(obj("blockedtimestamp").str),

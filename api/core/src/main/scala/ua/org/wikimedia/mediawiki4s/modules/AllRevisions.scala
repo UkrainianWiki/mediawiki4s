@@ -1,10 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.model.PageRevisions
-import ua.org.wikimedia.mediawiki4s.query.{Fields, GeneratorModule, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.model.PageKeys.{NsKey, PageIdKey, TitleKey}
+import ua.org.wikimedia.mediawiki4s.model.{PageKeys, PageRevisions}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, GeneratorModule, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import BindingSupport.*
@@ -37,6 +36,8 @@ export generated.AllRevisionsParams
   */
 object AllRevisions:
 
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = PageKeys.keys
+
   /** Every revision of the wiki, `arvlimit=max`. */
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V]
@@ -56,9 +57,9 @@ object AllRevisions:
     val list = ListModule(meta.name, listParams) { item =>
       val page = objectOf(item, meta.name)
       PageRevisions(
-        pageId = PageId(page("pageid").num.toLong),
-        ns = Namespace(page("ns").num.toInt),
-        title = PageTitle(page("title").str),
+        pageId = PageIdKey.required(page),
+        ns = NsKey.required(page),
+        title = TitleKey.required(page),
         revisions = fields.decodeArray(page, "revisions")
       )
     }

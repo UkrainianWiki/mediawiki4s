@@ -7,8 +7,8 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
+import ua.org.wikimedia.mediawiki4s.query.*
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
-import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.{LocalBlock, MergedAccount, UnattachedAccount}
@@ -42,6 +42,8 @@ export generated.GlobalUserInfoParams
   * }}}
   */
 object GlobalUserInfo:
+
+  private[mediawiki4s] val MergedIdKey: DeclaredKey[UserId] = DeclaredKey[UserId]("merged[].id")
 
   /** Always sent for an account that exists:
     *   - `id`, `name` and `registration` (`wfTimestamp` turns an account without a recorded date
@@ -144,14 +146,14 @@ object GlobalUserInfo:
         throw IllegalArgumentException(
           s"the answer has no ${meta.name}: ${ApiResponse.shown(response.body)}"
         )
-    Option.unless(flagOf(account, "missing"))(fields.decode(account))
+    Option.unless(flagOf(account, "missing"))(KeyFailure.within(meta.name)(fields.decode(account)))
 
   private given FieldReader[MergedAccount] = value =>
     val account = objectOf(value, "merged")
     MergedAccount(
       wiki = requiredKey[String](account, "merged", "wiki"),
       url = requiredKey[String](account, "merged", "url"),
-      localId = requiredKey[UserId](account, "merged", "id"),
+      localId = MergedIdKey.required(account),
       attached = requiredKey[Instant](account, "merged", "timestamp"),
       method = optionalKey[String](account, "merged", "method"),
       editCount = requiredKey[Long](account, "merged", "editcount"),

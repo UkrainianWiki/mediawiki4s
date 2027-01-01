@@ -335,6 +335,9 @@ object Revisions:
       pagesIn(response).flatMap { value =>
         val page = objectOf(value, "page")
         val absent = NoPage.exists(page.value.contains)
+        // The page object is the query's own, not prop=revisions' answer, so it is no key of this
+        // module in id-keys.tsv (`PageResult.fromPage` reads the same).
+        // scalafix:off NoHandReadId
         Option.unless(absent)(PageId(page("pageid").num.toLong)).map { id =>
           PageRevisions(
             id,
@@ -343,6 +346,7 @@ object Revisions:
             fields.decodeArray(page, "revisions")
           )
         }
+        // scalafix:on NoHandReadId
       }
     }
 

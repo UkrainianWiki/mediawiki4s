@@ -166,6 +166,17 @@ object SuiteFiles:
     sha256 = "20dbe218a2fbd71ac4021dce1efe7876976e0f3f49709c1bbe6aa2e6df5019c0"
   )
 
+  /** The tests of its extension SyntaxHighlight, at a commit of the branch REL1_47: the same file
+    * as in MediaWiki 1.47.1.
+    */
+  val SyntaxHighlight: Suite = Suite.gitHub(
+    name = "syntaxhighlight",
+    repository = "wikimedia/mediawiki-extensions-SyntaxHighlight_GeSHi",
+    commit = "19492d3b0887957a28d1465d4f975d4580b806de",
+    folder = "tests/parser",
+    sha256 = "dce223a7b333b54556c58f8d89137a10536c86cdf90f6cba4aa5a17fcdd8965f"
+  )
+
   /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
   val UserAgent: String = "mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
 

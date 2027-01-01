@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, KeyFailure}
 import ua.org.wikimedia.mediawiki4s.title
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.title.SiteInfo.{
@@ -20,6 +22,15 @@ export generated.SiteInfoParams
 
 /** Response tier: fixed (`title.SiteInfo`). */
 object SiteInfo:
+
+  private[mediawiki4s] val MainPageKey: DeclaredKey[PageTitle] =
+    DeclaredKey[PageTitle]("general.mainpage")
+  private[mediawiki4s] val NoFollowExceptionsKey: DeclaredKey[Namespace] =
+    DeclaredKey[Namespace]("general.nofollownsexceptions[]")
+  private[mediawiki4s] val NamespaceIdKey: DeclaredKey[Namespace] =
+    DeclaredKey[Namespace]("namespaces.*.id")
+  private[mediawiki4s] val AliasIdKey: DeclaredKey[Namespace] =
+    DeclaredKey[Namespace]("namespacealiases[].id")
 
   val DefaultProps: Seq[String] =
     Seq("general", "namespaces", "namespacealiases", "interwikimap", "extensions")
@@ -122,7 +133,9 @@ object SiteInfo:
         _.obj.collect { case (name, on) if on.bool => name }.toSet
       ),
       noFollow = present(general, "nofollowlinks").forall(_.bool),
-      noFollowNamespaces = listed("nofollownsexceptions").map(id => Namespace(id.num.toInt)).toSet,
+      noFollowNamespaces = KeyFailure.within("siteinfo")(
+        listed(NoFollowExceptionsKey.key).map(NoFollowExceptionsKey.read).toSet
+      ),
       noFollowDomains = listed("nofollowdomainexceptions").map(_.str)
     )
 
@@ -194,7 +207,7 @@ object SiteInfo:
           "namespacealiases",
           a.objOpt.flatMap(_.get("alias")).flatMap(_.strOpt).getOrElse(s"#$i")
         ) {
-          NamespaceAlias(Namespace(a("id").num.toInt), a("alias").str)
+          NamespaceAlias(AliasIdKey.required(ujson.Obj(a.obj)), a("alias").str)
         }
       },
       arraySection(query, "interwikimap") { (i, w) =>
@@ -232,7 +245,7 @@ object SiteInfo:
           throw IllegalArgumentException(s"siteinfo general: '$key' is missing or not a string", e)
     General(
       sitename = required("sitename"),
-      mainpage = PageTitle(required("mainpage")),
+      mainpage = KeyFailure.within("siteinfo")(MainPageKey.required(g)),
       base = required("base"),
       generator = required("generator"),
       caseRule = NamespaceInfo.Case.fromWire(required("case")),
@@ -251,7 +264,7 @@ object SiteInfo:
 
   private def readNamespace(n: ujson.Obj): NamespaceInfo =
     NamespaceInfo(
-      id = Namespace(n("id").num.toInt),
+      id = NamespaceIdKey.required(n),
       name = n("name").str,
       canonical = str(n, "canonical"),
       caseRule = NamespaceInfo.Case.fromWire(n("case").str),

@@ -73,7 +73,9 @@ object TitleMap:
           URLDecoder.decode(raw, StandardCharsets.UTF_8)
         else raw
       )
-    def to(entry: ujson.Value): PageTitle = PageTitle(entry("to").str)
+    // the page set's own lists, the answer of no module that id-keys.tsv could name
+    def to(entry: ujson.Value): PageTitle =
+      PageTitle(entry("to").str) // scalafix:ok NoHandReadId
     def pairs(key: String): Map[PageTitle, PageTitle] =
       entries(key).map(e => from(e) -> to(e)).toMap
     TitleMap(

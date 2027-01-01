@@ -234,6 +234,37 @@ object RandomPages:
     pages(seed, count, WithFootnotes + FormulaTemplate, Pieces ++ ofFormulas)
       .map(_.copy(files = Files))
 
+  /** Pages of which about half the pieces are codes and what stands around them. */
+  def highlight(seed: Long, count: Int): Vector[PageCase] =
+    val ofCode = Vector.fill(6)(OfCode).flatten ++ OfPoems ++ OfFootnotes ++ OfPictures
+    pages(seed, count, WithFootnotes + CodeTemplate, Pieces ++ ofCode)
+      .map(_.copy(files = Files))
+
+  private val CodeTemplate =
+    "Шаблон:Code" -> "{{#tag:syntaxhighlight|{{{1}}}|class={{{2|}}}}}<source inline>{{{1}}}</source>"
+
+  /** In no language that has colours. */
+  private val OfCode = Vector(
+    "<syntaxhighlight>",
+    "</syntaxhighlight>",
+    "\n</syntaxhighlight>\n",
+    "<syntaxhighlight/>",
+    "<source inline>",
+    "</source>",
+    "<syntaxhighlight lang=\"nosuch\">\na\n\n b < c &amp; d\n</syntaxhighlight>",
+    "<syntaxhighlight inline>a\nb</syntaxhighlight>",
+    "<syntaxhighlight class=\"b c\" id=\"a b\" style=\"color:red\" line copy>a</syntaxhighlight>",
+    "<syntaxhighlight enclose=\"none\" dir=\"rtl\" title=\"a\" data-a=\"b\">''a''</syntaxhighlight>",
+    "<syntaxhighlight>* a\n# b\n|-\n== c ==</syntaxhighlight>\n",
+    "{{Code|a}}",
+    "{{Code|''a''\n* b|c}}",
+    "{{Code|",
+    "{{#tag:syntaxhighlight|a\n b}}",
+    "{{#tag:syntaxhighlight|<nowiki><b>{{a}}</b></nowiki>}}",
+    "{{#tag:source|",
+    "<ref name=\"a\"><syntaxhighlight>a</syntaxhighlight></ref>"
+  )
+
   private val TimelineTemplate = "Шаблон:Timeline" -> "<timeline>{{{1}}}</timeline>{{{1}}}"
 
   private val OfTimelines = Vector(

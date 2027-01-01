@@ -1,13 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.model.DeletedPage
-import ua.org.wikimedia.mediawiki4s.query.{Fields, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.model.PageKeys.{NsKey, PageIdKey, TitleKey}
+import ua.org.wikimedia.mediawiki4s.model.{DeletedPage, PageKeys}
+import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
-import BindingSupport.{mainSlot, objectOf, propParameter, requiredKey, sized}
+import BindingSupport.{mainSlot, objectOf, propParameter, sized}
 
 /** The parameters of `list=alldeletedrevisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Alldeletedrevisions
@@ -31,6 +30,8 @@ export generated.AllDeletedRevisionsParams
   */
 object AllDeletedRevisions:
 
+  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] = PageKeys.keys
+
   /** `adrlimit=max` is sent unless `params` set a limit, and `adrslots=main` with content unless
     * they name the slots; `params` name the user or the page range. A page reads with its
     * revisions, newest first unless the params say otherwise.
@@ -44,10 +45,9 @@ object AllDeletedRevisions:
     ListModule(meta.name, propParameter(meta, fields, own) ++ mainSlot(meta, fields, own)) { item =>
       val page = objectOf(item, meta.name)
       DeletedPage(
-        pageId =
-          page.value.get("pageid").flatMap(_.numOpt).map(_.toLong).filter(_ != 0L).map(PageId(_)),
-        ns = requiredKey[Namespace](page, meta.name, "ns"),
-        title = requiredKey[PageTitle](page, meta.name, "title"),
+        pageId = PageIdKey.optionalId(page),
+        ns = NsKey.required(page),
+        title = TitleKey.required(page),
         revisions = fields.decodeArray(page, "revisions")
       )
     }

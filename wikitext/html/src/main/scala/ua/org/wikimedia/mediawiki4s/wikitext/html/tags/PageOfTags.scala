@@ -110,6 +110,9 @@ final private[html] class PageOfTags(
   /** As [[TagPage.mostBeside]]. */
   def mostBeside: Long = open.mostBeside
 
+  /** As [[TagPage.mayAsk]]. */
+  def mayAsk(): Boolean = open.mayAsk()
+
   /** As [[TagPage.signs]]. */
   def signs(item: EntityId, asked: Set[String]): Option[Map[String, SignLink]] =
     open.signs(item, asked)
