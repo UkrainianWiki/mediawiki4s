@@ -1,12 +1,16 @@
 <?php
 // The probes of runs.py with the classic parser of MediaWiki 1.47: see ../README.md. Its first
-// step, the preprocessor, has a tree of calls; of links it has a list beside the page.
+// step, the preprocessor, has a tree of calls; of links to pages it has a list beside the page, and
+// it calls a hook for each link to the web.
 
+use MediaWiki\Content\WikitextContent;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutputLinkTypes;
 use MediaWiki\Parser\PPFrame;
+use MediaWiki\Revision\MutableRevisionRecord;
+use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
 
 require_once __DIR__ . '/Protocol.php';
@@ -22,7 +26,7 @@ class Program extends Protocol {
     private $left;
 
     protected function answer($case) {
-        if (in_array($case['row'], ['tables', 'lists'], true)) {
+        if (in_array($case['row'], ['tables', 'lists', 'tags', 'emphasis'], true)) {
             return ['cannot' => $case['row']];
         }
         $this->parser = MediaWikiServices::getInstance()->getParserFactory()->create();
@@ -30,6 +34,9 @@ class Program extends Protocol {
         $options = ParserOptions::newFromAnon();
         if ($case['row'] === 'tree' && in_array('link', $case['kinds'], true)) {
             return ['tree' => $this->links($case['text'], $title, $options)];
+        }
+        if ($case['row'] === 'weblinks') {
+            return ['weblinks' => $this->webLinks($case, $title, $options)];
         }
         $this->parser->startExternalParse($title, $options, Parser::OT_PLAIN);
         $this->frame = $this->parser->getPreprocessor()->newFrame();
@@ -72,6 +79,29 @@ class Program extends Protocol {
             ->getLinkList(ParserOutputLinkTypes::LOCAL);
         return array_map(static fn($one) => self::element(
             'link', Title::newFromLinkTarget($one['link'])->getPrefixedText(), []), $links);
+    }
+
+    /** The links as the hook that stands at the writing of each is told them: a label is HTML. */
+    private function webLinks($case, $title, $options) {
+        $pages = [];
+        foreach ($case['pages'] as $name => $text) {
+            $own = Title::newFromTextThrow('Template:' . explode(':', $name, 2)[1]);
+            $record = new MutableRevisionRecord($own);
+            $record->setContent(SlotRecord::MAIN, new WikitextContent($text));
+            $pages[$own->getPrefixedDBkey()] = $record;
+        }
+        $options->setCurrentRevisionRecordCallback(
+            static fn($page) => $pages[Title::newFromLinkTarget($page)->getPrefixedDBkey()] ?? false
+        );
+        $found = [];
+        $hook = MediaWikiServices::getInstance()->getHookContainer()->scopedRegister(
+            'LinkerMakeExternalLink',
+            static function ($url, $text, $link, $attributes, $type) use (&$found) {
+                $found[] = [$url, $type === 'text' ? $text : null];
+            }
+        );
+        $this->parser->parse($case['text'], $title, $options);
+        return $found;
     }
 
     private function tree($node) {

@@ -106,8 +106,25 @@ const expanded = asked => compiled(parser, {...asked, pages: Object.fromEntries(
 	Object.entries(asked.pages).map(([title, text]) =>
 		[`Template:${title.slice(title.indexOf(':') + 1)}`, text]))});
 
+const weblinks = async asked => nodesOf((await expanded(asked)).ast)
+	.filter(node => node.type === 'link' && ['external', 'bareExternal'].includes(node.kind))
+	.map(node => [node.target,
+		node.kind === 'external' && node.children.length > 0 ? toPlainText(node) : null]);
+
+const tags = async asked => nodesOf((await expanded(asked)).ast)
+	.filter(node => node.type === 'htmlElement')
+	.map(node => [node.tag,
+		Object.fromEntries(node.attributes.map(({name, value}) => [name, value]))]);
+
+const EMPHASIS = {strong: 'bold', emphasis: 'italic'};
+
+const emphasis = async asked => nodesOf((await expanded(asked)).ast)
+	.filter(({type}) => Object.hasOwn(EMPHASIS, type))
+	.map(node => [EMPHASIS[node.type], toPlainText(node)]);
+
 const ROWS = {read: ['value', read], tree: ['tree', tree],
-	tables: ['tables', tables], lists: ['lists', lists]};
+	tables: ['tables', tables], lists: ['lists', lists],
+	weblinks: ['weblinks', weblinks], tags: ['tags', tags], emphasis: ['emphasis', emphasis]};
 
 serve(() => {}, async asked => {
 	if (!Object.hasOwn(ROWS, asked.row)) {

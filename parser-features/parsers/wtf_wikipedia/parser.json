@@ -133,6 +133,12 @@
       "answer": "no",
       "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/README.md?plain=1#L165-L167",
       "note": "another package of its authors reads them"
+    },
+    {
+      "row": "tags of HTML",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/parse/02-section/02-html-syntax/index.ts#L46-L51",
+      "note": "each tag, an end tag too, is a template `html` with its text in one piece, without a name or attributes"
     }
   ]
 }

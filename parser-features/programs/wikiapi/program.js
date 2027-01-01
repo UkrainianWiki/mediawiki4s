@@ -148,8 +148,34 @@ const lists = async asked => {
 	return walk(await expanded(asked), 0);
 };
 
+/** All tokens of a page that are wanted, each before what stands in it. */
+const all = (token, isWanted) => token.filter(Array.isArray).flatMap(part =>
+	[...isWanted(part) ? [part] : [], ...all(part, isWanted)]);
+
+/** An address is a token also in the one of a link in brackets, whose label is its third part. */
+const weblinks = async asked => {
+	const walk = token => token.filter(Array.isArray).flatMap(part =>
+		part.type === 'external_link'
+			? [[String(part[0]), part.length > 2 ? String(part[2]) : null]]
+			: part.type === 'url' ? [[String(part), null]] : walk(part));
+	return walk(await expanded(asked));
+};
+
+/** `<nowiki>` is a tag for it like those of HTML. A tag that stands alone has its `/` among the
+ * attributes. */
+const tags = async asked => all(await expanded(asked),
+	token => ['tag', 'tag_single'].includes(token.type) && token.tag.toLowerCase() !== 'nowiki',
+).map(({tag, attributes}) => [tag, Object.fromEntries(
+	Object.entries(attributes ?? {}).filter(([name]) => name !== '/'))]);
+
+/** The first and the last part are the marks, and the last is missing where a line ends it. */
+const emphasis = async asked => all(await expanded(asked),
+	token => ['bold', 'italic'].includes(token.type),
+).map(token => [token.type, token.slice(1, 2).map(String).join('')]);
+
 const ROWS = {
 	tree: ['tree', tree], tables: ['tables', tables], lists: ['lists', lists],
+	weblinks: ['weblinks', weblinks], tags: ['tags', tags], emphasis: ['emphasis', emphasis],
 	read: ['value', read], change: ['text', change], stays: ['text', change],
 };
 

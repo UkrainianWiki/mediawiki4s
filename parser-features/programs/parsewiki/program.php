@@ -6,6 +6,7 @@ require __DIR__ . '/parsewiki.php';
 
 use WikiConnect\ParseWiki\DataModel\Template;
 use WikiConnect\ParseWiki\ParserCitations;
+use WikiConnect\ParseWiki\ParserExternalLinks;
 use WikiConnect\ParseWiki\ParserInternalLinks;
 use WikiConnect\ParseWiki\ParserTemplates;
 
@@ -35,9 +36,17 @@ function tree(array $case): array {
             (new ParserCitations($case['text']))->getCitations())]];
 }
 
+/** An address counts for it only in brackets. */
+function weblinks(array $case): array {
+    return ['weblinks' => array_map(
+        fn($one) => [$one->getLink(), $one->getText() === '' ? null : $one->getText()],
+        (new ParserExternalLinks($case['text']))->getLinks())];
+}
+
 serve(function () {
 }, fn($case) => match ($case['row']) {
     'read' => read($case),
     'tree' => tree($case),
+    'weblinks' => weblinks($case),
     default => ['cannot' => $case['row']],
 }, 'program');

@@ -3,7 +3,7 @@
 import importlib.metadata
 
 import mwparserfromhell
-from mwparserfromhell.nodes import Argument, Comment, Heading, Tag, Template, Wikilink
+from mwparserfromhell.nodes import Argument, Comment, ExternalLink, Heading, Tag, Template, Wikilink
 
 from protocol import first, serve
 
@@ -95,7 +95,29 @@ def lists(case):
     return found
 
 
+def weblinks(case):
+    code = mwparserfromhell.parse(case["text"])
+    return [[str(one.url), None if one.title is None else str(one.title)]
+            for one in code.filter_external_links()]
+
+
+def html_tags(case):
+    """A mark of wikitext is a tag too, with `wiki_markup`; `<nowiki>` is one like those of HTML."""
+    code = mwparserfromhell.parse(case["text"])
+    return [[str(one.tag), {str(each.name).strip(): str(each.value) for each in one.attributes}]
+            for one in code.filter_tags()
+            if not one.wiki_markup and not one.tag.matches("nowiki")]
+
+
+def emphasis(case):
+    code = mwparserfromhell.parse(case["text"])
+    return [["bold" if str(one.tag) == "b" else "italic", str(one.contents)]
+            for one in code.filter_tags(matches=is_tag("b", "i"))]
+
+
 if __name__ == "__main__":
     serve(importlib.metadata.version("mwparserfromhell"), {
         "read": ("value", read), "change": ("text", changed), "stays": ("text", changed),
-        "tree": ("tree", tree), "tables": ("tables", tables), "lists": ("lists", lists)})
+        "tree": ("tree", tree), "tables": ("tables", tables), "lists": ("lists", lists),
+        "weblinks": ("weblinks", weblinks), "tags": ("tags", html_tags),
+        "emphasis": ("emphasis", emphasis)})

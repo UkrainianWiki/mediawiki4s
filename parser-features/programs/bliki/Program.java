@@ -12,10 +12,13 @@ import info.bliki.wiki.model.IWikiModel;
 import info.bliki.wiki.model.ImageFormat;
 import info.bliki.wiki.model.WikiModel;
 import info.bliki.wiki.model.WikiModelContentException;
+import info.bliki.wiki.tags.BrTag;
+import info.bliki.wiki.tags.NowikiTag;
 import info.bliki.wiki.tags.RefTag;
 import info.bliki.wiki.tags.WPATag;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,12 +35,14 @@ public final class Program {
 
   private static boolean answer(JsonObject asked, Map<String, Object> answer) throws Exception {
     String row = asked.get("row").getAsString();
-    if (!List.of("read", "tree", "tables", "lists").contains(row)) return false;
+    if (!List.of("read", "tree", "tables", "lists", "weblinks", "tags", "emphasis")
+        .contains(row)) return false;
     List<Map<String, String>> calls = new ArrayList<>();
     Map<String, String> pages = new HashMap<>();
     for (Map.Entry<String, JsonElement> page : asked.getAsJsonObject("pages").entrySet())
       pages.put(page.getKey().substring(page.getKey().indexOf(':') + 1),
           page.getValue().getAsString());
+    List<Object> toWeb = new ArrayList<>();
     WikiModel model = new WikiModel("${image}", "${title}") {
       @Override
       public String getRawWikiContent(ParsedPageName page, Map<String, String> parameters)
@@ -52,6 +57,12 @@ public final class Program {
         if (row.equals("read") && (name.substring(0, 1).toUpperCase() + name.substring(1))
             .equals(asked.get("call").getAsString())) calls.add(new HashMap<>(values));
         super.substituteTemplateCall(name, values, to);
+      }
+
+      @Override
+      public void appendExternalLink(String scheme, String link, String label, boolean bare) {
+        toWeb.add(Arrays.asList(link, bare || label.equals(link) ? null : label));
+        super.appendExternalLink(scheme, link, label, bare);
       }
     };
     // The nodes of a page are what the parser gives to a converter.
@@ -80,6 +91,9 @@ public final class Program {
     List<Object> found = new ArrayList<>();
     if (row.equals("tree")) found = tree(nodes);
     else if (row.equals("tables")) tables(nodes, model, found);
+    else if (row.equals("weblinks")) found = toWeb;
+    else if (row.equals("tags")) tags(nodes, found);
+    else if (row.equals("emphasis")) emphasis(nodes, model, found);
     else lists(nodes, 0, "", model, found);
     answer.put(row, found);
     return true;
@@ -118,6 +132,30 @@ public final class Program {
       else found.addAll(children);
     }
     return found;
+  }
+
+  /** The elements that the parser makes of marks: a paragraph, a link, bold and italic text. */
+  private static final List<String> OF_MARKS = List.of("p", "a", "b", "i", "bi");
+
+  private static void tags(List<?> nodes, List<Object> found) {
+    for (Object node : nodes) {
+      // `<br>` is no node that others could stand in, and the parser tells no attributes of it.
+      if (node instanceof BrTag tag) found.add(List.of(tag.getName(), Map.of()));
+      if (node instanceof TagNode tag && !(tag instanceof NowikiTag)
+          && !OF_MARKS.contains(tag.getName()))
+        found.add(List.of(tag.getName(), tag.getAttributes()));
+      tags(inside(node), found);
+    }
+  }
+
+  /** What is both has one element, `bi`. */
+  private static void emphasis(List<?> nodes, WikiModel model, List<Object> found)
+      throws IOException {
+    for (Object node : nodes) {
+      if (is(node, "b", "bi")) found.add(List.of("bold", text(inside(node), model)));
+      if (is(node, "i", "bi")) found.add(List.of("italic", text(inside(node), model)));
+      emphasis(inside(node), model, found);
+    }
   }
 
   private static List<List<WPCell>> cells(WPTable table) {

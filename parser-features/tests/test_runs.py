@@ -50,6 +50,71 @@ class Judging(unittest.TestCase):
                       [["ul", 1, "а б"]]):
             self.assertFalse(runs.is_right(one, wrong))
 
+    def test_links_to_the_web_by_their_addresses_and_labels_only_where_asked(self):
+        expect = [["https://example.org/a?b=1&c=2", "Назва"], ["https://example.org/d", None]]
+        one = case("weblinks", expect)
+        written = ["https://example.org/a?b=1&amp;c=2", None], ["https://example.org/d", "x"]
+        self.assertTrue(runs.is_right(one, list(written)))
+        self.assertFalse(runs.is_right({**one, "labels": True}, list(written)))
+        for blank in (None, "", " "):
+            self.assertTrue(runs.is_right({**one, "labels": True},
+                                          [[expect[0][0], " Назва\n"], [expect[1][0], blank]]))
+        for wrong in (expect[::-1], expect[:1], [*expect, expect[1]], [],
+                      [expect[0], ["https://example.org/d.", None]]):
+            self.assertFalse(runs.is_right(one, wrong))
+
+    def test_an_address_and_a_label_may_be_as_the_page_writes_them(self):
+        one = case("weblinks", [["https://example.org/%D0%B0", "а б"]], labels=True,
+                   sources={"а б": ["а ''б''"], "https://example.org/%D0%B0":
+                            ["https://example.org/а"]})
+        self.assertTrue(runs.is_right(one, [["https://example.org/а", "а ''б''"]]))
+
+    def test_tags_by_their_names_and_attributes(self):
+        one = case("tags", [["span", {"class": "а б", "title": "в & г"}], ["br", {}]])
+        self.assertTrue(runs.is_right(one, [["SPAN", {"Title": "в &amp; г", "class": " а  б"}],
+                                            ["br", {}]]))
+        for wrong in ([["span", {"class": "а б"}], ["br", {}]], [["br", {}]],
+                      [["span", {"class": "а", "title": "в & г"}], ["br", {}]],
+                      [["span", {"class": "а б", "title": "в & г", "id": ""}], ["br", {}]],
+                      [["br", {}], ["span", {"class": "а б", "title": "в & г"}]]):
+            self.assertFalse(runs.is_right(one, wrong))
+
+    def test_bold_and_italic_texts_by_their_kind_and_words(self):
+        one = case("emphasis", [["bold", "а б"], ["italic", "б"], ["bold", "в"], ["italic", "в"]],
+                   sources={"а б": ["а ''б''"]})
+        self.assertTrue(runs.is_right(one, [["bold", "а ''б''"], ["italic", "б"],
+                                            ["italic", "в"], ["bold", " в"]]))
+        for wrong in ([["italic", "а б"], ["italic", "б"], ["bold", "в"], ["italic", "в"]],
+                      [["italic", "б"], ["bold", "а б"], ["bold", "в"], ["italic", "в"]],
+                      [["bold", "а б"], ["italic", "б"], ["bold", "в"]],
+                      [["bold", "а б"], ["italic", "б"], ["bold", "в"], ["bold", "в"]]):
+            self.assertFalse(runs.is_right(one, wrong))
+
+    def test_a_link_tag_or_text_of_another_form_is_none(self):
+        for row, expect, others in (
+                ("weblinks", [["a", "б"]], ([["a"]], [[None, None]], ["ab"], {}, "a", [[1, "б"]])),
+                ("tags", [["br", {"a": "б"}]], ([["br"]], [["br", []]], [[None, {}]], "br",
+                                                [["br", {"a": None}]])),
+                ("emphasis", [["bold", "а"]], ([["bold"]], [["bold", None]], [["b", "а"]], {}))):
+            for other in others:
+                self.assertFalse(runs.is_answer(case(row, expect, labels=True), {row: other}),
+                                 (row, other))
+            self.assertTrue(runs.is_answer(case(row, expect), {row: expect}))
+            self.assertTrue(runs.is_answer(case(row, expect), {row: []}))
+
+    def test_what_mediawikis_page_has_of_them(self):
+        page = runs.Page(
+            '<p><a class="external text" href="https://example.org/a?b&amp;c">На<i>зва</i></a> '
+            '<a class="external free" href="https://example.org/d">https://example.org/d</a>'
+            '<a class="external autonumber" href="//example.org/e">[1]</a><a href="/w">ні</a>'
+            '<b>а <i>б</i></b><br /><span class="x" title="у">в</span></p>')
+        self.assertEqual(page.weblinks, [["https://example.org/a?b&c", "Назва"],
+                                         ["https://example.org/d", None],
+                                         ["//example.org/e", None]])
+        self.assertEqual(page.emphasis, [["italic", "зва"], ["bold", "а б"], ["italic", "б"]])
+        self.assertEqual(page.tags(["br", "span"]),
+                         [["br", {}], ["span", {"class": "x", "title": "у"}]])
+
     def test_a_value_may_have_blanks_around_it_and_be_absent(self):
         self.assertTrue(runs.is_right(case("read", ["5"]), " 5\n"))
         self.assertFalse(runs.is_right(case("read", ["5"]), None))
