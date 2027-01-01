@@ -30,7 +30,7 @@
 
 ### Task 1: what it is worth
 
-- [ ] In `~/.cache/mediawiki4s/perf/{date}-highlight-use/`: 200 random pages of each of jawiktionary and arwiki, rendered by us with their templates from the dumps; count those whose expanded text has the tag. The numbers go into the design and, where the share of use in `docs/parser-features.md` is far too high, into that page's note on upper bounds.
+- [x] In `~/.cache/mediawiki4s/perf/{date}-highlight-use/`: 200 random pages of each of jawiktionary and arwiki, rendered by us with their templates from the dumps; count those whose expanded text has the tag. The numbers go into the design and, where the share of use in `docs/parser-features.md` is far too high, into that page's note on upper bounds.
 - [ ] **If under 1 page in 100 shows it on both,** tell the owner before task 2.
 
 ### Task 2: the languages

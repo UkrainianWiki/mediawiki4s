@@ -1,6 +1,16 @@
 # `<syntaxhighlight>`: design
 
-The tag that shows code. It is on few articles: 0.6% of the English Wikipedia's pages, under 0.1% of the Ukrainian one's. The comparison tells 34% for the Japanese Wiktionary and 85% for the Arabic Wikipedia (`<source>`), but **hardly any page there has the tag itself**: what 75 seconds read of the Japanese dump had 94 with a language. The shares come from templates and modules, where the tag may stand in a part that is never shown. Step 1 begins with this question, since it decides what the whole is worth.
+The tag that shows code. It is on few articles: 0.6% of the English Wikipedia's pages, under 0.1% of the Ukrainian one's. The comparison tells 34% for the Japanese Wiktionary and 85% for the Arabic Wikipedia (`<source>`), but **hardly any page there shows the tag**, as step 1 found:
+
+| Dumps of 2026-12-01, content pages without redirects | Japanese Wiktionary | Arabic Wikipedia |
+|---|---|---|
+| Pages | 514,585 | 1,341,135 |
+| With the tag in their own text | 0 | 482 (0.04%) |
+| Random pages whose expanded text has it | 0 of 2,000 (95%: at most 0.2%) | 0 of 200 (95%: at most 1.9%) |
+| Of these not expanded at all, or with a call left as written, which may hide one | 0, 3 | 0, 2 |
+| In the wiki's own category of pages with `<source>`, of any namespace, on 2027-01-01 | 3 | 126 |
+
+The shares come from two modules: `Module:debug`, which 62 of the first 200 pages of the Japanese Wiktionary take, has a helper that writes the tag, and `Module:Wikidata2`, which 173 of the 200 of the Arabic Wikipedia take, writes it for an option for finding faults. (Expanded by our modules at 72a89d172, with the templates of the dumps and the items of Wikidata of 2027-01-01; of four made-up pages with the tag, two of them by modules, the count finds all.)
 
 ## What MediaWiki does
 
