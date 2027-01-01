@@ -16,7 +16,8 @@ The topics tool: which articles of a wiki belong to a topic ([README](README.md)
 - `decide`: from the rulebook to the links.
 - `list`: from the links to a topic's articles.
 - `prepare`: what a run needs, made and kept.
-- `measure`: how good a rulebook is: the judges, the scores, the verdict on an entry. No command uses it yet.
+- `measure`: how good a rulebook is: the judges, the scores, the verdict on an entry. No command uses the scores and the verdict yet.
+- `cycle`: how a rulebook gets better: the finders, and the links that move articles between two rulebooks (`Blame`, which no command uses yet).
 
 A new file goes in the package of its job, never in `topics` itself, where only the fixtures of specs are. No two packages refer to each other: each uses only those above it in this list, `prepare` all but `list`.
 
@@ -35,8 +36,10 @@ A new file goes in the package of its job, never in `topics` itself, where only 
 ## Judging a rulebook
 
 - **The judges are other data, not people.** `Judges` say of an article whether it belongs to a subject, by Wikidata's statements (`Typed`, `Concepts`, where `concepts.tsv` says which of them mislead) and by the wikis of `references` whose graph is kept (`References`, `Vote`). What neither judges is counted as not judged, never as wrong.
-- **What a judge lacks is a note, not an error:** `Typed.of` gives no judge and a note for each set of statements that was not fetched, `References.vote` no vote and a note when fewer than two graphs are kept. A reference's graph that is kept and cannot be read is an error, `PrepareError.NoGraph`; while the kept vote (`VoteFile`) can be used, no such graph is read. A kept vote that cannot be read is made again.
-- **What is behind a link to discuss** (`Behind`) is judged on neither side.
+- **What a judge lacks is a note, not an error:** `Typed.of` gives no judge and a note for each set of statements that was not fetched, `References.vote` no vote and a note when fewer than two graphs are kept. A reference's graph that is kept and cannot be read is an error, `PrepareError.NoGraph`; while the kept vote (`VoteFile`) can be used, no such graph is read. A kept vote that cannot be read, or whose checksum is wrong, is made again; a change of its form raises the format in its `Header`.
+- **The finders** (`wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `discuss`) change no file of the rulebook and propose lines for it, only by numbers that hold for the line taken alone (`alone` of `CutLink`, `Wrong` and `SharedLink`; `NoLine` says why there is none), and name the line that stands there (`Standing`). A topic that nobody judges is told as such, never as one without mistakes. `leaks` and `overlaps` open no judge.
+- **Whether a property was fetched is asked by its set** (`Statements.isFetched` of a `Wanted`), never by the property alone: a file may have it of the wiki's pages only.
+- **What is behind a link to discuss** (`Behind`) is judged on neither side, in every command.
 - **A verdict** (`Verdict`, made by `Trial`) compares the `Scores` of today's rulebook without an entry and with it, by the same judges.
 - **`measure.Comparison`** is of two measurings; `list.Comparison`, of a topic with a project of another wiki, is another thing, and so is the `Comparison` of a rule's `FILTER`.
 
@@ -52,7 +55,7 @@ A new file goes in the package of its job, never in `topics` itself, where only 
 - **`ProjectSource`** is where the projects of other wikis are read from: `ReplicaProjects` first when `Access.found` finds a way to the replicas, then the API. Both give the same articles of a project. The next is asked when one fails or has none (`ProjectElsewhere`); `prepare` never fails for a project (`ProjectNotMade`), and then the older file stays. Only a tunnel that does not read or has no account stops it.
 - **The copy of the statements** (`StatementsCopy`) is beside their file, holds all that it says, the origin too, and is made again when its format or the file is another. Raise the format's number with each change of what it holds.
 - **The kept selections** whose graph or statements are gone are removed by `prepare`, which says so.
-- `prepare --graph-only` needs no rulebook and asks nothing of Wikidata or the replicas.
+- `prepare --graph-only` needs no rulebook and asks nothing of Wikidata or the replicas, and is for the wikis of `references`.
 - A User-Agent set without a contact is refused; with `--folder` none is needed.
 - A command warns when the statements are over 45 days from the run (`Prepared.Near`).
 

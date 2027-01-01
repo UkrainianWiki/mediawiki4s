@@ -30,6 +30,9 @@ java -jar "$JAR" list --wiki uk.wikipedia --topic Музика --out muzyka.tsv
 
 # Why an article is in the list, or is not
 java -jar "$JAR" explain --wiki uk.wikipedia --topic Фізика --article "Майкл Фарадей"
+
+# What to look at next: where clearly wrong articles come into a topic
+java -Xmx4g -jar "$JAR" wrongs Філософія --wiki uk.wikipedia
 ```
 
 Only `prepare` uses the network. It downloads the dumps' tables, unless it finds them
@@ -61,11 +64,12 @@ A User-Agent set without a contact is refused.
 | `--undecided FILE` | `list` | write the undecided and contradictory articles too, to a file of their own |
 | `--beside FILE` | `list` | write where the articles of a project of another wiki stand in the topic ([Beside another wiki](#beside-another-wiki)) |
 | `--past-discussed` | `list` | follow the [links to discuss](#links-to-discuss), as if the wiki had decided so; no file is changed |
+| `--wikitext` | `discuss` | as a wiki table to paste |
 | `--graph-only` | `prepare` | make the graph alone: no statements, and no rulebook is needed |
 | `--article TITLE` | `explain` | the article |
-| `--most N` | `explain` | at most so many ways (10) |
+| `--most N` | `explain`, `wrongs`, `leaks`, `gaps`, `overlaps`, `cuts`, `discuss` | at most so many ways, findings or topics of a link (10) |
 
-`status` and `explain` answer on the standard output. What a person should know as a command runs
+All but `prepare` and `list` answer on the standard output. What a person should know as a command runs
 goes to the standard error. Control and format characters in a title or a reason are shown there, and
 in the file about a list, as escapes such as `\u202e`; a list itself keeps titles as they are.
 
@@ -118,16 +122,16 @@ project Chess of en.wikipedia, read from the wiki's API: 8,105 articles, 86 of t
 ```
 
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
-ask, what articles are to be judged by (occupation, field of work, genre, main subject and sport of the wiki's pages;
+ask, what articles are judged by (occupation, field of work, genre, main subject and sport of the wiki's pages;
 every "part of", "facet of" and "studied by"), and the statements with every other property that a topic's file
-names. No command judges articles [yet](#what-is-not-there-yet). The service sometimes
+names. The service sometimes
 cuts a long answer, so each set is counted first and asked again, three times in all, when it did not
 come whole. A graph or a statements' file of today that is kept already is not made again. The file
 says which wiki it is for and what was fetched: when the rulebook has come to need more on the same
 day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
 
 A file that an older version of the tool made lacks the eight sets for judging. `list`, `status` and `explain` work with it as
-before. A `prepare` on the day of that file, or with the [dump](#from-a-dump-of-wikidata) of that day, makes all of it again:
+before, and the [commands that judge](#what-the-judges-need) say what is missing. A `prepare` on the day of that file, or with the [dump](#from-a-dump-of-wikidata) of that day, makes all of it again:
 
 ```text
 the kept statements lack P361, every item; P1269, every item; P2579, every item; P106, the wiki's pages; …: fetching all of them again
@@ -137,7 +141,7 @@ For ukwiki the eight sets took 140 seconds on 24 December 2026, 100 of them for 
 file is twice as large with them ([what is fetched](../../docs/superpowers/specs/2026-12-24-topic-lists-design.md#wikidatas-statements)).
 When one set fails all three times, `prepare` fails and keeps none of the statements it fetched, so each of the eight is one more way to fail; what was kept before stays.
 
-With `--graph-only` it stops after the graph, for a wiki that has no rulebook. It asks nothing of Wikidata, the
+With `--graph-only` it stops after the graph, for a wiki that the [judges](#what-the-judges-need) only compare with, which needs no rulebook. It asks nothing of Wikidata, the
 replicas or the API of a wiki and reads no rulebook, so neither `--wikidata` nor `--rules` can stand beside it:
 
 ```bash
@@ -258,7 +262,12 @@ topic and little else, if there is one, but does not use it: a wider project's i
 the topic's. An article that nobody has rated has three empty cells; when all are empty
 because no ratings are kept, `list` says so.
 
-With `--past-discussed` the list is the wider one that it would be if the [links to discuss](#links-to-discuss)
+When a [link to discuss](#links-to-discuss) keeps articles out, `to discuss` tells how many, each article once: those that are only behind
+such links, and so in no part of the list, and those that an undecided link brings too, which stay in the undecided part. The line below it tells
+how many of them all would be certain and how many undecided if the links were followed. The links stand at the end, each with its own numbers and its
+question; an article may be behind several of them.
+
+With `--past-discussed` the list is the wider one that it would be if the links to discuss
 were followed, and a line `to discuss` says how many of them are below the topic, or that none is.
 
 A file that is there already is replaced whole or not at all. The undecided part of a topic can be
@@ -332,13 +341,148 @@ AMBER (Дуже великий телескоп) is not in the list of Астр�
   Астрономічні установи > Європейська південна обсерваторія: stopped by organisation-stop
 ```
 
-A way that a [link to discuss](#links-to-discuss) closes is told as `stopped by link discuss …`.
+A way that a [link to discuss](#links-to-discuss) closes is told as `stopped by link discuss …`. An article that only such links keep out is said to be behind them, with each question; it
+is not told as "not in the list". Of an undecided one it says when such a link would make it certain.
 
 The rulebook's notes, which `status` and `list` give too, go to the standard error.
 
 Other answers: the run has no such article; the article is not below the topic, so no links lead to
 it from there; or it was not looked far enough, since a tangle has more ways than can be gone
 through.
+
+### wrongs, leaks, gaps, overlaps and cuts
+
+They find what to look at next, and change neither the rulebook nor a wiki. What a command that judges may write is the
+vote of the other wikis, kept beside the graphs so that the next one need not make it again. Each begins with the answer, and says
+how many findings or links it leaves out.
+
+| Command | What it finds |
+|---|---|
+| `wrongs TOPIC` | the links by which clearly wrong articles come into a subject of `subjects.tsv` |
+| `leaks` | the places by which subjects reach what `foreign.tsv` says is foreign to them |
+| `gaps` | groups of undecided links that would settle the most articles |
+| `overlaps` | pairs of subjects that share more articles than they may, and the links that bring them |
+| `cuts` | entries that keep a topic's own articles out of its list |
+
+```text
+Філософія: 240,929 articles of its list, the undecided ones too, are clearly wrong; stopping the 10 links below, in their order, takes 44,572 (18.5%) of them away and leaves 196,357
+Of the 196,357 left: 178,020 in categories that are mostly clearly wrong, to which the links and places below lead; 8,888 in categories of which as many articles belong as are clearly wrong, or more; 9,449 only in categories of which fewer than 5 articles are judged as belonging or clearly wrong. So no link is marked for 18,337 of them
+…
+ 2. Аналіз > Математичний аналіз
+    brings 8,951 clearly wrong articles; stopping it loses 1,131 that belong; with them go 32 that differ between the wikis and 5,272 not judged
+    without stopping the links before it: brings 8,950 clearly wrong articles; stopping it loses 1,131 that belong; with them go 32 that differ between the wikis and 5,271 not judged
+    way: Філософія 16/1/2 > Методологія філософії 7/0/1 > Аналіз 13/0/9 > [Математичний аналіз 48/0/107] > Ряди та послідовності 10/0/19 > Числові послідовності 1/0/13 > Цілочисельні послідовності 2/0/91 > Прості числа 6/0/34 > 2 (число) 5/0/13 > Бінарні сполуки 0/0/5 > Оксиди 2/0/85 > Вода 8/0/37 > Водні організми 1/0/0 > Біота за океаном 0/0/0 > Фауна за океаном 0/0/0 > Риби за океаном 0/0/0 > Риби Атлантики 0/0/299
+    or cut lower, in its place, with the links before it stopped:
+      Математичний аналіз > Ряди та послідовності: brings 7,774, stopping it loses 834 that belong
+      Ряди та послідовності > Числові послідовності: brings 7,766, stopping it loses 833 that belong
+      Числові послідовності > Цілочисельні послідовності: brings 7,758, stopping it loses 833 that belong
+      and 6 further links on the way, bringing some alone
+      4 links below it on the way, bringing nothing alone
+    Wikidata: none found (has use, P366, not fetched)
+    …
+    for Філософія alone in a new file of its own in topics/, or in marks.tsv for every topic (what others lose by it was not counted):
+link	stop	Category:Аналіз	Category:Математичний аналіз	leads out of Філософія
+…
+```
+
+- `wrongs` marks the link where a way leaves the topic. The mark may stand a step too high, so the links
+  below it are given with what each would bring in its place, the links before it stopped. Then come the marked links that bring
+  nothing alone with the findings of the first list stopped, since what is behind them comes by other ways too, and the places without a mark.
+- `gaps` ranks by size, and a large gap is no advice to follow it: look at how many of its articles
+  belong and how many are clearly wrong.
+- An article behind a [link to discuss](#links-to-discuss) is not judged, whatever other way brings it: `wrongs` leaves it out and says how many
+  it left out, and `gaps` counts it as not judged and says how many of those there are.
+- `wrongs` says where the wrong articles are that stay: in mostly wrong categories, to which further links and places lead, or in
+  categories that are not mostly wrong or have under 5 judged articles, for which no link is marked.
+- `leaks` can find nothing while `foreign.tsv` is empty. It says so; that does not mean that there are no leaks. Pairs with a category
+  that the run does not have are counted apart. It reads one way for each pair, a shortest one. For a lock that it offers it counts how many of the pairs
+  through the category are reached no more with this lock alone; the others can still be reached. What topics lose by the lock was not counted.
+- `overlaps` compares the `general` subjects of `subjects.tsv`, and names the `local` ones, which it does not compare. An article that both of two
+  subjects lose by a stop is counted for each. What leaves a subject's certain articles may stay among its undecided
+  ones by another way; the numbers under "certain and undecided" say what leaves the list.
+
+#### The lines that are offered
+
+A finding may end with a line for the rulebook, as it stands in the file, with tabs between its cells. `cuts`, for one:
+
+```text
+ 6. lock Абстрактні поняття, in Філософія
+    keeps out: 7,577 belong, 76 differ between the wikis, 106,935 clearly wrong, 139,128 not judged
+    one link after another, opening it brings:
+      Абстрактні поняття > Структура: 7,574 belong, 75 differ between the wikis, 106,934 clearly wrong, 139,126 not judged
+        way: …
+        no line is offered: of what it brings to Філософія more is clearly wrong than belongs
+      Абстрактні поняття > Переконання: 3 belong, 1 differ between the wikis, 1 clearly wrong, 2 not judged
+        without the links before it: 27 belong, 2 differ between the wikis, 9 clearly wrong, 21 not judged
+        way: …
+        for Філософія alone in a new file of its own in topics/, or in marks.tsv for every topic (what others gain by it was not counted):
+link	follow	Category:Абстрактні поняття	Category:Переконання	brings to Філософія: 27 belong, 9 clearly wrong, 2 differ, 21 not judged; was stopped by lock Абстрактні поняття
+```
+
+To take it, write it into that file by hand; `Category:` is understood on every wiki. A terminal may copy the tabs as spaces, so take the line from an
+output that was written to a file (`> cuts.txt`). A topic's new file begins with its `topic` line ([a rulebook](#a-rulebook)).
+
+- **What it promises:** the line is offered by numbers that hold when it is taken alone. A finding's links are found one after another, and the first numbers
+  of each are counted with those before it stopped (`wrongs`, `overlaps`) or opened (`cuts`). Where the link alone does something else, a line
+  "without stopping the links before it" or "without the links before it" says what. `gaps` counts each link alone, and `leaks` what each lock alone ends. The reasons in the lines of `cuts` and
+  `gaps` hold the numbers of the link alone; those of `wrongs` and `overlaps` hold none, and that of a lock counts the ways through its category, not those that it ends, so look at the numbers above them.
+- **When there is none:** `cuts` and `gaps` offer no line where more is clearly wrong than belongs or none belongs, `gaps` none where a topic that would
+  get articles has no judge, `wrongs` none where more that belongs would leave than is clearly wrong, by either count, or where the link alone takes no wrong article away.
+  `overlaps` offers none where the link alone ends no sharing; it asks no judge whether what leaves belongs.
+  `leaks` offers no lock that alone ends no leak, none for a subject, and none where one subject alone goes astray. The reason stands in the line's place.
+- **When few are judged,** under a tenth of the articles that the link alone moves, a sentence before the line says so: `only 107 of 20,206 are judged: the numbers say little`.
+- **What it does not:** that the link is right. The judges err, and articles that they do not judge move too: with this repository's rulebook `cuts` offers
+  Біологія the link "Династії > Чингізиди". Look at the link before you take its line.
+- **In `marks.tsv` it holds for every topic.** `gaps` counts every subject of `subjects.tsv`, those too for which a lock or a rule stops the link now: a `link`
+  line wins over both, so it opens the link there as well, and "its line would also open it" says what comes. Counted is what becomes certain; where a stop is opened, more may come as undecided. `cuts` and `wrongs` count one topic and `overlaps` two; what others gain
+  or lose was not counted, and they say so. In a topic's own file a `link` holds for that topic, and wins over `marks.tsv`.
+- **A name with a character that is not seen,** such as a zero-width space, gets no line: it is printed as an escape (`\u200b`), and a copy of that would name another category.
+- **Where a person's line for the link stands already,** `cuts`, `wrongs` and `overlaps` name its file and line. Two for one link in one file are a mistake, so
+  the new line takes its place. So are two `share` lines for one pair.
+
+#### What the judges need
+
+`leaks` and `overlaps` ask no judge. All six tell which statements the rules and the topics' files name and the kept file lacks. The others ask two, which say of an article whether it belongs to a subject or is clearly wrong there:
+
+- **Wikidata**, by the statements that `prepare` fetches and, when it is there, [`concepts.tsv`](#concepts).
+- **The vote of other wikis:** whether those of `references` in `wiki.tsv` have the same article, by its item, under their category of the
+  subject. It needs the graphs of two at least, each made once for a run:
+
+```bash
+java -Xmx4g -jar "$JAR" prepare --graph-only --wiki de.wikipedia --run 20261201
+```
+
+One judge is enough, and the other makes it surer. The one that is missing is told on the standard error, with what makes it:
+
+```text
+judges: reference de.wikipedia: no graph is kept; make one with: prepare --graph-only --wiki de.wikipedia --run 20261201
+judges: vote: there is no vote: graphs of 0 reference wikis are kept, and two are needed
+judges: wikidata: no P361 statements of every item: prepare fetches them
+```
+
+A topic for which they judge under 100 articles has no judge. The command says so, which is not to say that nothing is wrong there.
+
+### discuss
+
+`discuss` lists the [links to discuss](#links-to-discuss), with what is behind each for every topic of `subjects.tsv` and every one with a file, and what the
+judges say of it:
+
+```text
+topic       link                                    articles  only behind  also undecided another way  would be certain  would be undecided  belong  differ  wrong  question
+----------  --------------------------------------  --------  -----------  --------------------------  ----------------  ------------------  ------  ------  -----  --------
+Біологія    Біологія > Організми                      47,301       40,985                       6,316            36,715              10,586  46,584      60     47  …
+Біологія    Історія біології > Види за роком опису    43,699       37,135                       6,564            43,393                 306  43,590       1      0  …
+Література  Література > Пісні                         6,224        4,033                       2,191             5,460                 764     509     401  2,767  …
+```
+
+(These numbers are of a rulebook with 84 links to discuss. That of ukwiki in this repository has none, and `discuss` says so.)
+
+All the links to discuss are taken as open for these counts, so an article may be behind several of them and is counted for each. `articles` is split
+twice: into those `only behind` such links and those `also undecided another way`, which are in the undecided part of the list
+already; and into those that `would be certain` and those that `would be undecided`. A link by which no topic would gain anything has "nothing comes over it today" in the place of a
+topic: no topic comes to its category, or other ways bring the same articles as well already. `--wikitext` gives a table to paste into a
+wiki page: an `http` or `https` address in a question is a link there, and everything else of it plain text; the headers are English. What `--most` leaves out
+of it, and that there is no link to discuss, is told on the standard error, so the table stays clean. The tool posts nothing.
 
 ## What the words mean
 
@@ -367,14 +511,14 @@ tables and the first of each rule file, and nothing else is done until they are 
 
 | File | Lines |
 |---|---|
-| `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below), `references` (other wikis, for later checks) and, if the wiki has one, `split`: the word of a split's title, "за" in "X за країною", for later checks |
+| `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below), `references` (other wikis, whose vote [judges](#what-the-judges-need)) and, if the wiki has one, `split`: the word of a split's title, "за" in "X за країною", which no command uses yet |
 | `rules/{name}.rq` | one rule in each file |
-| `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `link`, `discuss`, parent, child, question: it stops until the wiki has decided ([links to discuss](#links-to-discuss)). `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: for later checks. `avoid`, property, reason: no rule may use it |
-| `subjects.tsv` | `general` or `local`, category: the topics that later checks are made on. `main`, category: a main subject, under one of which every article should be; a category may be both |
+| `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `link`, `discuss`, parent, child, question: it stops until the wiki has decided ([links to discuss](#links-to-discuss)). `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: what two subjects may have in common, for `overlaps` and the judges. `avoid`, property, reason: no rule may use it |
+| `subjects.tsv` | `general` or `local`, category: the topics that the [finders](#wrongs-leaks-gaps-overlaps-and-cuts) look at; `overlaps` compares the `general` ones alone. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
 | `ratings.tsv` | how the wiki names the categories of the articles that its projects have rated: `project`, the word before a project's name; `kind`, `level` and `importance`, each with a grade's word, or `-` for none, and how a name begins or ends. The best grade comes first, `kind` and `level` in one order. A wiki without the file has no ratings |
-| `foreign.tsv` | subject, category plainly not of it: for later checks |
-| `concepts.tsv` | for later checks, which are to judge articles by Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
+| `foreign.tsv` | subject, category plainly not of it, another than itself: for `leaks` |
+| `concepts.tsv` | for the judge that asks Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
 
 A lock is for a vague category, one whose members have nothing in common, such as "Час". A sound
 category that leaks is not locked: a `link` below it is stopped instead.
@@ -422,7 +566,8 @@ link is written with its question, or with the address of the discussion, in `ma
 link	discuss	Категорія:Біологія	Категорія:Організми	is every species an article of biology?
 ```
 
-Until the wiki has decided, it stops as `link`, `stop` does. But it is no verdict: `status` counts these links apart, and
+Until the wiki has decided, it stops as `link`, `stop` does. But it is no verdict: `status` counts these links apart, `cuts` and `gaps` do not list them as
+mistakes, the judges are not asked about what is behind them, neither for the topic nor against it, [`discuss`](#discuss) tells what is behind each, and
 `list --past-discussed` gives a topic's list with them followed. A topic's own `link` wins over the wiki's, so
 a topic can follow what the wiki still discusses. When the wiki has decided, write `follow` or `stop` in the place of `discuss`,
 with the discussion's address as the reason. One link has one line: `discuss` beside `follow` or `stop` for the same
@@ -430,10 +575,10 @@ link in one file is a mistake.
 
 ### Concepts
 
-Later checks are to ask Wikidata which articles belong to a subject: one whose class, occupation, genre
+The judge by Wikidata asks which articles belong to a subject: one whose class, occupation, genre
 or other statement leads to what the subject is about, as in `occupation: chemist, works in chemistry`. Some
-concepts lead there wrongly. `concepts.tsv` names them by their items. It is read and checked, and no command uses it
-yet; it changes no list and decides no link:
+concepts lead there wrongly. `concepts.tsv` names them by their items. It changes no list and decides no link, and a rulebook can do
+without it:
 
 ```text
 lock	Q795052	individual: every person is one, and biology and philosophy have it as a facet
@@ -441,10 +586,14 @@ topic	Категорія:Біологія	in	Q16521	taxon: every article about a
 topic	Категорія:Астрономія	out	Q22719	spaceflight: engineering, and holds every astronaut
 ```
 
-- `lock` is for a vague concept: nothing below it is to belong to any subject because of it.
-- `topic … in` gives a concept to one subject, even a locked one. `topic … out` takes one away from it. The category must be a
-  `general` or `local` one of `subjects.tsv`.
+- `lock` is for a vague concept: nothing below it belongs to any subject because of it. The article about the
+  concept itself may still belong.
+- `topic … in` gives a concept, and all kinds of it, to one subject, even a locked one. `topic … out` takes one away
+  from it. Take away what is not the subject's by its own name; if only something below it is wrong, name that. The category must be a `general` or `local` one of `subjects.tsv`.
 - Two locks of one item, or two lines of one item for one subject, are a mistake.
+
+An article about something of another subject counts as wrong, unless Wikidata puts it in both subjects, or the two are
+`nested` or `share` articles. So write those lines of `marks.tsv` first.
 
 ### Writing a rule
 
@@ -504,6 +653,7 @@ selects and decides.
 | the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day | 62 MB |
 | the same | `statements-….tsv.gz.mediawiki4s-copy`, the same statements in a form that is read faster | 120 MB |
 | the same | `selection-{wiki}-….links`, the links that one rule selects, one for each text of a rule that was run | 133 KB each |
+| the same | `vote-{wiki}-{yyyyMMdd}.bin`, what the wikis of `references` say of the subjects, made by the first command that judges | 34 MB |
 | the same | `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, a project of another wiki, one for each day read | under 1 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run with its `dumpstatus.json` | empty |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded, laid out as at the dumps' site: `ukwiki/20261201/ukwiki-20261201-page.sql.gz` | the sizes that the dumps' site gives |
@@ -529,7 +679,9 @@ or take them from [a dump](#from-a-dump-of-wikidata) of that time.
 Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` run with `-Xmx1g`. With `-Xmx4g`, on a
 computer that other programs kept busy, `status` took 10.8 to 11.9 seconds when nothing was kept of the statements and the rules, and
 3.9 to 4.7 from then on, most of it for loading (three runs each, with the statements for judging in the file); a list whose undecided articles are written takes longer, and an idle computer less; making the graph takes half a minute once the
-tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed about 10 GB.
+tables are there, with `-Xmx4g`. The commands that look for findings need `-Xmx4g`. With everything kept,
+on the same busy computer, `leaks` took 3 to 4 seconds, `gaps`, `overlaps` and `discuss` 7 to 10, `cuts` 13 to 16, and `wrongs` of a wide topic 9 to 11,
+or up to 33 when others used all the processors. The first that judges makes the vote of the other wikis too, which made `wrongs` take 21 to 36. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network
 
@@ -580,11 +732,11 @@ the dumps' site instead, it makes that graph again from checked files.
 
 ## What is not there yet
 
-- The commands that find and test new entries (`leaks`, `gaps`, `overlaps`, `test`, `accept`,
-  `reject`) and the log of what was tried. The judges and the measures that they will rest on are in the engine, but no
-  command uses them. So `share`, `nested`, `foreign.tsv`, `concepts.tsv`, `subjects.tsv`, `references` and `split` are
-  read and checked, and change no answer yet; nor do the statements for judging that `prepare` fetches.
-- How many articles [links to discuss](#links-to-discuss) keep out is not told: compare the list with that of `--past-discussed`.
+- The commands that try an entry and write it into the rulebook (`test`, `accept`, `reject`), that compare two rulebooks (`diff`) or the rules
+  of one (`rules`), and the log of what was tried. The measures that they will rest on are in the engine.
+- `split` of `wiki.tsv` is read and checked, and changes no answer.
+- This repository's rulebook for ukwiki has no `concepts.tsv` and no `foreign.tsv`. So `leaks` finds nothing with it, and Wikidata's judge
+  takes some things for a subject's that are not.
 - Only ukwiki has a rulebook. Rules on Wikidata's statements carry over to another wiki; those on
   names, and the locks, do not.
 - Its rules were chosen by measurement, but no person has judged their links yet. Lists on Ukrainian
@@ -594,7 +746,7 @@ the dumps' site instead, it makes that graph again from checked files.
 
 - `contents-follow` joins any two categories that contain people, whatever they are known for, so the
   people of a science take in other people: the certain list of "Фізика" holds mathematicians and
-  engineers. How much harm it does, no command tells yet.
+  engineers. What it does to a topic, `wrongs` tells by the links that bring clearly wrong articles.
 - The stop rules leave a kind of thing undecided, so more is reached than belongs: over undecided links
   "Фізика" reaches more than half of all articles, much of it through "Оптика".
 - A rule sees one link, not the way that led to it: "below people only people" cannot be written.
@@ -604,7 +756,7 @@ the dumps' site instead, it makes that graph again from checked files.
   ukwiki.
 - A rule cannot use the properties that only the judging of articles asks for, but for P361 (part of).
 - Statements that an older version of the tool kept have P361 (part of) only when a rule or a topic's file named it, and then of
-  the wiki's pages and of the topics of its categories alone. Nothing says that the rest is missing: run `prepare` again.
+  the wiki's pages and of the topics of its categories alone. The commands that judge say that the rest is missing; `list`, `status` and `explain` do not. Run `prepare` again.
 - Without `--folder`, `prepare` always takes a run too: statements alone cannot be fetched.
 - A connection that stalls without breaking, while the statements are fetched, is waited for without
   a limit: stop `prepare` with Ctrl-C and run it again.

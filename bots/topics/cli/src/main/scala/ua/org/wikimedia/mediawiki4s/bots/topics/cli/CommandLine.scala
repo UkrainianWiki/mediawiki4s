@@ -62,12 +62,30 @@ enum Invocation:
       most: Int
   )
 
+  /** Give at most `most` links by which clearly wrong articles come into the topic. */
+  case Wrongs(common: Common, statements: Option[Path], topic: String, most: Int)
+
+  /** Give at most `most` places by which subjects reach what is foreign to them. */
+  case Leaks(common: Common, statements: Option[Path], most: Int)
+
+  /** Give at most `most` groups of undecided links that would settle the most articles. */
+  case Gaps(common: Common, statements: Option[Path], most: Int)
+
+  /** Give at most `most` pairs of subjects that share more than they may. */
+  case Overlaps(common: Common, statements: Option[Path], most: Int)
+
+  /** Give at most `most` entries that cut a topic's own articles off. */
+  case Cuts(common: Common, statements: Option[Path], most: Int)
+
+  /** Give the links to discuss, at most `most` topics of each, with `wikitext` as a wiki table. */
+  case Discuss(common: Common, statements: Option[Path], most: Int, wikitext: Boolean)
+
 /** The command line: the arguments read into an [[Invocation]]. */
 object CommandLine:
 
   private val HelpFlags = Set("--help", "-h")
 
-  /** How many ways `explain` gives without `--most`. */
+  /** How many ways `explain`, and how many findings the finders give without `--most`. */
   private val DefaultMost = 10
 
   /** Why there is no invocation: the help was asked for, or the command line is wrong. */
@@ -196,15 +214,55 @@ object CommandLine:
       "--beside is a file of its own".invalidNel
     else asked.validNel
 
-  private val explain: Opts[Invocation] =
-    val article = Opts.option[String]("article", "the article's title", metavar = "title")
-    val most = Opts
-      .option[Int]("most", s"at most so many ways (${DefaultMost.toString})", metavar = "n")
+  /** The option `--most`, of so many `what`. */
+  private def most(what: String): Opts[Int] =
+    Opts
+      .option[Int]("most", s"at most so many $what (${DefaultMost.toString})", metavar = "n")
       .validate("--most is at least 1")(_ >= 1)
       .withDefault(DefaultMost)
+
+  private val explain: Opts[Invocation] =
+    val article = Opts.option[String]("article", "the article's title", metavar = "title")
     Opts.subcommand("explain", "the ways from a topic to an article, or what closes them")(
-      (common, statements, topic, article, most).mapN(Invocation.Explain(_, _, _, _, _))
+      (common, statements, topic, article, most("ways")).mapN(Invocation.Explain(_, _, _, _, _))
     )
 
+  private val wrongs: Opts[Invocation] =
+    val subject = Opts.argument[String]("topic")
+    Opts.subcommand(
+      "wrongs",
+      "the links by which clearly wrong articles come into a subject of subjects.tsv"
+    )((common, statements, subject, most("links")).mapN(Invocation.Wrongs(_, _, _, _)))
+
+  /** A command that looks through all the subjects. */
+  private def finder(name: String, help: String, what: String)(
+      made: (Common, Option[Path], Int) => Invocation
+  ): Opts[Invocation] =
+    Opts.subcommand(name, help)((common, statements, most(what)).mapN(made))
+
+  private val finders: Vector[Opts[Invocation]] = Vector(
+    wrongs,
+    finder("leaks", "the places by which subjects reach what is foreign to them", "places")(
+      Invocation.Leaks(_, _, _)
+    ),
+    finder("gaps", "the undecided links that would settle the most articles", "groups of links")(
+      Invocation.Gaps(_, _, _)
+    ),
+    finder("overlaps", "the subjects that share more articles than they may, and why", "pairs")(
+      Invocation.Overlaps(_, _, _)
+    ),
+    finder("cuts", "the entries that cut a topic's own articles off", "entries")(
+      Invocation.Cuts(_, _, _)
+    )
+  )
+
+  private val discuss: Opts[Invocation] =
+    val wikitext = Opts.flag("wikitext", "as a wiki table to paste").orFalse
+    Opts.subcommand(
+      "discuss",
+      "the links that stop until the wiki has decided whether they belong, and what is behind them"
+    )((common, statements, most("topics of a link"), wikitext).mapN(Invocation.Discuss(_, _, _, _)))
+
   private val commands: Opts[Invocation] =
-    prepare.orElse(status).orElse(list).orElse(explain)
+    (Vector(status, list, explain, discuss) ++ finders)
+      .foldLeft(prepare)(_ orElse _)
