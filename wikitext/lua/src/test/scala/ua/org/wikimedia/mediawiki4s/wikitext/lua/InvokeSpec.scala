@@ -135,7 +135,11 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
   /** Runs `body` with a source that knows the wiki's numbers and, when `size` is given, that of
     * each category; gives what it was asked too.
     */
-  private def withCategories(body: String, size: Option[CategorySize]) =
+  private def withCategories(
+      body: String,
+      size: Option[CategorySize],
+      limits: Limits = Limits.Default
+  ) =
     val texts = source(Map("M" -> f(body)))
     val asked = Vector.newBuilder[PageTitle]
     val counting = new PageSource:
@@ -145,7 +149,7 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
       override def categorySizes(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
         asked ++= titles
         size.fold(Map.empty)(one => titles.map(_ -> one).toMap)
-    val done = Expander(saved.site, counting, Limits.Default, LuaModules())
+    val done = Expander(saved.site, counting, limits, LuaModules())
       .expand(Expanding.Page, "{{#invoke:M|f}}{{#invoke:M|f}}", saved.at)
     (done, asked.result())
 
@@ -160,7 +164,11 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be a problem when the source does not know it" in {
-    val (done, _) = withCategories("return mw.site.stats.pagesInCategory('A')", None)
+    val (done, _) = withCategories(
+      "return mw.site.stats.pagesInCategory('A')",
+      None,
+      Limits.Default.copy(expensive = 1)
+    )
     done.text shouldBe "{{#invoke:M|f}}{{#invoke:M|f}}"
     kinds(done).distinct shouldBe Vector(Kind.NoLuaFunction("mw.site.stats.pagesInCategory"))
   }

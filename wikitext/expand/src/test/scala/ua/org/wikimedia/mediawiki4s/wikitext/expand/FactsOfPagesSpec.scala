@@ -157,6 +157,15 @@ class FactsOfPagesSpec extends AnyFlatSpec with Matchers:
       done.used.notKnown shouldBe Set(PageTitle("Категорія:A"))
   }
 
+  it should "count once for a category that the source does not know" in {
+    val expander =
+      Expander(Answers.saved.site, Expanding.templates(), Limits.Default.copy(expensive = 1))
+    val text = "{{PAGESINCATEGORY:A}} {{PAGESINCATEGORY:A|files}}"
+    val done = expander.expand(Expanding.Page, text, at)
+    done.text shouldBe text
+    done.problems.map(_.kind).distinct shouldBe Vector(Kind.NoFunction("pagesincategory"))
+  }
+
   it should "be asked for once, and only when it is needed" in {
     val source = Facts()
     expand("{{#if:|{{PAGESINCATEGORY:A}}}}", source).used.categories shouldBe empty

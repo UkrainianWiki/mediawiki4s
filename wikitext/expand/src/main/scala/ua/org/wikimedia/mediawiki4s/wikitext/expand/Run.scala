@@ -90,7 +90,7 @@ private[expand] final class Run(
   /** The calls that gave the tags. */
   private val places = ByIdentity[Span]
 
-  private val categories = mutable.HashMap.empty[PageTitle, CategorySize]
+  private val categories = mutable.HashMap.empty[PageTitle, Option[CategorySize]]
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
 
@@ -194,16 +194,13 @@ private[expand] final class Run(
     * variants looks for a category without a page by its name in the others.
     */
   def categorySize(title: Title): CategorySize =
-    categories.getOrElseUpdate(
+    val size = categories.getOrElseUpdate(
       titles.pageTitle(title), {
         if Languages.hasVariants(site.general.lang) then isPage(title.copy(fragment = None)): Unit
-        if !mayAsk() then CategorySize.Empty
-        else
-          pages
-            .categorySize(title)
-            .getOrElse(throw Unsupported(Kind.NoFunction("pagesincategory")))
+        if mayAsk() then pages.categorySize(title) else Some(CategorySize.Empty)
       }
     )
+    size.getOrElse(throw Unsupported(Kind.NoFunction("pagesincategory")))
 
   /** Counts a question of `#ifexist` or of a module, and tells whether it may be asked. */
   def mayAsk(): Boolean =

@@ -1,8 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto
 
-import scala.collection.mutable
-
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, PageTitle, SiteInfo, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, SiteInfo, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
   CategorySize,
@@ -23,9 +21,6 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
   import exchange.{set, table, text}
 
   private val titles = page.titles
-
-  /** The categories that modules asked about, each of which counted once as expensive. */
-  private val categories = mutable.Map.empty[PageTitle, CategorySize]
 
   def functions: Vector[(String, Arguments => Array[Value])] = Vector(
     "getNsIndex" -> (call =>
@@ -70,7 +65,7 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
     titles.inNamespace(Namespace.Category, Utf8.repaired(name)) match
       case None        => Array(Num(0))
       case Some(title) =>
-        val size = categories.getOrElseUpdate(titles.pageTitle(title), sizeOf(title))
+        val size = sizeOf(title)
         val numbers = Vector(
           "all" -> size.all,
           "subcats" -> size.subcategories,
@@ -84,7 +79,7 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
             .getOrElse(exchange.failType(InCategory, Second, KindsOfPages, call(Second)))
 
   private def sizeOf(title: Title): CategorySize =
-    if !page.expensive() then exchange.fail("too many expensive function calls")
+    if !page.mayAskCategory(title) then exchange.fail("too many expensive function calls")
     page
       .categorySize(title)
       .getOrElse(throw Unsupported(Kind.NoLuaFunction("mw.site.stats.pagesInCategory")))

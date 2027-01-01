@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.Instant
 
+import scala.collection.mutable
+
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.*
@@ -96,6 +98,9 @@ private[mediawiki4s] type Passed = Argument | Ready
 
 /** What the modules of a page may ask of it. */
 private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
+
+  /** The categories that modules asked about, each of which counted once. */
+  private val categories = mutable.Set.empty[PageTitle]
 
   def site: ExpansionSite = run.site
   def titles: Titles = run.titles
@@ -203,8 +208,17 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   /** What the wiki counts, `None` when the source does not know it. */
   def numbers: Option[SiteInfo.Numbers] = run.pages.numbers
 
+  /** Counts the first question of the page's modules about the category `title`, and tells whether
+    * it may be asked.
+    */
+  def mayAskCategory(title: Title): Boolean =
+    val name = titles.pageTitle(title)
+    val may = categories(name) || expensive()
+    if may then categories += name
+    may
+
   /** How many pages the category `title` has, `None` when the source does not know it. Who asks
-    * counts it by [[expensive]].
+    * counts it by [[mayAskCategory]].
     */
   def categorySize(title: Title): Option[CategorySize] = run.pages.categorySize(title)
 

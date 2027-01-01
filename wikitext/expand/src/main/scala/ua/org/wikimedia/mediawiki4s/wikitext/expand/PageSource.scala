@@ -171,7 +171,7 @@ final case class CategorySize(all: Long, subcategories: Long, files: Long):
 
 object CategorySize:
 
-  /** That of a category without a page. */
+  /** That of a category with nothing in it. */
   val Empty: CategorySize = CategorySize(0, 0, 0)
 
 /** What a [[PageSource]] knows about a message. */
