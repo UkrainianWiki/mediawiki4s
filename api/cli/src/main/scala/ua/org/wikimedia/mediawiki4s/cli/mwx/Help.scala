@@ -15,6 +15,9 @@ private[mediawiki4s] object Help:
   private val FactSeparator = "; "
   private val SentenceEnd = ". "
 
+  /** The most fields or parameters a line of the help names before it counts the rest. */
+  private val MostShown = 6
+
   /** How `--print-code` writes a request, here and in `Run`: as a call of the typed bindings where
     * one expresses it, else over the params classes, each call on its own line with its help's
     * first sentence, secrets redacted.
@@ -184,8 +187,11 @@ private[mediawiki4s] object Help:
         ParamReader.layout(action, words, facts, allowUnknown).map { layout =>
           val about = doc.description.fold(Vector.empty[String])(d => text(d.plain, width))
           val sections = layout.owners.flatMap(owner =>
-            Vector("") ++ HelpLayout.section(title(owner), parameters(owner, width))
-          )
+            Vector("") ++ HelpLayout.section(
+              title(owner),
+              parameters(owner, facts, width) ++ feeding(owner, facts, width)
+            )
+          ) ++ everyAnswer(facts, width)
           val reach =
             if shadowed(action) then
               HelpLayout.wrap(
@@ -212,19 +218,111 @@ private[mediawiki4s] object Help:
       s"${owner.module.path} ($by=${owner.module.name}$names)"
     }
 
-  private def parameters(owner: Owner, width: Int): Vector[String] =
+  private def parameters(owner: Owner, facts: Facts, width: Int): Vector[String] =
     HelpLayout.columns(
       owner.module.parameters.map { param =>
         val wire = owner.prefix + param.wireName
-        cell(param, wire) -> describe(param, wire)
+        cell(param, wire) -> describe(
+          param,
+          wire,
+          facts.links.fedBy(owner.module.path, param.wireName)
+        )
       },
       width - Indent.length
     )
 
+  /** The owner's own answer fields that feed a parameter, each with the parameters it feeds; none
+    * for a generator, whose answer is the pages it gives.
+    */
+  private def feeding(owner: Owner, facts: Facts, width: Int): Vector[String] =
+    val own = AnswerSource.Module(owner.module.path)
+    val keys = if owner.generator then Vector.empty else owner.module.answerKeys
+    val rows = keys.flatMap { key =>
+      val links = facts.links.feeds(owner.module.path, key.path).filter(_.from.source == own)
+      Option.when(links.nonEmpty)(keyCell(key) -> listed(links.map(target)))
+    }
+    if rows.isEmpty then Vector.empty
+    else
+      Vector("") ++ HelpLayout.section(
+        "answer fields that feed other requests",
+        HelpLayout.columns(rows, width - (Indent + Indent).length)
+      )
+
+  /** The keys that every module's answer may have, each with the parameters it feeds. */
+  private def everyAnswer(facts: Facts, width: Int): Vector[String] =
+    val rows = facts.docs.sharedAnswerKeys.flatMap { key =>
+      val field = AnswerField(AnswerSource.Shared, key)
+      val links = facts.links.all.filter(_.from == field)
+      Option.when(links.nonEmpty)(keyCell(key) -> listed(links.map(target)))
+    }
+    if rows.isEmpty then Vector.empty
+    else
+      Vector("") ++ HelpLayout.section(
+        "fields of every answer",
+        HelpLayout.columns(rows, width - Indent.length)
+      )
+
+  private def keyCell(key: AnswerKey): String =
+    val kind = key.kind match
+      case AnswerKind.Id(idType) => idType.toString
+      case other                 => other.toString
+    s"${key.path} ($kind)"
+
+  /** A parameter a field feeds: its wire name, with its module's path when another module's, the
+    * values its case sends beside it, the condition, and whether it holds on any wiki.
+    */
+  private def target(link: Link): String =
+    val name =
+      if link.from.source == AnswerSource.Module(link.to.module) then link.to.wireName
+      else s"${link.to.module} ${link.to.wireName}"
+    val fixed = link.to.inCase
+      .filter(_.fixed.nonEmpty)
+      .fold("")(c => c.fixed.map((wire, value) => s"$wire=$value").mkString(" (", ", ", ")"))
+    val when = link.condition.fold("")(c => " " + condition(c))
+    val across = if link.acrossWikis then " (on any wiki)" else ""
+    name + fixed + when + across
+
+  private def condition(c: LinkCondition): String = c match
+    case LinkCondition.FileNamespace              => "when its namespace is File"
+    case LinkCondition.CategoryNamespace          => "when its namespace is Category"
+    case LinkCondition.RequestNamespace           => "in the namespace the request names"
+    case LinkCondition.FileNamespaceWithoutPrefix =>
+      "when its namespace is File, without the prefix"
+    case LinkCondition.CategoryNamespaceWithoutPrefix =>
+      "when its namespace is Category, without the prefix"
+    case LinkCondition.WithoutPrefix => "without its namespace's prefix"
+    case LinkCondition.WithPrefix    => "with its namespace's prefix added"
+
+  /** The fields that feed a parameter, the keys of every answer first, by the condition they need:
+    * those that need none first.
+    */
+  private def fedBy(links: Vector[Link]): Option[String] =
+    Option.when(links.nonEmpty) {
+      val (shared, own) = links.partition(_.from.source == AnswerSource.Shared)
+      (shared ++ own)
+        .groupBy(_.condition)
+        .toVector
+        .sortBy((c, _) => c.fold(-1)(_.ordinal))
+        .map { (c, found) =>
+          val head = c.fold("fed by: ")(c => s"fed by, ${condition(c)}: ")
+          head + listed(found.map(source).distinct)
+        }
+        .mkString(FactSeparator)
+    }
+
+  private def source(link: Link): String = link.from.source match
+    case AnswerSource.Module(path) => s"$path ${link.from.key.path}"
+    case AnswerSource.Shared       => link.from.key.path
+
+  /** At most `MostShown` items, then how many more there are. */
+  private def listed(items: Vector[String]): String =
+    if items.size <= MostShown then items.mkString(", ")
+    else items.take(MostShown).mkString(", ") + s" and ${items.size - MostShown} more"
+
   private def cell(param: ParamDoc, wire: String): String =
     if param.kind == ParamKind.Bool || param.role == ParamRole.Session then wire else s"$wire="
 
-  private def describe(param: ParamDoc, wire: String): String =
+  private def describe(param: ParamDoc, wire: String, feeds: Vector[Link]): String =
     if param.role == ParamRole.Session then "filled by the session"
     else
       val facts = Vector(
@@ -250,7 +348,8 @@ private[mediawiki4s] object Help:
         Option.when(param.deprecated)("deprecated"),
         Option.when(ParamReader.secret(wire, Some(param)))(
           s"secret: set ${ParamReader.variable(wire)}"
-        )
+        ),
+        fedBy(feeds)
       ).flatten.mkString(FactSeparator)
       param.description.fold(facts)(d => facts + SentenceEnd + firstSentence(d.plain))
 
