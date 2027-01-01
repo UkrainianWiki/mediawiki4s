@@ -485,3 +485,50 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       withClue(s"${nanos / 1_000_000} ms of CPU time: "):
         nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
     }
+
+  /** Pages with links to the web made to be slow, and how many each has. */
+  private val webLinks = Vector(
+    "brackets that never close" -> (times("[https://a ") * 2, Times * 2),
+    "bare addresses" -> (times("https://a ") * 2, Times * 2),
+    "links in brackets" -> (times("[https://a b] "), Times),
+    "brackets in lines of their own" -> (times("[https://a b\n"), Times),
+    "one long address" -> ("https://a/" + times("abcdefghij"), 1),
+    "one long address in brackets" -> ("[https://a/" + times("abcdefghij") + " b]", 1),
+    "one address of marks" -> ("https://a/" + times(",.") + "b", 1),
+    "one address of codes" -> ("https://a/" + times("&amp;"), 1),
+    "an address of calls" -> ("https://a/" + times("{{t}}"), 1),
+    "an address of comments" -> ("https://a/" + times("<!--c-->b"), 1),
+    "protocols without an address" -> (times("https:// "), 0),
+    "brackets before protocols" -> (times("[[[[https://a"), Times),
+    "blanks behind an address" -> (times("[https://a ") + times(" "), Times),
+    "a cell for each address" -> ("{|" + times("\n| https://a/b||c") + "\n|}", Times),
+    "calls in calls" -> (deep("{{t|https://a ", "}}"), DeepTimes),
+    "tags in tags" -> (times("<ref>https://a ") + times("</ref>"), Times),
+    "parts of a file" -> ("[[File:a" + times("|https://a") + "]]", Times),
+    "parts of a file with a bracket each" -> ("[[File:a" + times("|[https://a b") + "]]", Times),
+    "options of a file" -> ("[[File:a" + times("|[https://a b]|link=c") + "]]", Times),
+    "headings" -> (times("\n==https://a=="), Times),
+    "captions in captions" -> (times("[[File:a|https://a ") + times("]]"), Times),
+    "labels in labels" -> (times("[[a|<ref>https://a ") + times("</ref>]]"), Times),
+    "angles behind an address" -> ("https://a/b" + times("<c>>d"), 1),
+    "tables in tables" -> (times("{|\n| https://a/b\n") + times("|}\n"), Times),
+    "tables in tables that never close" -> (times("{|\n| https://a/b\n"), Times),
+    "tables of HTML in tables" ->
+      (times("<table><tr><td> https://a/b ") + times("</td></tr></table>"), Times)
+  )
+
+  behavior of "Document.webLinks"
+
+  webLinks.foreach:
+    case (what, (text, count)) =>
+      it should s"read $what without looking at the rest again and again" in {
+        val page = SmallStack(Wikitext.parse(text, syntax))
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          page.webLinks.size shouldBe count
+          page.webLinks.foreach(link => (link.target, link.words): Unit)
+          threads.getCurrentThreadCpuTime - before
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }

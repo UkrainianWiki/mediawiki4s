@@ -13,7 +13,8 @@
 - `tables` is a reading of its own beside the tree (`TableReader` on `SourceLines`), joined to the nodes by places (`TableCell.contains`). `lists` is one too (`ListReader`, with `TermColons` for the `:` of `; term : text`). `Quotes` and `DefinitionColon` are here because the renderer needs them as well.
 - `TemplateCall` and `TableRecord` (a row of `Table.records`, still a `Map` of its cells) are `Fields`: `as`, `to` and `over` read them into a named tuple or a case class by `FieldReader`s and `FieldNames`, and tell all `FieldErrors`. Only the names and the readers are inlined (`FieldPlan`); the reading is an ordinary method.
 - `WikiSyntax` is what a wiki decides: `of(titles, words)` with the wiki's own words is exact, `wikimedia(titles)` knows the English ones only.
-- Not there yet: links to the web, HTML tags, bold and italic (stage 2).
+- `webLinks` is a reading of its own too (`WebLinkReader` on `SourceLines`), and reads `nodes` and `tables`. `AddressRules` has where an address ends, for it, for the words of cells and items and for the renderer: a change there changes the HTML.
+- Not there yet: HTML tags, bold and italic (stage 2).
 
 ## Editing
 

@@ -250,6 +250,9 @@ object HtmlCases:
   /** Pages of lists in poems and beside them, in a wiki that has these. */
   lazy val listsOfPoems: HtmlCases = savedIn("html/poem-lists.jsonl")
 
+  /** Pages of links to the web. */
+  lazy val webLinks: HtmlCases = savedIn("html/web-links.jsonl")
+
   /** Pages with functions that write nothing. */
   lazy val silent: HtmlCases = savedIn("html/silent.jsonl")
 

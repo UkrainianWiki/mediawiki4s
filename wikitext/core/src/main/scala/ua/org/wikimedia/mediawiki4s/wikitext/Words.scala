@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import scala.annotation.tailrec
 import scala.collection.mutable
+import scala.util.matching.Regex
 import scala.util.matching.Regex.Match
 
 import Words.*
@@ -97,7 +98,9 @@ private final class Words(document: Document, seam: String):
         val found = if close > open then close else text.indexWhere(isEnd, open)
         val end = if found < 0 then text.length else found
         val start = open + 1
-        val address = text.indexWhere(isNeverInAddress, start)
+        val address = text.indexWhere(isNeverInAddress, start) match
+          case after if after < 0 => after
+          case after              => start + AddressRules.bracketEnd(text.substring(start, after))
         if !text.startsWith("]", end) || !syntax.protocols.exists(one =>
             text.regionMatches(true, start, one, 0, one.length) && address > start + one.length
           )
@@ -155,6 +158,9 @@ private[wikitext] object Words:
 
   private val SpaceSeparator = Character.SPACE_SEPARATOR.toInt
 
+  /** The marks that [[AddressRules.NotInside]] has beside these stand here for something else: what
+    * is kept, and the seams.
+    */
   private def isNeverInAddress(char: Char): Boolean =
     char <= ' ' || "[]<>\"".indexOf(char) >= 0 || Character.getType(char) == SpaceSeparator
 
@@ -213,9 +219,10 @@ private[wikitext] object Words:
       Quotes.replaceAllIn(text, found => "'".repeat(shownOf(found.matched.length)) + seam)
     else text
 
-  private def shownOf(quotes: Int): Int =
+  /** How many of so many `'` are text: the first ones. */
+  def shownOf(quotes: Int): Int =
     if quotes == BoldWithOne then 1 else (quotes - BoldAndItalic).max(0)
 
-  private val Quotes = "'{2,}+".r
+  val Quotes: Regex = "'{2,}+".r
   private val BoldWithOne = 4
   private val BoldAndItalic = 5
