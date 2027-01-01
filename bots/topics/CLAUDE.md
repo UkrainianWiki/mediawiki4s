@@ -16,6 +16,7 @@ The topics tool: which articles of a wiki belong to a topic ([README](README.md)
 - `decide`: from the rulebook to the links.
 - `list`: from the links to a topic's articles.
 - `prepare`: what a run needs, made and kept.
+- `measure`: how good a rulebook is: the judges, the scores, the verdict on an entry. No command uses it yet.
 
 A new file goes in the package of its job, never in `topics` itself, where only the fixtures of specs are. No two packages refer to each other: each uses only those above it in this list, `prepare` all but `list`.
 
@@ -31,6 +32,14 @@ A new file goes in the package of its job, never in `topics` itself, where only 
 - **Ratings** (`ratings.tsv`, `ArticleRatings`) are kept as the wiki has them, every project's. Only `TopicList` chooses: the topic's project (`TopicProject`: named by its file, else of its name) first, for `importance` it alone. `list` and `status` read them (`Prepared.ratings`), `explain` does not.
 - **A project of another wiki** (`TheirProject`, named by a topic's file) is only compared with a list (`Comparison`, `list --beside`). Its words never go into `quality`, `importance` or `ratings`, and a list is the same with it and without.
 
+## Judging a rulebook
+
+- **The judges are other data, not people.** `Judges` say of an article whether it belongs to a subject, by Wikidata's statements (`Typed`, `Concepts`, where `concepts.tsv` says which of them mislead) and by the wikis of `references` whose graph is kept (`References`, `Vote`). What neither judges is counted as not judged, never as wrong.
+- **What a judge lacks is a note, never an error:** `Typed.of` gives no judge and a note for each set of statements that was not fetched, `References.vote` no vote when fewer than two graphs are kept.
+- **What is behind a link to discuss** (`Behind`) is judged on neither side.
+- **A verdict** (`Verdict`, made by `Trial`) compares the `Scores` of today's rulebook without an entry and with it, by the same judges.
+- **`measure.Comparison`** is of two measurings; `list.Comparison`, of a topic with a project of another wiki, is another thing, and so is the `Comparison` of a rule's `FILTER`.
+
 ## Preparing
 
 `Preparation` makes a run's `CategoryGraph` and fetches Wikidata's `Statements`, once, into `Kept` (`$XDG_CACHE_HOME/mediawiki4s/topics`, else `~/.cache/…`).
@@ -38,7 +47,7 @@ A new file goes in the package of its job, never in `topics` itself, where only 
 - **A run asked for that cannot be used is a `PrepareError.NoRun`** that names the nearest complete ones. It is never replaced by another.
 - **What is known of a graph's files** is an empty file beside it: `.checked`, or `.mounted` for a mounted copy of the site, whose SHA-1s are not compared. Without either every command says so, and `prepare` without `--folder` makes the graph again, unless the site no longer has the run. For a mounted one only `prepare` and `status` say so; it is kept while `prepare` reads a mounted copy, and made again when it reads the site.
 - **The ratings of a run** are kept beside its graph and removed when that graph is made anew. `prepare` never fails for them (`RatingsNotMade`), and a list without them says why (`NoRatings`).
-- **`StatementSource`** counts each set first and asks again when it does not come whole, since the service cuts long answers. A file of another wiki is refused. `prepare` fetches again unless today's file has every set that the rulebook needs; a set of every item stands for that of the wiki's pages (`Wanted.covers`). The sets for judging articles (`forJudging`) are not fetched yet.
+- **`StatementSource`** counts each set first and asks again when it does not come whole, since the service cuts long answers. A file of another wiki is refused. `prepare` fetches again unless today's file has every set that the rules, the judges (`forJudging`) and the topics' files need; a set of every item stands for that of the wiki's pages (`Wanted.covers`).
 - **`StatementAnswers`** is what statements are taken from: the service (`StatementSource`) or the links of a dump (`DumpStatements`, `--wikidata`), whose day is the dump's. `Kept` has one file a day; one of the other source is put aside (`Kept.putAside`), one of a cut dump always made again.
 - **`ProjectSource`** is where the projects of other wikis are read from: `ReplicaProjects` first when `Access.found` finds a way to the replicas, then the API. Both give the same articles of a project. The next is asked when one fails or has none (`ProjectElsewhere`); `prepare` never fails for a project (`ProjectNotMade`), and then the older file stays. Only a tunnel that does not read or has no account stops it.
 - **The copy of the statements** (`StatementsCopy`) is beside their file, holds all that it says, the origin too, and is made again when its format or the file is another. Raise the format's number with each change of what it holds.
