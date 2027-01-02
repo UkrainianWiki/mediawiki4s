@@ -435,6 +435,7 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
       Note.told(outsideWorks.size)(Note.NamedOutsideWorks(_)),
       Note.told(onlyDeletedWorks.size)(Note.NamedWorksDeleted(_)),
       Option.when(collected.proofreading.unread)(Note.NotProofread),
+      Option.when(collected.proofreading.beforeLevels)(Note.BeforeLevels),
       Note.told(proofreaders.map(_.read.levelUnknown).sum)(Note.LevelUnknown(_)),
       Note.told(validatedUnknown.size)(Note.ValidatedUnknown(_)),
       Note.told(problematic.size)(Note.LeftProblematic(_)),

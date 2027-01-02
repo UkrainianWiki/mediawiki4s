@@ -487,6 +487,9 @@ object Report:
     case Note.NoProofreading(line, wiki) =>
       s"Line ${line.toString} of the register: $wiki has no proofreading (the extension " +
         "ProofreadPage is not installed there), so the pages proofread are not known"
+    case Note.BeforeLevels =>
+      "Pages proofread are not known: the activity began before 3 December 2021, and the edits " +
+        "of Wikisource tell the levels of pages only since 2 December 2021"
     case Note.LevelUnknown(n) =>
       "Pages counted as proofread whose earlier edits tell no level, so that they may have been " +
         s"proofread before the activity: ${n.toString}"

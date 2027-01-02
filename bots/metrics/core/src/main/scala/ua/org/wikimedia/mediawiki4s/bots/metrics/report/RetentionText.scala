@@ -160,9 +160,10 @@ private[metrics] object RetentionText:
     case Note.Redirects(_) | Note.Missing(_) | Note.OtherPages(_) | Note.NoFile(_) |
         Note.CreatedAfter(_) | Note.CreatedOutsidePeriod(_) | Note.ImprovedUnedited(_) |
         Note.ArticlesOfOtherYears(_) | Note.FilesOfOtherYears(_) | Note.NotProofread |
-        Note.NoProofreading(_, _) | Note.LevelUnknown(_) | Note.ValidatedUnknown(_) |
-        Note.LeftProblematic(_) | Note.RaisedBySignedUp(_, _) | Note.TaggedElsewhere(_) |
-        Note.Unsized(_) | Note.SourcesOfNew(_, _) | Note.SourcesCitedAgain(_) | Note.OnlyLinks(_) |
-        Note.ObjectsUnknown(_, _) | Note.ObjectsNotYet(_, _) | Note.FirstUnknown(_, _) |
-        Note.ObjectsFrom(_, _, _) | Note.ObjectsOfOtherYear(_, _) =>
+        Note.NoProofreading(_, _) | Note.BeforeLevels | Note.LevelUnknown(_) |
+        Note.ValidatedUnknown(_) | Note.LeftProblematic(_) | Note.RaisedBySignedUp(_, _) |
+        Note.TaggedElsewhere(_) | Note.Unsized(_) | Note.SourcesOfNew(_, _) |
+        Note.SourcesCitedAgain(_) | Note.OnlyLinks(_) | Note.ObjectsUnknown(_, _) |
+        Note.ObjectsNotYet(_, _) | Note.FirstUnknown(_, _) | Note.ObjectsFrom(_, _, _) |
+        Note.ObjectsOfOtherYear(_, _) =>
       false

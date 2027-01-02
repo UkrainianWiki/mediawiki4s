@@ -836,6 +836,11 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
 
   /** An edit by `name` that leaves the page `page` of a work at `level`. */
   private def leveled(page: Long, name: String, level: Int, changes: (String, String)*) =
+    leveledAt(Inside)(page, name, level, changes*)
+
+  private def leveledAt(
+      at: Instant
+  )(page: Long, name: String, level: Int, changes: (String, String)*) =
     val on = Seq(
       "wiki" -> "ukwikisource",
       "user" -> name,
@@ -845,7 +850,7 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       "tags" -> s"proofreadpage-quality${level.toString}",
       "parent" -> ""
     )
-    HistoryLines.edit(page, Inside, (on ++ changes)*)
+    HistoryLines.edit(page, at, (on ++ changes)*)
 
   private val Untagged = "tags" -> ""
   private val Later = "parent" -> "7001"
@@ -1220,6 +1225,60 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
       fixture.text("report.wiki") should include(
         s"| Pages created, Wikisource || whole affiliate || $ofYear || count || – || incomplete"
       )
+  }
+
+  /** A run for 2021 of a contest on the Wikisource from `start` to `end`. */
+  private def in2021(start: String, end: String)(lines: Array[Byte]*): Fixture =
+    val contest = dated("results", start, end)(Scans, _, _)
+    val rows = Seq(contest("proofread", WorksPage), editorsOf(contest("accounts", Results)))
+    val site = HistoryLines.site(Map(Scanned -> HistoryLines.packed(lines*)))
+    val fixture = Fixture(site, rows).naming(InFiles, OnWiki)
+    fixture.run(fixture.options.copy(year = 2021)) shouldBe Outcome.Done
+    fixture
+
+  private val BeforeLevels =
+    "- Pages proofread are not known: the activity began before 3 December 2021, and the edits " +
+      "of Wikisource tell the levels of pages only since 2 December 2021\n"
+
+  it should "not know the pages of a contest from before the edits told levels" in {
+    val fixture = in2021("2021-11-10", "2021-11-20")(
+      leveledAt(in("2021-11-15"))(1, InFiles, 3, Untagged)
+    )
+    figure(fixture, Created) shouldBe Map("results" -> "")
+    figure(fixture, Validated) shouldBe Map("results" -> "")
+    val notes = fixture.text("notes.txt")
+    notes should include(BeforeLevels)
+    notes should not include NotCountedNote
+    notes should not include "- Pages proofread: from the edit history files"
+    withClue("who edited pages of the works is known without levels: ") {
+      notes should include(s"${Outside}1\n")
+    }
+    ReportData.read(fixture.text("report.json")).get.completeness shouldBe Completeness.Gaps
+    fixture.text("report.wiki") should include(
+      "| Pages created, Wikisource || whole affiliate || not known || count || – || incomplete"
+    )
+  }
+
+  it should "not know the pages of a contest that the first levels fell into" in {
+    for start <- Vector("2021-11-25", "2021-12-02") do
+      val fixture = in2021(start, "2021-12-10")(
+        leveledAt(in("2021-12-05"))(1, InFiles, 3)
+      )
+      withClue(s"$start: ") {
+        figure(fixture, Created) shouldBe Map("results" -> "")
+        fixture.text("notes.txt") should include(BeforeLevels)
+        fixture.text("report.wiki") should include(
+          "| Pages created, Wikisource || whole affiliate || 1 || count || – || incomplete"
+        )
+      }
+  }
+
+  it should "count the pages of a contest from the first whole day with levels" in {
+    val fixture = in2021("2021-12-03", "2021-12-10")(
+      leveledAt(in("2021-12-05"))(1, InFiles, 3)
+    )
+    figure(fixture, Created) shouldBe Map("results" -> "1")
+    fixture.text("notes.txt") should not include BeforeLevels
   }
 
   it should "count those of editors named without a wiki, asking the Wikisource of no newness" in {

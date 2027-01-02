@@ -603,6 +603,9 @@ What counts:
   these end, whoever saved them last, and not among the pages proofread or validated.
   A page whose earlier edits tell no level is told here too, though it may have been at problematic before.
 - A page proofread before the first day does not count.
+- Only a contest that began on **3 December 2021** or later is counted. The levels are read from the tags of the
+  edits, which the Wikisources have had since the day before. For an earlier contest take the number from its
+  results: a row `typed` with `pages_created:wikisource` in place of the row `proofread`.
 - Bots and the names in `--not-people` are left out, and so is whoever only signed up.
 
 **Beside a published total** the figure can be lower. Such totals often add the validated pages to those
@@ -614,6 +617,7 @@ What `notes.txt` says of it:
 |---|---|
 | `Pages proofread: from the edit history files of version {v}, without pages deleted since and hidden names.` | where the figure comes from |
 | `Pages proofread were not counted: only the edit history files tell of them, and they were not read for this activity` | the activity's cell is empty: the files were not read, as with `--no-history` or for a contest not over by the end of their version. The year's figure is marked incomplete. When the activity has two Wikisources and only one was not read, its cell is empty too, and the year has the pages of the other |
+| `Pages proofread are not known: the activity began before 3 December 2021, and the edits of Wikisource tell the levels of pages only since 2 December 2021` | the activity's cell is empty and the year's figure is marked incomplete, whatever the files have. Those of its pages that the later days tell are in the year's figure |
 | `Line {n} of the register: {wiki} has no proofreading (the extension ProofreadPage is not installed there), so the pages proofread are not known` | the activity's cell is empty and the year's figure is marked incomplete: check the row's wiki |
 | `Line {n} of the register gave nothing: check its wiki and value.` | the page links to no work: give the page that does |
 | `Pages counted as proofread whose earlier edits tell no level, so that they may have been proofread before the activity` | they count; look at them when they are many |
@@ -1563,7 +1567,7 @@ A figure that is not a plain count says so beside it. `report.wiki` explains eac
 | in `report.wiki` | in the data | means |
 |---|---|---|
 | not known | an empty cell | nothing was counted or typed for it, or it could not be found out; it is not 0. A 0 is a count that found nothing, or a 0 you typed |
-| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted, or was skipped on the page: run again. The objects of [a photo contest](#the-objects-of-a-photo-contest) are so too, or those pictured for the first time alone, where its page does not tell them: `notes.txt` says why. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest |
+| incomplete | `incomplete` is `yes` | an activity that belongs to the total could not be counted, or was skipped on the page: run again. The objects of [a photo contest](#the-objects-of-a-photo-contest) are so too, or those pictured for the first time alone, where its page does not tell them: `notes.txt` says why. So are the pages created on Wikisource where [pages proofread](#a-proofreading-contest-on-wikisource) could not be counted: run again when the files cover the contest (one that began before 3 December 2021 they never tell) |
 | so far | `final` is `no` | an activity of the total has not begun, or was not over when it was counted, or when what the count used was made. In `totals.tsv` `final` is `no` also when an activity could not be counted, so look at `incomplete` too |
 | at least, at most | `bound` is `at-least` or `at-most` | you typed `editors` without `new_editors`: they are among the returning ones, and some may be new. |
 | see the notes | `see_notes` is `yes` | the notes below the tables tell of something to check, for example a number typed for an activity that is lower than what was counted for its parts, people of a part whom the whole activity lacks, or a coefficient that leaves fewer editors than are new |
