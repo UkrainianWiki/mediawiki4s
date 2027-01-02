@@ -259,6 +259,16 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
     page.edited(page.tables.head.rows.map(_.remove)) shouldBe "{|\n|}"
   }
 
+  it should "add one row twice, and keep the blanks of one in the place of another" in {
+    val page = parse("{|\n| a\n|}")
+    page.edited(Vector.fill(2)(page.tables.head.addRow(Vector("x")))) shouldBe
+      "{|\n| a\n|-\n| x\n|-\n| x\n|}"
+    val html = parse("<table>\n <tr><td>a</td></tr>\n <tr><td>b</td></tr>\n</table>")
+    val first = row(html, "a")
+    html.edited(Vector(first.remove, html.tables.head.addRow(Vector("x"), first))) shouldBe
+      html.source.replace("<td>a", "<td>x")
+  }
+
   it should "refuse two edits of one row" in {
     val page = parse(table)
     val (remove, set) = (row(page, "a").remove, row(page, "a").cells.head.set("x"))
