@@ -1,0 +1,142 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
+
+import scala.collection.mutable
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
+import ua.org.wikimedia.mediawiki4s.wikitext.html.*
+
+/** What is not seen in the pages that `SavedHtmlSpec` compares with MediaWiki's. */
+class PagesTagSpec extends AnyFlatSpec with Matchers:
+  import PagesTagSpec.*
+
+  private val wiki = HtmlCases.englishScans.wiki
+
+  private def render(text: String, source: PageSource, limits: Limits = Limits.Default): Rendered =
+    val rules = PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default)
+    HtmlRenderer(wiki.site, rules, source, limits).render(PageTitle("Example"), text, wiki.at)
+
+  private def kinds(page: Rendered): Vector[Kind] = page.problems.map(_.kind)
+
+  "A work whose scans nobody knows" should "leave the tag as it is written" in {
+    val page = render(tag("from=1 to=2"), PageSource.of(Map.empty))
+    kinds(page) shouldBe Vector(Kind.ScansNotKnown(Index))
+    page.html shouldBe "<p>&lt;pages index=&quot;Book.djvu&quot; from=1 to=2 /&gt;\n</p>"
+    page.used.works shouldBe Set(Index)
+    page.used.notKnown should contain(Index)
+  }
+
+  "A tag that asks for the header" should "stay as it is written" in {
+    for asked <- Vector("", "from=1 to=2 header=1", "header=toc", "from=0") do
+      val page = render(tag(asked), Book(2))
+      withClue(asked)(kinds(page) shouldBe Vector(Kind.NoScansHeader(Index)))
+      page.html should include("&lt;pages")
+  }
+
+  it should "be told what is wrong with it all the same" in {
+    val page = render(tag("from=x header=1"), Book(2))
+    kinds(page) shouldBe empty
+    page.html should include("<strong class=\"error\">")
+  }
+
+  "The scans of a work" should "be asked for with one question, and their texts with another" in {
+    for count <- Vector(200, 1000) do
+      val book = Book(count)
+      val page = render(tag(s"from=1 to=$count"), book)
+      kinds(page) shouldBe empty
+      s"text ".r.findAllIn(page.html).size shouldBe count
+      book.asked.toVector shouldBe Vector("scans 1", s"pages ${count + 3}", s"linked $count")
+  }
+
+  it should "count once for several tags" in {
+    val book = Book(4)
+    render(tag("from=1 to=2") + tag("from=3 to=4") + tag("from=1 to=4"), book): Unit
+    book.asked.count(_.startsWith("scans")) shouldBe 1
+    book.asked.count(_.startsWith("pages")) shouldBe 2
+  }
+
+  "More than a thousand scans" should "be too many for a tag" in {
+    val page = render(tag("from=1"), Book(1001))
+    kinds(page) shouldBe empty
+    page.html should include("<strong class=\"error\">")
+    render(tag("from=1 to=1001 step=2"), Book(1001)).html should not include "error"
+  }
+
+  "Lists of numbers" should "be read at once however long they are" in {
+    val lists = Vector("1-999999999999", "1-99999999999999999999", ("1-90000," * 5000) + "1")
+    for list <- lists do
+      render(tag(s"include=\"$list\""), Book(2)).html should include("<strong class=\"error\">")
+  }
+
+  it should "be bounded all together" in {
+    val limits = Limits.Default.copy(includeBytes = 100_000)
+    val page = render(tag("include=1-90000") * 100, Book(2), limits)
+    kinds(page) should contain(Unsupported.TooLong.kind)
+  }
+
+  "Very many tags" should "end at the limits" in {
+    val page = render(tag("from=1 to=1000") * 2000, Book(1000))
+    kinds(page) should not be empty
+  }
+
+  "The templates of a page" should "be told with its scans and works" in {
+    val page = render(tag("from=1 to=2"), Book(2))
+    page.used.pages.keySet should contain allOf (scan(1), scan(2))
+    page.used.works shouldBe Set(Index)
+  }
+
+  "Whether scans are those of a file" should "be seen by their titles as MediaWiki has it" in {
+    val all = Vector(
+      HtmlCases.scans,
+      HtmlCases.englishScans,
+      HtmlCases.persianScans,
+      HtmlCases.bengaliScans,
+      HtmlCases.serbianScans
+    )
+    val works = for
+      cases <- all
+      one <- cases.pages
+      (index, work) <- one.page.works.getOrElse(Map.empty)
+      if work.scans.nonEmpty
+    yield (one.page.id, index, work)
+    works.map((_, _, work) => work.isFile).toSet shouldBe Set(true, false)
+    for (id, index, work) <- works do withClue(id)(ScansOf.of(index, work.scans) shouldBe work)
+  }
+
+private object PagesTagSpec:
+
+  val Index: PageTitle = PageTitle("Index:Book.djvu")
+
+  def tag(asked: String): String = s"<pages index=\"Book.djvu\" $asked />"
+
+  def scan(place: Int): PageTitle = PageTitle(s"Page:Book.djvu/$place")
+
+  /** A work of `count` scans, which keeps what it was asked. */
+  final class Book(count: Int) extends PageSource:
+    val asked: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
+    private val scans = Vector.tabulate(count)(n => Scan(scan(n + 1), (n + 1).toString))
+    private val texts = scans.map(one => one.title -> "text ").toMap ++ Map(
+      Index -> "",
+      PageTitle("MediaWiki:Proofreadpage pagenum template") -> "[[{{{page}}}|{{{num}}}]]"
+    )
+    private def answer(title: PageTitle) =
+      texts.get(title).fold(PageAnswer.Missing)(PageAnswer.Found(_, None))
+
+    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+      asked += s"pages ${titles.size}"
+      titles.map(title => title -> answer(title)).toMap
+    def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
+      asked += s"exist ${titles.size}"
+      titles.map(title => title -> texts.contains(title)).toMap
+    override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
+      asked += s"linked ${titles.size}"
+      titles.map(title => title -> LinkedPage.Page).toMap
+    override def scanLevels(titles: Vector[PageTitle]): Map[PageTitle, Option[Int]] =
+      titles.map(_ -> Some(1)).toMap
+    override def scans(index: PageTitle): Option[ScansOf] =
+      asked += "scans 1"
+      Some(ScansOf.of(index, if index == Index then scans else Vector.empty))

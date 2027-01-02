@@ -3,7 +3,16 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Problem, SignLink, Tag, TagPage, TagPlace}
+import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
+  PageAnswer,
+  Problem,
+  ScansOf,
+  SignLink,
+  Tag,
+  TagPage,
+  TagPlace
+}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.TagText
 import ua.org.wikimedia.mediawiki4s.wikitext.html.math.Formulas
@@ -112,6 +121,21 @@ final private[html] class PageOfTags(
 
   /** As [[TagPage.mayAsk]]. */
   def mayAsk(): Boolean = open.mayAsk()
+
+  /** As [[TagPage.source]]: what is known of the page `title`. */
+  def source(title: Title): Option[PageAnswer] = open.source(title)
+
+  /** As [[TagPage.scans]]. */
+  def scans(index: Title): Option[ScansOf] = open.scans(index)
+
+  /** As [[TagPage.scanLevel]]. */
+  def scanLevel(text: String): Option[Int] = open.scanLevel(text)
+
+  /** As [[TagPage.expectPages]]. */
+  def expectPages(titles: Vector[PageTitle]): Unit = open.expectPages(titles)
+
+  /** As [[TagPage.number]]. */
+  def number(text: String): String = open.number(text)
 
   /** As [[TagPage.signs]]. */
   def signs(item: EntityId, asked: Set[String]): Option[Map[String, SignLink]] =
