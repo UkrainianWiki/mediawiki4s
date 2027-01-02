@@ -82,13 +82,28 @@ The experiment's scripts are in the perf folder `2027-01-02-row-combinations`; t
 
 `modules/{module}.php` returns `rowMethod` (or null), `rowCode` (the functions, or two marker lines, whose statements must all run), `columns`, `never` (reason => predicate), `scenarios`.
 
-- [ ] **Step 1: The layout and the check of the facts.** `scripts/binding-rows.sh facts logevents` writes the JSON, and fails when a key has a value-like string in any member but the ones above, when a scenario gave no row, or when MediaWiki answered an error that the module's file does not name.
-- [ ] **Step 2: Known answers.** A self-test `scripts/binding-rows.sh self-test` runs against the four modules and asserts, from the experiment's results: `logevents.logpage` is `PageId`; `actionhidden` has the parts `[["ids","title"]]` with `details` in `partly`; `suppressed` has three parts; `usercontribs.suppressed` has the parts `[["always"],["comment","parsedcomment"]]`; `logid` is never missing; statements 60 of 60 in `logevents`. Run it: it fails on what is not built.
-- [ ] **Step 3: The parts.** Ask for each prop value alone and for all. A value that gives the key in every row that has it is an alternative. Without one, take the smallest set of values that together do (by size, then by name); values that give it in the same rows are alternatives of one part. `always` stands for no value asked.
-- [ ] **Step 4: Ranges and the central id.** Ids of each kind have a range of their own (pages from 1,000,000, revisions from 2,000,000 and so on). The central id provider returns the local id plus an offset, so `centralids.local` no longer equals a user id by chance. Self-test: its kinds are empty.
-- [ ] **Step 5: The check.** `scripts/binding-rows.sh check {module}` reads the metadata file, asks for each field and group with only its own prop values and for all, compares over the possible rows, and prints each difference as `{group}.{key}: {state} as {state}`. Self-test with a made-up file whose group `hidden` asks for `details` only: it must report `userhidden`.
-- [ ] **Step 6: Time and load.** One module at a time, its readers side by side; `--cpus 6`. Print the seconds of each part. Where a module takes more than three minutes, take fewer pairs and say so in the note, never fewer single changes.
-- [ ] **Step 7:** the self-test passes from nothing (no container left from before), and no container is left after it, a failed run included. Write the note: the experiment's figures, the five wikis' counts, versions and conditions, what was not reached. `docker/README.md`: the two commands. Commit `Facts of an answer from rows through MediaWiki's code`.
+- [x] **Step 1: The layout and the check of the facts.** `scripts/binding-rows.sh facts logevents` writes the JSON, and fails when a key has a value-like string in any member but the ones above, when a scenario gave no row, or when MediaWiki answered an error that the module's file does not name.
+- [x] **Step 2: Known answers.** A self-test `scripts/binding-rows.sh self-test` runs against the four modules and asserts, from the experiment's results: `logevents.logpage` is `PageId`; `actionhidden` has the parts `[["ids","title"]]` with `details` in `partly`; `suppressed` has three parts; `usercontribs.suppressed` has the parts `[["always"],["comment","parsedcomment"]]`; `logid` is never missing; statements 60 of 60 in `logevents`. Run it: it fails on what is not built.
+- [x] **Step 3: The parts.** Ask for each prop value alone and for all. A value that gives the key in every row that has it is an alternative. Without one, take the smallest set of values that together do (by size, then by name); values that give it in the same rows are alternatives of one part. `always` stands for no value asked.
+- [x] **Step 4: Ranges and the central id.** Ids of each kind have a range of their own (pages from 1,000,000, revisions from 2,000,000 and so on). The central id provider returns the local id plus an offset, so `centralids.local` no longer equals a user id by chance. Self-test: its kinds are empty.
+- [x] **Step 5: The check.** `scripts/binding-rows.sh check {module}` reads the metadata file, asks for each field and group with only its own prop values and for all, compares over the possible rows, and prints each difference as `{group}.{key}: {state} as {state}`. Self-test with a made-up file whose group `hidden` asks for `details` only: it must report `userhidden`.
+- [x] **Step 6: Time and load.** One module at a time, its readers side by side; `--cpus 6`. Print the seconds of each part. Where a module takes more than three minutes, take fewer pairs and say so in the note, never fewer single changes.
+- [x] **Step 7:** the self-test passes from nothing (no container left from before), and no container is left after it, a failed run included. Write the note: the experiment's figures, the five wikis' counts, versions and conditions, what was not reached. `docker/README.md`: the two commands. Commit `Facts of an answer from rows through MediaWiki's code`.
+
+Changed while it was built (the figures are in [the note](../../research/2027-01-02-binding-rows.md)):
+
+- **A share that comes unasked is a part of its own,** `always`, and the smallest set is sought for the other rows. By step 3's rule alone `comment` would be the one part of `usercontribs.suppressed`, since it gives the key in every row; step 2 and the design have `always & comment|parsedcomment`.
+- **A prop value gives a key when its value is the same too,** not only when it is there.
+- **A row may need two values at once:** `params` of `logevents` comes with `details` and one of `ids` and `title` where an entry has no parameters. So sets of up to three values are asked for.
+- **`never` in the coverage** has the outcomes too: `{file}:{line} false`.
+- **A module's file returns more:** `prepare`, `errors`, `opaque`, `refused` and `params` ([docker/README.md](../../../docker/README.md#made-up-rows-through-mediawikis-code)).
+- **`columns.tsv` has `Instant` as a kind,** so a time has its kind as an id has.
+- **The rules about impossible rows are written once** for both ways, over the columns of the tables. A rule about a column that the rows lack says nothing, which mends the experiment's fault with a change without a revision.
+- **`check` prints a field alone without a group** (`userhidden: true as absent`), and takes another folder with `--files`. It uses 600 possible rows and the single changes of each scenario, not the pairs. It refuses a file with an open group or `prop`.
+- **The parameters of log entries have no part in the tool:** the design keeps them as one line of `Json`.
+- **No pair had to be left out:** the slowest module takes 140 seconds.
+- **For Task 3:** one statement of the code of `allusers` can't run (a block by the system is never in the database), so by the rule for `always` all its `always` would stay suggestions. Either a module's file names such a line with its reason, or a person settles them.
+- **The trial's older plan** was reworded as the note was.
 
 ---
 
