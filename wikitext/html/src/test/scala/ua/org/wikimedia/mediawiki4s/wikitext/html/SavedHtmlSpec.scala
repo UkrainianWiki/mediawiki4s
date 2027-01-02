@@ -59,7 +59,24 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     "call-19" -> HtmlCases.highlight,
     "call-22" -> HtmlCases.highlight,
     // A code in a known language has no colours here, nor what Pygments puts around them.
-    "block-20" -> HtmlCases.extracts
+    "block-20" -> HtmlCases.extracts,
+    // A tag that asks for the header of a work is left as it is written.
+    "range-10" -> HtmlCases.scans,
+    "range-11" -> HtmlCases.scans,
+    "include-7" -> HtmlCases.scans,
+    "include-14" -> HtmlCases.scans,
+    "exclude-4" -> HtmlCases.scans,
+    "titles-17" -> HtmlCases.scans,
+    "en-7" -> HtmlCases.englishScans,
+    "fa-7" -> HtmlCases.persianScans,
+    "bn-7" -> HtmlCases.bengaliScans,
+    "sr-7" -> HtmlCases.serbianScans,
+    // An index that writes the side of a leaf by itself, which the API tells as one of its own.
+    "raised-6" -> HtmlCases.englishScans,
+    // A page put in again over more redirects than MediaWiki follows goes on where it ended.
+    "chain-1" -> HtmlCases.englishScans,
+    // The API tells only one number of a scan that a work has twice.
+    "twice-1" -> HtmlCases.scans
   )
 
   for
@@ -93,7 +110,14 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of highlighted code" -> HtmlCases.highlight,
       " of parts of pages" -> HtmlCases.sections,
       " of parts of German pages" -> HtmlCases.germanSections,
-      " of parts of Hebrew pages" -> HtmlCases.hebrewSections
+      " of parts of Hebrew pages" -> HtmlCases.hebrewSections,
+      " of scans" -> HtmlCases.scans,
+      " of English scans" -> HtmlCases.englishScans,
+      " of Persian scans" -> HtmlCases.persianScans,
+      " of Bengali scans" -> HtmlCases.bengaliScans,
+      " of Serbian scans" -> HtmlCases.serbianScans,
+      " of Japanese scans" -> HtmlCases.japaneseScans,
+      " of Chinese scans" -> HtmlCases.chineseScans
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
   do

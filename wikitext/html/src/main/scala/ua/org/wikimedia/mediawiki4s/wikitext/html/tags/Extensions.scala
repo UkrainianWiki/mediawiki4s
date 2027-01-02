@@ -18,7 +18,8 @@ private[html] object Extensions:
       HighlightTags(protocols),
       SectionTags(site.general.lang)
     ) ++
-      rules.maps.map(Maps(site, _))
+      rules.maps.map(Maps(site, _)) ++
+      PagesTags.of(site)
 
   /** `all`, when each name is in lower case and of one of them alone, and of no tag that the
     * renderer reads itself.

@@ -32,12 +32,33 @@ private[mediawiki4s] object RowSource:
   /** A page's own title, which every page of a page set has. */
   private val PageTitle = AnswerKey("title", AnswerKind.PageTitle)
 
+  /** The props that write their keys into the page itself; every other one with an answer key fills
+    * an array of its own name.
+    */
+  private val InPage = Set("info", "pageimages", "proofread")
+
+  /** The keys, by generator, that it adds to its pages (`ApiPageSet::setGeneratorData`). */
+  private val AddedToPage = Map("search" -> Set("redirecttitle"))
+
+  /** The generators whose pages may not be of the kind that their rows' `title` is: without
+    * `gafunique` the pages that use a file, and not the file.
+    */
+  private val OtherPages = Set("allfileusages")
+
+  /** The key of `generator`'s rows as its pages have it, if they do. */
+  private def onPage(generator: String, field: AnswerField): Option[AnswerField] =
+    field.key.path match
+      case PageTitle.path if OtherPages(generator) => Some(field.copy(key = PageTitle))
+      case PageTitle.path                          => Some(field)
+      case path => Option.when(AddedToPage.get(generator).exists(_(path)))(field)
+
   /** The keys of the rows of `request` in `mode`:
     *   - the items of a list: the list module's keys and the shared keys, at their paths;
-    *   - pages: the generator's keys (else the page's title) and the shared keys at their paths;
-    *     each `prop` module's keys at `{prop}[].{path}` of its own prop too, the shared keys at
-    *     that of every prop, a prop's key at its own path only where a page has no key of that path
-    *     (a category's `title` is not the page's);
+    *   - pages: the page's title and the shared keys at their paths, the shared keys at
+    *     `{prop}[].{path}` of every prop too; each `prop` module's keys there, or at their own
+    *     paths for a prop that writes into the page ([[InPage]]). A generator gives pages and not
+    *     its own rows, so of its keys only the title, and what it adds to a page ([[AddedToPage]]),
+    *     is there;
     *   - whole responses: none.
     */
   def of(request: ApiRequest, mode: RowMode, facts: Facts): RowSource =
@@ -55,11 +76,15 @@ private[mediawiki4s] object RowSource:
         RowSource(distinct(sources))
       case RowMode.Pages =>
         val props = values(request, PropParam)
-        val generated = values(request, GeneratorParam).flatMap(keysOf)
+        val generated =
+          for
+            generator <- values(request, GeneratorParam)
+            key <- keysOf(generator)
+            field <- onPage(generator, key)
+          yield field
         val page =
           if generated.exists(_.key.path == PageTitle.path) then generated
           else generated :+ AnswerField(AnswerSource.Shared, PageTitle)
-        val pageOwn = page.map(_.key.path).toSet ++ shared.map(_.path)
         def inProp(prop: String, key: AnswerKey) =
           path(s"$prop[]${FieldPath.Separator}${key.path}").toVector
         val top = page.map(field => SourceField(field, plain(field.key)))
@@ -70,8 +95,7 @@ private[mediawiki4s] object RowSource:
           )
         )
         val fromProps = props.flatMap(prop => keysOf(prop).map(prop -> _)).map { (prop, field) =>
-          val own = if pageOwn(field.key.path) then Vector.empty else plain(field.key)
-          SourceField(field, own ++ inProp(prop, field.key))
+          SourceField(field, if InPage(prop) then plain(field.key) else inProp(prop, field.key))
         }
         RowSource(distinct(top ++ common ++ fromProps))
       case RowMode.Responses => Unknown

@@ -50,6 +50,10 @@
 #                                 the image's own Poem
 #                                 With "lst":true in every line, which expand and boxes take too, it
 #                                 has LabeledSectionTransclusion: {{#lst:}}, {{#lstx:}}, {{#lsth:}} and <section>
+#                                 With "scans":true in every line, which html alone takes, it has
+#                                 ProofreadPage: <pages>, <pagelist> and <pagequality>, and the functions of
+#                                 "lst" too. A book is a file with "pages", its index page one of "pages",
+#                                 and each line gets "works", what the wiki's API tells of the index pages
 #                                 With "extracts":true in every line it has the image's own TextExtracts
 #                                 with what Wikimedia's wikis add to its settings, and each line gets the
 #                                 page's text: "extract" with headings as in wikitext, "plain" with
@@ -202,7 +206,7 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT="" IMAGE_MAPS="" POEMS="" EXTRACTS="" FORMULAS="" SECTIONS=""
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT="" IMAGE_MAPS="" POEMS="" EXTRACTS="" FORMULAS="" SECTIONS="" SCANS=""
 # The wiki of the mode names, where each page is shown by both parsers.
 if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
@@ -294,7 +298,7 @@ all_with() {
   fi
 }
 if [ "$COMMAND" = formulas ]; then WIKI=en FORMULAS=1; fi
-# Cases with maps, coordinates, image maps, poems, formulas, silent functions, sections or extracts
+# Cases with maps, coordinates, image maps, poems, formulas, silent functions, sections, scans or extracts
 # have a wiki of their own, so that the answers to all others stay as they are.
 case "$COMMAND" in
   html | wikidata)
@@ -309,7 +313,10 @@ case "$COMMAND" in
   api) if all_with math; then FORMULAS=1; fi ;;
 esac
 case "$COMMAND" in
-  html) if all_with extracts; then EXTRACTS=1; fi ;;
+  html)
+    if all_with extracts; then EXTRACTS=1; fi
+    if all_with scans; then SCANS=1; fi
+    ;;
   extracts) EXTRACTS=1 ;;
 esac
 case "$COMMAND" in
@@ -318,6 +325,8 @@ esac
 case "$COMMAND" in
   html | expand | boxes) if all_with lst; then SECTIONS=1; fi ;;
 esac
+# A part of a scan is put in by {{#lst:}}.
+if [ -n "$SCANS" ]; then SECTIONS=1; fi
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
 if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_STARTED"; fi
 
@@ -366,6 +375,10 @@ start() {
     LABELED="$(scripts/extension-source.sh labeledsectiontransclusion)" ||
       fail "LabeledSectionTransclusion could not be had"
     mounts+=(-v "$LABELED:/var/www/html/extensions/LabeledSectionTransclusion:ro")
+  fi
+  if [ -n "$SCANS" ]; then
+    PROOFREAD="$(scripts/extension-source.sh proofreadpage)" || fail "ProofreadPage could not be had"
+    mounts+=(-v "$PROOFREAD:/var/www/html/extensions/ProofreadPage:ro")
   fi
   if [ -n "$SILENT" ]; then
     local one source
@@ -418,6 +431,10 @@ start() {
   fi
   if [ -n "$SECTIONS" ]; then
     docker exec "$NAME" sh -c "echo \"wfLoadExtension('LabeledSectionTransclusion');\" >> LocalSettings.php" ||
+      fail "the wiki could not be set up"
+  fi
+  if [ -n "$SCANS" ]; then
+    docker exec "$NAME" sh -c "echo \"wfLoadExtension('ProofreadPage');\" >> LocalSettings.php" ||
       fail "the wiki could not be set up"
   fi
   if [ -n "$EXTRACTS" ]; then with_extracts; fi

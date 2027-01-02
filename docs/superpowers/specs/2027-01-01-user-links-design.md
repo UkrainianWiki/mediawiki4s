@@ -18,8 +18,8 @@ stops an IP address from being sent where an account is needed.
 - `mwx help` and `apidocs`' `Links` show which fields feed a user parameter.
 - A bare parameter sends only the forms of user that it takes: an IP address, a temporary account
   or an imported author (`en>Example`) is left out of `userrights`' kind of parameter and counted.
-- A field of another kind written into a user parameter (`ucuser={title}`) is refused, as it is
-  for ids.
+- A field of another kind written into a user parameter (`ucuser={pageid}`) is refused, as it is
+  for ids; a page's title is taken for user pages alone (see "A page's title").
 
 ## Non-goals
 
@@ -71,7 +71,12 @@ stops an IP address from being sent where an account is needed.
 
 ### The join
 
-- A `UserName` feeds every user parameter, since each takes a name.
+- A `UserName` feeds every user parameter without a condition, since each takes a name. It may be a
+  temporary account's (`list=allusers` and `list=users` give those too, and their rows do not say
+  so), which a parameter for names only refuses: the same known gap as an `Actor`'s below.
+- `afluser` is the exception of both kinds: AbuseFilter leaves its filter out silently for a text
+  that is no address and no valid name (`192.0.2.xxx`, `Old/name`) and answers everybody's log. Its
+  condition takes valid names and addresses only, by the strictest settings a wiki may have.
 - An `Actor` feeds them all too. Where a parameter does not take every form an actor can have
   (name, IP address, temporary account, imported author), the link carries a condition with the
   forms it does take.
@@ -82,11 +87,33 @@ stops an IP address from being sent where an account is needed.
 - **The condition** reads the form from the value by `UserTarget.parse`, and a temporary account
   from the row's `temp`, beside the value as `ns` is for titles. A row whose user the parameter
   does not take is left out and counted on stderr.
-- **A temporary account in a row without `temp`** cannot be told from a name and is sent as one:
-  the wiki refuses it if it must. It is a known gap.
+- **A temporary account in a row without `temp`** (`usercontribs`, `abuselog`, `blocks`,
+  `filearchive`, and the names of `allusers`, `users` and `protectedtitles`) cannot be told from a
+  name, since each wiki sets the form of those names, and is sent as one: a parameter that does not
+  take it is refused by the wiki, for the whole batch. It is a known gap.
+- **A row of `list=users` with `invalid`** names no user and is left out; one with `missing` stays.
+- **After a generator** a row is a page, so the generator's own user is no candidate; a prop's is.
 - **Which field a bare parameter takes:** the rule stays, and for a user parameter `name` counts as
   named like it beside `user`. So after `list=users`, `ucuser` takes `name` and not `blockedby`.
 - **A hidden user** has no `user` key, so its row is left out, as any row without the field.
+
+### A page's title (the owner's decision, 2027-01-02)
+
+- `ususers={title}` after `list=embeddedin einamespace=2` is a real use: the users whose pages have
+  a template. So a page's title written alone into a user parameter is accepted, for user pages
+  only; refusing it, as this design first did, took that away, and sending every title would read the
+  article "Example" as the user "Example".
+- **Which rows:** those with `ns` 2 and a title without `/`. Every other one is left out and
+  counted. A title whose row has no `ns` of its own (`search`'s `redirecttitle`) is refused before
+  anything is sent, with the reason. A bare user parameter still never takes a title.
+- **What is sent:** the name after the first colon, which ends the prefix in any language. With the
+  prefix some consumers read it wrong: `UserDef` asks `isTemp` of the text as it stands, and
+  AbuseFilter `IPUtils::isIPAddress`. `getCanonical`, which `ususers` and `gususers` use, reads both.
+- **The forms hold:** `User:192.0.2.1` is an address, left out of a parameter for accounts only. A
+  page of a name in another namespace (`User:Talk:Example`) is sent, and the wiki refuses it.
+- **The prefix doubled** (`User:User:Example`, `Benutzer:Benutzer:Example`) is left out: the wiki
+  would take the second one off too and read the user "Example", whose page this is not. Another
+  alias of the namespace there is a known gap.
 
 ### What changes for a user of `mwx`
 

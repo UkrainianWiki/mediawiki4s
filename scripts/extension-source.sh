@@ -19,7 +19,7 @@
 # The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has the
 # first three, Kartographer only for cases with maps, GeoData only for those with coordinates,
 # the six after it only for those with silent functions, LabeledSectionTransclusion only for those
-# with sections, and Wikibase for these and in its mode
+# with sections, ProofreadPage only for those with scans, and Wikibase for these and in its mode
 # `wikidata`. To take another commit, change COMMIT and SHA256
 # (of Wikibase, its lock file too: scripts/wikibase-source.sh lock).
 # Exit status: 0 done, 1 a failure (nothing is kept), 2 a usage error.
@@ -87,6 +87,11 @@ case "$NAME" in
     COMMIT=4343d886b1d9c3cc80c894e9a4fafca379612b14
     SHA256=7db0e9961fac9197d74c17885b0f4e5836420826940f052383402285e15e4629
     ;;
+  proofreadpage)
+    REPOSITORY=mediawiki-extensions-ProofreadPage
+    COMMIT=806cb9b3f6e0080f6618108e420c79f7c5b52990
+    SHA256=5d83acb9ff1e5e4ded0d4996a50791b9787a6327d4c6dbeb41952dc2c95a4c6b
+    ;;
   math)
     REPOSITORY=mediawiki-extensions-Math
     COMMIT=f2a0a12962950c1e1978239006b6690fbb8da1e7
@@ -105,7 +110,7 @@ case "$NAME" in
   *) NAME="" ;;
 esac
 if [ "$#" -ne 1 ] || [ -z "$NAME" ]; then
-  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|geodata|geocrumbs|insider|relatedarticles|wikidatapagebanner|pageassessments|disambiguator|labeledsectiontransclusion|math|templatestyles|wikibase" >&2
+  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|geodata|geocrumbs|insider|relatedarticles|wikidatapagebanner|pageassessments|disambiguator|labeledsectiontransclusion|proofreadpage|math|templatestyles|wikibase" >&2
   exit 2
 fi
 SOURCE="https://github.com/wikimedia/$REPOSITORY"

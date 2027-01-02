@@ -16,7 +16,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
   Marks,
   PageCase,
   PageState,
-  SavedCoordinates
+  SavedCoordinates,
+  ScanJoins,
+  ScansOf
 }
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
@@ -76,6 +78,9 @@ final case class HtmlCases(
           StyleRules,
           Option[MapRules],
           Set[PageTitle],
+          Option[Map[PageTitle, ScansOf]],
+          Map[PageTitle, String],
+          ScanJoins,
           Formula.Mode
       ),
       HtmlRenderer
@@ -116,12 +121,15 @@ final case class HtmlCases(
         styles,
         maps,
         page.disambiguations,
+        page.works,
+        page.scanLanguages,
+        page.scanJoins,
         formulas
       ), {
         val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
         val rules = wiki.links.copy(magicLinks = magic)
         HtmlRenderer(
-          wiki.site,
+          wiki.site.copy(scanJoins = page.scanJoins),
           PageRules(rules, references, files, styles, maps, formulas),
           page.source(wiki.site.syntax),
           Limits.Default,
@@ -192,7 +200,7 @@ object HtmlCases:
     * for a part that a page does not have.
     */
   private val OfTracking =
-    "Сторінки з петлями шаблонів|Сторінки з математичними помилками|Сторінки з помилками відтворення математичних формул|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, які містять помилки підсвічення синтаксису|Сторінки, які використовують застарілі (атрибути «enclose»|теги «source»)|Сторінки з дуже великою кількістю викликів ресурсомістких функцій|WikidataPageBanner з невідомими параметрами|Сторінки, які включають неіснуючі розділи|Seiten, die nicht existierende Abschnitte einschließen|דפים שמכלילים קטעים שלא קיימים|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
+    "Сторінки з петлями шаблонів|Сторінки з математичними помилками|Сторінки з помилками відтворення математичних формул|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, які містять помилки підсвічення синтаксису|Сторінки, які використовують застарілі (атрибути «enclose»|теги «source»)|Сторінки з дуже великою кількістю викликів ресурсомістких функцій|WikidataPageBanner з невідомими параметрами|Сторінки, які включають неіснуючі розділи|Seiten, die nicht existierende Abschnitte einschließen|Включення сторінок, що звертаються до відсутніх сторінок Індексу|Transclusions that reference nonexistent index pages|דפים שמכלילים קטעים שלא קיימים|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r
@@ -294,6 +302,17 @@ object HtmlCases:
   lazy val sections: HtmlCases = savedIn("html/sections.jsonl")
   lazy val germanSections: HtmlCases = savedIn("html/sections-de.jsonl")
   lazy val hebrewSections: HtmlCases = savedIn("html/sections-he.jsonl")
+
+  /** Pages with scans of works, of a Ukrainian, an English, a Persian, a Bengali and a Serbian
+    * wiki, and of a Japanese and a Chinese one, which put nothing between two scans.
+    */
+  lazy val scans: HtmlCases = savedIn("html/scans.jsonl")
+  lazy val englishScans: HtmlCases = savedIn("html/scans-en.jsonl")
+  lazy val persianScans: HtmlCases = savedIn("html/scans-fa.jsonl")
+  lazy val bengaliScans: HtmlCases = savedIn("html/scans-bn.jsonl")
+  lazy val serbianScans: HtmlCases = savedIn("html/scans-sr.jsonl")
+  lazy val japaneseScans: HtmlCases = savedIn("html/scans-ja.jsonl")
+  lazy val chineseScans: HtmlCases = savedIn("html/scans-zh.jsonl")
 
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))
