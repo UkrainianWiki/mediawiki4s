@@ -544,7 +544,9 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "a table with long blanks" ->
       s"<table>${s"\n${" " * Gap}$Tags${" " * Gap}\n" * NestedTimes}</table>",
     "a table with many |-" -> s"{|\n${s"$Marks|-\n" * NestedTimes}|}",
-    "a table with footnotes" -> s"{|\n${s"|-\n| $Notes\n| $Notes\n" * NestedTimes}|}"
+    "a table with footnotes" -> s"{|\n${s"|-\n| $Notes\n| $Notes\n" * NestedTimes}|}",
+    "a table behind links" ->
+      s"${times("[[a|b]]")}<table>${Tags * NestedTimes}</table>"
   )
 
   withRows.foreach: (what, text) =>

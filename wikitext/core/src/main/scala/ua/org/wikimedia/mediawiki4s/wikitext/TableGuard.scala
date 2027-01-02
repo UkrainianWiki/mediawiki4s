@@ -76,15 +76,25 @@ private[wikitext] object TableGuard:
     */
   private def linkHolds(page: Document, rows: Vector[Edit.Made]): Boolean =
     rows.nonEmpty && {
-      val links = page.all.collect { case link: Node.Link => link.span }.toVector.sortBy(_.start)
-      val starts = links.map(_.start).toArray
+      val around = innermost(page.all.collect { case link: Node.Link => link.span }.toVector)
       rows.exists:
         case Edit.Made(change, Edit.Part.NewRow(_, table, _)) =>
-          links
-            .lift(NodeRow.lastUpTo(starts, change.span.start - 1))
-            .exists(link => link.start > table && link.end > change.span.start)
+          around(change.span.start).exists(_.start > table)
         case _ => false
     }
+
+  /** By a place, the last to begin of the `spans` around it, which may be in one another; those
+    * around that one begin before it. The spans are gone through once.
+    */
+  private def innermost(spans: Vector[Span]): Int => Option[Span] =
+    val bounds = spans
+      .flatMap(span => Vector(span.start + 1 -> Some(span), span.end -> None))
+      .sortBy((place, opened) => (place, opened.isDefined))
+    val places = bounds.map((place, _) => place).toArray
+    val open = bounds.scanLeft(List.empty[Span]):
+      case (around, (_, Some(span))) => span :: around
+      case (around, (_, None))       => around.drop(1)
+    place => open(NodeRow.lastUpTo(places, place) + 1).headOption
 
   /** Whether a row that comes or goes is in a table with a tag of HTML for a row or a cell: such
     * rows may share a line, and even where they do not MediaWiki begins paragraphs by them.

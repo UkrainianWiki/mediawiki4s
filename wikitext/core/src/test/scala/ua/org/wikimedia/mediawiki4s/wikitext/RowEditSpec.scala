@@ -468,6 +468,11 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
     val page = "<table><tr><td>[[a|b</td></tr><tr><td>c]]</td></tr><tr><td>d</td></tr></table>"
     refused(withRow(page, "[[a|b", "x")).getMessage should include("first a link")
     withRow(page, "c]]", "x") should include("<td>x</td>")
+    val closed = page.replace("[[a|b", "[[File:A.png|[[b]]")
+    refused(withRow(closed, "[[File:A.png|[[b]]", "x")).getMessage should include("first a link")
+    withRow(closed, "c]]", "x") should include("<td>x</td>")
+    val around = "[[File:A.png|<table><tr><td>[[b]]</td></tr></table>]]"
+    withRow(around, "[[b]]", "x") should include("<td>x</td>")
   }
 
   it should "not count the empty lines in a cell, and add a row to a table in a link" in {
