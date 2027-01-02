@@ -148,7 +148,8 @@ class SetupTraceSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
       "ExamplePatroller",
       "ExampleOracle",
       "ExampleOracleBlocked",
-      "ExampleOracleHidden"
+      "ExampleOracleHidden",
+      "ExampleOraclePartial"
     )
     val findings =
       ("grant-missing\toversight" +: accounts.map(a => s"botpassword-made-by-eval\t$a")) :+

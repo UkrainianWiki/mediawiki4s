@@ -178,6 +178,7 @@ PATROLLER_PASSWORD="$(secret)"
 ORACLE_PASSWORD="$(secret)"
 ORACLE_BLOCKED_PASSWORD="$(secret)"
 ORACLE_HIDDEN_PASSWORD="$(secret)"
+ORACLE_PARTIAL_PASSWORD="$(secret)"
 SERVER_OPTION=(--server="${MEDIAWIKI4S_SERVER:?}")
 SERVER_SETTING=""
 if at_least 1.32 && ! at_least 1.34; then
@@ -213,6 +214,8 @@ $wgGroupPermissions['suppress']['deletelogentry'] = true;
 // The response oracle's accounts seed without rate limits, as a group of their own; the other
 // accounts keep the stock limits.
 $wgGroupPermissions['oracle']['noratelimit'] = true;
+// The response oracle watches a page until a date (MediaWiki 1.35 and later; others ignore it).
+$wgWatchlistExpiry = true;
 PHP
 if [ -n "$SERVER_SETTING" ]; then echo "$SERVER_SETTING" | append_to LocalSettings.php; fi
 mw createAndPromote --force --custom-groups suppress ExampleAdmin > /dev/null
@@ -220,23 +223,25 @@ create_bot_password ExampleAdmin \
   basic,highvolume,editpage,createeditmovepage,uploadfile,uploadeditmovefile,blockusers,viewdeleted,delete,protect,oversight \
   BOT_PASSWORD
 # An account without rights (the vandal) and a sysop (the patroller), each with a bot password; the
-# patroller's also has `patrol`, so the response oracle's sysop reader may ask for patrol flags.
+# patroller's also has `patrol`, so the response oracle's sysop reader may ask for patrol flags, and
+# the two of its own watchlist, on which the oracle puts pages.
 mw createAndPromote --force ExampleVandal "$VANDAL_PASSWORD" > /dev/null
 mw createAndPromote --force --sysop ExamplePatroller "$PATROLLER_PASSWORD" > /dev/null
 for account in Vandal Patroller; do
   password_var="${account^^}_PASSWORD"
   grants=basic,editpage,createeditmovepage,delete
-  if [ "$account" = Patroller ]; then grants="$grants,patrol"; fi
+  if [ "$account" = Patroller ]; then grants="$grants,patrol,viewmywatchlist,editmywatchlist"; fi
   create_bot_password "Example$account" "$grants" "$password_var"
 done
-# The response oracle's own accounts: one that edits, one it blocks and one it blocks with the name
-# hidden; no other spec uses them. They are in the group `oracle` (`noratelimit`), which their bot
-# passwords carry through `highvolume`.
-for account in Oracle OracleBlocked OracleHidden; do
+# The response oracle's own accounts: one that edits, one it blocks, one it blocks with the name
+# hidden and one it blocks partially; no other spec uses them. They are in the group `oracle`
+# (`noratelimit`), which their bot passwords carry through `highvolume`.
+for account in Oracle OracleBlocked OracleHidden OraclePartial; do
   case "$account" in
     Oracle) password_var=ORACLE_PASSWORD ;;
     OracleBlocked) password_var=ORACLE_BLOCKED_PASSWORD ;;
     OracleHidden) password_var=ORACLE_HIDDEN_PASSWORD ;;
+    OraclePartial) password_var=ORACLE_PARTIAL_PASSWORD ;;
   esac
   mw createAndPromote --force --custom-groups oracle "Example$account" "${!password_var}" \
     > /dev/null
@@ -277,4 +282,6 @@ export MEDIAWIKI4S_CONTAINER_ORACLE_BLOCKED_USER${S}=ExampleOracleBlocked@Exampl
 export MEDIAWIKI4S_CONTAINER_ORACLE_BLOCKED_PASSWORD${S}=${ORACLE_BLOCKED_PASSWORD}
 export MEDIAWIKI4S_CONTAINER_ORACLE_HIDDEN_USER${S}=ExampleOracleHidden@ExampleBot
 export MEDIAWIKI4S_CONTAINER_ORACLE_HIDDEN_PASSWORD${S}=${ORACLE_HIDDEN_PASSWORD}
+export MEDIAWIKI4S_CONTAINER_ORACLE_PARTIAL_USER${S}=ExampleOraclePartial@ExampleBot
+export MEDIAWIKI4S_CONTAINER_ORACLE_PARTIAL_PASSWORD${S}=${ORACLE_PARTIAL_PASSWORD}
 EOF

@@ -91,7 +91,8 @@ class TolerantSeederSpec extends AnyFlatSpec with Matchers:
     val log = ExchangeLog(Responder(Ordinary).backend)
     val config = TestWiki.config.copy(anonymousWrites = true, writeInterval = Duration.Zero)
     def wiki() = Wiki(config, log)
-    Seeder(wiki(), wiki(), wiki(), wiki(), wiki(), SeedAttempts.tolerant(log)).seed(Run)
+    Seeder(wiki(), wiki(), wiki(), wiki(), wiki(), wiki(), wiki(), SeedAttempts.tolerant(log))
+      .seed(Run)
 
   "A tolerant seeding" should "record the gap of a state whose first write fails" in {
     val gap = seeded.gaps.find(_.step == Catalogue.OrdinaryPage.name)

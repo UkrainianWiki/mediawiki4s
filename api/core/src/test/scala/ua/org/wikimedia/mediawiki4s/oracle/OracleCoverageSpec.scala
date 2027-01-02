@@ -342,8 +342,10 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     byPath("query+siteinfo").maps shouldBe Set(KeyPath.parse("query.namespaces"))
     byPath("query+userinfo").maps.map(_.show) shouldBe
       Set("query.userinfo.ratelimits", "query.userinfo.ratelimits{}")
-    byPath("query+imageinfo").maps shouldBe
-      Set(KeyPath.parse("query.pages[].imageinfo[].extmetadata"))
+    byPath("query+imageinfo").maps.map(_.show) shouldBe Set(
+      "query.pages[].imageinfo[].extmetadata",
+      "query.pages[].imageinfo[].thumburls"
+    )
     byPath("query+pageprops").maps.map(_.show) shouldBe Set("query.pages[].pageprops")
     byPath("paraminfo").maps.map(_.show) shouldBe Set(
       "paraminfo.modules[].parameters[].submodules",
