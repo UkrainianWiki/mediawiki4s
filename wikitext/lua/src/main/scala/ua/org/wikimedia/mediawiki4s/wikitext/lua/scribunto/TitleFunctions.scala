@@ -274,7 +274,7 @@ private[lua] final class TitleFunctions(
     for
       facts <- tableOf(made)
       pages <- tableOf(exchange.field(facts, "pages"))
-      number <- 2 to file.pageCount.getOrElse(0)
+      number <- (1 to file.pageCount.getOrElse(0)).drop(1)
       size <- tableOf(pages.get(number))
     do size.metatable = Some(NotTold)
     made
