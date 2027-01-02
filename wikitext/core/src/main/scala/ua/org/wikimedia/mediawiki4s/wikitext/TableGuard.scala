@@ -70,12 +70,14 @@ private[wikitext] object TableGuard:
     */
   private def isInHtmlRows(made: Vector[Edit.Made], page: Document): Boolean =
     val rows = ChangedPlaces(made.filter(one => Edit.Part.isRow(one.part)).map(_.change))
+    rows.replaced.nonEmpty &&
+    page.tables.exists(table => rows.isHolder(table.span) && hasTags(page, table))
+
+  /** Whether `table` has a tag of HTML for itself, a row or a cell. */
+  private def hasTags(page: Document, table: Table): Boolean =
     def isTag(span: Span): Boolean = page.source.charAt(span.start) == '<'
-    rows.replaced.nonEmpty && page.tables.exists: table =>
-      rows.isHolder(table.span) &&
-        (table.isHtml || table.rows.exists(row =>
-          isTag(row.span) || row.cells.exists(cell => isTag(cell.span))
-        ))
+    table.isHtml ||
+    table.rows.exists(row => isTag(row.span) || row.cells.exists(cell => isTag(cell.span)))
 
   /** A change with the text that goes, at `old` of `before`, and the new one, at `now` of `after`.
     */
@@ -152,7 +154,9 @@ private[wikitext] object TableGuard:
   private def tables(page: Document): Iterator[Seen] =
     page.tables.iterator.zipWithIndex.flatMap: (table, n) =>
       val name = TablePlaces.table(n)
-      val says = Vector(table.isHtml, table.emptyLines, table.isHtml || table.rows.isEmpty || table.hasRowMark)
+      // a table of marks without a mark for a row gets an empty one at its end
+      val hasRow = table.isHtml || table.rows.isEmpty || table.hasRowMark
+      val says = Vector(table.isHtml, table.emptyLines, hasRow)
       val whole =
         Seen(Sort.Table, table.span, attributes(table.attributes), says)(name)
       val caption = table.caption.map(cell(_, TablePlaces.caption(name)))
@@ -382,9 +386,9 @@ private[wikitext] object TableGuard:
   private def goesOver(links: OpenWebLinks, span: Span): Boolean =
     links.isOpen(span.start) && links.isOpen(span.end) && links.hasEndBehind(span.end)
 
-  /** The text in no cell of a table in HTML, or its caption where that stands behind cells, that
-    * has other lines before it than it had. In a line with a tag of a cell or a block MediaWiki
-    * begins or ends the paragraphs of the next ones.
+  /** The text in no cell of a table with tags of HTML, or its caption where that stands behind
+    * cells, that has other lines before it than it had. In a line with a tag of a cell or a block
+    * MediaWiki begins or ends the paragraphs of the next ones.
     */
   private def looseBehind(before: Document, changed: Vector[Changed]): Option[String] =
     def isList(text: String): Boolean = text.headOption.exists(ListMarks.contains(_))
@@ -408,7 +412,8 @@ private[wikitext] object TableGuard:
           table.caption.collect:
             case caption if isNext(caption.span.start) => s"a caption behind the cells of $name"
     before.tables.iterator.zipWithIndex
-      .filter((table, _) => table.isHtml && (table.loose.nonEmpty || table.caption.nonEmpty))
+      .filter: (table, _) =>
+        (table.loose.nonEmpty || table.caption.nonEmpty) && hasTags(before, table)
       .flatMap(nameOf)
       .nextOption()
 

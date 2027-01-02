@@ -373,6 +373,14 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
     refused(without(without(mixed, "a"), "b")).reason shouldBe EditRefusal.Page
   }
 
+  /** MediaWiki begins or ends a paragraph at that text by the lines before it. */
+  it should "refuse a row in HTML with a text in no cell behind it in a table with marks" in {
+    val mixed = "{|\n<tr><td>a</td></tr>\n<tr>\n<td>b</td></tr>\ntext\n<tr><td>c</td></tr>\n|}"
+    refused(without(mixed, "b")).getMessage should include("a text in no cell of table 1")
+    without(mixed.replace("text\n", ""), "b") shouldBe
+      "{|\n<tr><td>a</td></tr>\n<tr><td>c</td></tr>\n|}"
+  }
+
   it should "refuse a row of another table and of another page" in {
     val page = parse("{|\n| a\n|}\n{|\n| b\n|}")
     an[IllegalArgumentException] should be thrownBy

@@ -172,6 +172,63 @@ class TableEditPropertySpec extends AnyFlatSpec with Matchers:
     val alone = parse(text)
     Blanks.trimmed(alone.kept(Part(Span(0, text.length), alone.nodesWithoutLinks)))
 
+  /** The cells of each row of the tables outside of the rows `without`, known by where they begin:
+    * what they are and what they have.
+    */
+  private def rowsOf(page: Document, without: Set[Int]): Vector[Vector[String]] =
+    def isGone(span: Span): Boolean = page.tables
+      .flatMap(_.rows)
+      .filter(row => without(row.span.start))
+      .exists(row => row.span.start <= span.start && span.end <= row.span.end)
+    page.tables
+      .filterNot(table => isGone(table.span))
+      .map: table =>
+        table.rows
+          .filterNot(row => isGone(row.span))
+          .map: row =>
+            val cells = row.cells.map: cell =>
+              // what is in a table of a cell is told with that table
+              val own = if cell.tables.isEmpty then cell.text else "with tables"
+              s"${cell.isHeader} ${cell.rowspan} ${cell.colspan} ${page.text(cell.attributes)}: $own"
+            s"row ${page.text(row.attributes)} $cells"
+
+  /** The calls, links and tags of `page` outside of `hole`, as they are written. */
+  private def others(page: Document, hole: Span): Vector[String] = page.all.toVector.collect:
+    case node: (Node.Template | Node.Link | Node.Extension | Node.Heading)
+        if node.span.end <= hole.start || node.span.start >= hole.end =>
+      page.text(node.span)
+
+  /** Whether `row` of `table` could be removed, or `cells` be added below it. */
+  private def checkRow(source: String, n: Int, cells: Option[Vector[String]]): Boolean =
+    val page = parse(source)
+    val all = page.tables.flatMap(table => table.rows.map(table -> _))
+    val (table, row) = all(n % all.size)
+    val columns = table.grid.rows.map(_.size).max
+    val made = Try:
+      val edit = cells.fold(row.remove(Swallowed.Drop)): cells =>
+        table.addRow(cells.take(columns), row)
+      edit -> page.edited(Vector(edit))
+    made match
+      case Failure(error) =>
+        error shouldBe an[EditRefusedException]
+        false
+      case Success((edit, changed)) =>
+        val change = edit.changes.head
+        val after = parse(changed)
+        val now = Span(change.span.start, change.span.start + change.text.length)
+        changed.patch(now.start, page.text(change.span), change.text.length) shouldBe source
+        val added = after.tables
+          .flatMap(_.rows)
+          .filter(row => now.start <= row.span.start && row.span.end <= now.end)
+          .take(cells.size)
+        added.size shouldBe cells.size
+        cells.foreach: cells =>
+          added.head.cells.map(_.text) shouldBe cells.take(columns).map(read)
+        val gone = if cells.isEmpty then Set(row.span.start) else Set.empty[Int]
+        rowsOf(after, added.map(_.span.start).toSet) shouldBe rowsOf(page, gone)
+        others(after, now) shouldBe others(page, change.span)
+        true
+
   private final case class Counts(made: Int, refused: Int)
 
   private def check(source: String, n: Int, text: String): Boolean =
@@ -210,4 +267,27 @@ class TableEditPropertySpec extends AnyFlatSpec with Matchers:
     info(s"$counts")
     counts.made should be > Pages / 4
     counts.refused should be > Pages / 4
+  }
+
+  behavior of "TableRow.remove and Table.addRow"
+
+  it should s"do what they say or refuse, on $Pages pages made by chance" in {
+    val maker = Maker(Random(Seed + 2))
+    val random = Random(Seed + 3)
+    val done = Iterator
+      .continually(maker.page)
+      .filter(source => parse(source).tables.exists(_.rows.nonEmpty))
+      .take(Pages)
+      .map: source =>
+        val n = random.nextInt(1000)
+        val isAdded = random.nextBoolean()
+        def text = if random.nextInt(4) == 0 then maker.text else maker.oneOf(plain)
+        val cells = Option.when(isAdded)(Vector.fill(20)(text))
+        withClue(s"$source\n-- $n: $cells\n"):
+          isAdded -> checkRow(source, n, cells)
+      .toVector
+    Vector(true, false).foreach: isAdded =>
+      val some = done.filter(_ == (isAdded, true)).size
+      info(s"${if isAdded then "added" else "removed"} $some")
+      some should be > Pages / 10
   }
