@@ -123,6 +123,10 @@ final private[html] class PageOfTags(
   /** As [[TagPage.scanLevel]]. */
   def scanLevel(text: String): Option[Int] = open.scanLevel(text)
 
+  /** As [[TagPage.scanLanguages]]. */
+  def scanLanguages(titles: Vector[PageTitle]): Map[PageTitle, String] =
+    open.scanLanguages(titles)
+
   /** As [[TagPage.expectPages]]. */
   def expectPages(titles: Vector[PageTitle]): Unit = open.expectPages(titles)
 

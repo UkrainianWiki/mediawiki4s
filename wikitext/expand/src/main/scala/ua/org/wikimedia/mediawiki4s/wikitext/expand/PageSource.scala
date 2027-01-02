@@ -122,6 +122,13 @@ trait PageSource:
     */
   def scanLevels(@unused titles: Vector[PageTitle]): Map[PageTitle, Option[Int]] = Map.empty
 
+  /** The language of each of `titles`, scans of works, by its code, for the attribute `lang` of
+    * what `<pages>` puts in: a work may have another than its wiki, from its index page. One that
+    * the source leaves out counts as the others, and all as the wiki's when it tells of none, as
+    * unless a source says otherwise.
+    */
+  def scanLanguages(@unused titles: Vector[PageTitle]): Map[PageTitle, String] = Map.empty
+
   /** What each of `titles`, the pages that a page has links to, is. One the source does not know
     * about is left out, and so is every one unless a source says otherwise.
     */

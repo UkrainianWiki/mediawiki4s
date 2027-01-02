@@ -279,7 +279,10 @@ private[expand] final class Templates(
     if scans.isEmpty then notKnown += name
     scans
 
-  /** Asks at once about all of `all` that are not known, which the page is to need. */
+  /** The languages of those of `all`, scans, of which the source knows them. */
+  def scanLanguages(all: Vector[PageTitle]): Map[PageTitle, String] = source.scanLanguages(all)
+
+  /** Asks at once about all of `all` that are not known. */
   def expectPages(all: Vector[PageTitle]): Unit =
     val left = all.distinct.filterNot(name => answers.contains(name) || pagesAhead.contains(name))
     if left.nonEmpty then

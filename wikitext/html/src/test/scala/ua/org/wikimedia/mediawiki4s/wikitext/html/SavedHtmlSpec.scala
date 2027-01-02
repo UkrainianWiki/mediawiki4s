@@ -71,6 +71,10 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     "fa-7" -> HtmlCases.persianScans,
     "bn-7" -> HtmlCases.bengaliScans,
     "sr-7" -> HtmlCases.serbianScans,
+    // An index that writes the side of a leaf by itself, which the API tells as one of its own.
+    "raised-6" -> HtmlCases.englishScans,
+    // A page put in again over more redirects than MediaWiki follows goes on where it ended.
+    "chain-1" -> HtmlCases.englishScans,
     // The API tells only one number of a scan that a work has twice.
     "twice-1" -> HtmlCases.scans
   )
@@ -111,7 +115,9 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of English scans" -> HtmlCases.englishScans,
       " of Persian scans" -> HtmlCases.persianScans,
       " of Bengali scans" -> HtmlCases.bengaliScans,
-      " of Serbian scans" -> HtmlCases.serbianScans
+      " of Serbian scans" -> HtmlCases.serbianScans,
+      " of Japanese scans" -> HtmlCases.japaneseScans,
+      " of Chinese scans" -> HtmlCases.chineseScans
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
   do

@@ -151,7 +151,9 @@ object SavedCases:
       "scans in English" -> HtmlCases.englishScans,
       "scans in Persian" -> HtmlCases.persianScans,
       "scans in Bengali" -> HtmlCases.bengaliScans,
-      "scans in Serbian" -> HtmlCases.serbianScans
+      "scans in Serbian" -> HtmlCases.serbianScans,
+      "scans in Japanese" -> HtmlCases.japaneseScans,
+      "scans in Chinese" -> HtmlCases.chineseScans
     ).map(of(_, _))
 
   /** Those among the pages of `wiki`, which the name `from` stands for. */

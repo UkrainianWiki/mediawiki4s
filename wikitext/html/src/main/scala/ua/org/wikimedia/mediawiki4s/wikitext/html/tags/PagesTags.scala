@@ -8,9 +8,11 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.LanguageTags
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Part, Passage}
 
 /** `<pages>` of ProofreadPage, which puts the scans of a work into a page, without the header that
-  * the work may have. `spaces` are the namespaces of scans and works.
+  * the work may have. `spaces` are the namespaces of scans and works, and `joins` is what stands
+  * between two scans.
   */
-final private[html] class PagesTags(spaces: ScanNamespaces, titles: Titles) extends TagExtension:
+final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, titles: Titles)
+    extends TagExtension:
   import PagesTags.*
 
   def names: Set[String] = Set(Name)
@@ -48,9 +50,16 @@ final private[html] class PagesTags(spaces: ScanNamespaces, titles: Titles) exte
           page.holdBeside(text.length.toLong)
           val inside = page.text(tag, text)
           page.holdBeside(inside.expanded.text.length.toLong)
-          val language = Option.when(work.scans.nonEmpty)(LanguageTags.html(page.facts.ofWiki))
-          val made = PagesMade(inside, language)
+          val made = PagesMade(inside, languageOf(work), joins)
           ReadTag(Vector(page.keep(made)), Print.Shown(made.around(""), inside))
+
+    /** The language of all scans of `work`, `None` when they have several. */
+    private def languageOf(work: Chosen): Option[String] =
+      // Those of a file have the language of its index page, so a part of them tells it.
+      val asked = if work.isFile then work.scans.take(AskedAtOnce) else work.scans
+      val told = page.scanLanguages(asked.map(_.title)).values.map(LanguageTags.html).toSet
+      if asked.isEmpty || told.size > 1 then None
+      else Some(told.headOption.getOrElse(LanguageTags.html(page.facts.ofWiki)))
 
     /** The scans that the tag asks for, or the key of the message that says what is wrong. */
     private def chosen(attributes: Map[String, String]): Either[String, Chosen] =
@@ -104,7 +113,7 @@ final private[html] class PagesTags(spaces: ScanNamespaces, titles: Titles) exte
 
     private def numberOf(scan: Scan, isFile: Boolean, level: Option[Int]): String =
       // The number of a leaf of a book has its side above the line only where it is shown.
-      val plain = if isFile then Raised.foldLeft(scan.number)(_.replace(_, "")) else scan.number
+      val plain = if isFile then Side.replaceFirstIn(scan.number, "$1") else scan.number
       s"<span>{{:$OfNumbers|page=${scan.title.value}|num=$plain" +
         s"|formatted=${scan.number}|quality=${level.fold("")(_.toString)}}}</span>"
 
@@ -131,7 +140,7 @@ private[html] object PagesTags:
 
   /** Nothing for a wiki without scans. */
   def of(site: ExpansionSite): Option[PagesTags] =
-    site.scanSpaces.map(PagesTags(_, Titles.of(site)))
+    site.scanSpaces.map(PagesTags(_, site.scanJoins, Titles.of(site)))
 
   private val Name = "pages"
   private val Class = "prp-pages-output"
@@ -142,14 +151,16 @@ private[html] object PagesTags:
   private val OfNumbers = "MediaWiki:Proofreadpage_pagenum_template"
 
   private val Sheet = "/styles.css"
-  private val Raised = Vector("<sup>", "</sup>")
 
-  /** Stands between two scans until the page's text is read: a word that a hyphen cuts there is
-    * joined again.
+  /** The side of a leaf, at the end of its number. */
+  private val Side = "(?<=.)<sup>([rv])</sup>$".r
+
+  /** Of how many scans a wiki tells in one answer what they are, which the links to them need too.
     */
+  private val AskedAtOnce = 50
+
+  /** Stands between two scans until the page's text is read. */
   private val Separator = "__PAGESEPARATOR__"
-  private val Hyphen = "-"
-  private val Between = "&#32;"
 
   final private case class Chosen(index: Title, scans: Vector[Scan], isFile: Boolean)
 
@@ -172,14 +183,15 @@ private[html] object PagesTags:
         case only => Parts(None, None, only)
 
   /** The scans in the page. `language` is that of their text. */
-  final private class PagesMade(inside: Passage, language: Option[String]) extends OwnMade:
+  final private class PagesMade(inside: Passage, language: Option[String], joins: ScanJoins)
+      extends OwnMade:
 
     def files(writing: PageWriting): Vector[FileName] = Vector.empty
 
     def html(writing: PageWriting): MadeHtml =
       val text = writing.html(Vector(Part.Of(inside)))
       MadeHtml(
-        around(text.replace(Hyphen + Separator, "").replace(Separator, Between)),
+        around(text.replace(joins.joiner + Separator, "").replace(Separator, joins.separator)),
         Vector.empty
       )
 

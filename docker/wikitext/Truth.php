@@ -46,7 +46,9 @@
 //            "disambiguations" names the pages, there or not, that have the switch of Disambiguator, in
 //            a wiki that has the extension ("silent" of every line)
 //            "works" of the answer, on a wiki with ProofreadPage, has what its API tells of each index page
-//            of the case, {"Index:…": {"isFile", "scans": [[title, number], …]}}
+//            of the case, {"Index:…": {"isFile", "scans": [[title, number, language], …]}};
+//            "scanJoins" of a case, {"separator", "joiner"}, is what the wiki puts between two scans and
+//            what joins a word that is cut there
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
 //            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
@@ -1241,7 +1243,7 @@ class Truth extends Maintenance {
         }
         $this->saveForExtensions($pages, $case['disambiguations'] ?? []);
         $this->makeFiles($case['files'] ?? []);
-        $this->haveScans($pages);
+        $this->haveScans($pages, $case['scanJoins'] ?? []);
         $this->protect($case['protections'] ?? []);
         $this->count($case['numbers'] ?? null);
         // An answer that is asked again has a list here, of the categories of its page.
@@ -1304,7 +1306,7 @@ class Truth extends Maintenance {
     }
 
     // ProofreadPage reads an index page from the store of revisions and keeps what it read.
-    private function haveScans($pages) {
+    private function haveScans($pages, $joins) {
         if (!$this->hasScans()) {
             return;
         }
@@ -1317,6 +1319,9 @@ class Truth extends Maintenance {
             })->bindTo($services, ServiceContainer::class)();
         }
         $store->ofCase = $pages;
+        // Some wikis have others.
+        $GLOBALS['wgProofreadPagePageSeparator'] = $joins['separator'] ?? '&#32;';
+        $GLOBALS['wgProofreadPagePageJoiner'] = $joins['joiner'] ?? '-';
         ProofreadContext::getDefaultContext(true);
     }
 
@@ -1334,7 +1339,8 @@ class Truth extends Maintenance {
             $scans = [];
             foreach ($all as $scan) {
                 $number = $all->getDisplayedPageNumber($all->getPageNumber($scan));
-                $scans[] = [$scan->getFullText(), $number->getFormattedPageNumber($language)];
+                $scans[] = [$scan->getFullText(), $number->getFormattedPageNumber($language),
+                    $scan->getPageLanguage()->getCode()];
             }
             $works[$index->getPrefixedText()] =
                 ['isFile' => $all instanceof FilePagination, 'scans' => $scans];

@@ -150,6 +150,10 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
   /** How far the scan with `text` is proofread, `None` for one that only leads to another page. */
   def scanLevel(text: String): Option[Int] = ScanText.levelOf(text, run.site.syntax)
 
+  /** The languages of those of `titles`, scans of works, of which the source knows them. */
+  def scanLanguages(titles: Vector[PageTitle]): Map[PageTitle, String] =
+    run.pages.scanLanguages(titles)
+
   /** Asks at once about the pages `titles`, which the page is to need. */
   def expectPages(titles: Vector[PageTitle]): Unit = run.pages.expectPages(titles)
 

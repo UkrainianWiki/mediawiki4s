@@ -140,7 +140,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## Scans of a work (`<pages>`)
 
-- **They are as ProofreadPage of MediaWiki 1.47 puts them in**, where the source knows the scans (`PageSource.scans`). 268 of 279 saved cases are the same to the byte, for Ukrainian, English, Persian, Bengali and Serbian wikis; of the others 10 ask for a header and one is `twice-1`, below. Of 9,900 pages by chance no other differs by these tags, but for MediaWiki's own marks in links within links and its categories of errors.
+- **They are as ProofreadPage of MediaWiki 1.47 puts them in**, where the source knows the scans (`PageSource.scans`). 313 of 326 saved cases are the same to the byte, for Ukrainian, English, Persian, Bengali, Serbian, Japanese and Chinese wikis; of the others 10 ask for a header, and `twice-1`, `raised-6` and [`chain-1`](../expand/DECISIONS.md#parts-of-pages-lst-lstx-lsth) are below and there. Of pages by chance no other differs by these tags, but for tags that ask for a header also where they stand in `#if` or in an attribute, MediaWiki's own marks in links within links and its categories of errors.
 - **Gap: the header of a work is not there.** A tag with `header=`, or without `from`, `to` and `include`, which shows the table of contents, stays as it is written with the problem `NoScansHeader`. What is wrong with such a tag is told first, as in MediaWiki: it then shows the error.
 - **When the source does not know the scans**, the tag stays as it is written, with the problem `ScansNotKnown`. Nothing is guessed from the names of pages.
 - **The namespaces** are those with the canonical names `Page` and `Index`, else 250 and 252, and only where the wiki lists the tag ([why](../expand/DECISIONS.md#scans-of-a-work)).
@@ -148,7 +148,9 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A list (`include`, `exclude`) of more than 100,000 numbers** is an interval too large. MediaWiki has no limit there, and ends by its memory. So a longer one of which `exclude` leaves little is an error here alone.
 - **A title that an index has twice** has the number of the first one both times (`twice-1`), since the API tells only that.
 - **A link to a scan** has the class of how far it is proofread (`prp-pagequality-3`, and on an index page `quality3` too), when the source tells (`PageSource.scanLevels`), else none and no problem.
-- **The language of the scans** (`lang`) is the wiki's. MediaWiki takes another from the field of the index page that a wiki may have for it.
+- **The language of the scans** (`lang`) is that of their work, which a wiki may have in a field of the index page (`zh-Hant` for a work in the Chinese Wikisource, whose own is `zh`). The source tells it (`PageSource.scanLanguages`), else it is the wiki's. Scans of several languages have no `lang`, as in MediaWiki.
+- **Between two scans** stands a blank, and a hyphen at the end of a scan joins a word, but not in every wiki (`ExpansionSite.scanJoins`, [which](../expand/DECISIONS.md#scans-of-a-work)).
+- **Gap: the number of a leaf** (`12<sup>r</sup>`) is given to the wiki's template without the tag (`num=12r`), as MediaWiki does where the index counts by leaves. An index that writes `x<sup>r</sup>` itself keeps the tag there, which the API does not tell apart (`raised-6`). Any other `<sup>` stays.
 - **The style sheet of a work** (`Index:…/styles.css`) stands before the scans. One that is a redirect is not followed, as in MediaWiki.
 - **The categories** of pages with wrong attributes or an index that is not there are not told, like the other ones for the wiki's own work.
 - **Not there:** `<pagelist>`, `<pagequality>`, the library `mw.ext.proofreadPage` of modules, and the view that a page `Page:…` has by itself.

@@ -35,4 +35,4 @@ tag	maplink	An error in the data of a map stands without the list of what is wro
 library	mw.wikibase	A statement whose own datatype is not that of its property: mediawiki4s believes the statement, Wikibase asks the property.
 tag	syntaxhighlight	The code stands in the same frame without its colours, its numbered and its marked lines, when the wiki knows its language; that is told.
 tag	source	The code stands in the same frame without its colours, when the wiki knows its language; that is told.
-tag	pages	A tag that asks for the header of a work, or for its table of contents, stays as it is written; that is told.
+tag	pages	A tag that asks for the header of a work, or for its table of contents, stays as it is written; that is told. In `raised-6` an index writes the side of a leaf itself (`x<sup>r</sup>`), and its number is given without the tag. In `chain-1` a scan is put in again over three redirects, more than MediaWiki follows; the second time it goes on from where it ended.

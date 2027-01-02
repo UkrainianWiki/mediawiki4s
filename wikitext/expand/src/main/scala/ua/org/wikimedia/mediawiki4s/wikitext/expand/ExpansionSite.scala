@@ -33,6 +33,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   * @param files
   *   where its files are and in which sizes it shows them (`wiki.site.fileRules`), for
   *   `{{filepath:…}}`; without them such a call is left as written, with a [[Problem]]
+  * @param scanJoins
+  *   what `<pages>` writes between two scans. A wiki does not tell it in its `siteinfo`;
+  *   [[ScanJoins.on]] knows it of Wikimedia's wikis
   */
 final case class ExpansionSite(
     general: SiteInfo.General,
@@ -42,7 +45,8 @@ final case class ExpansionSite(
     interwiki: Option[Vector[SiteInfo.Interwiki]],
     specialPages: Option[SpecialPages],
     ownDigits: Boolean,
-    files: Option[FileRules] = None
+    files: Option[FileRules] = None,
+    scanJoins: ScanJoins = ScanJoins.Default
 ):
 
   /** The rules of the language `code` as this wiki has them, `None` for one that MediaWiki does not

@@ -59,6 +59,22 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
     book.asked.count(_.startsWith("pages")) shouldBe 2
   }
 
+  /** A work of one scan, which the page links to and which only leads to another, though the source
+    * tells how far it is proofread, as a wiki may by the categories of its old pages.
+    */
+  "A link to a scan that is a redirect" should "have the class of the scan alone" in {
+    val one = Book(1)
+    val book = new PageSource:
+      export one.{exist, pages}
+      override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
+        titles.map(_ -> LinkedPage.Redirect).toMap
+      override def scanLevels(titles: Vector[PageTitle]): Map[PageTitle, Option[Int]] =
+        titles.map(_ -> Some(3)).toMap
+    val html = render("[[Page:Book.djvu/1]]", book).html
+    html should include("class=\"prp-pagequality-3\"")
+    html should not include "mw-redirect"
+  }
+
   "More than a thousand scans" should "be too many for a tag" in {
     val page = render(tag("from=1"), Book(1001))
     kinds(page) shouldBe empty
@@ -95,7 +111,9 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
       HtmlCases.englishScans,
       HtmlCases.persianScans,
       HtmlCases.bengaliScans,
-      HtmlCases.serbianScans
+      HtmlCases.serbianScans,
+      HtmlCases.japaneseScans,
+      HtmlCases.chineseScans
     )
     val works = for
       cases <- all

@@ -17,6 +17,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
   PageCase,
   PageState,
   SavedCoordinates,
+  ScanJoins,
   ScansOf
 }
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
@@ -78,6 +79,8 @@ final case class HtmlCases(
           Option[MapRules],
           Set[PageTitle],
           Option[Map[PageTitle, ScansOf]],
+          Map[PageTitle, String],
+          ScanJoins,
           Formula.Mode
       ),
       HtmlRenderer
@@ -119,12 +122,14 @@ final case class HtmlCases(
         maps,
         page.disambiguations,
         page.works,
+        page.scanLanguages,
+        page.scanJoins,
         formulas
       ), {
         val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
         val rules = wiki.links.copy(magicLinks = magic)
         HtmlRenderer(
-          wiki.site,
+          wiki.site.copy(scanJoins = page.scanJoins),
           PageRules(rules, references, files, styles, maps, formulas),
           page.source(wiki.site.syntax),
           Limits.Default,
@@ -299,13 +304,15 @@ object HtmlCases:
   lazy val hebrewSections: HtmlCases = savedIn("html/sections-he.jsonl")
 
   /** Pages with scans of works, of a Ukrainian, an English, a Persian, a Bengali and a Serbian
-    * wiki.
+    * wiki, and of a Japanese and a Chinese one, which put nothing between two scans.
     */
   lazy val scans: HtmlCases = savedIn("html/scans.jsonl")
   lazy val englishScans: HtmlCases = savedIn("html/scans-en.jsonl")
   lazy val persianScans: HtmlCases = savedIn("html/scans-fa.jsonl")
   lazy val bengaliScans: HtmlCases = savedIn("html/scans-bn.jsonl")
   lazy val serbianScans: HtmlCases = savedIn("html/scans-sr.jsonl")
+  lazy val japaneseScans: HtmlCases = savedIn("html/scans-ja.jsonl")
+  lazy val chineseScans: HtmlCases = savedIn("html/scans-zh.jsonl")
 
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))

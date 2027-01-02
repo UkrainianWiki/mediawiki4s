@@ -53,7 +53,8 @@ final class LiveWiki private (
       Some(info.interwikiMap),
       Some(wiki.site.specialPages),
       ownDigits = ExpansionSite.ownDigitsOn(info.general.wikiid),
-      files = Some(wiki.site.fileRules)
+      files = Some(wiki.site.fileRules),
+      scanJoins = ScanJoins.on(info.general.wikiid)
     )
 
   lazy val rules: PageRules =
@@ -139,7 +140,7 @@ final class LiveWiki private (
       val told = texts.here(titles).view.mapValues(_.isDefined).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.id.isDefined)
     override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
-      states(titles).collect { case (title, State(_, Some(id), _, _, _)) => title -> id }
+      states(titles).collect { case (title, State(_, Some(id), _, _, _, _)) => title -> id }
     override def models(titles: Vector[PageTitle]): Map[PageTitle, String] =
       texts(titles).collect { case (title, Some(page)) => title -> page.model }
     override def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
@@ -156,6 +157,11 @@ final class LiveWiki private (
         told <- state.isDisambiguation
       yield title -> told
     override def scans(index: PageTitle): Option[ScansOf] = works(Vector(index)).get(index)
+    override def scanLanguages(titles: Vector[PageTitle]): Map[PageTitle, String] =
+      for
+        (title, state) <- states(titles)
+        language <- state.language
+      yield title -> language
     override def scanLevels(titles: Vector[PageTitle]): Map[PageTitle, Option[Int]] =
       for
         (title, state) <- states(titles)
@@ -288,8 +294,8 @@ final class LiveWiki private (
       }.toMap
       missing = batch.pages.collect { case PageResult.Missing(Some(title), _) => title }.toVector
       there = batch.pages.collect { case PageResult.Found(id, _, title, page, _) =>
-        val classes = page.info.linkclasses
-        title -> stateOf(id, page.info.redirect, page.info.length, classes)
+        val info = page.info
+        title -> stateOf(id, info.redirect, info.length, info.linkclasses, info.pagelanguage)
       }
       // A file of another repository has no page here, and a link to it is as to one that is there.
       elsewhere = batch.pages.collect { case PageResult.Known(_, title, _, _) => title }
@@ -426,20 +432,21 @@ object LiveWiki:
 
   /** What a page is to a link, its number when it is there, the bytes of its text, whether it is of
     * disambiguation, and how far it is proofread if it is a scan: `None` when the wiki does not
-    * tell.
+    * tell. `language` is that of a page that is there.
     */
   final private case class State(
       shown: LinkedPage,
       id: Option[PageId],
       size: Long,
       isDisambiguation: Option[Boolean],
-      scanLevel: Option[Option[Int]]
+      scanLevel: Option[Option[Int]],
+      language: Option[String]
   )
 
-  private val NotThere = State(LinkedPage.Missing, None, 0L, Some(false), Some(None))
+  private val NotThere = State(LinkedPage.Missing, None, 0L, Some(false), Some(None), None)
 
   /** A file of another repository, which has no page here. */
-  private val Elsewhere = State(LinkedPage.Page, None, 0L, Some(false), Some(None))
+  private val Elsewhere = State(LinkedPage.Page, None, 0L, Some(false), Some(None), None)
 
   /** What is asked of each page for its [[State]]. */
   private val OfState = Info.default ++ Info.linkclasses
@@ -448,14 +455,16 @@ object LiveWiki:
       id: PageId,
       isRedirect: Boolean,
       length: Int,
-      classes: Option[Vector[String]]
+      classes: Option[Vector[String]],
+      language: String
   ): State =
     State(
       shown(isRedirect),
       Some(id),
       length.toLong,
       classes.map(_.contains(OfDisambiguation)),
-      classes.map(_.collectFirst { case OfScan(level) => level.toInt })
+      classes.map(_.collectFirst { case OfScan(level) => level.toInt }),
+      Some(language)
     )
 
   /** The class of links to scans, by how far they are proofread. */
@@ -476,7 +485,8 @@ object LiveWiki:
   private def statesIn(batch: QueryBatch[Informed, ?]): Map[PageTitle, State] =
     batch.pages.collect {
       case PageResult.Found(id, _, title, page, _) =>
-        title -> stateOf(id, page.info.redirect, page.info.length, page.info.linkclasses)
+        val info = page.info
+        title -> stateOf(id, info.redirect, info.length, info.linkclasses, info.pagelanguage)
       case PageResult.Known(_, title, _, _)   => title -> Elsewhere
       case PageResult.Missing(Some(title), _) => title -> NotThere
     }.toMap

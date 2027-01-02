@@ -834,7 +834,7 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
 
 ### The pages of our tests
 
-The tests of mediawiki4s have 9532 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 6013 do. The 3519 others use several names or none. How many of these differ from MediaWiki's: 4, of which 3 silently ([listed](#silent-differences)).
+The tests of mediawiki4s have 9579 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 6056 do. The 3523 others use several names or none. How many of these differ from MediaWiki's: 4, of which 3 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
@@ -865,6 +865,7 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 | --- | --- | --- | --- |
 | `indicator` | partly 102/104, **silent** | `text-31`, `text-32` | MediaWiki leaves marks of its own around a heading in an indicator, and in the place of a contents box, which nobody sees. mediawiki4s finishes the heading and leaves no mark. |
 | `maplink` | partly 255/275, **silent** | `counter-29` | An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told. In `counter-29` MediaWiki puts the last link of the page in the place of one in a title, which mediawiki4s does not. |
+| `pages` | partly 251/263, **silent** | `raised-6`, `chain-1` | A tag that asks for the header of a work, or for its table of contents, stays as it is written; that is told. In `raised-6` an index writes the side of a leaf itself (`x<sup>r</sup>`), and its number is given without the tag. In `chain-1` a scan is put in again over three redirects, more than MediaWiki follows; the second time it goes on from where it ended. |
 | `basepagename` | partly 10/11, **silent** | `call-basepagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `basepagenamee` | partly 8/9, **silent** | `call-basepagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `fullpagename` | partly 15/16, **silent** | `call-fullpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
@@ -1002,7 +1003,7 @@ So for a switch the count is near the truth, and for a function in a template it
 | `fullpagenamee` | function or variable | 38% (552,843, ukwiki) | 13% (942,102, frwiktionary) | <0.1% (20, hewikisource) | >99.9% (34,967, enwikivoyage) | 23 | partly 10/11, **silent** | – |
 | `indicator` | tag | 71% (21,356, crhwiki) | <0.1% (4, plwiktionary) | 66% (15,333, bnwikisource) | >99.9% (34,967, enwikivoyage) | 22 | partly 102/104, **silent** | – |
 | `subpagename` | function or variable | 78% (1,045,380, arwiki) | 18% (1,303,538, frwiktionary) | 99.8% (23,321, bnwikisource) | 67% (23,375, enwikivoyage) | 27 | partly 12/13, **silent** | – |
-| `pages` | tag | – | – | 95% (533,506, frwikisource) | – | 7 | partly 210/220 | `NoScansHeader:Index:Book.djvu`, `NoScansHeader:Індекс:Альбом`, `NoScansHeader:Індекс:Книга.djvu`, `NoScansHeader:فهرست:Book.djvu`, `NoScansHeader:নির্ঘণ্ট:Book.djvu`, `NoTag:pages` |
+| `pages` | tag | – | – | 95% (533,506, frwikisource) | – | 7 | partly 251/263, **silent** | `NoScansHeader:Index:Book.djvu`, `NoScansHeader:Індекс:Альбом`, `NoScansHeader:Індекс:Книга.djvu`, `NoScansHeader:فهرست:Book.djvu`, `NoScansHeader:নির্ঘণ্ট:Book.djvu`, `NoTag:pages` |
 | `basepagename` | function or variable | 54% (381,451, srwiki) | 0.5% (36,479, frwiktionary) | 90% (357,453, ukwikisource) | 2.1% (733, enwikivoyage) | 27 | partly 10/11, **silent** | – |
 | `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | partly 2/3 | `NoHighlighting:php` |
 | `maplink` | tag | 72% (2,296,619, dewiki) | – | 30% (94,820, dewikisource) | 84% (29,551, enwikivoyage) | 15 | partly 255/275, **silent** | `MapErrors`, `MessageNotKnown:kartographer-coord-lat-pos-lon-pos` |
@@ -1921,7 +1922,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `page-collection` | 33 | – | lacks it | lacks it | no, says so |
 | `pagelist` | 7 | – | lacks it | lacks it | no, says so |
 | `pagequality` | 7 | – | lacks it | lacks it | no, says so |
-| `pages` | 7 | 95% (533,506, frwikisource) | judge | not measured | partly 210/220 |
+| `pages` | 7 | 95% (533,506, frwikisource) | judge | not measured | partly 251/263, **silent** |
 | `phonos` | 33 | 39% (329,400, plwiktionary) | lacks it | lacks it | no, says so |
 | `poem` | 33 | 49% (11,542, bnwikisource) | judge | same | yes |
 | `pre` | 33 | 32% (3,305,373, enwiktionary) | judge | same | yes |
