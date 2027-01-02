@@ -69,12 +69,12 @@ A template may make rows, and only the wiki knows them: a call where a row is ex
 `TableCell.set` makes an edit that gives a cell another text, and `Document.edited` puts it in, with edits of other cells and of calls:
 
 ```scala
-val edits =
+val recounted =
   for
     record <- table.records.toVector.flatten
     if record("Name").words == "Another"
   yield record("Photos").set("13")
-println(results.edited(edits).linesIterator.toVector(6)) // | Another || 13
+println(results.edited(recounted).linesIterator.toVector(6)) // | Another || 13
 ```
 
 Nothing else of the page changes, the attributes of the cell and the blanks around its text included. A text that MediaWiki would not read as that of one cell, such as `a || b`, and one that would change something elsewhere in the page, is refused with an `EditRefusedException`; for a `|` in a text write `<nowiki>|</nowiki>`. A line of the cell that begins with a call may stand for rows or cells, as in `loose`, and would go with the old text: such a cell is refused too, unless `set` is given `Swallowed.Drop`. To hold all this `edited` reads the finished page once more when a cell is among the edits.

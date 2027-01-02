@@ -118,18 +118,23 @@ private[wikitext] final class CellEdit(
       refuse(EditRefusal.Value, "a comment in the new text is not closed")
 
   private def checkAlone(change: Edit.Change): Unit =
-    if !isOneCell(change.text, around(change.span)) then
+    val (before, after) = around(change.span)
+    val (start, end) = (s"$beginning$mark$before", s"$after$ending")
+    val made = Edit.Change(Span(start.length, start.length + Plain.length), change.text)
+    def read(written: String): Document = Wikitext.parse(s"$start$written$end", page.syntax)
+    if TableGuard.damage(read(Plain), Vector(made), read(change.text)).isDefined then
       refuse(EditRefusal.Value, "the new text would not be read as that of one cell")
 
-  /** Whether `written`, between what stays of the content, is read as the text of one cell. */
-  private def isOneCell(written: String, rest: (String, String)): Boolean =
-    val (before, after) = rest
-    val start = s"$beginning$mark$before"
-    val end = s"$after$ending"
-    val plain = Wikitext.parse(s"$start$Plain$end", page.syntax)
-    val made = Edit.Change(Span(start.length, start.length + Plain.length), written)
-    val read = Wikitext.parse(s"$start$written$end", page.syntax)
-    TableGuard.damage(plain, Vector(made), read).isEmpty
+  /** Whether `written` in a cell as this one makes more cells of it or ends its table. A tag is one
+    * thing for its line, so the next cell stands on another one.
+    */
+  private def holdsCells(written: String): Boolean =
+    val end = if isHtml then ending else s"\n| $Plain\n|}"
+    def tables(written: String): Vector[(Int, Vector[Int])] =
+      val read = Wikitext.parse(s"$beginning$mark$written$end", page.syntax)
+      read.tables.map(table => (read.source.length - table.span.end, table.rows.map(_.cells.size)))
+    val plain = tables(Plain)
+    tables(written).take(plain.size) != plain
 
   private def isInMarks: Boolean = page.tablePlaces.isInMarks(cell.span)
   private def isHtml: Boolean = mark.startsWith("<")
@@ -171,7 +176,7 @@ private[wikitext] final class CellEdit(
     case tag: Node.Extension if WikiSyntax.WikitextTags(tag.tag) =>
       tag.content
         .map(page.text)
-        .exists(written => written.exists("|!<".contains(_)) && !isOneCell(written, ("", "")))
+        .exists(written => written.exists("|!<".contains(_)) && holdsCells(written))
     case _ => false
 
 private object CellEdit:

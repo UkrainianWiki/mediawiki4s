@@ -226,6 +226,9 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
         read.edited(Vector(cell.set("x", Swallowed.Drop))) should include("x")
     val two = "{|\n| a<ref>b\n|}\n{|\n| c</ref>\n|}"
     refusal(two, first(two), "x") shouldBe EditRefusal.OtherCalls
+    Vector("b | c", "b\n\nc ! d", "[http://e.org f", "''b", "<b>c | d").foreach: note =>
+      after(s"{|\n| a<ref>$note</ref> || e\n|}", s"a<ref>$note</ref>", "x") shouldBe
+        "{|\n| x || e\n|}"
     val whole = "{|\n| a<ref>[[b|c]] {{d|e}}\n{|\n| f || g\n|}</ref>\n|}"
     after(whole, first(whole), "x") shouldBe "{|\n| x\n|}"
   }
