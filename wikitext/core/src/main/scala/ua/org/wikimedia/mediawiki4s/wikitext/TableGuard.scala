@@ -175,8 +175,9 @@ private[wikitext] object TableGuard:
 
   /** Whether a list of marks in a changed text has what stands behind its cell in its last line,
     * where that changes the page. MediaWiki ends the list behind that line: one with a `:` or `;`
-    * then ends an indent that is open before it. And in the line of a list it looks for no tag, so
-    * behind a caption it does not see that a cell begins, and makes no paragraphs there.
+    * then ends an indent that is open before it. And in the line of a list it looks for no tag: it
+    * does not see that a cell begins behind a caption, and makes no paragraphs there, nor that a
+    * quotation begins or ends.
     */
   private def listGoesOn(changed: Vector[Changed]): Boolean =
     def goesOn(page: Document, spans: Vector[Span]): Boolean =
@@ -188,21 +189,29 @@ private[wikitext] object TableGuard:
             .flatMap(_.caption)
             .map(_.span)
             .filter(at => page.source.charAt(at.start) == '<')
+      def isMeant(list: WikiList, rest: String): Boolean =
+        val at = list.span.start
+        captions.hold(Span(at, at)) || Quotation.findFirstIn(rest).isDefined ||
+        (list.kind == ListKind.Definitions && open.exists(_ <= at))
       allLists(page)
         .filterNot(_.isHtml)
         .exists: list =>
-          val at = list.span.start
-          val isLast = spans
-            .lift(NodeRow.lastUpTo(starts, at))
-            .exists(span => at < span.end && !endsIn(page, list, span))
-          isLast && (captions.hold(Span(at, at)) ||
-            (list.kind == ListKind.Definitions && open.exists(_ <= at)))
+          spans
+            .lift(NodeRow.lastUpTo(starts, list.span.start))
+            .filter(list.span.start < _.end)
+            .flatMap(behindList(page, list, _))
+            .exists(isMeant(list, _))
     changed.headOption.exists: one =>
       goesOn(one.before, changed.map(_.old)) || goesOn(one.after, changed.map(_.now))
 
-  /** Whether the last line of `list` ends in `span` or right behind it. */
-  private def endsIn(page: Document, list: WikiList, span: Span): Boolean =
-    list.span.end <= span.end && page.source.startsWith("\n", list.span.end)
+  /** What stands behind `span` in the last line of `list`, which begins there, if that line goes on
+    * behind it.
+    */
+  private def behindList(page: Document, list: WikiList, span: Span): Option[String] =
+    val isWhole = list.span.end <= span.end && page.source.startsWith("\n", list.span.end)
+    Option.unless(isWhole):
+      val end = page.source.indexOf('\n', span.end)
+      page.text(Span(span.end, if end < 0 then page.source.length else end))
 
   /** Whether a mark of bold or italic text without an end in a changed text has others behind it in
     * its line: then the HTML ends and begins texts there otherwise.
@@ -312,7 +321,7 @@ private[wikitext] object TableGuard:
 
     /** Where the first table ends that leaves a part of its indent open. */
     def firstOpen: Option[Int] = tables
-      .filter(table => hasEnd(page, table) && at(table.span.end) < of(table))
+      .filter(table => of(table) > (if hasEnd(page, table) then at(table.span.end) else 0))
       .map(_.span.end)
       .minOption
 

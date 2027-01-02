@@ -198,6 +198,19 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told(page.replace(open, ":{|\n| a\n|}\n"), "one" -> "\n: x") shouldBe None
     told(page.replace(open, "::{|\n| a\n:{|\n| b\n|}\n|}\n"), "one" -> "\n: x") shouldBe
       Some("a list")
+    told(page.replace(open, "::{|\n| a\n</table>\n"), "one" -> "\n: x") shouldBe Some("a list")
+  }
+
+  /** In the line of a list it does not see that one begins or ends, and then makes a `<pre>` of
+    * lines with a blank where it made none.
+    */
+  it should "tell of a list in the line of a quotation" in {
+    val page = "<table><td>one</td><td><blockquote>b</td></table>\n\n c"
+    told(page, "one" -> "\n* x") shouldBe Some("a list")
+    told(page.replace("one", "\n* one"), "* one" -> "x") shouldBe Some("a list")
+    told(page.replace("<block", "</block"), "one" -> "\n* x") shouldBe Some("a list")
+    told(page, "one" -> "\n* x\n") shouldBe None
+    told(page.replace("<td><block", "\n<td><block"), "one" -> "\n* x") shouldBe None
   }
 
   /** In the line of a list it looks for no tag that begins a cell, and makes no paragraphs then. */

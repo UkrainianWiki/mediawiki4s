@@ -63,7 +63,7 @@ object Edit:
     @tailrec def between(right: Int, wrong: Int, what: String): (Span, String) =
       if wrong - right == 1 then (changes(right).span, what)
       else
-        val middle = (right + wrong) / 2
+        val middle = (right + wrong) >>> 1
         val some = changes.take(middle)
         TableGuard.damage(page, some, Wikitext.parse(put(some, page.source), page.syntax)) match
           case Some(found) => between(right, middle, found)

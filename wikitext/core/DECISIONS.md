@@ -310,9 +310,10 @@ the memory of its text, so a tool that reads many pages keeps the values and not
 - **In HTML cells of one line** MediaWiki reads bold, italic and `[https://… ]` over the line as a whole, and begins paragraphs and ends lists by it.
   An edit that would change those of other cells is refused. That holds for a `<td>` in a table that begins with `{|` too, and for a cell with a mark that has one
   behind it in its line, `| a <td>''b''</td>`.
-- **A list whose last line goes on behind its cell in HTML** is refused, coming and going, in two places where MediaWiki then changes the page: one with
-  `:` or `;` behind an indented table that leaves its indent open (next but one), which it ends, and any in a `<caption>`, since in the line of a list
-  MediaWiki does not see the `<td>` that follows and makes no paragraphs there. With the end of a line behind the list both are allowed.
+- **A list whose last line goes on behind its cell in HTML** is refused, coming and going, where MediaWiki then changes the page. It ends the list behind
+  that line, so one with `:` or `;` ends the indent of a table that was left open before it (`:{|` with a `{|` in it, or with a `</table>` for its end).
+  And it does not look for tags in the line of a list: it does not see that a `<td>` begins behind a `<caption>`, and makes no paragraphs there, nor
+  that a `<blockquote>` begins or ends. With the end of a line behind the list all are allowed.
 - **A table of marks without its `|}`** goes on for MediaWiki to the end of the page, so marks are looked for in the HTML tables behind it too.
 - **An indented table (`:{|`)** is ended by the indent of the last `{|` before its `|}`. A table in its cell with another indent is refused, coming
   and going.
@@ -324,7 +325,8 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   numbered over the page, so the numbers in other cells change, and a `<ref>` in a `<ref>` is an error that goes when the inner one is taken. What a
   template gives by itself is not known: a call that begins or ends a table or a tag, or gives a `|` or the end of a line, is taken as text, in the page
   and in a new text. A call whose name no page
-  can have is read as a call in the rest of the page too.
+  can have is read as a call in the rest of the page too. A table in HTML in the last item of a list at the end of the page (`* <table><td>a</td></table>`) takes the
+  page's list of footnotes into that item when a text with the end of a line is set in it.
 - **Not yet:** rows are added and removed by a step of their own, and Java has no edits of tables.
 
 ### Pages that are broken already
