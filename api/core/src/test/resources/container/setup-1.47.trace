@@ -17,19 +17,23 @@ $wgGroupPermissions['suppress']['deletelogentry'] = true;
 // The response oracle's accounts seed without rate limits, as a group of their own; the other
 // accounts keep the stock limits.
 $wgGroupPermissions['oracle']['noratelimit'] = true;
+// The response oracle watches a page until a date (MediaWiki 1.35 and later; others ignore it).
+$wgWatchlistExpiry = true;
 end
 run php maintenance/run.php createAndPromote --force --custom-groups suppress ExampleAdmin
 run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,highvolume,editpage,createeditmovepage,uploadfile,uploadeditmovefile,blockusers,viewdeleted,delete,protect,oversight ExampleAdmin {secret}
 run php maintenance/run.php createAndPromote --force ExampleVandal {secret}
 run php maintenance/run.php createAndPromote --force --sysop ExamplePatroller {secret}
 run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,editpage,createeditmovepage,delete ExampleVandal {secret}
-run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,editpage,createeditmovepage,delete,patrol ExamplePatroller {secret}
+run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,editpage,createeditmovepage,delete,patrol,viewmywatchlist,editmywatchlist ExamplePatroller {secret}
 run php maintenance/run.php createAndPromote --force --custom-groups oracle ExampleOracle {secret}
 run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,highvolume,editpage,createeditmovepage ExampleOracle {secret}
 run php maintenance/run.php createAndPromote --force --custom-groups oracle ExampleOracleBlocked {secret}
 run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,highvolume,editpage,createeditmovepage ExampleOracleBlocked {secret}
 run php maintenance/run.php createAndPromote --force --custom-groups oracle ExampleOracleHidden {secret}
 run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,highvolume,editpage,createeditmovepage ExampleOracleHidden {secret}
+run php maintenance/run.php createAndPromote --force --custom-groups oracle ExampleOraclePartial {secret}
+run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,highvolume,editpage,createeditmovepage ExampleOraclePartial {secret}
 run php maintenance/run.php sql --query INSERT INTO interwiki
   (iw_prefix, iw_url, iw_api, iw_wikiid, iw_local, iw_trans) VALUES
   ('de', 'https://de.example.org/wiki/$1', '', '', 0, 0),
@@ -55,4 +59,6 @@ export MEDIAWIKI4S_CONTAINER_ORACLE_BLOCKED_USER=ExampleOracleBlocked@ExampleBot
 export MEDIAWIKI4S_CONTAINER_ORACLE_BLOCKED_PASSWORD={secret}
 export MEDIAWIKI4S_CONTAINER_ORACLE_HIDDEN_USER=ExampleOracleHidden@ExampleBot
 export MEDIAWIKI4S_CONTAINER_ORACLE_HIDDEN_PASSWORD={secret}
+export MEDIAWIKI4S_CONTAINER_ORACLE_PARTIAL_USER=ExampleOraclePartial@ExampleBot
+export MEDIAWIKI4S_CONTAINER_ORACLE_PARTIAL_PASSWORD={secret}
 end

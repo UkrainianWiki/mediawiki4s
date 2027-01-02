@@ -98,7 +98,7 @@ object OracleModules:
     LangLinksParams.meta.path -> Catalogue.Linking
   )
 
-  private def exampleTargetOf(meta: ModuleMeta): Seeded => String =
+  private[oracle] def exampleTargetOf(meta: ModuleMeta): Seeded => String =
     seeded => target(seeded, ExampleStates.getOrElse(meta.path, Catalogue.OrdinaryPage))
 
   /** The current revision of the ordinary page: the revision a one-revision example gets (the
@@ -180,7 +180,7 @@ object OracleModules:
   private val DefaultSeparator = '|'
 
   /** The prop parameter's recorded default values. */
-  private def defaultsOf(path: String): Vector[String] =
+  private[oracle] def defaultsOf(path: String): Vector[String] =
     CoreSnapshot
       .info(path)
       .parameters
@@ -379,9 +379,13 @@ object OracleModules:
       val module = entry.module
       entry.copy(module = module.copy(units = seeded => module.units(seeded) ++ more(seeded)))
 
-  // The seeded targets.
+  // The seeded targets, without those of the states that only the recorded modules need
+  // (Catalogue.Recorded): a request names at most 50 pages or revisions.
 
-  private def titlesOf(seeded: Seeded): Vector[String] = seeded.titles.keys.toVector.sorted
+  private def asked[A](seeded: Map[A, StateId]): Vector[A] =
+    seeded.collect { case (key, state) if !Catalogue.Recorded(state) => key }.toVector
+
+  private def titlesOf(seeded: Seeded): Vector[String] = asked(seeded.titles).sorted
 
   /** The seeded categories, each with a small first letter, so that the answer tells under which
     * title it has each.
@@ -391,10 +395,11 @@ object OracleModules:
       CategoryName(s"${name.head.toLower}${name.tail}")
     }
 
-  private def titleSet(seeded: Seeded): (String, ParamValue) = Titles -> Multi(titlesOf(seeded))
+  private[oracle] def titleSet(seeded: Seeded): (String, ParamValue) =
+    Titles -> Multi(titlesOf(seeded))
 
   private def revisionSet(seeded: Seeded): (String, ParamValue) =
-    RevIds -> Multi(seeded.revisions.keys.toVector.sorted.map(_.toString))
+    RevIds -> Multi(asked(seeded.revisions).sorted.map(_.toString))
 
   private def target(seeded: Seeded, state: StateId): String =
     seeded.targets
@@ -404,7 +409,7 @@ object OracleModules:
 
   private def editor(seeded: Seeded): String = target(seeded, Catalogue.Editor)
 
-  private def userNames(seeded: Seeded): Vector[String] = seeded.users.keys.toVector.sorted
+  private def userNames(seeded: Seeded): Vector[String] = asked(seeded.users).sorted
 
   /** The names of the oracle's accounts: the users but the names without an account. */
   private def accountNames(seeded: Seeded): Vector[String] =

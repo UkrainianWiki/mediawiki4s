@@ -389,6 +389,49 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  private val recordedOnly: OracleModule =
+    module.copy(path = "query+recorded", units = _ => Vector.empty)
+
+  private def withRecorded(
+      observation: Observation,
+      expected: ExpectedRefusal*
+  ): OracleRun.Outcome =
+    OracleRun.withRecorded(
+      OracleRun.conclude(Seq.empty, seeded, Seq.empty, Seq.empty, Seq(Visible)),
+      Vector(recordedOnly -> observation),
+      seeded,
+      expected,
+      Seq(Visible)
+    )
+
+  "OracleRun.withRecorded" should "keep a recorded module's facts, count its rows and judge nothing" in {
+    val outcome = withRecorded(Observation(Vector(anonymousAll), Vector.empty))
+    outcome.runs shouldBe empty
+    outcome.stale shouldBe empty
+    outcome.recorded.map(_.observed.module) shouldBe Vector("query+recorded")
+    outcome.recorded.flatMap(_.problems) shouldBe empty
+    outcome.states shouldBe Vector(Visible -> 1)
+    OracleRun.unlabelled(outcome.recorded, seeded, Set(Visible, StateId("lost"))) shouldBe
+      Set(StateId("lost"))
+  }
+
+  it should "report a module without a kept row" in {
+    val outcome = withRecorded(Observation(Vector.empty, Vector.empty))
+    outcome.recorded.flatMap(_.problems) shouldBe Vector("query+recorded: no kept row")
+  }
+
+  it should "report a refusal no entry expects, and an entry that no refusal used" in {
+    val refusal =
+      Refusal("query+recorded", Reader.Sysop, Shape.AllValues, allRequest, "permissiondenied")
+    val came =
+      ExpectedRefusal("query+recorded", Reader.Sysop, Shape.AllValues, "permissiondenied", "a")
+    val seen = Observation(Vector(anonymousAll), Vector(refusal))
+    withRecorded(seen).recorded.flatMap(_.problems) should have size 1
+    withRecorded(seen, came).recorded.flatMap(_.problems) shouldBe empty
+    val never = came.copy(reader = Reader.Suppressor)
+    withRecorded(seen, came, never).stale shouldBe Vector(Finding.StaleRefusal(never))
+  }
+
   "OracleRun.report" should "write the runs' facts, verdict, refusals and rows per state" in {
     val temp = Files.createTempDirectory("oracle-run")
     try

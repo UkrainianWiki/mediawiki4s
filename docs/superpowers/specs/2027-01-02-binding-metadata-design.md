@@ -81,7 +81,12 @@ States to add for the six lists:
 | `allimages` | none: the catalogue's files |
 | `querypage` | a special page with live rows (cached ones need `$wgMiserMode`, which the container has off) |
 
-The facts go to `target/response-oracle/{path}.json` in the format the oracle writes now. An entry
+A watched page with an end needs `$wgWatchlistExpiry`, which the container has on. An anonymous
+reader has no watchlist, so that module has facts of two readers only.
+
+The facts go to `target/response-oracle/{path}.json` in the format the oracle writes now, with four
+members more: where the rows are, how many were kept, whether a key's prop values were asked alone,
+and the kinds whose seeded ids or names its values were. An entry
 here is removed when its module gets a binding, whose own entry takes over; a spec fails while a
 module has both.
 

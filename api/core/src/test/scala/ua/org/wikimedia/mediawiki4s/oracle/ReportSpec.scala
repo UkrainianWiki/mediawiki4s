@@ -268,6 +268,90 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     Files.exists(dir.resolve("schema").resolve("query+revisions.schema.json")) shouldBe true
   }
 
+  private def written(dir: Path, facts: Observed): ujson.Value =
+    Report.write(
+      dir,
+      Seq(facts),
+      Seq.empty,
+      Verdict(Vector.empty, Vector.empty),
+      timings,
+      Seq.empty,
+      Seq.empty
+    )
+    ujson.read(Files.readString(dir.resolve(s"${facts.module}.json")))
+
+  /** The member `name` of each key of a module's file, by the key's path. */
+  private def member(json: ujson.Value, name: String): Map[String, ujson.Value] =
+    json("keys").arr.map(key => key("path").str -> key(name)).toMap
+
+  it should "write where the rows are and how many were kept" in withDir { dir =>
+    val json = written(dir, observed)
+    json("rows").str shouldBe "query.pages[].revisions[]"
+    // Two rows and one; the example's row is not counted.
+    json("keptRows").num shouldBe 3
+  }
+
+  it should "write no rows for an answer that is one row" in withDir { dir =>
+    val json = written(dir, single(ujson.read("""{"a":1}""")))
+    json("rows") shouldBe ujson.Null
+    json("keptRows").num shouldBe 0
+  }
+
+  it should "write whether a key's prop values were asked alone" in withDir { dir =>
+    val together = Observed(
+      "query+revisions",
+      Some(RevisionRows),
+      Seq(answer(Set("user"), body), answer(Set("user", "size"), extra)),
+      seeded
+    )
+    val singles = member(written(dir, together), "singleValued")
+    singles("query.pages[].revisions[].user").bool shouldBe true
+    val fallback = Observed(
+      "query+revisions",
+      Some(RevisionRows),
+      Seq(answer(Set("user", "size"), body)),
+      seeded
+    )
+    member(written(dir, fallback), "singleValued")("query.pages[].revisions[].user").bool shouldBe
+      false
+  }
+
+  it should "write the kinds whose seeded ids or names a key's values were, and no value" in
+    withDir { dir =>
+      val page = 7654321L
+      val known = seeded.copy(
+        titles = Map("Oracle 1/A" -> Visible, "File:Oracle 1-B c.png" -> Visible),
+        ids = Map("PageId" -> Set(page), "UserId" -> Set(4L)),
+        accounts = Set("ExampleOracle")
+      )
+      val rows = ujson.read(
+        s"""{"query":{"blocks":[
+           |{"revid":5,"page":$page,"user":"ExampleOracle","title":"Oracle 1/A","other":5},
+           |{"revid":6,"page":0,"user":"ExampleOracle","title":"Oracle 1/A","other":8765432,
+           | "name":"Oracle_1-B_c.png","empty":"","flag":true}]}}""".stripMargin
+      )
+      val list = KeyPath.parse("query.blocks[]")
+      val facts =
+        Observed("query+blocks", Some(list), Seq(answer(Set("p"), rows, Shape.AllValues)), known)
+      val kinds = member(written(dir, facts), "matches").map((path, value) =>
+        path.stripPrefix("query.blocks[].") -> value.arr.map(_.str).toVector
+      )
+      kinds("revid") shouldBe Vector("RevisionId")
+      // 0 stands for none and says nothing against the kind.
+      kinds("page") shouldBe Vector("PageId")
+      kinds("user") shouldBe Vector("UserName")
+      kinds("title") shouldBe Vector("PageTitle")
+      kinds("name") shouldBe Vector("FileName")
+      kinds("other") shouldBe empty
+      kinds("empty") shouldBe empty
+      kinds("flag") shouldBe empty
+      val file = Files.readString(dir.resolve("query+blocks.json"))
+      Vector("7654321", "8765432", "ExampleOracle", "Oracle 1", "Oracle_1").filter(
+        file.contains(_)
+      ) shouldBe
+        empty
+    }
+
   it should "write the accepted section with the entries" in withDir { dir =>
     Report.write(
       dir,

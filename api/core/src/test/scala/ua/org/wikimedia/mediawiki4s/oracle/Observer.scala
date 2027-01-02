@@ -189,6 +189,15 @@ object Observer:
       module => Examples.of(module.path)
     )
 
+  /** An observer of the modules without a binding ([[RecordedModules]]). */
+  def recording(readers: Map[Reader, Wiki[Identity]]): Observer =
+    new Observer(
+      readers,
+      RecordedModules.propValues,
+      _ => Vector.empty,
+      module => Examples.of(module.path)
+    )
+
   /** An observer that also asks each of `newerValues` alone ([[Shape.NewerPropValue]]). */
   def forScan(
       readers: Map[Reader, Wiki[Identity]],

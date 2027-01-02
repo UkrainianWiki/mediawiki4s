@@ -19,6 +19,15 @@ Found while reading the code; the design holds them already.
 3. **`querypage` is recorded with live rows only.** Rows from the cache need `$wgMiserMode`; the keys they add are settled from the source. It has no prop parameter, so its binding is written by hand.
 4. **A `*` line of `id-keys.tsv` settles a kind** (basis `table`): a person decided it for every module. Any other kind is a suggestion.
 
+Found while building pull request 1:
+
+5. **More files than Task 1 named.** The account needs `docker/mediawiki/setup.sh`, its trace and `ContainerWiki`; the facts `Seeded` and `Observed`; the run `OracleRun`, `OracleRefusals`, `OracleModules`, `Observer` and `scan/ScanOracle`.
+6. **The container has `$wgWatchlistExpiry` on** (stock: off), or `expiry` of `action=watch` would not exist, and the bot password of `Reader.Sysop` has the grants `viewmywatchlist` and `editmywatchlist`.
+7. **`EndlessBlock` is the state `Blocked`** under a second name: that block has no end. So nine states are new.
+8. **The bound modules ask for none of the new states' pages, revisions and accounts** (`Catalogue.Recorded`): one request names at most 50, and they were near it. A version scan looks for `Catalogue.bound` only, as it does not observe the recorded modules.
+9. **An anonymous reader has no watchlist**, and MediaWiki's seventh example of `watchlist` names an account that the container lacks: both are expected refusals (`OracleRefusals.recorded`, apart from `entries` because a scan would find them stale).
+10. **A block with an end adds `blockexpiryformatted` and `blockexpiryrelative` to `allusers`**: two accepted entries of `OracleTable`.
+
 ## Global constraints
 
 - Starts from a `main` that has #312 and the kinds `UserName` and `Actor` (pull request 1 of [the user links](2027-01-01-user-links.md)).
@@ -45,7 +54,7 @@ Found while reading the code; the design holds them already.
 | File | Responsibility |
 |---|---|
 | `api/core/src/test/…/oracle/RecordedModules.scala` (new) | the modules observed without a binding, and what each needs by hand |
-| `…/oracle/{Catalogue,Seeder,Report,ResponseOracleSpec}.scala` | the new states, their seeding, the JSON, the run |
+| `…/oracle/{Catalogue,Seeder,Seeded,Observed,Report,OracleRun,ResponseOracleSpec}.scala` | the new states, their seeding, the facts, the JSON, the run |
 | `codegen/src/main/…/codegen/BindingFile.scala` (new) | the format: read, check, write |
 | `codegen/src/main/…/codegen/Recording.scala` (new) | the oracle's JSON as facts |
 | `codegen/src/main/…/codegen/BindingMerge.scala` (new) | facts into a file |
@@ -84,16 +93,16 @@ object RecordedModules:
 
 and in `{path}.json` of `Report`: each key gets `"singleValued"` (`KeyFacts.singleValued`) and `"matches"`, the kinds whose seeded ids or names every non-zero value of the key was among (`["PageId"]`, never a value); the module gets `"rows"` (the path) and `"keptRows"` (a count).
 
-- [ ] **Step 1: Failing unit specs.** `RecordedModulesSpec`: the paths are exactly `query+allimages`, `query+blocks`, `query+filearchive`, `query+protectedtitles`, `query+querypage`, `query+watchlist`; none is in `OracleModules.all` (this fails when a module gets its binding and keeps its entry here); `plan` of `query+blocks` has one `PropValue` request for each of the 12 values of its snapshot, and one of all. `SeederSpec`: a seeding makes each new state once, in the scripted wiki. `ReportSpec`: the four new JSON members, and that no value of an answer is in the file.
-- [ ] **Step 2:** `sbt "core/testOnly *RecordedModulesSpec *SeederSpec *ReportSpec"`; expected: fails to compile, then fails on the new cases.
-- [ ] **Step 3: Seeding.** All under the run's own titles and the oracle's own accounts.
+- [x] **Step 1: Failing unit specs.** `RecordedModulesSpec`: the paths are exactly `query+allimages`, `query+blocks`, `query+filearchive`, `query+protectedtitles`, `query+querypage`, `query+watchlist`; none is in `OracleModules.all` (this fails when a module gets its binding and keeps its entry here); `plan` of `query+blocks` has one `PropValue` request for each of the 12 values of its snapshot, and one of all. `SeederSpec`: a seeding makes each new state once, in the scripted wiki. `ReportSpec`: the four new JSON members, and that no value of an answer is in the file.
+- [x] **Step 2:** `sbt "core/testOnly *RecordedModulesSpec *SeederSpec *ReportSpec"`; expected: fails to compile, then fails on the new cases.
+- [x] **Step 3: Seeding.** All under the run's own titles and the oracle's own accounts.
   - Blocks: the blocked account of each run stays as it is. `PartialBlock` is on a further container account (added to the container's setup beside `ExampleOracleBlocked`, as the other oracle accounts are), for one page and one namespace; `RangeBlock` on `198.51.100.0/24`, an address range for documentation that no spec edits from; `EndlessBlock` is the existing blocked account if its block has no end, else a label on a block that has none. Blocking again uses `reblock`, so a reused container does not fail.
   - Watchlist: `action=watch` by `wiki.request` as the account of `Reader.Sysop`, with and without `expiry`; `WatchedChanged` is edited afterwards by the editor. If that account is one another spec reads the watchlist of, say so in the report and take a new one.
   - `TitleProtected` and `TitleProtectedUntil`: `Protect` with `create=sysop` on titles that do not exist. `DeletedFile`: an upload, then `Delete`; `DeletedFilePartsHidden`: as `OldVersionHidden` hides its parts.
   - Each step goes through the tolerant seeding too (`scan/SeedAttempts`), so an older MediaWiki that lacks one (watchlist expiry) records a gap.
-- [ ] **Step 4: The run.** `ResponseOracleSpec` observes `RecordedModules.all` after the bound ones, writes their JSON and judges nothing of them, but fails when a module kept no row, when a request was refused that `OracleRefusals` does not expect, or when a new state labels no kept row.
-- [ ] **Step 5:** the same command passes; then with the container up (`docker/README.md`; do not change Docker's global context) `MEDIAWIKI4S_CONTAINER=1 sbt "core/testOnly *ResponseOracleSpec *SeedContainerSpec"`; expected: all pass, and six new files in `target/response-oracle/`. Then the whole `core/test` with the container, twice on the same one: the new states disturb no other spec, and a reused container works.
-- [ ] **Step 6:** `api/core/DECISIONS.md`: a line on the cached rows of `querypage`. Commit `The response oracle records modules without a binding`.
+- [x] **Step 4: The run.** `ResponseOracleSpec` observes `RecordedModules.all` after the bound ones, writes their JSON and judges nothing of them, but fails when a module kept no row, when a request was refused that `OracleRefusals` does not expect, or when a new state labels no kept row.
+- [x] **Step 5:** the same command passes; then with the container up (`docker/README.md`; do not change Docker's global context) `MEDIAWIKI4S_CONTAINER=1 sbt "core/testOnly *ResponseOracleSpec *SeedContainerSpec"`; expected: all pass, and six new files in `target/response-oracle/`. Then the whole `core/test` with the container, twice on the same one: the new states disturb no other spec, and a reused container works.
+- [x] **Step 6:** `api/core/DECISIONS.md`: a line on the cached rows of `querypage`. Commit `The response oracle records modules without a binding`.
 
 ---
 

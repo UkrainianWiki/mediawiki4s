@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.nio.file.Files
+
 import scala.concurrent.duration.FiniteDuration
 import scala.concurrent.duration.NANOSECONDS
 
@@ -13,6 +15,11 @@ import ua.org.wikimedia.mediawiki4s.Container
   * [[Report.directory]]; each module's failing findings (an unexpected refusal among them) fail its
   * own test, a state of the catalogue that labels no kept row of any module one more (unless
   * [[Catalogue.Unobserved]] names it), and the stale entries of both tables the last one.
+  *
+  * The modules without a binding ([[RecordedModules]]) are observed after them and their facts
+  * written beside the others'. Nothing of them is judged, but a module without a kept row, a
+  * refusal that [[OracleRefusals.recorded]] does not expect, or a state made for them that labels
+  * none of their rows fails.
   */
 class ResponseOracleSpec extends AnyFlatSpec with Matchers:
 
@@ -26,26 +33,36 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
   private lazy val outcome: OracleRun.Outcome =
     val seeding = OracleContainer.shared
     val seeded = seeding.seeded
-    val observer = Observer(OracleContainer.readers())
+    val readers = OracleContainer.readers()
+    val observer = Observer(readers)
+    val recorder = Observer.recording(readers)
     val modules = OracleModules.all
     val observing = timed(modules.map(module => module -> observer.observe(module, seeded)))
+    val recording =
+      timed(RecordedModules.all.map(module => module -> recorder.observe(module, seeded)))
     val probing = timed(
-      OracleRun.outcome(
-        observing.value,
+      OracleRun.withRecorded(
+        OracleRun.outcome(
+          observing.value,
+          seeded,
+          OracleTable.entries,
+          OracleRefusals.entries,
+          Catalogue.all
+        ),
+        recording.value,
         seeded,
-        OracleTable.entries,
-        OracleRefusals.entries,
+        OracleRefusals.recorded,
         Catalogue.all
       )
     )
     OracleRun.report(
       Report.directory,
       probing.value,
-      Timings(seeding.took, observing.took, probing.took, seeded.waits)
+      Timings(seeding.took, observing.took + recording.took, probing.took, seeded.waits)
     )
     info(
       s"seeding ${seeding.took.toMillis} ms, observing ${observing.took.toMillis} ms, " +
-        s"probing ${probing.took.toMillis} ms"
+        s"recording ${recording.took.toMillis} ms, probing ${probing.took.toMillis} ms"
     )
     probing.value
 
@@ -60,6 +77,23 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
         failing shouldBe empty
       }
     }
+  }
+
+  RecordedModules.all.map(_.path).foreach { path =>
+    it should s"record $path, which has no binding" taggedAs Container in {
+      val recorded = outcome.recorded.filter(_.module.path == path)
+      recorded should have size 1
+      recorded.foreach(run =>
+        info(s"${run.observed.keptRows} kept rows, ${run.observed.own.size} own keys")
+      )
+      withClue(s"see $summary: ")(recorded.flatMap(_.problems) shouldBe empty)
+      Files.exists(Report.directory.resolve(s"$path.json")) shouldBe true
+    }
+  }
+
+  it should "keep a row of a recorded module for every state made for them" taggedAs Container in {
+    val made = Catalogue.Recorded + Catalogue.EndlessBlock
+    OracleRun.unlabelled(outcome.recorded, OracleContainer.shared.seeded, made) shouldBe empty
   }
 
   it should "keep a row of every state of the catalogue" taggedAs Container in {

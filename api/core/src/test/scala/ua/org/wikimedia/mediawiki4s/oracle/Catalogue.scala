@@ -146,6 +146,56 @@ object Catalogue:
   /** A user name MediaWiki refuses. */
   val InvalidUser: StateId = StateId("invalid user")
 
+  /** The oracle's account blocked from one page and one namespace, until a date
+    * (`ExampleOraclePartial`).
+    */
+  val PartialBlock: StateId = StateId("partial block")
+
+  /** A blocked range of IP addresses (`Seeder.BlockedRange`), until a date. */
+  val RangeBlock: StateId = StateId("range block")
+
+  /** A block without an end: that of the blocked account. */
+  val EndlessBlock: StateId = Blocked
+
+  /** A page on the watchlist of the oracle's watcher, not changed since. */
+  val Watched: StateId = StateId("watched")
+
+  /** A page on the same watchlist until a date. */
+  val WatchedUntil: StateId = StateId("watched until")
+
+  /** A page on the same watchlist that the editor changed after it was put there. */
+  val WatchedChanged: StateId = StateId("watched changed")
+
+  /** A title without a page that only sysops may create. */
+  val TitleProtected: StateId = StateId("title protected")
+
+  /** The same until a date. */
+  val TitleProtectedUntil: StateId = StateId("title protected until")
+
+  /** A deleted file of one version. */
+  val DeletedFile: StateId = StateId("deleted file")
+
+  /** A deleted file of two versions whose old version had its file, uploader and comment hidden
+    * before the deletion.
+    */
+  val DeletedFilePartsHidden: StateId = StateId("deleted file parts hidden")
+
+  /** The states seeded for the modules without a binding ([[RecordedModules]]), each of which must
+    * label a row of one of them. The bound modules' requests name none of their pages, revisions
+    * and accounts, though their lists hold rows of them.
+    */
+  val Recorded: Set[StateId] = Set(
+    PartialBlock,
+    RangeBlock,
+    Watched,
+    WatchedUntil,
+    WatchedChanged,
+    TitleProtected,
+    TitleProtectedUntil,
+    DeletedFile,
+    DeletedFilePartsHidden
+  )
+
   /** The states that label no kept row of a module with rows, each with the reason: their absences
     * are observed in a fixed row (`parse`, `compare`, `siteinfo`) or nowhere.
     */
@@ -195,5 +245,17 @@ object Catalogue:
     Blocked,
     HiddenUser,
     MissingUser,
-    InvalidUser
+    InvalidUser,
+    PartialBlock,
+    RangeBlock,
+    Watched,
+    WatchedUntil,
+    WatchedChanged,
+    TitleProtected,
+    TitleProtectedUntil,
+    DeletedFile,
+    DeletedFilePartsHidden
   )
+
+  /** The states a run that observes only the bound modules, such as a version scan, looks for. */
+  val bound: Vector[StateId] = all.filterNot(Recorded)
