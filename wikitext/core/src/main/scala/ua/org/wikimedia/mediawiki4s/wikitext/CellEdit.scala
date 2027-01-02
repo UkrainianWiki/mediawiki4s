@@ -24,6 +24,7 @@ private[wikitext] final class CellEdit(
     val change = ValuePlace(page).withoutBlanks(content).fold(inEmpty)(replaced)
     checkClosed()
     checkAlone(change)
+    checkLines()
     val (before, after) = around(change.span)
     page.surroundings
       .conflict(s"$before${change.text}$after", change.text, content.span.start)
@@ -46,7 +47,7 @@ private[wikitext] final class CellEdit(
     val hasAttributes = mark.length > TableMarks.Cells.length ||
       (mark == TableMarks.Cells && endsLine(cell.span.start - 1))
     text.isEmpty && old == content.span && hasAttributes && mark.endsWith("|") &&
-    Seconds.exists(page.source.startsWith(_, cell.span.end))
+    TableMarks.Seconds.exists(page.source.startsWith(_, cell.span.end))
 
   /** In a cell without a text it stands behind the blanks of its first line, and a blank stays
     * before what follows in the same line. A cell without any has them as the one beside it.
@@ -78,15 +79,17 @@ private[wikitext] final class CellEdit(
   private def endsLine(place: Int): Boolean =
     page.source.length == place || "\r\n".contains(page.source.charAt(place))
 
-  /** A blank where the text would make another mark of the `|` before it: `|-1` is a row. */
+  /** A blank where the text would make another mark of the `|` before it: `|-1` is a row. A call
+    * may give such a text.
+    */
   private def blankAfterMark(at: Int): String =
     val isRight = content.nodes
       .takeWhile(_.span.start < at)
       .forall:
         case _: (Node.Comment | Node.Ignored) => true
         case _                                => false
-    val isMark = isRight && isBar(mark) && shown.headOption.exists(MakesMark.contains(_))
-    if isMark then Blank else ""
+    val isMark = shown.startsWith("{{") || shown.headOption.exists(MakesMark.contains(_))
+    if isRight && isBar(mark) && isMark then Blank else ""
 
   private def mark: String = page.text(Span(cell.span.start, content.span.start))
 
@@ -128,6 +131,29 @@ private[wikitext] final class CellEdit(
     if TableGuard.damage(read(Plain), Vector(made), read(change.text)).isDefined then
       refuse(EditRefusal.Value, "the new text would not be read as that of one cell")
 
+  /** A template gives the ends of lines in its values, and what follows one in the line of the cell
+    * is text: a `||` begins no cell there. MediaWiki takes them from the ends of a named value.
+    */
+  private def checkLines(): Unit =
+    if text.contains('\n') && page.tablePlaces.isBeforeCell(cell.span.end) then
+      val nodes = alone.allWithoutLinks.toVector
+      val apart = Places:
+        TableReader.apart(nodes.collect { case tag: Node.Extension => tag.span })
+      val hasLines = nodes.exists:
+        case call: Node.Template => call.arguments.exists(hasLine) && !apart.hold(call.span)
+        case one: Node.Parameter => one.defaults.exists(hasLine) && !apart.hold(one.span)
+        case _                   => false
+      if hasLines then
+        refuse(
+          EditRefusal.Value,
+          "a call in the new text has the end of a line in a value, and a cell follows in its line"
+        )
+
+  /** Whether the value of `argument` has the end of a line, but for those in calls and tags. */
+  private def hasLine(argument: Argument): Boolean =
+    val written = Siblings(text, argument.value.nodes).text
+    (if argument.name.isEmpty then written else Blanks.trimmed(written)).contains('\n')
+
   /** Whether `written` in a cell as this one makes more cells of it or ends its table. A tag is one
     * thing for its line, so the next cell stands on another one.
     */
@@ -148,7 +174,7 @@ private[wikitext] final class CellEdit(
       val table = if isInMarks then s"{|\n| $Plain\n<table>" else "<table>"
       if isCaption then table else s"$table<tr>"
     else
-      val isSecond = Seconds.exists(mark.startsWith)
+      val isSecond = TableMarks.Seconds.exists(mark.startsWith)
       s"{|\n${if !isSecond then "" else if cell.isHeader then s"! $Plain " else s"| $Plain "}"
 
   private def isCaption: Boolean = mark.toLowerCase(Locale.ROOT).startsWith("<caption")
@@ -158,7 +184,7 @@ private[wikitext] final class CellEdit(
     val end = page.text(Span(content.span.end, cell.span.end))
     if isHtml then s"$end<td>$Plain</table>${if isInMarks then "\n|}" else ""}"
     else
-      val next = Seconds.find(page.source.startsWith(_, cell.span.end)).getOrElse("\n|")
+      val next = TableMarks.Seconds.find(page.source.startsWith(_, cell.span.end)).getOrElse("\n|")
       s"$end$next $Plain\n|}"
 
   private def checkLoss(old: Span): Unit =
@@ -191,9 +217,6 @@ private object CellEdit:
 
   /** What makes a mark of a `|` before it at the beginning of a line. */
   private val MakesMark = "-+}"
-
-  /** The marks of a cell that is not the first of its line. */
-  private val Seconds = Vector(TableMarks.Cells, TableMarks.Headers, "{{!}}{{!}}")
 
   /** Whether `nodes` have a call of a name that no page can have, with a `|`, a `!` or more lines.
     * Its braces are text for MediaWiki, and what is between them may be marks of the table.

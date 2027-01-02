@@ -12,6 +12,9 @@ private[wikitext] object TableMarks:
   val Cells: String = "||"
   val Headers: String = "!!"
 
+  /** The marks of a cell that is not the first of its line. */
+  val Seconds: Vector[String] = Vector(Cells, Headers, "{{!}}{{!}}")
+
   private def isSpace(char: Char): Boolean = " \t\n\u000b\f\r".indexOf(char) >= 0
 
   /** Where the `{|` stands in the line of `text` from `from`, without blanks there, until `until`:

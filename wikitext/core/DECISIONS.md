@@ -299,7 +299,11 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   allowed where a `|` is. So a `|` is allowed in a cell in HTML, behind attributes that the cell has, and in a link.
 - **Blanks** at the ends of a new text are allowed, unlike in a named value of a call: a list or a table in a cell has to begin a line. `text` is then
   read back without them. An empty cell gets the blanks that the one beside it has, and a text that begins with `-`, `+` or `}` a blank behind a `|`
-  that begins a line. An emptied one with attributes keeps a blank before a `||` or `!!`: `| class=c|||b` would show `class=c`.
+  that begins a line. So does one that begins with a call, whatever it is: `{{#expr:2-7}}` gives `-5`, and `|-5` is a row. An emptied one with attributes keeps a blank before a `||` or `!!`: `| class=c|||b` would show `class=c`.
+- **The end of a line in a value of a call** is refused as `Value` where a `||` or `!!` follows in the line of the cell: the template gives it, and the
+  rest of the line is text. At the ends of a named value MediaWiki takes it away, so a call with a line for each named parameter is allowed. Refused
+  though it would do no harm: one at the ends of a value of a function (`{{#if:a|⏎b⏎}}`), which takes it away too, and one in a value that the template
+  does not show.
 - **A line of the old text that begins with a call** may stand for rows or cells, and only the wiki knows. Such an edit is refused as `OtherCalls`,
   which says what can be done: `Swallowed.Drop`. So is a cell with a `<ref>` that has other cells in it, since it lacks its end. In a `<td>` of a
   table that is all in HTML a call makes no rows by its line, and is not asked about.
@@ -315,7 +319,8 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   are text for MediaWiki, so that the cell ends at the `|`), is not taken away.
 - **Known gaps:** cells that a tag without wikitext in it (`<math>`, `<nowiki>`) has taken are not seen, and go with the old text. Footnotes are
   numbered over the page, so the numbers in other cells change, and a `<ref>` in a `<ref>` is an error that goes when the inner one is taken. What a
-  template gives is not known: a call in the page that begins or ends a table or a tag is taken as text, also in a new text. A call whose name no page
+  template gives by itself is not known: a call that begins or ends a table or a tag, or gives a `|` or the end of a line, is taken as text, in the page
+  and in a new text. A call whose name no page
   can have is read as a call in the rest of the page too.
 - **Not yet:** rows are added and removed by a step of their own, and Java has no edits of tables.
 

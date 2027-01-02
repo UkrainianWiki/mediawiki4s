@@ -121,6 +121,22 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     Case("<table><td>a</td></table>", "a", "-1", "<table><td>-1</td></table>")
   )
 
+  /** A template may give `-7 %`, and a function a number below zero. */
+  it should "put a blank before a call behind a | that begins a line" in check(
+    Case("{|\n|a\n|b\n|}", "a", "{{#expr:2-7}}", "{|\n| {{#expr:2-7}}\n|b\n|}"),
+    Case("{|\n|a\n|}", "a", "{{t}} b", "{|\n| {{t}} b\n|}"),
+    Case("{|\n|a\n|}", "a", "<!--x-->{{t}}", "{|\n| <!--x-->{{t}}\n|}"),
+    Case("{|\n|<!--x-->a\n|}", "a", "{{t}}", "{|\n|<!--x--> {{t}}\n|}"),
+    Case("{|\n{{!}}a\n|}", "a", "{{t}}", "{|\n{{!}} {{t}}\n|}"),
+    Case("{|\n|\n|}", "", "{{t}}", "{|\n| {{t}}\n|}"),
+    Case("{|\n| a\n|}", "a", "{{t}}", "{|\n| {{t}}\n|}"),
+    Case("{|\n|a\n|}", "a", "b {{t}}", "{|\n|b {{t}}\n|}"),
+    Case("{|\n|a||b\n|}", "b", "{{t}}", "{|\n|a||{{t}}\n|}"),
+    Case("{|\n|class=x|a\n|}", "a", "{{t}}", "{|\n|class=x|{{t}}\n|}"),
+    Case("{|\n!a\n|}", "a", "{{t}}", "{|\n!{{t}}\n|}"),
+    Case("<table><td>a</td></table>", "a", "{{t}}", "<table><td>{{t}}</td></table>")
+  )
+
   private val table = "{|\n| a || b\n|-\n| c\n|}\n]] }} </ref>"
 
   it should "take a | where it is a part of the text" in {
@@ -179,6 +195,40 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     refused(EditRefusal.Value, table, "a")("a\nb", "a\n* b", "\na", "\n{|\n| b\n|}")
     refused(EditRefusal.Value, "{|\n! a !! b\n|}", "a")("a\nb")
     after(table, "b", "a\nb") shouldBe table.replace("|| b", "|| a\nb")
+  }
+
+  /** The template gives the line's end, and what follows it is text. */
+  it should "refuse a call with a line's end in a value there" in {
+    val broken = Vector(
+      "{{t|\nx}}",
+      "{{t|x\n}}",
+      "{{t|x<!--y-->\n}}",
+      "{{t|x\n|y}}",
+      "{{t|a=x\ny}}",
+      "{{t|{{t|x\n}}}}",
+      "{{t|a={{t|x\n}}}}",
+      "{{t|[[a|b\nc]]}}",
+      "{{{p|\nx}}}",
+      "[[File:a.png|{{t|x\n}}]]"
+    )
+    refused(EditRefusal.Value, table, "a")(broken*)
+    refused(EditRefusal.Value, "{|\n! a !! b\n|}", "a")(broken*)
+    refused(EditRefusal.Value, "{|\n| a <td>b</td> || c\n|}", "a")(broken*)
+    broken.foreach(text => after(table, "b", text) should include(text))
+  }
+
+  it should "take a call there that is written over several lines" in {
+    Vector(
+      "{{t\n|a=x\n|b=\ny\n}}",
+      "{{t|1=\nx\n}}",
+      "{{t\n|x}}",
+      "{{t|{{t|a=x\n}}}}",
+      "{{t|<!--\n-->x}}",
+      "{{t|<nowiki>a\nb</nowiki>}}",
+      "<ref>{{t|x\n}}</ref>",
+      "{{{p\n|x}}}"
+    ).foreach(text => after(table, "a", text) shouldBe table.replace("| a", s"| $text"))
+    after("{|\n| a\n||b||c\n|}", "a", "{{t|x\n}}") shouldBe "{|\n| {{t|x\n}}\n||b||c\n|}"
   }
 
   it should "refuse a text with a bracket, a tag or a comment that is not closed" in {

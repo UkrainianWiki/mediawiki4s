@@ -134,7 +134,7 @@ final class TableCell private[wikitext] (
     * mark or tag and its attributes stay, and so do the blanks, the ends of lines and the comments
     * around the text, while what stands in it goes, tables too. An empty cell gets blanks as the
     * one beside it has them, and a text that would make another mark of a `|` right before it, such
-    * as `-1`, gets one. An empty text leaves an empty cell, with a blank where a `||` would stand
+    * as `-1`, gets one, and so does one that begins with a call, which may give such a text. An empty text leaves an empty cell, with a blank where a `||` would stand
     * right behind the `|` of its attributes.
     *
     * The page read again has this text in this cell, and every other cell, row, table, call and
@@ -145,7 +145,10 @@ final class TableCell private[wikitext] (
     *     calls, a `!!` in a line of headers, a line that begins with a mark of a table, or a tag
     *     such as `</td>`. Nothing is escaped: write a `|` as `<nowiki>|</nowiki>`. Where the text
     *     cannot be parted it is allowed, as a `|` in most cells in HTML;
-    *   - a text of several lines where another cell follows in the same line, `| a || b`;
+    *   - a text of several lines where another cell follows in the same line, `| a || b`, and one
+    *     with a call that has the end of a line in a value, `{{t|a⏎}}`. At the ends of a named
+    *     value it is allowed, and so is one before a `|`, as in a call with a line for each
+    *     parameter;
     *   - a bracket, a tag of an extension or a comment in it that is not closed;
     *   - a `<noinclude>`, `<onlyinclude>` or `<includeonly>` in it or in the old text;
     *   - a cell that a link or the like reaches out of, `[[a||b]]`;
@@ -153,6 +156,9 @@ final class TableCell private[wikitext] (
     *     [[Table.loose]] tells. The form with [[Swallowed]] may drop it;
     *   - an old text with a `<ref>` or the like that has other cells in it, as one without its end
     *     has. That form may drop these too.
+    *
+    * What a template of the new text gives is not known here: one that gives a `|` or several lines
+    * by itself may still make more cells.
     *
     * A list or a table in the new text has to begin a line: `"\n* a"`. A cell of a page read with
     * [[Wikitext.parseTranscluded]] is a mistake of the program, for which there is a plain

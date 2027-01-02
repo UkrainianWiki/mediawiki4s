@@ -35,6 +35,24 @@ private[wikitext] final class TablePlaces(page: Document):
   def hasCallLine(span: Span): Boolean =
     callLines.lift(NodeRow.lastUpTo(callLines, span.start - 1) + 1).exists(_ < span.end)
 
+  /** Where the cells begin that are not the first of their line, by their marks. */
+  private lazy val seconds: Array[Int] =
+    page.tables
+      .flatMap(_.rows)
+      .flatMap(_.cells)
+      .map(_.span.start)
+      .filter(at => TableMarks.Seconds.exists(page.source.startsWith(_, at)))
+      .toArray
+      .sorted
+
+  private lazy val lineEnds: Array[Int] =
+    page.source.indices.filter(page.source.charAt(_) == '\n').toArray
+
+  /** Whether the line of `place` has the mark of a cell behind it. */
+  def isBeforeCell(place: Int): Boolean =
+    def next(places: Array[Int]): Option[Int] = places.lift(NodeRow.lastUpTo(places, place - 1) + 1)
+    next(seconds).exists(at => next(lineEnds).forall(at < _))
+
   /** Another cell in the row of `cell`, the one before it if there is one. */
   def besides(cell: TableCell): Option[TableCell] =
     places.get(cell).flatMap(_.besides)
