@@ -1,6 +1,6 @@
-# Edits of table cells against MediaWiki
+# Edits of tables against MediaWiki
 
-Measured 2027-01-02 with MediaWiki 1.47.1 in the test container, Scala 3.9.0 and Java 21, for [the design of editing tables](../superpowers/specs/2027-01-01-editing-tables-design.md). What was decided is in [the parser's list of decisions](../../wikitext/core/DECISIONS.md#cells-of-tables-tablecellset). Rows are not edited yet.
+Measured 2027-01-02 with MediaWiki 1.47.1 in the test container, Scala 3.9.0 and Java 21, for [the design of editing tables](../superpowers/specs/2027-01-01-editing-tables-design.md). What was decided is in [the parser's list of decisions](../../wikitext/core/DECISIONS.md#cells-of-tables-tablecellset). Rows that are added and removed have [a section of their own](#rows).
 
 The question: does `TableCell.set`, when it does not refuse, change that cell and nothing else of the page? The bar was that none is wrong.
 
@@ -80,3 +80,71 @@ Processor time a page, the median of 15 rounds after 15, over 996 of these artic
 | `edited` with a parameter of a call | 0.014 ms |
 
 So the guard costs about as much as reading the page with its tables and links once more, and the comparison. An edit of calls alone does not pay for it. Setting 60,000 cells of one page takes 2.9 s and putting them in 0.8 s: the time grows with their number. That was not so for a text with the end of a line in a page of many tables: the end of each was looked for back to the last `<` of the page. One such edit behind 20,000, 40,000 and 80,000 small tables took 1.2, 3.9 and 13.6 s, and takes less than 0.7 s each since all ends are found at once (`HostileInputSpec`). A list of 40,000 marks in one another in the cell, with 400,000 characters behind it in its line, took 199 s, as the rest of the line was read for each of them, and takes 0.2 s. A refusal of several edits costs a few readings more, to find the one at fault.
+
+## Rows
+
+Measured on the same day, with the same versions. The question for `Table.addRow` and `TableRow.remove`: is the row that was meant the one that comes or goes, and does the rest of the page stay?
+
+The comparison knows the table and the row. It takes the row that goes out of MediaWiki's HTML of the page before, and the new one out of that after, and what is left has to be the same page, blanks outside of `<pre>` and numbers over the page not counted. The new row has to show its texts, a cell for each.
+
+### Made-up rows
+
+The reviewer's pages by chance (above), with up to three edits each: rows added, rows removed and cells set. The last run, nine sets by chance with the code as it is: 145,859 edits on 100,839 pages (66,991 rows added, 57,758 removed, 21,110 cells set); 54,506 additions and 37,741 removals were refused. None damages another row silently, but two of its edits were told as different, both known gaps: a `<references/>` put in a table that is in a `<ref>`, and a list in a new row inside a link over several cells, whose `*` shows as text. Runs before it also told a fourth heading, which brings the table of contents.
+
+The first runs showed wrong edits, each now a test:
+
+- a row between two `|-` that end no row: two lines that are empty for MediaWiki meet, which gives a paragraph before the table;
+- the last row with a mark in a table that has others in HTML, where MediaWiki then makes an empty one;
+- a row in HTML behind a table that leaves its indent open, or before a text that stands in no cell;
+- a list whose line goes on to a `<li>` without its end, a `<blockquote>` that begins in the line of a list, and a link in the label of a `[https://… ]` over several cells: faults of `TableCell.set` too;
+- a cell without a text and without its end, set by one edit while another removes its row: the text stood outside of the table;
+- a row with a `''` without its end in a cell in HTML, which ends an `<i>` left open before the table;
+- a value with the end of a line in a line of HTML with marks of bold or italic, which MediaWiki then pairs otherwise: a fault of `TableCell.set` too;
+- a row in a link `[[a|b</td>…c]]` that goes over two cells.
+
+**Tables with calls that give rows:** in the 58 tables of the design a row was added below each row and each row was removed. Of 163 rows, 24 were added and are right; 126 were refused for a call between the rows, and 13 for one in a line of the cell above. 32 rows were removed and are right, and 131 refused as `OtherCalls`. With `Swallowed.Drop` those go too, and in 66 of them more goes than the row, since the call gave rows or cells.
+
+`TableEditPropertySpec` holds the promise for 5,000 pages by chance, with a comparison of its own.
+
+### Rows on real pages
+
+The articles of the trial above. In each table with a row one by chance was removed, and one added, one time in four at the end and else below a row by chance. Each cell of it got a word, nothing, a link or a call.
+
+| Wikipedia | Articles | Removals tried | Made | Refused | Additions tried | Made | Refused | Edits judged | Wrong |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ukrainian Wikipedia | 20,000 | 33,132 | 30,761 | 7.16% | 33,132 | 31,639 | 4.51% | 62,400 | 0 |
+| English Wikipedia | 20,000 | 57,874 | 46,147 | 20.26% | 57,874 | 49,534 | 14.41% | 95,681 | 0 |
+| German Wikipedia | 20,000 | 53,430 | 48,919 | 8.44% | 53,430 | 50,490 | 5.50% | 99,409 | 0 |
+| Japanese Wikipedia | 20,000 | 53,963 | 40,169 | 25.56% | 53,963 | 46,080 | 14.61% | 86,249 | 0 |
+| Crimean Tatar Wikipedia | 152 | 236 | 225 | 4.66% | 236 | 228 | 3.39% | 453 | 0 |
+| **all** | **80,152** | **198,635** | **166,221** | **16.32%** | **198,635** | **177,971** | **10.40%** | **344,192** | **0** |
+
+Every edit that was made was judged, and none is wrong. The Ukrainian, Japanese and Crimean Tatar articles were judged with an earlier state of the code; the last one makes and refuses the same edits in them, byte for byte.
+
+The reasons for refusing, in percent of what was tried:
+
+| | Allowed | A merged cell | A call between the rows | A line begins with a call | The grid is not whole | Other |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A row added below another | 87.31% | 9.82% | 1.14% | 1.04% | 0.68% | 0.01% |
+| A row added at the end | 96.39% | 0.74% | 1.02% | 1.17% | 0.68% | 0.00% |
+| A row removed | 83.68% | 14.21% | 0.00% | 1.20% | 0.68% | 0.23% |
+
+"A merged cell" means that it covers the row, or the place of the new one, together with another row. Such a refusal is no lack: the cells of other rows would move.
+
+**Is a list of templates that give no rows worth it** (`givesNoRows` in the design)? Not now. It could help only where a call stands between the rows or begins a line: 4,331 of 198,635 additions (2.2%) and 2,387 of as many removals (1.2%), and only for those of the templates that really give no rows, so these are upper bounds.
+
+**Does the comparison see faults?** In 300 pages (304 cases) the page after each edit was spoiled on purpose: all 304 were told as wrong.
+
+### Time of rows
+
+Processor time a page, as above, over 931 articles of the Ukrainian Wikipedia with 33,728 characters on average. The machine was busy with the trial, so only the relation of the numbers counts.
+
+| Step | Time |
+| --- | ---: |
+| `edited` with one cell | 4.48 ms |
+| `edited` with a row added | 4.61 ms |
+| `edited` with a row removed | 4.52 ms |
+| Making the edit that adds a row | 0.29 ms |
+| Making the edit that removes one | 0.01 ms |
+
+`HostileInputSpec` adds 20,000 rows to a page and removes as many, in one table and in many, with marks and in HTML: each takes 4 to 10 s, and the time grows with their number.
