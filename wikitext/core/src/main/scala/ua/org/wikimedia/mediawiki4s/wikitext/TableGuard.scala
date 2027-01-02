@@ -105,7 +105,9 @@ private[wikitext] object TableGuard:
   ): Boolean =
     val meant = made
       .zip(changed)
-      .collect { case (one, texts) if Edit.Part.isRow(one.part) || texts.has(_.contains('\n')) => one }
+      .collect {
+        case (one, texts) if Edit.Part.isRow(one.part) || texts.has(_.contains('\n')) => one
+      }
     val places = ChangedPlaces(meant.map(_.change))
     meant.nonEmpty && page.tables.exists: table =>
       table.emptyLines > 0 && places.isHolder(table.span) && hasTags(page, table)

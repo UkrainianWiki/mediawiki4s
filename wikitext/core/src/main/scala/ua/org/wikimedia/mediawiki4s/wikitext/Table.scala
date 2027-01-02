@@ -101,8 +101,8 @@ final class Table private[wikitext] (
     *   - a text that [[TableCell.set]] refuses in its place;
     *   - a place that a merged cell reaches over, one from below the last row on too, and a table
     *     whose [[grid]] is not whole;
-    *   - a table in HTML with empty lines behind one another between its rows, which MediaWiki shows
-    *     before the table;
+    *   - a table in HTML with empty lines behind one another between its rows, which MediaWiki
+    *     shows before the table;
     *   - a table with a call between its rows, and a row `after` whose last cell has a line that
     *     begins with a call: each may give rows, and nobody knows where the new one would stand;
     *   - the end of a table that is not closed;

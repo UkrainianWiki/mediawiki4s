@@ -495,6 +495,7 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
       "a<ref name=x group=g>T</ref>"
     )
     isKept("<references/><ref name=x/>")
+    isKept("<references><ref name=x/></references>") // an error there already
     isKept("<ref name=x group=g/>")
     isKept("<nowiki><ref name=x/></nowiki>")
     isKept("<ref name=1/>", "a<ref name=1>T</ref>")
@@ -529,12 +530,18 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
     refused(without(gap, "a")).getMessage should include("an empty line")
     refused(withRow(gap, "b", "x")).getMessage should include("an empty line")
     without(gap.replace("\n\n\n", "\n\n"), "a") should not include "<td>a"
+    // a row that has no line for itself
+    val shared = "<table>\n<tr>\n<td>a</td>\n</tr><tr><td>b</td></tr>\n\n\n</table>"
+    refused(without(shared, "b")).getMessage should include("an empty line")
   }
 
   it should "refuse a row in HTML with a text in no cell before it" in {
     val page = "<table>\n<tr><th>h</th></tr>\n<tbody><tr><td>a</td></tr>\n</table>\nend"
     refused(without(page, "a")).getMessage should include("first a text in no cell of table 1")
     withRow(page, "a", "x") should include("<td>x</td>")
+    val early = "<table>\n<tbody>\n<tr><td>a</td></tr>\n<tr><td>b</td></tr>\n</table>"
+    refused(without(early, "a")).getMessage should include("first a text in no cell of table 1")
+    without(early, "b") should not include "<td>b"
   }
 
   it should "see a call between rows behind other text" in {

@@ -66,9 +66,9 @@ private final class TableReader(
     linesBefore(tag.start)
     if open.nonEmpty then open.top.textUntil(tag.before)
     tag match
-      case one: TableTag.Begin if one.kind == Kind.Table => beginTable(one)
-      case one: TableTag.Begin                           => open.headOption.foreach(_.begin(one))
-      case one: TableTag.RowMark                         => open.headOption.foreach(_.mark(one))
+      case one: TableTag.Begin if one.kind == Kind.Table  => beginTable(one)
+      case one: TableTag.Begin                            => open.headOption.foreach(_.begin(one))
+      case one: TableTag.RowMark                          => open.headOption.foreach(_.mark(one))
       case TableTag.End(Kind.Table, before, start, until) =>
         if open.nonEmpty then
           close(before, lines.after(until - 1), isByMark = text.charAt(start) != '<')
