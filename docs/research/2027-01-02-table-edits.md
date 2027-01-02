@@ -89,7 +89,7 @@ The comparison knows the table and the row. It takes the row that goes out of Me
 
 ### Made-up rows
 
-The reviewer's pages by chance (above), with up to three edits each: rows added, rows removed and cells set. The last run, nine sets by chance with the code as it is: 145,859 edits on 100,839 pages (66,991 rows added, 57,758 removed, 21,110 cells set); 54,506 additions and 37,741 removals were refused. None damages another row silently, but two of its edits were told as different, both known gaps: a `<references/>` put in a table that is in a `<ref>`, and a list in a new row inside a link over several cells, whose `*` shows as text. Runs before it also told a fourth heading, which brings the table of contents.
+The reviewer's pages by chance (above), with up to three edits each: rows added, rows removed and cells set. The last run, nine sets by chance with the code as it is: 145,859 edits on 100,839 pages (66,991 rows added, 57,758 removed, 21,110 cells set); 54,506 additions and 37,741 removals were refused. Two of its edits were told as different, both known gaps: a `<references/>` put in a table that is in a `<ref>`, and a list in a new row inside a link over several cells, whose `*` shows as text. Runs before it also told a fourth heading, which brings the table of contents.
 
 The first runs showed wrong edits, each now a test:
 
@@ -119,7 +119,7 @@ The articles of the trial above. In each table with a row one by chance was remo
 | Crimean Tatar Wikipedia | 152 | 236 | 225 | 4.66% | 236 | 228 | 3.39% | 453 | 0 |
 | **all** | **80,152** | **198,635** | **166,221** | **16.32%** | **198,635** | **177,971** | **10.40%** | **344,192** | **0** |
 
-Every edit that was made was judged, and none is wrong. The Ukrainian, Japanese and Crimean Tatar articles were judged with an earlier state of the code; the last one makes and refuses the same edits in them, byte for byte.
+Every edit that was made was judged, and none is wrong; footnotes were not part of that ([below](#footnotes-and-what-a-second-look-changed)). The Ukrainian, Japanese and Crimean Tatar articles were judged with an earlier state of the code; the last one makes and refuses the same edits in them, byte for byte.
 
 The reasons for refusing, in percent of what was tried:
 
@@ -134,6 +134,34 @@ The reasons for refusing, in percent of what was tried:
 **Is a list of templates that give no rows worth it** (`givesNoRows` in the design)? Not now. It could help only where a call stands between the rows or begins a line: 4,331 of 198,635 additions (2.2%) and 2,387 of as many removals (1.2%), and only for those of the templates that really give no rows, so these are upper bounds.
 
 **Does the comparison see faults?** In 300 pages (304 cases) the page after each edit was spoiled on purpose: all 304 were told as wrong.
+
+### Footnotes, and what a second look changed
+
+**The wiki of the trial above had no Cite,** so nothing above says that footnotes stay whole: a `<ref>` was a tag like others there. A reviewer found that a row with the only text of a named footnote went though others used its name, which then show an error. `TableRow.remove` and `TableCell.set` refuse that now, and the same rows were tried again, with one cell by chance set in each table too:
+
+| | Tried | Refused for a footnote |
+| --- | ---: | ---: |
+| A row removed, by all edits of the trial | 198,635 | 1,142 (0.57%) |
+| A cell set to a word | 198,635 | 595 (0.30%) |
+
+With that 16.89% of the removals are refused instead of 16.32%. Apart from footnotes, two removals and two additions more are refused. These edits were counted and not judged again: what is made was made before too.
+
+**Judged with Cite:** a sample by chance from four Wikipedias, with a page for each template that shows all its values, and with the change put in by force where it is refused. New errors of Cite on the page after:
+
+| | Judged | With a footnote that lost its text | With another new error |
+| --- | ---: | ---: | ---: |
+| Refused | 210 | 207 | 0 |
+| Made, where a footnote with a name goes | 132 | 0 | 7 |
+
+The three refused without an error have the other use in a value of a template that did not show it in the test. The 7 are of the German Wikipedia: the text stands in `<references>`, and the last place that used it went. That happens to 190 of the 198,635 rows (127 of them German) and is a known gap.
+
+The second look found more, in broken pages by chance and by hand. Each is a test now:
+
+- a `|-` with attributes that a cell in HTML without its end had taken, or that waited for a cell behind a caption: the next row lost or got them. The parser now reads the attributes as MediaWiki does, and so sees it;
+- two empty lines between the rows of a table in HTML: whether MediaWiki makes a paragraph of them depends on the line before. Edits of rows there are refused, and so are texts with the end of a line;
+- a text in no cell right before a row in HTML that goes, a call between rows behind another text, and a text in the line of a call that `Swallowed.Drop` takes.
+
+Four more sets of the made-up pages above, 35,725 pages with edits, have no wrong one. The reviewer's own pages are broken further. Of about 5,800 with edits in a set 1 to 6 are still wrong, each with several faults at once. In sets with many calls that have the end of a line in a value without a name it is 35 to 38 of about 5,700, nearly all since what stands behind such a call in its line is no cell for MediaWiki: a known gap of cells.
 
 ### Time of rows
 

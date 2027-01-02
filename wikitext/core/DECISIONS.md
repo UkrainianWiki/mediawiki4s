@@ -371,7 +371,8 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   its place. A row removed with a cell of it set, or removed twice, is an `Overlap`.
 - **Known gaps:** footnotes get other numbers. A footnote whose name or text a template gives, one written as `{{#tag:ref}}`, and a list that a template
   gives (`{{reflist}}` twice on a page) are not seen, so an error may come after all. A footnote with its text in `<references>` is an error
-  there once the last place that uses it goes: @LDR@. In a broken table two texts in no cell, the first with a `<p>` or `<div>` without its end, may become one
+  there once the last place that uses it goes: 0.1% of the removals on real pages, 0.24% in the German Wikipedia. That is not refused, since no edit of a table could
+  mend it. In a broken table two texts in no cell, the first with a `<p>` or `<div>` without its end, may become one
   paragraph when the row between them goes. What a
   call in a cell gives is not known, a `rowspan` or a row in the middle of a line.
 
