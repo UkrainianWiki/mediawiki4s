@@ -17,6 +17,7 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
 
   private val Times = 100_000
   private val NestedTimes = 20_000
+  private val DeepList = "*" * (NestedTimes * 2)
 
   /** Nearly as many as MediaWiki reads, with room for those of a value. */
   private val DeepTimes = 4_900
@@ -517,6 +518,38 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
         TableGuard.damage(
           pages.head,
           Vector(Edit.Change(Span(at, at + 1), "x\ny")),
+          pages.last
+        ) shouldBe None
+        threads.getCurrentThreadCpuTime - start
+      info(s"${nanos / 1_000_000} ms")
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
+  private val deepLists = Vector(
+    "a list in the old text with a long line behind it" ->
+      ("<table><tr><td>\n@</td></tr></table>" + "y" * (NestedTimes * 20), s"$DeepList q", "x"),
+    "a list in the new text with a long line behind it" ->
+      ("<table><tr><td>\n@</td></tr></table>" + "y" * (NestedTimes * 20), "x", s"$DeepList q"),
+    "a list in many tables" -> (
+      "<table><tr><td>a" * NestedTimes + "<table><tr><td>\n@</td></tr></table>" +
+        "</td></tr></table>" * NestedTimes,
+      "x",
+      s"${"*" * (NestedTimes / 4)} q"
+    )
+  )
+
+  deepLists.foreach: (what, texts) =>
+    it should s"compare $what in a time that grows with it" in {
+      val (page, old, text) = texts
+      val at = page.indexOf('@')
+      val nanos = SmallStack:
+        val pages = Vector(old, text).map(one => Wikitext.parse(page.replace("@", one), syntax))
+        pages.foreach(_.lists)
+        val threads = ManagementFactory.getThreadMXBean
+        val start = threads.getCurrentThreadCpuTime
+        TableGuard.damage(
+          pages.head,
+          Vector(Edit.Change(Span(at, at + old.length), text)),
           pages.last
         ) shouldBe None
         threads.getCurrentThreadCpuTime - start

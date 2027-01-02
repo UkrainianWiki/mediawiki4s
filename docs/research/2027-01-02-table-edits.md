@@ -41,7 +41,8 @@ The first runs showed wrong edits, each now a test that failed first:
 - a list whose line goes on behind its cell: after an indent left open, in a `<caption>` or `<blockquote>`, before a text between the rows; a cell that parts or joins the line of a list in a `<caption>`;
 - a table in HTML in the line of an item, when its cell gets a second line or a list;
 - the `]` of an inner link, a tag or a comment taken for the end of `[https://…`, and a line's end set between the two;
-- an `<i>` in the line behind a `''` without its end.
+- an `<i>` in the line behind a `''` without its end, or one that is open from a line before the table;
+- a list with `:` after an indent left open, when the cell before it in the table ends with a list too.
 
 `TableEditPropertySpec` holds the same for 5,000 pages by chance, with a comparison of its own.
 
@@ -78,4 +79,4 @@ Processor time a page, the median of 15 rounds after 15, over 996 of these artic
 | The same without the guard | 0.018 ms |
 | `edited` with a parameter of a call | 0.014 ms |
 
-So the guard costs about as much as reading the page with its tables and links once more, and the comparison. An edit of calls alone does not pay for it. Setting 60,000 cells of one page takes 2.9 s and putting them in 0.8 s: the time grows with their number. That was not so for a text with the end of a line in a page of many tables: the end of each was looked for back to the last `<` of the page. One such edit behind 20,000, 40,000 and 80,000 small tables took 1.2, 3.9 and 13.6 s, and takes less than 0.7 s each since all ends are found at once (`HostileInputSpec`). A refusal of several edits costs a few readings more, to find the one at fault.
+So the guard costs about as much as reading the page with its tables and links once more, and the comparison. An edit of calls alone does not pay for it. Setting 60,000 cells of one page takes 2.9 s and putting them in 0.8 s: the time grows with their number. That was not so for a text with the end of a line in a page of many tables: the end of each was looked for back to the last `<` of the page. One such edit behind 20,000, 40,000 and 80,000 small tables took 1.2, 3.9 and 13.6 s, and takes less than 0.7 s each since all ends are found at once (`HostileInputSpec`). A list of 40,000 marks in one another in the cell, with 400,000 characters behind it in its line, took 199 s, as the rest of the line was read for each of them, and takes 0.2 s. A refusal of several edits costs a few readings more, to find the one at fault.

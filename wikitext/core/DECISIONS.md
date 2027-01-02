@@ -309,12 +309,14 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   table that is all in HTML a call makes no rows by its line, and is not asked about.
 - **In HTML cells of one line** MediaWiki reads bold, italic and `[https://… ]` over the line as a whole, and begins paragraphs and ends lists by it.
   An edit that would change those of other cells is refused. That holds for a `<td>` in a table that begins with `{|` too, and for a cell with a mark that has one
-  behind it in its line, `| a <td>''b''</td>`.
+  behind it in its line, `| a <td>''b''</td>`. A `''` without its end in such a cell also ends an `<i>` that is open before it, as far up as
+  that stands, and a `'''` a `<b>`: refused, coming and going, also where that tag is in another cell, which ends it by itself.
 - **A list whose last line goes on behind its cell in HTML** is refused, coming and going, where MediaWiki then changes the page. It ends the list behind
   that line, so one with `:` or `;` ends the indent of a table that was left open before it (`:{|` with a `{|` in it, or with a `</table>` for its end).
   And it does not look for tags in the line of a list: it does not see that a `<td>` begins behind a `<caption>`, and makes no paragraphs there, nor
   that a `<blockquote>` begins or ends. With the end of a line behind the list all are allowed. Refused too is a text that brings or takes the end of
-  the line in which such a list of a `<caption>` stands, though the next cell may have no paragraphs to lose.
+  the line in which such a list of a `<caption>` stands, though the next cell may have no paragraphs to lose: so in
+  `<caption>⏎* a</caption><tr><td>b</td>`, whose first cell then takes no second line.
 - **A table in HTML in the line of an item** (`* <table><td>a</td></table>`) takes no text that brings or takes the end of a line or a list:
   MediaWiki ends the item at the end of that line, its HTML does not, and the rest of the page goes into the item. Refused too where the new list
   has the mark of the outer one, which does no harm.

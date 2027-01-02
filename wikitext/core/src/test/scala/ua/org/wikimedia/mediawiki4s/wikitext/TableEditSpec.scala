@@ -226,6 +226,7 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
       "{{t|<!--\n-->x}}",
       "{{t|<nowiki>a\nb</nowiki>}}",
       "<ref>{{t|x\n}}</ref>",
+      "<ref>{{{p|x\ny}}}</ref>",
       "{{{p\n|x}}}"
     ).foreach(text => after(table, "a", text) shouldBe table.replace("| a", s"| $text"))
     after("{|\n| a\n||b||c\n|}", "a", "{{t|x\n}}") shouldBe "{|\n| {{t|x\n}}\n||b||c\n|}"

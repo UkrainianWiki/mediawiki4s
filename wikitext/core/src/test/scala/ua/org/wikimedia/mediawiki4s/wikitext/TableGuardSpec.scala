@@ -208,6 +208,25 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
         ) shouldBe None
   }
 
+  it should "look for the beginning of one outside of links, tags and comments" in {
+    val link = "[//example.org b"
+    Vector(s"<!--$link-->", s"<nowiki>$link</nowiki>", s"[[a|$link]]", s"<ref>$link</ref>").foreach:
+      text =>
+        val page = s"<table><td>$text</td><td>one</td><td>c</td></table>"
+        withClue(text)(told(page, "one" -> "x]") shouldBe None)
+  }
+
+  it should "look for the end of a link to the web in its line only" in {
+    val page = "<table><td>one</td><td>b</td></table>\nc]"
+    told(page, "one" -> "[//example.org x") shouldBe None
+    told(page.replace("\n", ""), "one" -> "[//example.org x") shouldBe Some("a link to the web")
+  }
+
+  it should "look at the line of a cell in HTML that the end of the page ends" in {
+    told("<table><td>[//example.org b</td><td>one", "one" -> "x]") shouldBe
+      Some("a link to the web")
+  }
+
   /** MediaWiki makes no `<pre>` of lines with a blank after a `<blockquote>`, until one ends. */
   it should "tell of a quotation that goes on behind a cell" in {
     told("{|\n| one\n|}\n\n pre", "one" -> "<blockquote>x") shouldBe Some("a quotation")
@@ -237,6 +256,21 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told(tag.replace("one", "''one"), "''one" -> "x") shouldBe Some("a bold or italic text")
     told(tag, "one" -> "''x''") shouldBe None
     told(tag, "one" -> "'''x") shouldBe None
+    told(tag.replace("<i>", "<b>"), "one" -> "'''x") shouldBe Some("a bold or italic text")
+  }
+
+  /** With the text it ends the tag that is open around the table, for the rest of the page. */
+  it should "tell of a mark without an end behind a tag without one" in {
+    val page = "a <i>b\n<table><td>one</td></table>\nc"
+    val (marked, bold) = (page.replace("one", "''one"), page.replace("<i>", "<b>"))
+    told(page, "one" -> "''x") shouldBe Some("a bold or italic text")
+    told(marked, "''one" -> "x") shouldBe Some("a bold or italic text")
+    told(marked, "''one" -> "'''x") shouldBe Some("a bold or italic text")
+    told(bold, "one" -> "'''x") shouldBe Some("a bold or italic text")
+    told(bold, "one" -> "''x") shouldBe None
+    told(page, "one" -> "''x''") shouldBe None
+    told(page, "one" -> "''x\ny") shouldBe None
+    told(page.replace("b\n", "b</i>\n"), "one" -> "''x") shouldBe None
   }
 
   /** The lines of a list go on to the end of the line, and its end ends one in HTML around it. */
@@ -259,6 +293,11 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     for text <- Vector("\n* x", "\n: x\n", "\n: x\ny", "<dl><dd>x</dd></dl>") do
       withClue(text)(told(page, "one" -> text) shouldBe None)
     told(page.replace("one", "\n: one"), ": one" -> "x") shouldBe Some("a list")
+    // one list with the line of the cell before
+    val next = page.replace("<td>one", "<td>\n: c</td></tr><tr><td>\none")
+    told(next, "one" -> ": x") shouldBe Some("a list")
+    told(next.replace("one", ": one"), ": one" -> "x") shouldBe Some("a list")
+    told(next, "one" -> "* x") shouldBe None
     told(page.replace(open, ":{|\n| a\n|}\n"), "one" -> "\n: x") shouldBe None
     told(page.replace(open, "::{|\n| a\n:{|\n| b\n|}\n|}\n"), "one" -> "\n: x") shouldBe
       Some("a list")

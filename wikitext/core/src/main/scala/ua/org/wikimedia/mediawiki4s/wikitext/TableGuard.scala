@@ -187,20 +187,32 @@ private[wikitext] object TableGuard:
       val starts = spans.map(_.start).toArray
       val open = Indents(page).firstOpen
       val captions = captionsInHtml(page)
-      def isMeant(list: WikiList, rest: String): Boolean =
-        val at = list.span.start
-        captions.hold(Span(at, at)) || Quotation.findFirstIn(rest).isDefined ||
-        (list.kind == ListKind.Definitions && open.exists(_ <= at))
-      allLists(page)
-        .filterNot(_.isHtml)
-        .exists: list =>
-          spans
-            .lift(NodeRow.lastUpTo(starts, list.span.start))
-            .filter(list.span.start < _.end)
-            .flatMap(behindList(page, list, _))
-            .exists(isMeant(list, _))
+      val quotations = Quotation.findAllMatchIn(page.source).map(_.start).toArray
+      def hasQuotation(behind: Int): Boolean = quotations
+        .lift(NodeRow.lastUpTo(quotations, behind - 1) + 1)
+        .exists(at => !page.tablePlaces.hasLineEnd(Span(behind, at)))
+      def isMeant(list: Span): Boolean = spans
+        .lift(NodeRow.lastUpTo(starts, list.start))
+        .filter(span => list.start < span.end && !isWholeIn(page, list, span))
+        .exists(span => captions.hold(Span(list.start, list.start)) || hasQuotation(span.end))
+      spans.exists(span => open.exists(_ <= span.start) && endsWithTerm(page, span)) ||
+      allLists(page).exists(list => !list.isHtml && isMeant(list.span))
     changed.headOption.exists: one =>
       goesOn(one.before, changed.map(_.old)) || goesOn(one.after, changed.map(_.now))
+
+  /** Whether the line of `list` ends in `span`. */
+  private def isWholeIn(page: Document, list: Span, span: Span): Boolean =
+    list.end <= span.end && page.source.startsWith("\n", list.end)
+
+  /** Whether the last line of `span` is one of a list with a `:` or `;`, and goes on behind it. Of
+    * such lines in two cells [[Document.lists]] has the first one only.
+    */
+  private def endsWithTerm(page: Document, span: Span): Boolean =
+    val text = page.text(span)
+    val line = text.substring(text.lastIndexOf('\n') + 1)
+    (line.length < text.length || page.source.startsWith("\n", span.start - 1)) &&
+    line.takeWhile(ListMarks.contains(_)).exists(mark => mark == ':' || mark == ';') &&
+    !page.source.startsWith("\n", span.end)
 
   private def captionsInHtml(page: Document): Places = Places:
     TableReader.apart:
@@ -258,37 +270,37 @@ private[wikitext] object TableGuard:
 
   private def hasLineEnd(page: Document, span: Span): Boolean = page.text(span).contains('\n')
 
-  /** What stands behind `span` in the last line of `list`, which begins there, if that line goes on
-    * behind it.
-    */
-  private def behindList(page: Document, list: WikiList, span: Span): Option[String] =
-    val isWhole = list.span.end <= span.end && page.source.startsWith("\n", list.span.end)
-    Option.unless(isWhole):
-      val end = page.source.indexOf('\n', span.end)
-      page.text(Span(span.end, if end < 0 then page.source.length else end))
-
   /** Whether a mark of bold or italic text without an end in a changed text has others behind it in
     * its line, or a tag for the same: then the HTML ends and begins texts there otherwise, as it
-    * ends such a text at the end of the line.
+    * ends such a text at the end of the line. A tag that is open before the text ends there too.
     */
   private def markGoesOn(changed: Vector[Changed]): Boolean =
     def goesOn(page: Document, spans: Vector[Span]): Boolean =
       val starts = spans.map(_.start).toArray
-      val (italic, bold) = (beginsOf(page, "i"), beginsOf(page, "b"))
+      val (italic, bold) = (StyleTags(page, "i"), StyleTags(page, "b"))
       page.emphasis.exists: one =>
+        val tags = Vector(italic).filter(_ => one.isItalic) ++ Vector(bold).filter(_ => one.isBold)
         spans
           .lift(NodeRow.lastUpTo(starts, one.span.start))
+          .filter(span => one.span.start < span.end && span.end < one.span.end)
           .exists: span =>
-            one.span.start < span.end && span.end < one.span.end &&
-              (Vector(page.marks) ++ Option.when(one.isItalic)(italic) ++ Option.when(one.isBold)(
-                bold
-              ))
-                .exists(_.in(span.end, one.span.end).nonEmpty)
+            page.marks.in(span.end, one.span.end).nonEmpty ||
+              tags.exists(tag => tag.isOpen(span.start) || tag.hasBegin(span.end, one.span.end))
     changed.headOption.exists: one =>
       goesOn(one.before, changed.map(_.old)) || goesOn(one.after, changed.map(_.now))
 
-  private def beginsOf(page: Document, tag: String): Places =
-    Places(page.tags.filter(one => one.name == tag && !one.isEnd).map(_.span))
+  /** The tags `name` of a page. */
+  private final class StyleTags(page: Document, name: String):
+    private val tags = page.tags.filter(_.name == name)
+    private val starts = tags.map(_.span.start).toArray
+    private val begins = Places(tags.filterNot(_.isEnd).map(_.span))
+    private val open = tags.scanLeft(0): (open, tag) =>
+      if tag.isEnd then math.max(open - 1, 0) else open + 1
+
+    def hasBegin(from: Int, until: Int): Boolean = begins.in(from, until).nonEmpty
+
+    /** Whether one before `place` has no end before it. */
+    def isOpen(place: Int): Boolean = open(NodeRow.lastUpTo(starts, place - 1) + 1) > 0
 
   /** Whether a link to the web that one cell of a line begins has another end in the next ones. */
   private def webLinkGoesOn(
