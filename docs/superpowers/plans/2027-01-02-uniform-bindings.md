@@ -208,7 +208,16 @@ What changes against it:
 
 - [x] **Step 1: Failing spec.** Golden files for a module with a closed list, a shared type, a `since` and a part joined by `&`; one with a fixed row at a nested path; refusals: a field without `doc`, a stale and a missing `checked`, an unknown shared name. In `core`, `EntriesBindingSpec`: a selection of `suppressed` alone sends one value of each part; a selection that has `title` already sends no second alternative of `ids|title`; a missing boolean reads as false, one with a `since` as `None`.
 - [x] **Step 2:** `sbt "codegen/testOnly *BindingCodeSpec *GeneratorSpec" "core/testOnly *EntriesBindingSpec *BindingSupportSpec"` fails. **Step 3:** implement. If `Gate` cannot hold parts, add the case to it in `query`, with its own spec; existing gates keep their meaning. **Step 4:** it passes, and `sbt generateModules coverageReport` leaves no change in git.
-- [ ] **Step 5:** `codegen/CONTRIBUTING.md`: the whole way, from `binding-rows.sh facts` to the generated file, and who settles what. Full checks of `codegen` and `core` side by side, lint, format, `sbt compatCheck`. Commit `codegen: bindings generated from rows, with descriptions and checked groups`.
+- [x] **Step 5:** `codegen/CONTRIBUTING.md`: the whole way, from `binding-rows.sh facts` to the generated file, and who settles what. Full checks of `codegen` and `core` side by side, lint, format, `sbt compatCheck`. Commit `codegen: bindings generated from rows, with descriptions and checked groups`.
+
+Changed while it was built:
+
+- **`Gate` has a new case, `Parts`,** with the constructor `Gate.parts`. A part that is `always` asks for nothing, so `always&comment|parsedcomment` is a plain `Gate.anyOf`.
+- **Several fields in a group** have a line each in the scaladoc, with what brings each where that differs. With a `since`, it says which version first sent the value.
+- **A closed list fails at a value that is not in it** and names the value.
+- **`checked` is asked for of a module without `prop` too.** Whether `check` can ask for its one selection is for Task 5 to see, with `querypage`.
+- **A failed `check` takes an old fingerprint out of the file,** and keeps a `no, {reason}`. It writes nothing into a file that was edited while it ran.
+- **The type `Object`** (JSON that is an object) came with the trial's generator.
 
 ---
 

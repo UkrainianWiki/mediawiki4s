@@ -238,6 +238,13 @@ class BindingCodeSpec extends AnyFlatSpec with Matchers:
     ) should include(s"/** What it is. `enprop=title`. $none, and before MediaWiki 1.41. */")
   }
 
+  it should "list the parts of a key's prop values as a sentence does" in {
+    val made = rendered(id, line("a", "ids|title&comment&user", "Boolean", "flag", group = "seen"))
+    unwrapped(made) should include(
+      "What it is. `enprop=ids|title`, `enprop=comment` and `enprop=user`. */"
+    )
+  }
+
   /** The text with each comment on one line. */
   private def unwrapped(text: String): String =
     text.replaceAll("""\n\s*(?:\* ?(?!/)|(?=\*/))""", " ")

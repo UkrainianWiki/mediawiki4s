@@ -510,10 +510,11 @@ object BindingCode:
       if always(line) then "Always sent."
       else
         val name = prop.fold("")(_.wireName)
-        joined(
-          partsOf(line).map(part => ScalaText.code(s"$name=${part.mkString("|")}")),
-          " and "
-        ) + "."
+        listing(partsOf(line).map(part => ScalaText.code(s"$name=${part.mkString("|")}"))) + "."
+
+    /** `a, b and c`. */
+    private def listing(names: Vector[String]): String =
+      joined(joined(names.dropRight(1)) +: names.takeRight(1), " and ").stripPrefix(" and ")
 
     /** When the value is none, as a sentence; nothing for one that never is. */
     private def noneOf(line: BindingLine): Option[String] =
@@ -574,7 +575,7 @@ object BindingCode:
         .map(line => ScalaText.code(line.key))
       val doc = ScalaText.doc(
         "  ",
-        s"The values of ${joined(keys, " and ")}. One that a later MediaWiki adds fails, and is named."
+        s"The values of ${listing(keys)}. One that a later MediaWiki adds fails, and is named."
       )
       val cases = list.values.map(value =>
         s"    case ${Naming.enumCase(value)} extends ${list.name}(${Naming.stringLiteral(value)})"
