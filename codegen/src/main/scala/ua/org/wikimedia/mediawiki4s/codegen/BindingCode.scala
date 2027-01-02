@@ -600,7 +600,7 @@ object BindingCode:
           }
         }
       "  /** The keys read, in the row. */\n" +
-        s"  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =\n" +
+        "  private[mediawiki4s] val keys: Vector[DeclaredKey[?]] =\n" +
         s"    Vector(${joined(declared)})"
 
     private val Shapeless = Set(BindingFile.Json, BindingFile.Object)

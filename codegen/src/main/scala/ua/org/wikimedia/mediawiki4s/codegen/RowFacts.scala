@@ -71,7 +71,7 @@ final case class RowFacts(
 object RowFacts:
 
   /** The JSON type that the tool gives a text which is a time. */
-  val Time = "time"
+  val Time: String = "time"
 
   private val JsonTypes =
     Set("array", "boolean", "float", "integer", "object", "string", Time)
