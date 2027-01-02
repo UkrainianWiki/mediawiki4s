@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, WikiSyntax, Wikitext}
 
 /** What is told of each tag of a page at the moment at which MediaWiki would run its extension, so
   * that references are numbered in its order.
@@ -63,6 +63,12 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
     */
   def expanded(text: String, tagAt: Int => Option[Tag]): Expanded =
     TagPage.expanded(run, text, tagAt)(document => Frame.root(run, document.source))
+
+  /** `text` of the page `title`, as `action=expandtemplates` gives it there, with limits of its own
+    * (`Parser::preprocess`). A call that needs what is not here stays as it is written, with a
+    * problem that is told to the caller alone.
+    */
+  def expandedOn(title: Title, text: String): TagPage.Apart = run.expandedOn(title, text)
 
   /** The message `key` as wikitext, in English when the wiki's own is not known. */
   def message(key: String, values: String*): String = run.message(key, values*)
@@ -147,6 +153,9 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
     */
   def scans(index: Title): Option[ScansOf] = run.pages.scans(index)
 
+  /** The markup of the wiki. */
+  def syntax: WikiSyntax = run.site.syntax
+
   /** How far the scan with `text` is proofread, `None` for one that only leads to another page. */
   def scanLevel(text: String): Option[Int] = ScanText.levelOf(text, run.site.syntax)
 
@@ -178,6 +187,11 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
   def source(tag: Tag): String = run.marks.source(tag)
 
 private[mediawiki4s] object TagPage:
+
+  /** A text that is expanded apart from the page, and what was not known for it, which is for the
+    * caller to tell.
+    */
+  final case class Apart(text: String, problems: Vector[Problem.Kind])
 
   /** An expanded text, and its parts in their order, each with the call of the page that gave the
     * tag in which it is written. One that is not expanded stands there as it is written.
