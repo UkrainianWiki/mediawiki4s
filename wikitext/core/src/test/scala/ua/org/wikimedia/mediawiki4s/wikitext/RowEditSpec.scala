@@ -381,6 +381,48 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
       "{|\n<tr><td>a</td></tr>\n<tr><td>c</td></tr>\n|}"
   }
 
+  it should "look at the attributes of the row too" in {
+    val page = "{|\n| a\n|- @\n| b\n|}"
+    Vector("<noinclude>class=x</noinclude>", "{{a<b>|c}}").foreach: attributes =>
+      withClue(attributes):
+        val error = refused(without(page.replace("@", attributes), "b"))
+        error.reason shouldBe EditRefusal.Page
+        error.getMessage should startWith("row 2 of table 1 cannot be removed: ")
+    without(page.replace("@", "class=x"), "b") shouldBe "{|\n| a\n|}"
+  }
+
+  it should "refuse a row with marks where the line of the row above goes on" in {
+    refused(
+      withRow("{|\n| a\n| b<tr><td>c</td><td>d</td></tr>\n|}", "a", "x", "y")
+    ).getMessage shouldBe
+      "a row below row 1 of table 1 cannot be added: " +
+      "more stands in the line in which the row above ends"
+  }
+
+  it should "look at the texts of a new row together" in {
+    val html = "<table><tr><td>a</td><td>b</td></tr></table>"
+    Vector(Vector("[//e.org x", "y] z"), Vector("''x", "y'' z")).foreach: texts =>
+      withClue(texts):
+        refused(withRow(html, "a", texts*)).reason shouldBe EditRefusal.Value
+  }
+
+  it should "read a text for a table in HTML in one with marks as it is read there" in {
+    val inner = "<table><tr><td>a</td></tr></table>"
+    val text = "x\n| y"
+    refused(withRow(s"{|\n|\n$inner\n|}", "a", text)).reason shouldBe EditRefusal.Value
+    withRow(inner, "a", text) shouldBe s"<table><tr><td>a</td></tr><tr><td>$text</td></tr></table>"
+  }
+
+  it should "leave the end of a line that the row shares" in {
+    without("<table><tr><td>a</td></tr><tr><td>b</td></tr>\n</table>", "b") shouldBe
+      "<table><tr><td>a</td></tr>\n</table>"
+  }
+
+  it should "tell that a table is not closed" in {
+    refused(withRow("{|\n| a\n\ntext", "a\n\ntext", "x")).getMessage shouldBe
+      "a row below row 1 of table 1 cannot be added: the table is not closed"
+  }
+
   it should "refuse a row of another table and of another page" in {
     val page = parse("{|\n| a\n|}\n{|\n| b\n|}")
     an[IllegalArgumentException] should be thrownBy
