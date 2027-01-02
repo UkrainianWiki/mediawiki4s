@@ -157,6 +157,10 @@ object Compare:
         // all of them are sent, so a key the field reads needs only one of them to come
         val sends = props.toSet
         Option.when(!sends.exists(seen))(sends)
+      case Gate.Parts(parts) =>
+        // a part alone brings some of it, or none
+        val sends = parts.flatten.toSet
+        Option.when(!sends.exists(seen))(sends)
       case Gate.Always =>
         Option.when(seen.subsetOf(values) && seen != values)(Set.empty)
 

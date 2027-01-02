@@ -168,7 +168,7 @@ object Main:
       )
     ).flatten
     if facts.isEmpty && recording.isEmpty then throw GenerationError(missing.mkString("; "))
-    val name = s"bindings/$set/$path.tsv"
+    val name = s"$BindingFolder/$set/$path$BindingExtension"
     val file = root.resolve(ResourceFolder).resolve(name)
     val before = Option.when(Files.exists(file))(
       BindingFile.parse(path, readText(file, name))
@@ -228,6 +228,11 @@ object Main:
 
   /** Where the files kept by hand are. */
   private val ResourceFolder = "codegen/src/main/resources"
+  private val BindingFolder = "bindings"
+  private val BindingExtension = ".tsv"
+
+  /** The file beside the sets' folders with the types that they share. */
+  private val SharedTypes = "shared.tsv"
 
   /** Crawls the set's source and writes `snapshots/{set}/`; true when a file changed. */
   def snapshot(
@@ -557,6 +562,10 @@ object Main:
         throw GenerationError(s"snapshots/$name/set.json names the set ${set.config.name}")
       set
     }
+    namesIn(root.resolve(ResourceFolder).resolve(BindingFolder))
+      .filterNot(_ == SharedTypes)
+      .diff(read.map(_.config.name))
+      .foreach(name => throw GenerationError(s"$BindingFolder/$name: there is no set $name"))
     val ids = IdParams.load()
     val idProblems = ids.typeProblems(read)
     if idProblems.nonEmpty then
@@ -586,7 +595,8 @@ object Main:
         output,
         testOutput,
         docsOutput,
-        Generator.generate(set, names, open, ids, titles, setSums, keys, linked)
+        Generator
+          .generate(set, names, open, ids, titles, setSums, keys, bindingsOf(root, name), linked)
       )
     }
     val tables = Option.when(Files.isDirectory(snapshots.resolve(TablesFolder))) {
@@ -622,6 +632,24 @@ object Main:
       )
     plans.foreach(Output.apply)
     generated.flatMap(_.files.warnings) ++ tables.toVector.flatMap(_.warnings)
+
+  /** The names in a folder, sorted; none where there is no folder. */
+  private def namesIn(folder: Path): Vector[String] =
+    if !Files.isDirectory(folder) then Vector.empty
+    else
+      val stream = Files.list(folder)
+      try stream.iterator().asScala.map(_.getFileName.toString).toVector.sorted
+      finally stream.close()
+
+  /** The metadata files of a set, `bindings/{set}/{path}.tsv`; none where there is no folder. */
+  private def bindingsOf(root: Path, set: String): Vector[BindingFile] =
+    val folder = root.resolve(ResourceFolder).resolve(BindingFolder).resolve(set)
+    namesIn(folder).map { file =>
+      val name = s"$BindingFolder/$set/$file"
+      if !file.endsWith(BindingExtension) then
+        throw GenerationError(s"$name is no metadata of a module")
+      BindingFile.parse(file.stripSuffix(BindingExtension), readText(folder.resolve(file), name))
+    }
 
   /** `value` of a set's `key`, resolved against `root`, which it must not leave. */
   private def inside(root: Path, set: String, key: String, value: String): Path =

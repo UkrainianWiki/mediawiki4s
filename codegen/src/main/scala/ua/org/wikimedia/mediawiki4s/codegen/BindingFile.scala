@@ -167,14 +167,15 @@ final case class BindingFile(
   /** The key and the column of each open cell. */
   def open: Vector[(String, String)] = lines.flatMap(line => line.open.map(line.key -> _))
 
-  /** What a check of the groups depends on, as 16 hex digits: the default, and the group and the
-    * `prop` of every key. `docker/mediawiki/rows` makes the same of the same file.
+  /** What a check of the groups depends on, as 16 hex digits: the default, and the group, the
+    * `prop` and the type of every key, for an `actor` is read with its flags.
+    * `docker/mediawiki/rows` makes the same of the same file.
     */
   def fingerprint: String =
     val default = this.default.fold(BindingFile.Blank)(_.mkString("|"))
     val keys = lines
       .sortBy(_.key)
-      .map(line => Vector(line.key, line.group.text, line.prop.text).mkString("\t"))
+      .map(line => Vector(line.key, line.group.text, line.prop.text, line.tpe.text).mkString("\t"))
     val text = (s"${BindingFile.Default}\t$default" +: keys).map(_ + "\n").mkString
     val digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8))
     HexFormat.of().formatHex(digest).take(BindingFile.FingerprintLength)
@@ -224,7 +225,10 @@ object BindingFile:
   val Time: String = "Instant"
   val Json: String = "Json"
 
-  private val Plain = Set(Text, Number, Truth, Time, Json, ActorByFlags)
+  /** An object whose keys have no lines. */
+  val Object: String = "Object"
+
+  private val Plain = Set(Text, Number, Truth, Time, Json, Object, ActorByFlags)
 
   def vectorOf(element: String): String = s"Vector[$element]"
 

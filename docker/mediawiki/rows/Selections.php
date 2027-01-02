@@ -17,27 +17,11 @@ class Selections {
 
 	/** @param string[] $defaults the prop values that the module sends when it is asked for none */
 	public function __construct( string $text, array $defaults ) {
-		$this->default = $defaults;
-		$columns = null;
-		$named = [];
-		// As codegen's `BindingFile` reads it: a mark of the byte order and CRLF are no fault.
-		$text = str_replace( "\r\n", "\n", preg_replace( '/^\xEF\xBB\xBF/', '', $text ) );
-		foreach ( explode( "\n", rtrim( $text ) ) as $number => $line ) {
-			if ( str_starts_with( $line, '# default: ' ) ) {
-				$this->default = $named = explode( '|', substr( $line, strlen( '# default: ' ) ) );
-			} elseif ( $line !== '' && $line[0] !== '#' ) {
-				$cells = explode( "\t", $line );
-				if ( $columns === null ) {
-					$columns = $cells;
-				} elseif ( count( $cells ) !== count( $columns ) ) {
-					throw new RuntimeException( 'line ' . ( $number + 1 ) . ': not a cell for each column' );
-				} else {
-					$this->add( array_combine( $columns, $cells ) );
-				}
-			}
-		}
-		if ( $this->lines === [] ) {
-			throw new RuntimeException( 'there is no line of a key' );
+		$file = new Metadata( $text );
+		$named = $file->default ?? [];
+		$this->default = $file->default ?? $defaults;
+		foreach ( $file->lines as $line ) {
+			$this->add( $line );
 		}
 		$faults = array_map( static fn ( $key ) => "the key $key twice",
 			array_keys( array_filter( $this->times, static fn ( $times ) => $times > 1 ) ) );
@@ -141,13 +125,14 @@ class Selections {
 	 * @param iterable<callable(?array):?Answer> $sample
 	 * @param string[] $refused the prop values that this reader may not ask for. MediaWiki answers a
 	 *  selection with one of them with an error, which misleads nobody, so it is left out.
-	 * @return array{differences:array<string,int>,seen:array<string,true>,rows:int,skipped:int} */
+	 * @return array{differences:array<string,int>,seen:array<string,true>,rows:int,skipped:string[]} the prop values
+	 *  of each selection left out */
 	public function check( iterable $sample, array $refused ): array {
 		$selections = [];
-		$skipped = 0;
+		$skipped = [];
 		foreach ( $this->all() as $selection ) {
 			if ( array_intersect( $selection['props'], $refused ) !== [] ) {
-				$skipped++;
+				$skipped[implode( '|', $selection['props'] )] = true;
 			} else {
 				$selections[json_encode( $selection['props'] )][] = $selection;
 			}
@@ -174,6 +159,6 @@ class Selections {
 				}
 			}
 		}
-		return [ 'differences' => $differences, 'seen' => $seen, 'rows' => $rows, 'skipped' => $skipped ];
+		return [ 'differences' => $differences, 'seen' => $seen, 'rows' => $rows, 'skipped' => array_map( 'strval', array_keys( $skipped ) ) ];
 	}
 }

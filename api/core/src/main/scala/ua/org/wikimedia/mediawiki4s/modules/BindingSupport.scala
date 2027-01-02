@@ -205,14 +205,16 @@ private[mediawiki4s] object BindingSupport:
     }
 
   /** A list module of the selection: the module's prop from `fields`, then `params` without their
-    * own prop, built on every access; each item is read through `fields`.
+    * own prop, built on every access; each item is read through `fields`. The rows are under the
+    * module's name, or at the keys `below` it.
     */
   def selectedList[N <: Tuple, V <: Tuple](
       meta: ModuleMeta,
       fields: Fields[N, V],
-      params: => Params
+      params: => Params,
+      below: Vector[String] = Vector.empty
   ): ListModule[RowOf[N, V]] =
-    ListModule(meta.name, propParameter(meta, fields, params))(item =>
+    ListModule.below(meta.name, below, propParameter(meta, fields, params))(item =>
       fields.decode(objectOf(item, meta.name))
     )
 
@@ -224,9 +226,10 @@ private[mediawiki4s] object BindingSupport:
   def selectedGenerator[N <: Tuple, V <: Tuple](
       meta: ModuleMeta,
       fields: Fields[N, V],
-      params: => Params
+      params: => Params,
+      below: Vector[String] = Vector.empty
   ): ListModule[RowOf[N, V]] & GeneratorModule =
-    val list = selectedList(meta, fields, params)
+    val list = selectedList(meta, fields, params, below)
     val generator = propGenerator(meta, ParamsSupport.drop(params, wireName(meta, "prop")))
     new ListModule[RowOf[N, V]] with GeneratorModule:
       def name: String = list.name
@@ -234,6 +237,33 @@ private[mediawiki4s] object BindingSupport:
       def request: ApiRequest = list.request
       def decodeBatch(response: ApiResponse): Vector[RowOf[N, V]] = list.decodeBatch(response)
       def generatorParams: Params = generator.generatorParams
+
+  /** A list of a module without a prop parameter, whose rows are all read as an `A`. */
+  def fixedList[A: Reader](
+      meta: ModuleMeta,
+      params: => Params,
+      below: Vector[String] = Vector.empty
+  ): ListModule[A] =
+    ListModule.below(meta.name, below, params)(readObject[A](meta.name, _))
+
+  /** [[fixedList]] of a module that is also a generator. */
+  def fixedGenerator[A: Reader](
+      meta: ModuleMeta,
+      params: => Params,
+      below: Vector[String] = Vector.empty
+  ): ListModule[A] & GeneratorModule =
+    ListModule.generatorBelow(meta.name, below, params)(readObject[A](meta.name, _))
+
+  /** The reader of a text that is one of a closed list, each value of which has its text in `wire`;
+    * another text fails and is named: a later MediaWiki that writes it needs a case for it.
+    */
+  def closedList[A](name: String, values: Seq[A])(wire: A => String): FieldReader[A] =
+    val byWire = values.map(value => wire(value) -> value).toMap
+    value =>
+      byWire.getOrElse(
+        value.str,
+        throw IllegalArgumentException(s"unknown $name ${ujson.write(value)}")
+      )
 
   /** A text field for which MediaWiki sends `""` to mean "none" (a search hit's snippet without a
     * match): `None` for an absent, `null` or empty value; a value that is not a string fails naming
@@ -354,6 +384,20 @@ private[mediawiki4s] object BindingSupport:
       )
     )
 
+  /** [[actorByFlags]] for an answer that always sends the name; a row without it fails naming the
+    * field.
+    */
+  def requiredActorByFlags(
+      label: String & Singleton,
+      gate: Gate
+  ): Fields[label.type *: EmptyTuple, UserTarget.Actor *: EmptyTuple] =
+    Fields.keyed(label, gate, Vector(UserKey, AnonKey, TempKey), ActorKind) { obj =>
+      val name = userName(label, UserKey, obj).getOrElse(
+        throw new NoSuchElementException(s"field $label: key $UserKey is absent")
+      )
+      actorOf(name, anon = flagSet(obj, AnonKey), temp = flagSet(obj, TempKey))
+    }
+
   /** The rule of [[actorByFlags]] for a `name` sent with the flags `anon` and `temp`
     * (`meta=userinfo` too).
     */
@@ -470,6 +514,22 @@ private[mediawiki4s] object BindingSupport:
                 cause
               )
     new Fields(Vector(Fields.Spec(label, gate, cell, Vector(key), kind.name)))
+
+  /** A text that is read as an `A` (a title, a user's name, a time) and for which MediaWiki sends
+    * `""` to mean "none": `None` for an absent, `null` or empty value.
+    */
+  def optionalFilled[A](label: String & Singleton, gate: Gate, key: String)(using
+      reader: FieldReader[A]
+  )(using ValueKind[A]): Fields[label.type *: EmptyTuple, Option[A] *: EmptyTuple] =
+    optionalBy[A](label, gate, key)(value =>
+      Option.when(value.str.nonEmpty)(value).map(reader.read)
+    )
+
+  /** The reader of an object keyed by data, found under `key`: PHP writes one without keys as an
+    * empty array ([[answerObjectOf]]), which is no entry.
+    */
+  def mapOf[A](key: String)(using FieldReader[A]): FieldReader[Map[String, A]] = value =>
+    FieldReader.map[A].read(answerObjectOf(value, key))
 
   /** A presence flag of `obj`: `true` when `key` is present and neither `false` nor `null`. */
   def flagOf(obj: ujson.Obj, key: String): Boolean =

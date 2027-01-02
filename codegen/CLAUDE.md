@@ -41,7 +41,7 @@ The `.tsv` files are in `src/main/resources/`, sorted; the head of each has its 
 | `sum-params.tsv` | for core's modules only, a recorded group's sum: its type, setter or argument and cases; a group MediaWiki checks in PHP that no probe finds; one left out, with its reason | the group's members stay setters of their own |
 | `title-params.tsv` | the title type of a `string` or `title` parameter | `NameFilesSpec` fails for a `title`, and for a `string` named like one |
 | `id-keys.tsv` | the kind of a key in an answer: `docs.json`'s answer keys, and core's test `IdKeyCheck` | `IdKeyCheck` fails for a key read as one or named like one; `NameFilesSpec` fails for a line whose module no set generates |
-| `bindings/{set}/{path}.tsv` (none yet) | what a module's answer holds, filled in by `recordBinding` from a recording and completed by a person ([CONTRIBUTING.md](CONTRIBUTING.md#the-metadata-of-an-answer)) | nothing reads it yet |
+| `bindings/{set}/{path}.tsv` (none yet) | what a module's answer holds, filled in by `recordBinding` from a recording and completed by a person ([CONTRIBUTING.md](CONTRIBUTING.md#the-metadata-of-an-answer)) | `{Module}Binding`, by `BindingCode` |
 | `table-names.tsv`, `table-columns.tsv`, `table-differences.tsv` | what the schemas of the dump tables leave open | the generation stops |
 | `table-reserved-labels.tsv` | the names that no column may have, as core's `Fields.Reserved` | `GeneratedTablesSpec` fails |
 | `snapshots/tables/sources.tsv` | the schema files, each at one commit | the next `sbt snapshotTables` removes the schema file, and then the generation stops for its table |

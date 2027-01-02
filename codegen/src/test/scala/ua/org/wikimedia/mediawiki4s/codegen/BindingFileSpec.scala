@@ -379,7 +379,7 @@ class BindingFileSpec extends AnyFlatSpec with Matchers:
     refused(model) should startWith(s"$Path.tsv: line 3: ")
   }
 
-  it should "change the fingerprint with a group, a prop and the default alone" in {
+  it should "change the fingerprint with a group, a prop, a type and the default alone" in {
     val file = parse(line(), line(key = "b", prop = "title"))
     val print = file.fingerprint
     print should fullyMatch regex "[0-9a-f]{16}"
@@ -387,6 +387,8 @@ class BindingFileSpec extends AnyFlatSpec with Matchers:
       file.copy(lines = file.lines.map(change)).fingerprint
     changed(_.copy(group = Cell.Settled("own"))) should not be print
     changed(_.copy(prop = Cell.Settled("ids|title"))) should not be print
+    // An `actor` is read with its flags.
+    changed(_.copy(tpe = Cell.Settled("actor"))) should not be print
     changed(l => l.copy(key = l.key + "x")) should not be print
     file.copy(default = Some(Vector("ids"))).fingerprint should not be print
     file.copy(lines = file.lines.take(1)).fingerprint should not be print
@@ -399,7 +401,7 @@ class BindingFileSpec extends AnyFlatSpec with Matchers:
 
   it should "give the fingerprint that the rows tool writes" in {
     // The same file and the same figure are in the self-test of docker/mediawiki/rows.
-    BindingFile.parse(Path, example).fingerprint shouldBe "8e6c34c95168550a"
+    BindingFile.parse(Path, example).fingerprint shouldBe "dd838c05fc6e2d24"
   }
 
   "shared.tsv" should "name types that no file has as its own" in {

@@ -295,6 +295,7 @@ object BindingMerge:
   private[codegen] def jsonOf(tpe: String): Option[String] =
     if tpe == BindingFile.Json then None
     else if tpe == BindingFile.Truth then Some(Truth)
+    else if tpe == BindingFile.Object then Some(Object)
     else if BindingFile.Shared.contains(tpe) then None
     else if TextTypes(tpe) || BindingFile.listOf(tpe).contains(tpe.stripPrefix("one-of:")) then
       Some(Text)

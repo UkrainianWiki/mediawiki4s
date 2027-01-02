@@ -20,6 +20,25 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
 
   private val user = Fields.optional[String]("user")
 
+  "a gate of parts" should "ask for one of each part, one that is asked for anyway before the first" in {
+    val hidden =
+      Fields.flag("hidden", Gate.parts(Seq("ids", "title"), Seq("user", "userid"), Seq("sha1")))
+    hidden.values shouldBe Set("ids", "user", "sha1")
+    def beside(other: Fields[?, ?]) =
+      new Fields[EmptyTuple, EmptyTuple](hidden.specs ++ other.specs).values
+    beside(Fields.optional[String]("title")) shouldBe Set("title", "user", "sha1")
+    beside(Fields.flag("one", Gate.allOf("title", "userid"))) shouldBe
+      Set("title", "userid", "sha1")
+    // the first of other alternatives counts too, when it is chosen before
+    (Fields.flag("first", Gate.anyOf("title", "ids")) ++ hidden).values shouldBe
+      Set("title", "user", "sha1")
+    Vector(Gate.Parts(Seq.empty), Gate.parts(Seq("ids"), Seq.empty)).foreach { gate =>
+      intercept[IllegalArgumentException](Fields.flag("none", gate)).getMessage should include(
+        "at least one prop value"
+      )
+    }
+  }
+
   "a field" should "take its gate and key from its label" in {
     (user.labels, user.values) shouldBe (Vector("user"), Set("user"))
     user.decode(o("user" -> "ExampleUser")).user shouldBe Some("ExampleUser")

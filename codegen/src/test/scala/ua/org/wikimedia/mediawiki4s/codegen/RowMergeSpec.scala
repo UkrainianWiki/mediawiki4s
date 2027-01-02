@@ -183,6 +183,8 @@ class RowMergeSpec extends AnyFlatSpec with Matchers:
     line(one.copy(missing = true)).presence shouldBe Settled("flag")
     line(one.copy(missing = true, falseSeen = true)).presence shouldBe Settled("optional")
     line(one.copy(isNull = true, falseSeen = true)).presence shouldBe Settled("optional")
+    line(one.copy(isNull = true)).presence shouldBe Settled("optional")
+    line(one.copy(isNull = true, missing = true)).presence shouldBe Settled("optional")
     line(one.copy(path = "b.a", missing = true)).presence shouldBe Settled("flag")
   }
 

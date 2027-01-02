@@ -1,7 +1,7 @@
 <?php
 /** The tool's classes, by what they need: nothing, or MediaWiki. */
 require_once __DIR__ . '/Counters.php';
-foreach ( [ 'Instrument', 'Answer', 'Tally', 'Parts', 'Impossible', 'Schema', 'Selections', 'Facts' ] as $class ) {
+foreach ( [ 'Instrument', 'Answer', 'Tally', 'Parts', 'Impossible', 'Schema', 'Metadata', 'Selections', 'Facts' ] as $class ) {
 	require_once __DIR__ . "/$class.php";
 }
 

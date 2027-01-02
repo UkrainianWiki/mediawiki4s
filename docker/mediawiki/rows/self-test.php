@@ -56,7 +56,27 @@ function ofParts(): void {
 		array_flip( array_map( static fn ( $p ) => $p === 'sizes' ? 'size' : $p, $props ?? [ 'user', 'sizes' ] ) ) ), [] );
 	$checked = $file( "# default: user|sizes\n$head$lines" )->check( [ $row ], [ 'patrolled' ] );
 	same( [], $checked['differences'], 'a selection that the reader may not ask for' );
-	same( 3, $checked['skipped'], 'the selections that are left out: the field, its group and the default' );
+	same( [ 'patrolled', 'patrolled|sizes', 'patrolled|sizes|user' ], $checked['skipped'],
+		'the selections that are left out: the field, its group and the default' );
+
+	// codegen's BindingFileSpec has the same number for the same file.
+	$example = file_get_contents( '/tmp/files/example.tsv' );
+	same( 'dd838c05fc6e2d24', ( new Metadata( $example ) )->fingerprint(), 'the fingerprint of the example' );
+	$print = static fn ( string $text ) => ( new Metadata( $text ) )->fingerprint();
+	$plain = "# default: user|sizes\n$head$lines";
+	same( $print( $plain ), $print( str_replace( 'optional', 'always', $plain ) ), 'the fingerprint after another presence' );
+	foreach ( [ 'user|sizes' => 'user', "\tactor" => "\tUserName", "\tpatrolled" => "\tuser", "\tsizes\t-" => "\tsize\t-" ] as $was => $is ) {
+		same( false, $print( $plain ) === $print( str_replace( $was, $is, $plain ) ), "the fingerprint after $was became $is" );
+	}
+	$noted = "# default: user|sizes\n# checked: " . $print( $plain ) . "\n$head$lines";
+	$after = static fn ( string $text, bool $right ) => ( new Metadata( $text ) )->after( $right );
+	same( $noted, $after( $plain, true ), 'a right file' );
+	same( $noted, $after( $noted, true ), 'a right file once more' );
+	same( $noted, $after( str_replace( $print( $plain ), '0123456789abcdef', $noted ), true ), 'an old fingerprint' );
+	same( $plain, $after( $noted, false ), 'a file with a fault' );
+	$reason = str_replace( $print( $plain ), 'no, made up', $noted );
+	same( $reason, $after( $reason, false ), 'a file that can not be checked' );
+	same( $noted, $after( $reason, true ), 'a file that could not be checked before' );
 
 	$code = "<?php\nclass A {\n\tfunction row( \$x ) {\n\t\tif ( \$x ) {\n\t\t\treturn \"{\$x}\";\n\t\t}\n"
 		. "\t\t\$f = match ( \$x ) { 0 => static function () { return 1; }, default => null };\n"
