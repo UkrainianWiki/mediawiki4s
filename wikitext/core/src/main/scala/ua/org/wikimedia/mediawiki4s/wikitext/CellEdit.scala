@@ -135,7 +135,10 @@ private[wikitext] final class CellEdit(
     * is text: a `||` begins no cell there. MediaWiki takes them from the ends of a named value.
     */
   private def checkLines(): Unit =
-    if text.contains('\n') && page.tablePlaces.isBeforeCell(cell.span.end) then
+    val places = page.tablePlaces
+    def isBefore = places.isBeforeCell(cell.span.end) ||
+      (!isHtml && places.secondAt(cell.span.end).isDefined)
+    if text.contains('\n') && isBefore then
       val nodes = alone.allWithoutLinks.toVector
       val apart = Places:
         TableReader.apart(nodes.collect { case tag: Node.Extension => tag.span })

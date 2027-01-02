@@ -54,13 +54,13 @@ private[wikitext] final class TablePlaces(page: Document):
   def isBeforeCell(place: Int): Boolean =
     firstFrom(cellMarks, place).exists(at => !hasLineEnd(Span(place, at)))
 
-  /** The mark of the cell that begins at `place`, where the one before it ends: one of
-    * [[TableMarks.Seconds]], however it is written.
+  /** The mark at `place`, where a cell or a caption made by marks ends: one of
+    * [[TableMarks.Seconds]], however it is written. There is none where the line ends.
     */
-  def secondAt(place: Int): Option[String] =
-    firstFrom(cellMarks, place)
-      .filter(_ == place)
-      .map(at => if page.source.charAt(at) == '!' then TableMarks.Headers else TableMarks.Cells)
+  def secondAt(place: Int): Option[String] = page.source.lift(place).collect {
+    case '!'       => TableMarks.Headers
+    case '|' | '{' => TableMarks.Cells
+  }
 
   /** Whether a line ends in `span`. */
   def hasLineEnd(span: Span): Boolean = firstFrom(lineEnds, span.start).exists(_ < span.end)

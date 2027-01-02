@@ -232,6 +232,7 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     seconds.foreach: mark =>
       refused(EditRefusal.Value, s"{|\n| a $mark b\n|}", "a")("{{t|x\n}}")
       refused(EditRefusal.Value, s"{|\n| a <!--d-->$mark b\n|}", "a")("{{t|x\n}}")
+      refused(EditRefusal.Value, s"{|\n|+ a $mark b\n| c\n|}", "a")("{{t|x\n}}")
     refused(EditRefusal.Value, "{|\n! a !<!--c-->! b\n|}", "a")("{{t|x\n}}")
   }
 
@@ -328,6 +329,7 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     seconds.foreach: mark =>
       withClue(mark):
         after(s"{|\n| class=q|a${mark}b\n|}", "a", "") shouldBe s"{|\n| class=q| ${mark}b\n|}"
+        after(s"{|\n|+ class=q|a${mark}b\n|}", "a", "") shouldBe s"{|\n|+ class=q| ${mark}b\n|}"
   }
 
   it should "refuse a mark in a cell in HTML behind a table of marks without its end" in {
