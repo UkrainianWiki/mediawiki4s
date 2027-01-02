@@ -19,6 +19,7 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
       absentIn = Vector.empty,
       examplesOnly = false,
       zeroOrEmptySeen = false,
+      falseSeen = false,
       matches = Set.empty
     )
 
@@ -225,13 +226,57 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     line(fact("a", "boolean")).presence shouldBe Open(Some("always"))
   }
 
-  it should "only suggest `flag` in a nested object, whose other forms may not have the key" in {
-    val one = line(fact("a.b", "boolean").copy(absentIn = Absent))
-    one.presence shouldBe Open(Some("flag"))
-    again(
-      merged(fact("a.b", "boolean").copy(absentIn = Absent)).file,
-      fact("a.b", "boolean")
-    ).file.lines shouldBe Vector(one)
+  it should "read a boolean that is missing somewhere and was seen false as optional" in {
+    Vector("a", "a.b").foreach { key =>
+      val one = line(fact(key, "boolean").copy(absentIn = Absent, falseSeen = true))
+      one.presence shouldBe Settled("optional")
+      one.presenceBasis shouldBe Some(Basis.Recorded)
+      one.note shouldBe "missing in: a state, other state; seen: false"
+    }
+    val always = line(fact("a", "boolean").copy(falseSeen = true))
+    always.presence shouldBe Open(Some("always"))
+    always.note shouldBe "seen: false"
+  }
+
+  it should "read a nested boolean that is missing somewhere and never false as a flag" in {
+    line(fact("a.b", "boolean").copy(absentIn = Absent)).presence shouldBe Settled("flag")
+  }
+
+  it should "only suggest `flag` under a value of more than one JSON type" in {
+    val facts = Vector(
+      fact("a", "array", "string"),
+      fact("a[]", "object"),
+      fact("a[].b", "boolean").copy(absentIn = Absent)
+    )
+    val first = merged(facts*)
+    first.file.lines.map(_.presence).lastOption shouldBe Some(Open(Some("flag")))
+    // A recording that was never without the key does not take the suggestion back.
+    again(first.file, facts.map(_.copy(absentIn = Vector.empty))*).file shouldBe first.file
+  }
+
+  it should "remember that an earlier recording saw false" in {
+    val first = merged(fact("a", "boolean").copy(falseSeen = true))
+    val one = again(first.file, fact("a", "boolean").copy(absentIn = Absent)).file.lines
+    one.map(_.presence) shouldBe Vector(Settled("optional"))
+    one.map(_.note) shouldBe Vector("seen: false; missing in: a state, other state")
+  }
+
+  it should "report a settled flag that was seen false" in {
+    val flag = fact("a", "boolean").copy(absentIn = Absent)
+    val first = merged(flag)
+    val result = again(first.file, flag.copy(falseSeen = true))
+    result.file shouldBe first.file
+    result.contradictions shouldBe Vector("a: `flag`, but seen false")
+  }
+
+  it should "settle the prop values of a boolean that was seen false, as those of any other key" in {
+    val several =
+      fact("a", "boolean").copy(
+        presentWith = Set("ids", "title"),
+        absentIn = Absent,
+        falseSeen = true
+      )
+    line(several, fact("z")).prop shouldBe Settled("ids|title")
   }
 
   it should "only suggest the prop values of a flag that several bring" in {
@@ -274,9 +319,23 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "name the readers that got no answer for a key's prop values" in {
-    val denied = recording(fact("a")).copy(notAnswered = Map("Anonymous" -> Set("details")))
+    val denied =
+      recording(fact("a"), fact("b").copy(presentWith = Set("ids")))
+        .copy(notAnswered = Map("Anonymous" -> Set("details")))
     BindingMerge(denied, asked, everywhere, None).file.lines.map(_.note) shouldBe
-      Vector("not answered to: Anonymous")
+      Vector("not answered to: Anonymous", "")
+  }
+
+  it should "name a reader that got no answer at all once, in the head" in {
+    val facts = Vector(fact("a"), fact("b").copy(presentWith = Set("ids")))
+    val denied = recording(facts*)
+      .copy(notAnswered = Map("Anonymous" -> Set("details", "ids", "title"), "Sysop" -> Set("ids")))
+    val first = BindingMerge(denied, asked, everywhere, None).file
+    first.unanswered shouldBe Vector("Anonymous")
+    first.lines.map(_.note) shouldBe Vector("", "not answered to: Sysop")
+    BindingMerge(denied, asked, everywhere, Some(first)).file shouldBe first
+    // The head is of the last recording.
+    again(first, facts*).file.unanswered shouldBe empty
   }
 
   it should "leave every column open for a key of MediaWiki's examples only" in {
@@ -430,6 +489,14 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     // `baseline` is of the page and not of the module; `pages` is another module's.
     read.keys.map(_.path) shouldBe Vector("pageid", "size")
     read.keys.headOption.map(_.absentIn) shouldBe Some(Vector("example state" -> "Sysop"))
+  }
+
+  it should "name the oracle for a recording made before it wrote a fact" in {
+    val old = ujson.read(TestModules.resource("/recordings/query+samples.json"))
+    old("keys").arr.foreach(key => key.obj.remove("falseSeen"))
+    intercept[GenerationError](Recording.parse(ujson.write(old))).getMessage should include(
+      "record it again"
+    )
   }
 
   it should "refuse what is no recording, and one of a module whose answer is one row" in {

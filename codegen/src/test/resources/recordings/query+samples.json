@@ -9,33 +9,33 @@
     {
       "path": "query.samples",
       "types": ["array"], "presentWith": ["ids"], "absentIn": [],
-      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "singleValued": true, "matches": []
+      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "falseSeen": false, "singleValued": true, "matches": []
     },
     {
       "path": "query.samples[]",
       "types": ["object"], "presentWith": ["ids"], "absentIn": [],
-      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "singleValued": true, "matches": []
+      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "falseSeen": false, "singleValued": true, "matches": []
     },
     {
       "path": "query.samples[].pageid",
       "types": ["integer"], "presentWith": ["ids"],
       "absentIn": [{ "state": "example state", "reader": "Sysop" }],
-      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "singleValued": true, "matches": ["PageId"]
+      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "falseSeen": false, "singleValued": true, "matches": ["PageId"]
     },
     {
       "path": "query.samples[].size",
       "types": ["integer"], "presentWith": ["title"], "absentIn": [],
-      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "singleValued": true, "matches": []
+      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "falseSeen": false, "singleValued": true, "matches": []
     },
     {
       "path": "query.samples[].baseline",
       "types": ["string"], "presentWith": [], "absentIn": [],
-      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "singleValued": false, "matches": []
+      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "falseSeen": false, "singleValued": false, "matches": []
     },
     {
       "path": "query.pages[].title",
       "types": ["string"], "presentWith": [], "absentIn": [],
-      "fromExamplesOnly": true, "zeroOrEmptySeen": false, "singleValued": false, "matches": []
+      "fromExamplesOnly": true, "zeroOrEmptySeen": false, "falseSeen": false, "singleValued": false, "matches": []
     }
   ],
   "probes": []

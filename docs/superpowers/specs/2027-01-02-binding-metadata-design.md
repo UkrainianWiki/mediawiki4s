@@ -86,7 +86,7 @@ reader has no watchlist, so that module has facts of two readers only.
 
 The facts go to `target/response-oracle/{path}.json` in the format the oracle writes now, with more
 members: where the rows are, how many were kept for each reader, which prop values a reader got no
-answer for, whether a key's prop values were asked alone, and the kinds whose seeded ids or names
+answer for, whether a key's prop values were asked alone, whether it was ever `false`, and the kinds whose seeded ids or names
 its values were. An entry
 here is removed when its module gets a binding, whose own entry takes over; a spec fails while a
 module has both.
@@ -95,7 +95,8 @@ module has both.
 
 `codegen/src/main/resources/bindings/{set}/{path}.tsv`, text that a review reads line by line. A few
 lines at the head name the shape (list, prop or call), where the rows are, and the `default`
-selection where it differs from the prop parameter's own default. Then one line a key:
+selection where it differs from the prop parameter's own default, and the readers that the last
+recording got no answer for. Then one line a key:
 
 | Column | Holds |
 |---|---|
@@ -114,7 +115,8 @@ What the recording fills in by itself:
 |---|---|
 | A key missing in some state | `optional`, the state in the note |
 | A key never missing | presence `?`: a recording cannot prove "always" |
-| `true` or missing | `flag`; in a nested object, whose other forms may not have the key at all, only suggested |
+| `true` or missing | `flag`; under a value of two JSON types only suggested |
+| `true`, `false` or missing | `optional`, the state in the note: a missing key is no `false` |
 | 0 or `""` seen | presence `?`, with that remark in the note; a plain number's 0 is a number and suggests nothing |
 | A flag that several prop values bring | `prop` `?` with those values: a state that was not seeded can show another |
 | A JSON string or number of no known kind | `String` or `Long`, with basis `recorded` |

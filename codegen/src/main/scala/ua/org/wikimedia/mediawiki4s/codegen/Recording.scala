@@ -20,6 +20,8 @@ import scala.util.control.NonFatal
   *   whether only the answers of MediaWiki's examples have it
   * @param zeroOrEmptySeen
   *   whether a row had it with 0 or ""
+  * @param falseSeen
+  *   whether a row had it with `false`: then a missing key does not say false
   * @param matches
   *   the kinds whose seeded ids or names all its values were among
   */
@@ -31,6 +33,7 @@ final case class KeyFact(
     absentIn: Vector[(String, String)],
     examplesOnly: Boolean,
     zeroOrEmptySeen: Boolean,
+    falseSeen: Boolean,
     matches: Set[String]
 )
 
@@ -63,6 +66,8 @@ object Recording:
       case NonFatal(e)        =>
         throw GenerationError(s"not a recording of the response oracle: ${Shown(e.toString)}")
 
+  private val FalseSeen = "falseSeen"
+
   private def read(json: ujson.Value): Recording =
     val path = json("module").str
     val rows = json("rows").strOpt.getOrElse(
@@ -70,6 +75,10 @@ object Recording:
     )
     val own = texts(json("own"))
     val under = s"$rows."
+    if json("keys").arr.exists(key => !key.obj.contains(FalseSeen)) then
+      throw GenerationError(
+        s"$path: the recording is of an older oracle (no `$FalseSeen`): record it again"
+      )
     val keys = json("keys").arr.toVector
       .map(key => key("path").str -> factOf(key))
       .collect {
@@ -93,6 +102,7 @@ object Recording:
       key("absentIn").arr.toVector.map(absent => absent("state").str -> absent("reader").str),
       key("fromExamplesOnly").bool,
       key("zeroOrEmptySeen").bool,
+      key(FalseSeen).bool,
       texts(key("matches"))
     )
 

@@ -331,6 +331,22 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       false
   }
 
+  it should "write whether a false was seen" in withDir { dir =>
+    val flags = ujson.read(
+      """{"query":{"blocks":[{"id":5,"hidden":true,"partial":false}]}}"""
+    )
+    val facts = Observed(
+      "query+blocks",
+      Some(KeyPath.parse("query.blocks[]")),
+      Seq(answer(Set("flags"), flags)),
+      seeded
+    )
+    val seen = member(written(dir, facts), "falseSeen")
+    seen("query.blocks[].partial").bool shouldBe true
+    seen("query.blocks[].hidden").bool shouldBe false
+    seen("query.blocks[].id").bool shouldBe false
+  }
+
   it should "write the kinds whose seeded ids or names a key's values were, and no value" in
     withDir { dir =>
       val page = 7654321L

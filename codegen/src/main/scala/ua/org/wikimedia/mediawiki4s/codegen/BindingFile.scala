@@ -83,6 +83,9 @@ final case class BindingLine(
   * @param default
   *   the groups of the binding's `default`, where they are not those of the prop parameter's own
   *   default
+  * @param unanswered
+  *   the readers of the last recording that got no answer with any of the keys: nothing here is
+  *   known of what they see
   * @param lines
   *   a line a key, sorted by key
   */
@@ -91,6 +94,7 @@ final case class BindingFile(
     rows: String,
     generator: Boolean,
     default: Option[Vector[String]],
+    unanswered: Vector[String],
     lines: Vector[BindingLine]
 ):
 
@@ -104,7 +108,8 @@ final case class BindingFile(
     val heads = Vector(
       Some(BindingFile.Rows -> rows),
       Some(BindingFile.Generator -> generator.toString),
-      default.map(groups => BindingFile.Default -> groups.mkString("|"))
+      default.map(groups => BindingFile.Default -> groups.mkString("|")),
+      Option.when(unanswered.nonEmpty)(BindingFile.Unanswered -> unanswered.mkString("|"))
     ).flatten
     val head = heads.map((name, value) => s"# $name: $value") :+ BindingFile.Header
     lines.zipWithIndex.foreach { (line, index) =>
@@ -152,6 +157,8 @@ object BindingFile:
   private val Rows = "rows"
   private val Generator = "generator"
   private val Default = "default"
+  private val Unanswered = "unanswered"
+  private val Heads = Vector(Rows, Generator, Default, Unanswered)
 
   private val Columns =
     Vector("key", "group", "field", "prop", "type", "presence", "basis", "note")
@@ -274,6 +281,7 @@ object BindingFile:
       required(Rows),
       required(Generator).toBoolean,
       head.get(Default).map(_.split('|').toVector),
+      head.get(Unanswered).fold(Vector.empty)(_.split('|').toVector),
       lines.map((_, line) => line)
     )
 
@@ -283,14 +291,14 @@ object BindingFile:
         case HeadLine(name, _) if found.contains(name) => throw bad(path, number, s"`$name` twice")
         case HeadLine(Generator, value) if value.toBooleanOption.isEmpty =>
           throw bad(path, number, s"`$Generator` is true or false: ${Shown.quoted(value)}")
-        case HeadLine(Default, value) if !Words.matches(value) =>
-          throw bad(path, number, s"`$Default` is groups joined by `|`: ${Shown.quoted(value)}")
-        case HeadLine(name @ (Rows | Generator | Default), value) => found + (name -> value)
-        case _                                                    =>
+        case HeadLine(name @ (Default | Unanswered), value) if !Words.matches(value) =>
+          throw bad(path, number, s"`$name` is names joined by `|`: ${Shown.quoted(value)}")
+        case HeadLine(name, value) if Heads.contains(name) => found + (name -> value)
+        case _                                             =>
           throw bad(
             path,
             number,
-            s"not a head of $Rows, $Generator or $Default: ${Shown.quoted(line)}"
+            s"not a head of ${Heads.mkString(", ")}: ${Shown.quoted(line)}"
           )
     }
 

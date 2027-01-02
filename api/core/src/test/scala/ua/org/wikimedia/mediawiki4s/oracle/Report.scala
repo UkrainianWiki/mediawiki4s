@@ -89,6 +89,7 @@ object Report:
         "absentIn" -> ujson.Arr.from(absent),
         "fromExamplesOnly" -> f.fromExamplesOnly,
         "zeroOrEmptySeen" -> f.zeroOrEmptySeen,
+        "falseSeen" -> f.falseSeen,
         "singleValued" -> f.singleValued,
         "matches" -> ujson.Arr.from(f.matches.toVector.sorted)
       )

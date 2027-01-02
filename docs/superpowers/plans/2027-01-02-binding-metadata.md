@@ -131,7 +131,7 @@ final case class BindingLine(
 
 final case class BindingFile(
     path: String, rows: String, generator: Boolean,
-    default: Option[Vector[String]], lines: Vector[BindingLine]):
+    default: Option[Vector[String]], unanswered: Vector[String], lines: Vector[BindingLine]):
   def open: Vector[(String, String)]      // key and column of each open cell
   def render: String
 
@@ -141,13 +141,15 @@ object BindingFile:
   val Presences: Set[String] = Set("always", "optional", "flag", "none-if-empty")
 ```
 
-The file begins with `# {head}: {value}` lines (`rows`, `generator`, `default`), then the header `key group field prop type presence basis note`, then the lines sorted by key. `prop` is `always`, or values joined by `|` (any of them brings the key). `basis` is `{type}/{presence}`, `-` for an open cell. An empty column is written `-`, since an editor that trims lines would cut an empty last one; `-` as `group` is the prop value's name. `Types` holds `ValueKind.Names` without a copy (a spec in `core` or the loader of `NameFiles` compares, as for `id-keys.tsv`), and `String`, `Long`, `Boolean`, `Instant`, `Json`, `actor`, and each in `Vector[…]`.
+The file begins with `# {head}: {value}` lines (`rows`, `generator`, `default`, `unanswered`), then the header `key group field prop type presence basis note`, then the lines sorted by key. `prop` is `always`, or values joined by `|` (any of them brings the key). `basis` is `{type}/{presence}`, `-` for an open cell. An empty column is written `-`, since an editor that trims lines would cut an empty last one; `-` as `group` is the prop value's name. `Types` holds `ValueKind.Names` without a copy (a spec in `core` or the loader of `NameFiles` compares, as for `id-keys.tsv`), and `String`, `Long`, `Boolean`, `Instant`, `Json`, `actor`, and each in `Vector[…]`.
 
 - [x] **Step 1: Failing spec.** `parse(render(f)) == f` for a file with settled, open and suggested cells; `example.tsv` renders to itself; refused, each with its line number: an unknown type, presence or basis; a line with 7 columns; a key twice; an unsorted line; a settled type without a basis; an open cell with one; a note with `*/`; `flag` with a type other than `Boolean`; `none-if-empty` with a type that is neither an id nor a text.
 - [x] **Step 2:** `sbt "codegen/testOnly *BindingFileSpec"` fails to compile. **Step 3:** implement. **Step 4:** it passes.
 - [x] **Step 5:** commit `codegen: the metadata file of a module's answer`.
 
 ### Task 3: Recording into a file
+
+**The oracle's JSON changes in this pull request too:** each key gets `"falseSeen"`, whether an answer that is neither a baseline nor an example held it with `false` (`KeyFacts.falseSeen`; never another value). Pull request 1 did not have it, and a `flag` cannot be told from a boolean that is written as `false` without it. A recording made before is refused, and the modules are recorded again. Files: `Observed.scala`, `Report.scala` and their specs in core's tests.
 
 **Files:** create `Recording.scala`, `BindingMerge.scala`, `BindingMergeSpec.scala`, `codegen/src/test/resources/recordings/*.json` (made up); modify `Main.scala`, `MainSpec.scala`, `build.sbt` (alias `recordBinding`), `codegen/CONTRIBUTING.md`, `codegen/CLAUDE.md`.
 
@@ -159,7 +161,7 @@ The file begins with `# {head}: {value}` lines (`rows`, `generator`, `default`),
 ```scala
 final case class KeyFact(path: String, types: Set[String], presentWith: Set[String],
     singleValued: Boolean, absentIn: Vector[(String, String)], examplesOnly: Boolean,
-    zeroOrEmptySeen: Boolean, matches: Set[String])
+    zeroOrEmptySeen: Boolean, falseSeen: Boolean, matches: Set[String])
 final case class Recording(path: String, rows: String, keptRows: Int,
     notAnswered: Map[String, Set[String]], keys: Vector[KeyFact])
 object Recording:
@@ -178,15 +180,17 @@ Rules for a fact, the first that fits:
 
 | Column | Rule |
 |---|---|
-| `prop` | not `singleValued`: `?`; every prop value of the snapshot brought it: `always`; every value that brought any key: `?always`; a flag that several brought: `?{values}`; else those values, settled |
+| `prop` | not `singleValued`: `?`; every prop value of the snapshot brought it: `always`; every value that brought any key: `?always`; a boolean absent somewhere and never seen `false` that several brought: `?{values}`; else those values, settled |
 | `type` | two JSON types: `?`; `actor` when `user` comes with `anon` or `temp`; a `*` line: that kind, `table`; the name suggests a kind: `?{kind}`, with `matches` named in the note when it agrees; a text that matches one kind of name: `?{kind}`; `matches` of a number alone suggests nothing; name ends in `timestamp` or `expiry`: `?Instant`; else `String`, `Long`, `Boolean` or `Json`, `recorded`, but only suggested under a value of two JSON types |
-| `presence` | boolean and absent somewhere: `flag`, in a nested object `?flag`; 0 or `""` seen and the type neither `Long` nor `Namespace`: `?none-if-empty`; absent in some state: `optional`, `recorded`, with the state in the note; never absent: `?always` |
+| `presence` | boolean, absent somewhere and never seen `false`: `flag`, under a value of two JSON types `?flag`; 0 or `""` seen and the type neither `Long` nor `Namespace`: `?none-if-empty`; absent in some state: `optional`, `recorded`, with the state in the note; never absent: `?always` |
 
 Four rules hold beside the table:
 
 - A `*` line of `id-keys.tsv` wins over everything recorded, for a key of the row itself whose JSON type it fits; a nested key of that name gets a suggestion.
 - `matches` of a number only supports a kind that the key's name suggests. On every fresh container the ids are small, so `ns` matches `BlockId` and `bitdepth` matches `UserId`.
 - A missing or changed match is no evidence against a kind, and never a contradiction: which ids the seeding knows changes with it.
+- A boolean that was seen `false` and is absent in some state is `optional`, nested or not: a missing key is no `false` there. The note keeps `seen: false`, so that a later recording without one does not make it a `flag`. A settled `flag` that was seen `false` is a contradiction.
+- A reader that got no answer with any value that brought a key is named once, in the head (`# unanswered: Anonymous`), which each recording writes anew, and not in the notes.
 - Only keys under `rows` are taken. The others (`query.pages[]` of MediaWiki's generator examples, `limits`) belong to other modules.
 
 - [x] **Step 1: Failing spec,** one made-up recording for each rule above, and: a key seen only in MediaWiki's examples is open in every column; the keys of a folded user (`anon`, `temp`, `userhidden`) have no line of their own; a nested key gets its path; merging the same recording twice changes nothing; a settled cell survives any recording; `always` settled and a state without the key is a contradiction naming key, state and reader; a settled `Long` and a recorded text is one; a settled prop value that did not bring the key is one, but for a flag that some state lacks; a key not seen stays and is in `notSeen`; `keptRows` 0 throws `GenerationError`.

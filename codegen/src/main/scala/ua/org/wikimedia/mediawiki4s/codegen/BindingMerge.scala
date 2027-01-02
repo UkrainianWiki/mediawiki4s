@@ -63,6 +63,7 @@ object BindingMerge:
       before.fold(recording.rows)(_.rows),
       before.fold(asked.generator)(_.generator),
       before.flatMap(_.default),
+      facts.unanswered.toVector.sorted,
       (lines ++ notSeen.toVector.map(known)).sortBy(_.key)
     )
     val rows = before
@@ -83,6 +84,8 @@ object BindingMerge:
   private val RecordedAs = "recorded as"
   private val Seen = "seen"
   private val SeenIn = "seen in"
+  private val ZeroOrEmpty = "0 or empty"
+  private val False = "false"
   private val Reads = "reads"
   private val Match = "values match"
   private val NotAnswered = "not answered to"
@@ -127,7 +130,7 @@ object BindingMerge:
       val (tpe, typeBasis) =
         if takesType(line, fresh) then (fresh.tpe, fresh.typeBasis) else (line.tpe, line.typeBasis)
       val (presence, presenceBasis) =
-        if takesPresence(line, fresh) then (fresh.presence, fresh.presenceBasis)
+        if takesPresence(line, fresh) then presenceFrom(line, fresh)
         else (line.presence, line.presenceBasis)
       val prop = propFrom(line.prop, fresh.prop)
       // The examples' remark is no longer true once a seeded row has the key.
@@ -160,6 +163,14 @@ object BindingMerge:
     case Open(Some(BindingFile.NoneIfEmpty)) => false
     case Open(Some(BindingFile.Flag))        => !fresh.presence.isOpen
     case Open(_)                             => true
+
+  /** The recording's presence; a flag only where no earlier recording saw the key with `false`. */
+  private def presenceFrom(line: BindingLine, fresh: BindingLine): (Cell, Option[Basis]) =
+    val wasFalse = itemsOf(line.note, Seen).exists(_(False))
+    fresh.presence match
+      case Settled(BindingFile.Flag) if wasFalse =>
+        (Settled(BindingFile.Optional), fresh.presenceBasis)
+      case _ => (fresh.presence, fresh.presenceBasis)
 
   /** An open `prop` with what the recording says: to suggested values it adds its own, since the
     * rows of other states show other values and take none away.
@@ -297,6 +308,11 @@ object BindingMerge:
 
     /** The prop values that brought any key; a module without a prop parameter has "" alone. */
     private val bringing = keys.filter(_.singleValued).flatMap(_.presentWith).toSet
+
+    /** The readers that got no answer with any value that brought a key. */
+    val unanswered: Set[String] = recording.notAnswered.collect {
+      case (reader, values) if bringing.nonEmpty && bringing.subsetOf(values) => reader
+    }.toSet
     private val allValues = if asked.propValues.isEmpty then Set("") else asked.propValues
 
     private def parentOf(path: String): String = path.take(path.lastIndexOf('.') + 1)
@@ -357,9 +373,11 @@ object BindingMerge:
         if missingFlag(fact) && fact.presentWith.size > 1 then Open(Some(values))
         else Settled(values)
 
-    /** A boolean that some state lacks: its presence is that of a state, as of a hidden user. */
+    /** A boolean that some state lacks and that is never written as `false`: it is there in one
+      * state alone, as of a hidden user.
+      */
     private def missingFlag(fact: KeyFact): Boolean =
-      fact.types == Set(Truth) && fact.absentIn.nonEmpty
+      fact.types == Set(Truth) && fact.absentIn.nonEmpty && !fact.falseSeen
 
     /** Whether the key is somewhere under a value of more than one JSON type: what such a value
       * holds is data of any shape, and the recording shows some of it.
@@ -426,8 +444,8 @@ object BindingMerge:
         case Settled(tpe)    => NumbersWithZero(tpe)
         case Open(suggested) => suggested.exists(NumbersWithZero)
       if missingFlag(fact) then
-        // An object of another form lacks a key that says true or false in this one.
-        if nested(fact.path) then (Open(Some(BindingFile.Flag)), None)
+        // Data of any shape can lack the key for another reason.
+        if underMixed(fact.path) then (Open(Some(BindingFile.Flag)), None)
         else (Settled(BindingFile.Flag), Some(Basis.Recorded))
       else if fact.zeroOrEmptySeen && !zeroCounts then (Open(Some(BindingFile.NoneIfEmpty)), None)
       else if fact.absentIn.nonEmpty then (Settled(BindingFile.Optional), Some(Basis.Recorded))
@@ -441,13 +459,14 @@ object BindingMerge:
         case (reader, values) if fact.presentWith.nonEmpty && fact.presentWith.subsetOf(values) =>
           reader
       }
+      val seen = Set(ZeroOrEmpty -> fact.zeroOrEmptySeen, False -> fact.falseSeen)
       Vector(
         Remark(Reads, flagsOf(fact.path)),
         Remark(RecordedAs, if fact.types.size > 1 then fact.types else Set.empty),
         Remark(Match, byPath.getOrElse(fact.path + Elements, fact).matches.intersect(suggested)),
         Remark(MissingIn, fact.absentIn.map((state, _) => state).toSet),
-        Remark(Seen, if fact.zeroOrEmptySeen then Set("0 or empty") else Set.empty),
-        Remark(NotAnswered, denied.toSet)
+        Remark(Seen, seen.collect { case (value, true) => value }),
+        Remark(NotAnswered, denied.toSet -- unanswered)
       ).filter(_.items.nonEmpty)
 
     /** Where the recording says otherwise than a settled cell of `line`. */
@@ -485,4 +504,5 @@ object BindingMerge:
     private def ofPresence(line: BindingLine, fact: KeyFact): Vector[String] = line.presence match
       case Settled(BindingFile.Always) =>
         fact.absentIn.map((state, reader) => s"`always`, but missing in $state for $reader")
-      case _ => Vector.empty
+      case Settled(BindingFile.Flag) if fact.falseSeen => Vector("`flag`, but seen false")
+      case _                                           => Vector.empty

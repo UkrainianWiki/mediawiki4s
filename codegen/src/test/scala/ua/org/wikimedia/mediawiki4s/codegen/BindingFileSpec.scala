@@ -37,12 +37,21 @@ class BindingFileSpec extends AnyFlatSpec with Matchers:
     BindingFile.parse(Path, example).render shouldBe example
   }
 
+  it should "name the readers without an answer in the head, where there are any" in {
+    val head = Head + "# unanswered: Anonymous|Sysop\n"
+    BindingFile.parse(Path, head + Columns).unanswered shouldBe Vector("Anonymous", "Sysop")
+    BindingFile.parse(Path, head + Columns).render shouldBe head + Columns
+    parse().unanswered shouldBe empty
+    refused(Head + "# unanswered: two words\n" + Columns) should startWith(s"$Path.tsv: line 3: ")
+  }
+
   it should "parse what it rendered, with settled, open and suggested cells" in {
     val file = BindingFile(
       Path,
       "query.examples[]",
       generator = false,
       default = None,
+      unanswered = Vector("Anonymous", "Sysop"),
       lines = Vector(
         BindingLine(
           "a",

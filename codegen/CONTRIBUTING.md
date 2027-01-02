@@ -220,7 +220,9 @@ file, and a person settles what is left open:
    another value, with the basis `source`.
 
 The file begins with `# rows: {path of the rows}`, `# generator: {true or false}` and, where the
-binding's `default` is not the prop parameter's own, `# default: {groups joined by |}`. Then come the
+binding's `default` is not the prop parameter's own, `# default: {groups joined by |}`. `# unanswered: {readers joined by |}`
+is written by the recording: those readers got no answer with any of the keys, so nothing in the file is
+known of what they see. Then come the
 names of the columns and the lines, sorted by key. An empty column is `-`; `?` is an open cell, and
 `?PageId` one with a suggestion.
 

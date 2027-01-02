@@ -15,7 +15,9 @@ package ua.org.wikimedia.mediawiki4s.oracle
   * kinds ([[Seeded.kinds]]) whose seeded ids or names every value of the key was among, in the
   * answers that are neither baselines nor examples; a 0 or "" stands for none and is passed over,
   * and a key without another value has no kind. It only suggests a kind: the ids of a small wiki
-  * are small numbers, so one can be among another kind's by chance.
+  * are small numbers, so one can be among another kind's by chance. `falseSeen`: an answer that is
+  * neither a baseline nor an example held the key with `false`, in any row: where the key is
+  * written as `false`, a row without it does not say false.
   */
 final case class KeyFacts(
     path: KeyPath,
@@ -26,7 +28,8 @@ final case class KeyFacts(
     fromExamplesOnly: Boolean,
     zeroOrEmptySeen: Boolean,
     singleValued: Boolean,
-    matches: Set[String] = Set.empty
+    matches: Set[String] = Set.empty,
+    falseSeen: Boolean = false
 )
 
 /** The facts of a module's answers.
@@ -126,7 +129,8 @@ object Observed:
         held.forall(_.answer.isExample),
         zeroOrEmptySeen(path, held, rowPath, seeded),
         presence.single,
-        matches(path, counted(held), kinds)
+        matches(path, counted(held), kinds),
+        counted(held).exists(s => KeyPath.at(s.answer.body, path).contains(ujson.False))
       )
       path -> facts
     }.toMap
