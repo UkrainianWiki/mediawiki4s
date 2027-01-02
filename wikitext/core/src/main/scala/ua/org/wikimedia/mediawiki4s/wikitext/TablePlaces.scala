@@ -37,13 +37,13 @@ private[wikitext] final class TablePlaces(page: Document):
   def hasCallLine(span: Span): Boolean =
     firstFrom(callLines, span.start).exists(_ < span.end)
 
-  /** Where the cells begin that are not the first of their line, by their marks. */
-  private lazy val seconds: Array[Int] =
+  /** Where the marks of cells stand. */
+  private lazy val cellMarks: Array[Int] =
     page.tables
       .flatMap(_.rows)
       .flatMap(_.cells)
       .map(_.span.start)
-      .filter(at => TableMarks.Seconds.exists(page.source.startsWith(_, at)))
+      .filter(page.source.charAt(_) != '<')
       .toArray
       .sorted
 
@@ -52,7 +52,15 @@ private[wikitext] final class TablePlaces(page: Document):
 
   /** Whether the line of `place` has the mark of a cell behind it. */
   def isBeforeCell(place: Int): Boolean =
-    firstFrom(seconds, place).exists(at => !hasLineEnd(Span(place, at)))
+    firstFrom(cellMarks, place).exists(at => !hasLineEnd(Span(place, at)))
+
+  /** The mark of the cell that begins at `place`, where the one before it ends: one of
+    * [[TableMarks.Seconds]], however it is written.
+    */
+  def secondAt(place: Int): Option[String] =
+    firstFrom(cellMarks, place)
+      .filter(_ == place)
+      .map(at => if page.source.charAt(at) == '!' then TableMarks.Headers else TableMarks.Cells)
 
   /** Whether a line ends in `span`. */
   def hasLineEnd(span: Span): Boolean = firstFrom(lineEnds, span.start).exists(_ < span.end)

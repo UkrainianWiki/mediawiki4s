@@ -47,7 +47,7 @@ private[wikitext] final class CellEdit(
     val hasAttributes = mark.length > TableMarks.Cells.length ||
       (mark == TableMarks.Cells && endsLine(cell.span.start - 1))
     text.isEmpty && old == content.span && hasAttributes && mark.endsWith("|") &&
-    TableMarks.Seconds.exists(page.source.startsWith(_, cell.span.end))
+    page.tablePlaces.secondAt(cell.span.end).isDefined
 
   /** In a cell without a text it stands behind the blanks of its first line, and a blank stays
     * before what follows in the same line. A cell without any has them as the one beside it.
@@ -174,7 +174,8 @@ private[wikitext] final class CellEdit(
       val table = if isInMarks then s"{|\n| $Plain\n<table>" else "<table>"
       if isCaption then table else s"$table<tr>"
     else
-      val isSecond = TableMarks.Seconds.exists(mark.startsWith)
+      val seen = Bar.replaceAllIn(Comment.replaceAllIn(mark, ""), "|")
+      val isSecond = TableMarks.Seconds.exists(seen.startsWith)
       s"{|\n${if !isSecond then "" else if cell.isHeader then s"! $Plain " else s"| $Plain "}"
 
   private def isCaption: Boolean = mark.toLowerCase(Locale.ROOT).startsWith("<caption")
@@ -184,7 +185,7 @@ private[wikitext] final class CellEdit(
     val end = page.text(Span(content.span.end, cell.span.end))
     if isHtml then s"$end<td>$Plain</table>${if isInMarks then "\n|}" else ""}"
     else
-      val next = TableMarks.Seconds.find(page.source.startsWith(_, cell.span.end)).getOrElse("\n|")
+      val next = page.tablePlaces.secondAt(cell.span.end).getOrElse("\n|")
       s"$end$next $Plain\n|}"
 
   private def checkLoss(old: Span): Unit =
@@ -235,3 +236,4 @@ private object CellEdit:
   private def isBar(mark: String): Boolean = mark == "|" || Bar.matches(mark)
 
   private val Bar = """\{\{\s*!\s*\}\}""".r
+  private val Comment = "(?s)<!--.*?-->".r

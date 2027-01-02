@@ -217,6 +217,24 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     broken.foreach(text => after(table, "b", text) should include(text))
   }
 
+  /** Each `|` of a `||` may be written as a call, and comments may stand between them. */
+  private val seconds =
+    Vector(
+      "{{!}}{{!}}",
+      "{{ ! }}{{ ! }}",
+      "|{{!}}",
+      "{{!}}|",
+      "|<!--c-->|",
+      "|<!--c--><!--\n-->{{!}}"
+    )
+
+  it should "refuse it however the mark of the next cell is written" in {
+    seconds.foreach: mark =>
+      refused(EditRefusal.Value, s"{|\n| a $mark b\n|}", "a")("{{t|x\n}}")
+      refused(EditRefusal.Value, s"{|\n| a <!--d-->$mark b\n|}", "a")("{{t|x\n}}")
+    refused(EditRefusal.Value, "{|\n! a !<!--c-->! b\n|}", "a")("{{t|x\n}}")
+  }
+
   it should "take a call there that is written over several lines" in {
     Vector(
       "{{t\n|a=x\n|b=\ny\n}}",
@@ -306,6 +324,12 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
   }
 
   /** MediaWiki looks for its `|}` to the end of the page, whatever ends the table in HTML. */
+  it should "leave it however that mark is written" in {
+    seconds.foreach: mark =>
+      withClue(mark):
+        after(s"{|\n| class=q|a${mark}b\n|}", "a", "") shouldBe s"{|\n| class=q| ${mark}b\n|}"
+  }
+
   it should "refuse a mark in a cell in HTML behind a table of marks without its end" in {
     val rest = "<table><tr><td>a</td><td>b</td></tr></table>"
     refusal(s"<table><tr><td>\n{|\n</td></tr></table>\n$rest", "a", "\n|-\nc") shouldBe
