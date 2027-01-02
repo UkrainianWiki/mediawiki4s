@@ -547,6 +547,6 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     // No guard looks at it: this is what it would refuse.
     val wrong = Edit(page.mark, Vector(Edit.Change(Span(13, 14), "b || c")))
     page.edited(Vector(ofCall, wrong)) should include("b || c")
-    val guarded = Edit(page.mark, wrong.changes, isOfTable = true)
+    val guarded = Edit(page.mark, wrong.changes, Edit.Part.Cell)
     refusalOf(page, guarded) shouldBe EditRefusal.Page
   }

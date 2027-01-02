@@ -237,6 +237,25 @@ final class Document private[wikitext] (
     */
   def edited(edits: Iterable[Edit]): String = Edit.applied(this, edits)
 
+  /** Adds a row to `table`, one of these, below the row `after` or at the end, as [[Table.addRow]]
+    * tells.
+    */
+  private[wikitext] def addRow(table: Table, cells: Vector[String], after: Option[TableRow]): Edit =
+    requireViewed()
+    val above = after
+      .orElse(table.rows.lastOption)
+      .getOrElse:
+        throw EditRefusedException(
+          EditRefusal.Page,
+          "a row cannot be added to a table without one: nothing tells its columns"
+        )
+    val place = tablePlaces.rowPlaces
+      .get(above)
+      .filter(_.table.table eq table)
+      .getOrElse:
+        throw IllegalArgumentException("the row after which one is added is of another table")
+    RowAddition(this, place, cells).edit
+
   /** Refuses a change of a page that is read as others get it. */
   private[wikitext] def requireViewed(): Unit =
     if reading != Reading.Viewed then

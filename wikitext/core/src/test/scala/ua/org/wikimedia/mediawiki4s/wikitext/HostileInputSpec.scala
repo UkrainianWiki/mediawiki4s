@@ -27,6 +27,12 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     */
   private val MostSeconds = 10L
 
+  /** The same for rows, each of which is made in a small table of its own. */
+  private val MostRowSeconds = 30L
+
+  /** So many blanks beside a row. */
+  private val Gap = 100
+
   /** As long as most values, and longer than what tells most of them apart. */
   private val LongName = "x" * 64
 
@@ -524,6 +530,59 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       info(s"${nanos / 1_000_000} ms")
       nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
     }
+
+  private val Marks = s"|-\n| $cells || b\n"
+  private val Tags = s"<tr><td>$cells</td><td>b</td></tr>"
+
+  private val withRows = Vector(
+    "one table" -> s"{|\n${Marks * NestedTimes}|}",
+    "one table in HTML" -> s"<table>${Tags * NestedTimes}</table>",
+    "tables of their own" -> s"{|\n$Marks|}\n" * NestedTimes,
+    "tables in HTML of their own" -> s"<table>$Tags</table>" * NestedTimes,
+    "a table with long blanks" ->
+      s"<table>${s"\n${" " * Gap}$Tags${" " * Gap}\n" * NestedTimes}</table>",
+    "a table with many |-" -> s"{|\n${s"$Marks|-\n" * NestedTimes}|}"
+  )
+
+  withRows.foreach: (what, text) =>
+    it should s"add $NestedTimes rows to $what and remove as many in a time that grows with them" in {
+      val cells = Vector("x", "[[y]]")
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        val page = Wikitext.parse(text, syntax)
+        val adds = page.tables.flatMap(table => table.rows.map(table.addRow(cells, _)))
+        val removes = page.tables.flatMap(_.rows).map(_.remove)
+        adds.size shouldBe NestedTimes
+        val changed = Wikitext.parse(page.edited(adds ++ removes), syntax)
+        changed.tables.flatMap(_.rows).size shouldBe NestedTimes
+        threads.getCurrentThreadCpuTime - before
+      info(s"${nanos / 1_000_000} ms")
+      nanos should be < TimeUnit.SECONDS.toNanos(MostRowSeconds)
+    }
+
+  it should "add many rows below one in a time that grows with them" in {
+    val page = Wikitext.parse(s"{|\n| ${cells * NestedTimes}\n|}", syntax)
+    val nanos = SmallStack:
+      val threads = ManagementFactory.getThreadMXBean
+      val before = threads.getCurrentThreadCpuTime
+      page.edited(Vector.fill(NestedTimes)(page.tables.head.addRow(Vector("x")))): Unit
+      threads.getCurrentThreadCpuTime - before
+    info(s"${nanos / 1_000_000} ms")
+    nanos should be < TimeUnit.SECONDS.toNanos(MostRowSeconds)
+  }
+
+  it should "remove rows of tables in one another in a time that grows with them" in {
+    val text = "{|\n| a\n|-\n| b\n" * NestedTimes + "|}\n" * NestedTimes
+    val nanos = SmallStack:
+      val threads = ManagementFactory.getThreadMXBean
+      val before = threads.getCurrentThreadCpuTime
+      val page = Wikitext.parse(text, syntax)
+      page.edited(page.tables.map(_.rows.head.remove)): Unit
+      threads.getCurrentThreadCpuTime - before
+    info(s"${nanos / 1_000_000} ms")
+    nanos should be < TimeUnit.SECONDS.toNanos(MostRowSeconds)
+  }
 
   private val deepLists = Vector(
     "a list in the old text with a long line behind it" ->

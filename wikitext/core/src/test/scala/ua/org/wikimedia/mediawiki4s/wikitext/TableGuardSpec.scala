@@ -295,6 +295,14 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
           told(s"<table><td>$text</td><td>one</td></table>", "one" -> "x]") shouldBe None
   }
 
+  /** What MediaWiki links behind the end of a link in the label depends on that. */
+  it should "tell of a link in the label of one that goes on over the cell" in {
+    val row = "<table><tr><td>[//e.org a</td><td>@</td><td>[//e.org b] c</td></tr></table>"
+    told(row, "@" -> "[[x]]") shouldBe Some("a link to the web")
+    told(row.replace("@", "[[x]]"), "[[x]]" -> "y") shouldBe Some("a link to the web")
+    told(row, "@" -> "x") shouldBe None
+  }
+
   it should "look at the line of a cell in HTML that the end of the page ends" in {
     told("<table><td>[//example.org b</td><td>one", "one" -> "x]") shouldBe
       Some("a link to the web")
@@ -309,6 +317,21 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
   }
 
   /** MediaWiki ends a table by the indent of the last `{|` before its `|}`. */
+  /** MediaWiki ends the list behind the line, and its `</li>` ends that item as well. */
+  it should "tell of a list whose line goes on to an item in HTML without its end" in {
+    val page = "<table><tr><td>\n@</td><td><li>b\nc</td></tr></table>"
+    told(page, "@" -> "* a") shouldBe Some("a list")
+    told(page.replace("@", "* a"), "* a" -> "x") shouldBe Some("a list")
+  }
+
+  /** MediaWiki looks for no tags in the line of a list. */
+  it should "not see a quotation that begins in the line of a list" in {
+    val page = "* <blockquote>\n<table><tr><td>@</td><td>b\n c</td></tr></table>"
+    told(page, "@" -> "<blockquote>x") shouldBe Some("a quotation")
+    told(page.replace("@", "<blockquote>x"), "<blockquote>x" -> "@") shouldBe Some("a quotation")
+    told(page, "@" -> "x") shouldBe None
+  }
+
   it should "tell of a table in a cell that takes the indent of the one around it" in {
     told(":{|\n| one\n|}\nend", "one" -> "\n{|\n| x\n|}") shouldBe Some("the indent of a table")
     told(":{|\n| \n{|\n| x\n|}\n|}\nend", "\n{|\n| x\n|}" -> "one") shouldBe

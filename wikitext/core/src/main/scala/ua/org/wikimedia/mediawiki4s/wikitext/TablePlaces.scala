@@ -29,6 +29,9 @@ private[wikitext] final class TablePlaces(page: Document):
         .distinct
         .sorted
 
+  /** Whether such a call begins at `place`. */
+  def isCallLine(place: Int): Boolean = firstFrom(callLines, place).contains(place)
+
   /** Whether a line begins in `span` with a call, in a table in it too. */
   def hasCallLine(span: Span): Boolean =
     firstFrom(callLines, span.start).exists(_ < span.end)
@@ -58,8 +61,17 @@ private[wikitext] final class TablePlaces(page: Document):
     case '|' | '{' => TableMarks.Cells
   }
 
+  /** Where the line of `place` begins. */
+  def lineOf(place: Int): Int =
+    val n = NodeRow.lastUpTo(lineEnds, place - 1)
+    if n < 0 then 0 else lineEnds(n) + 1
+
   /** Whether a line ends in `span`. */
   def hasLineEnd(span: Span): Boolean = firstFrom(lineEnds, span.start).exists(_ < span.end)
+
+  /** Whether `table` ends with its own end. */
+  def hasEnd(table: Table): Boolean =
+    if table.isHtml then endsWithTag(table.span) else page.source.charAt(table.span.end - 1) == '}'
 
   /** Whether `span` ends with a `</table>`. */
   def endsWithTag(span: Span): Boolean = tagEnds(span.end)
@@ -71,6 +83,14 @@ private[wikitext] final class TablePlaces(page: Document):
 
   private def firstFrom(places: Array[Int], place: Int): Option[Int] =
     places.lift(NodeRow.lastUpTo(places, place - 1) + 1)
+
+  /** Where each row stands. */
+  lazy val rowPlaces: Map[TableRow, RowPlace] =
+    page.tables.iterator.zipWithIndex
+      .flatMap: (table, n) =>
+        val rows = TableRows(page, table, n)
+        table.rows.iterator.zipWithIndex.map((row, r) => row -> RowPlace(rows, r))
+      .toMap
 
   /** Another cell in the row of `cell`, the one before it if there is one. */
   def besides(cell: TableCell): Option[TableCell] =

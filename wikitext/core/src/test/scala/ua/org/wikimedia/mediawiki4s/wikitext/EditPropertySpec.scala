@@ -352,7 +352,7 @@ class EditPropertySpec extends AnyFlatSpec with Matchers:
     val done = Try(edits).flatMap(edits => Try((edits, page.edited(edits))))
     done.failed.foreach(_ shouldBe an[IllegalArgumentException])
     done.foreach: (edits, changed) =>
-      val changes = Edit.inPlaceOfRemoved(Edit.inOrder(edits))
+      val changes = Edit.inPlaceOfRemoved(Edit.inOrder(edits)).map(_.change)
       val after = parse(changed)
       // A call that another change replaces has nothing removed: it lacked the parameter.
       val outside = callsOutside(page, changes.map(_.span)).map(_.node.span)

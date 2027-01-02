@@ -10,8 +10,16 @@ private[wikitext] object TableGuard:
     * never by its text.
     */
   def damage(before: Document, changes: Vector[Edit.Change], after: Document): Option[String] =
-    val places = ChangedPlaces(changes)
-    val isInLine = isInHtml(places, before)
+    damageBy(before, changes.map(Edit.Made(_, Edit.Part.Cell)), after)
+
+  /** The same for changes of whole rows too. A row that goes counts on neither side, and one that
+    * comes has to read as it was made.
+    */
+  def damageBy(before: Document, made: Vector[Edit.Made], after: Document): Option[String] =
+    val changes = made.map(_.change)
+    val places = ChangedPlaces(changes, newRows(made).map(_.change.span.start).toSet)
+    val isOfHtmlRow = isInHtmlRows(made, before)
+    val isInLine = isOfHtmlRow || isInHtml(places, before)
     val readings =
       Vector[Document => Iterator[Seen]](tables, nodes) ++ Option.when(isInLine)(inLines)
     readings.iterator
@@ -20,6 +28,7 @@ private[wikitext] object TableGuard:
       .orElse:
         val changed = places.replaced.zip(places.written).map(Changed(before, _, after, _))
         val rest = Vector(
+          Option.when(isOfHtmlRow && isBehindIndent(before, after, places))("an indent left open"),
           Option.when(isInLine && markGoesOn(changed))(EmphasisName),
           Option.when(isInLine && webLinkGoesOn(before, after, changed))(WebLinkName),
           Option.when(hasNoEnd(changed))("a table without its end"),
@@ -30,6 +39,43 @@ private[wikitext] object TableGuard:
           Option.when(quotationGoesOn(before, after, changed))("a quotation")
         )
         rest.flatten.headOption
+      .orElse(misread(made, places, after))
+
+  // Whole rows
+
+  private def newRows(made: Vector[Edit.Made]): Vector[Edit.Made] =
+    made.filter(one => Edit.Part.isNewRow(one.part))
+
+  /** The first new row that `after` has not in its table, or otherwise than it was made. */
+  private def misread(
+      made: Vector[Edit.Made],
+      places: ChangedPlaces,
+      after: Document
+  ): Option[String] =
+    val isMade = newRows(made).nonEmpty
+    val rows = (if isMade then after.tables else Vector.empty)
+      .flatMap(table => table.rows.map(row => row.span.start -> (table.span.start, row)))
+      .toMap
+    def isThere(made: Edit.Part.NewRow, now: Span): Boolean = rows
+      .get(now.start + made.row.places.head.start)
+      .exists: (table, row) =>
+        table == places.behind(made.table) && RowShape.of(row, now.start) == made.row
+    made
+      .map(_.part)
+      .zip(places.written)
+      .collectFirst { case (row: Edit.Part.NewRow, now) if !isThere(row, now) => row.name }
+
+  /** Whether a row that comes or goes is in a table with a tag of HTML for a row or a cell: such
+    * rows may share a line, and even where they do not MediaWiki begins paragraphs by them.
+    */
+  private def isInHtmlRows(made: Vector[Edit.Made], page: Document): Boolean =
+    val rows = ChangedPlaces(made.filter(one => Edit.Part.isRow(one.part)).map(_.change))
+    def isTag(span: Span): Boolean = page.source.charAt(span.start) == '<'
+    rows.replaced.nonEmpty && page.tables.exists: table =>
+      rows.isHolder(table.span) &&
+        (table.isHtml || table.rows.exists(row =>
+          isTag(row.span) || row.cells.exists(cell => isTag(cell.span))
+        ))
 
   /** A change with the text that goes, at `old` of `before`, and the new one, at `now` of `after`.
     */
@@ -91,10 +137,13 @@ private[wikitext] object TableGuard:
   private def moved(seen: Seen, places: ChangedPlaces): Option[Seen] =
     val points = seen.inside.map(_.at) :+ seen.span.start :+ seen.span.end
     Option.unless(points.exists(places.isCut)):
-      val end = if seen.sort.takesAtEnd then places.behind else places.before
-      val inside = seen.inside.map: place =>
-        place.copy(at = (if place.begins then places.before else places.behind) (place.at))
-      seen.copy(span = Span(places.behind(seen.span.start), end(seen.span.end)), inside = inside)(
+      /** Where `at` is, in front of what is put in there if it `isBefore` that. */
+      def now(at: Int, isBefore: Boolean): Int =
+        val isFirst = if places.hasRowsAt(at) then at != seen.span.start else isBefore
+        if isFirst then places.before(at) else places.behind(at)
+      val end = now(seen.span.end, isBefore = !seen.sort.takesAtEnd)
+      val inside = seen.inside.map(place => place.copy(at = now(place.at, place.begins)))
+      seen.copy(span = Span(places.behind(seen.span.start), end), inside = inside)(
         seen.name
       )
 
@@ -103,8 +152,9 @@ private[wikitext] object TableGuard:
   private def tables(page: Document): Iterator[Seen] =
     page.tables.iterator.zipWithIndex.flatMap: (table, n) =>
       val name = TablePlaces.table(n)
+      val says = Vector(table.isHtml, table.emptyLines, table.isHtml || table.rows.isEmpty || table.hasRowMark)
       val whole =
-        Seen(Sort.Table, table.span, attributes(table.attributes), Vector(table.isHtml))(name)
+        Seen(Sort.Table, table.span, attributes(table.attributes), says)(name)
       val caption = table.caption.map(cell(_, TablePlaces.caption(name)))
       val loose = table.loose.iterator.map: span =>
         Seen(Sort.Loose, span, Vector.empty, Vector.empty)(looseIn(name))
@@ -157,6 +207,14 @@ private[wikitext] object TableGuard:
         places.isHolder(cell.content) &&
           Vector(cell.span.start, cell.content.end).exists(page.source.startsWith("<", _))
 
+  /** Whether an indent is left open before a row in HTML that comes or goes: where MediaWiki ends
+    * it depends on the lines of the tables behind it.
+    */
+  private def isBehindIndent(before: Document, after: Document, places: ChangedPlaces): Boolean =
+    def isOpen(page: Document, spans: Vector[Span]): Boolean =
+      Indents(page).firstOpen.exists(open => spans.exists(open <= _.start))
+    isOpen(before, places.replaced) || isOpen(after, places.written)
+
   private def inLines(page: Document): Iterator[Seen] =
     page.emphasis.iterator.map: one =>
       part(Sort.Emphasis, one.span, EmphasisName, one.isBold, one.isItalic)
@@ -180,14 +238,14 @@ private[wikitext] object TableGuard:
     * where that changes the page. MediaWiki ends the list behind that line: one with a `:` or `;`
     * then ends an indent that is open before it. And in the line of a list it looks for no tag: it
     * does not see that a cell begins behind a caption, and makes no paragraphs there, nor that a
-    * quotation begins or ends.
+    * quotation begins or ends. An item in HTML behind it may end with it.
     */
   private def listGoesOn(changed: Vector[Changed]): Boolean =
     def goesOn(page: Document, spans: Vector[Span]): Boolean =
       val starts = spans.map(_.start).toArray
       val open = Indents(page).firstOpen
       val captions = captionsInHtml(page)
-      val quotations = Quotation.findAllMatchIn(page.source).map(_.start).toArray
+      val quotations = EndedByLists.findAllMatchIn(page.source).map(_.start).toArray
       def hasQuotation(behind: Int): Boolean = quotations
         .lift(NodeRow.lastUpTo(quotations, behind - 1) + 1)
         .exists(at => !page.tablePlaces.hasLineEnd(Span(behind, at)))
@@ -316,8 +374,13 @@ private[wikitext] object TableGuard:
           was.hasEndIn(one.old) != is.hasEndIn(one.now)
         val goesOn = was.isOpen(one.old.end) != is.isOpen(one.now.end)
         // the end may come or go with another change
-        isOtherEnd || (goesOn && is.hasEndBehind(one.now.end))
+        // a link in the label ends it for the addresses behind that
+        val isInLabel = goesOver(was, one.old) || goesOver(is, one.now)
+        isOtherEnd || isInLabel || (goesOn && is.hasEndBehind(one.now.end))
     }
+
+  private def goesOver(links: OpenWebLinks, span: Span): Boolean =
+    links.isOpen(span.start) && links.isOpen(span.end) && links.hasEndBehind(span.end)
 
   /** The text in no cell of a table in HTML, or its caption where that stands behind cells, that
     * has other lines before it than it had. In a line with a tag of a cell or a block MediaWiki
@@ -389,8 +452,7 @@ private[wikitext] object TableGuard:
     changed.exists(one => was.at(one.old.end) != is.at(one.now.end))
 
   private def hasEnd(page: Document, table: Table): Boolean =
-    if table.isHtml then page.tablePlaces.endsWithTag(table.span)
-    else page.source.charAt(table.span.end - 1) == '}'
+    page.tablePlaces.hasEnd(table)
 
   private final class Indents(page: Document):
     private val tables = page.tables.filterNot(_.isHtml)
@@ -418,14 +480,21 @@ private[wikitext] object TableGuard:
     val meant = changed.filter(_.has(Quotation.findFirstIn(_).isDefined))
     meant.nonEmpty && {
       val (was, is) = (Quotations(before), Quotations(after))
-      meant.exists(one => was.isOpen(one.old.end) != is.isOpen(one.now.end))
+      meant.exists(one => was.openAt(one.old.end) != is.openAt(one.now.end))
     }
 
   private final class Quotations(page: Document):
     private val tags = page.tags.filter(_.name == "blockquote")
-    private val starts = tags.map(_.span.start).toArray
 
-    def isOpen(place: Int): Boolean =
+    /** All of them, and those that MediaWiki sees: it looks for none in the line of a list. */
+    private val readings = Vector(tags, tags.filterNot(tag => isInList(tag.span.start)))
+      .map(tags => tags -> tags.map(_.span.start).toArray)
+
+    private def isInList(place: Int): Boolean =
+      ListMarks.contains(page.source.charAt(page.tablePlaces.lineOf(place)))
+
+    /** Whether one is open at `place`, by each of the readings. */
+    def openAt(place: Int): Vector[Boolean] = readings.map: (tags, starts) =>
       tags.lift(NodeRow.lastUpTo(starts, place - 1)).exists(!_.isEnd)
 
   private val EmphasisName = "a bold or italic text"
@@ -434,3 +503,6 @@ private[wikitext] object TableGuard:
   private val ListMarks = "*#:;"
   private val WebLinkName = "a link to the web"
   private val Quotation = "(?i)</?blockquote".r
+
+  /** What the end of a list, or not being looked for in its line, may change. */
+  private val EndedByLists = "(?i)</?(?:blockquote|li|dd|dt)\\b".r

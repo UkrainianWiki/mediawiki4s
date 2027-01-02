@@ -4,7 +4,8 @@ import java.util.Locale
 
 import CellEdit.*
 
-/** Puts `text` in the place of that of `cell`, as [[TableCell.set]] tells.
+/** Puts `text` in the place of that of `cell`, as [[TableCell.set]] tells. A refusal begins with
+  * `what`, a sentence.
   *
   * Whether the text stays one cell is not decided by rules of its own: it is read in a small table
   * with the same mark before and behind it, and [[TableGuard]] compares. That says what is wrong
@@ -15,7 +16,8 @@ private[wikitext] final class CellEdit(
     cell: TableCell,
     content: Part,
     text: String,
-    swallowed: Swallowed
+    swallowed: Swallowed,
+    what: () => String
 ):
 
   /** The change, for [[Document.edited]] of `page`. */
@@ -30,10 +32,10 @@ private[wikitext] final class CellEdit(
       .conflict(s"$before${change.text}$after", change.text, content.span.start)
       .foreach(refuse)
     checkLoss(change.span)
-    Edit(page.mark, Vector(change), isOfTable = true)
+    Edit(page.mark, Vector(change), Edit.Part.Cell)
 
   private def refuse(reason: EditRefusal, why: String): Nothing =
-    throw EditRefusedException(reason, s"${page.tablePlaces.nameOf(cell)} cannot be set: $why")
+    throw EditRefusedException(reason, s"${what()}: $why")
 
   // The change
 
@@ -191,6 +193,9 @@ private[wikitext] final class CellEdit(
       val next = page.tablePlaces.secondAt(cell.span.end).getOrElse("\n|")
       s"$end$next $Plain\n|}"
 
+  /** Looks at what would go with the whole cell. */
+  def checkLoss(): Unit = checkLoss(content.span)
+
   private def checkLoss(old: Span): Unit =
     val gone = content.nodes.filter(_.span.start < old.end)
     if hasUnanswered(page, gone.iterator) then
@@ -212,7 +217,7 @@ private[wikitext] final class CellEdit(
         .exists(written => written.exists("|!<".contains(_)) && holdsCells(written))
     case _ => false
 
-private object CellEdit:
+private[wikitext] object CellEdit:
 
   private val Blank = " "
 
@@ -225,7 +230,7 @@ private object CellEdit:
   /** Whether `nodes` have a call of a name that no page can have, with a `|`, a `!` or more lines.
     * Its braces are text for MediaWiki, and what is between them may be marks of the table.
     */
-  private def hasUnanswered(page: Document, nodes: Iterator[Node]): Boolean = nodes.exists:
+  def hasUnanswered(page: Document, nodes: Iterator[Node]): Boolean = nodes.exists:
     case call: Node.Template =>
       page
         .calledBy(call) == CalledName.Impossible && page.text(call.span).exists("|!\n".contains(_))
