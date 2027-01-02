@@ -37,6 +37,15 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
     counted(page("{{uc:{{lc:b}}}}", "B")) shouldBe empty
   }
 
+  it should "count one that puts in a part of a page for that, not for the tag that names it" in {
+    val part = "<section begin=b/>c<section end=b/>"
+    def names(text: String, expanded: String) =
+      val pages = Vector(page(text, expanded, "A" -> part))
+      SavedCases.of("made up", Answers.savedSections.copy(pages = pages)).counts.map(_.name)
+    names("{{#lst:A|b}}", "c") shouldBe Vector("lst")
+    names("{{#lst:A|b}}{{uc:c}}", "cC") shouldBe empty
+  }
+
   it should "look into the templates that the page calls, and into no others" in {
     counted(page("{{uc:{{A}}}}", "B", "Шаблон:A" -> "{{lc:b}}")) shouldBe empty
     counted(page("{{uc:b}}", "B", "Шаблон:A" -> "{{lc:b}}")).map(_.name) shouldBe Vector("uc")

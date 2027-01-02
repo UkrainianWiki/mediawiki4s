@@ -156,7 +156,7 @@
     "url": "https://github.com/UkrainianWiki/mediawiki4s",
     "purpose": "Scala modules that read and change wikitext, expand templates and Lua modules and write HTML",
     "language": "Scala",
-    "changed": "2027-01-01",
+    "changed": "2027-01-02",
     "told": [
       "the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), its own texts of some messages and the rules of its links",
       "the pages of the case, and its files, through its `PageSource`",

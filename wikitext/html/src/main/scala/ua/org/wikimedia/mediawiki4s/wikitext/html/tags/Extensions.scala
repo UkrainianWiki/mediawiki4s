@@ -15,7 +15,8 @@ private[html] object Extensions:
       TimelineTags(source, rules.files, protocols),
       ImageMaps(site),
       MathTags(rules, protocols),
-      HighlightTags(protocols)
+      HighlightTags(protocols),
+      SectionTags(site.general.lang)
     ) ++
       rules.maps.map(Maps(site, _))
 

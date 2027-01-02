@@ -117,8 +117,10 @@ private final class Substitution(call: Node.Template, frame: Frame):
     case Called.Variable(id)                       => finished(Variables.text(id, run))
     case Called.Function(id, first, text, isPlain) =>
       Functions.result(id, FunctionCall(first, call.arguments, frame)) match
-        case Result.Text(result)             => finished(result, isPlain, None)
-        case Result.Wikitext(result)         => finished(read(result, isPlain), isPlain, None)
+        case Result.Text(result)     => finished(result, isPlain, None)
+        case Result.Wikitext(result) => finished(read(result, frame.title, isPlain), isPlain, None)
+        case Result.PartOf(page, result) =>
+          finished(read(result, page, isPlain), isPlain, None)
         case Result.Message(message, values) =>
           finished(filled(message, values, isPlain), isPlain, None)
         case Result.NotFound => of(Called.page(text, isPlain, run))
@@ -138,10 +140,10 @@ private final class Substitution(call: Node.Template, frame: Frame):
       val document = run.messages.document(message, values)
       frame.called(document, call).called(document.nodesWithoutLinks.iterator)
 
-  /** A text that a function gives to be read as a page's. */
-  private def read(text: String, isPlain: Boolean): String =
+  /** A text that a function gives to be read as that of `page`. */
+  private def read(text: String, page: PageTitle, isPlain: Boolean): String =
     val document = Wikitext.parse(text, syntax)
-    val opened = frame.called(document, call)
+    val opened = frame.called(document, page, call)
     if isPlain then run.counted(text) else opened.called(document.nodesWithoutLinks.iterator)
 
   /** `None` for a page that is not there, when the text is to be saved. */
