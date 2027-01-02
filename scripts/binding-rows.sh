@@ -12,6 +12,7 @@
 # No value of an answer is written or printed: key names, types, states, counts and column names only.
 # Exit status: 0 done; 2 a usage error; 1 a failure or, of check, a difference.
 set -euo pipefail
+FROM="$PWD"
 cd "$(dirname "$0")/.."
 
 SELF=scripts/binding-rows.sh
@@ -68,6 +69,8 @@ start() {
 # run_all {facts|check} {module}: both ways and all readers side by side.
 run_all() {
   local way reader failed=0 pids=() pid ways
+  # The variable is PHP's.
+  # shellcheck disable=SC2016
   ways="$(inside php -r 'require "/rows/load.php";
     echo givenFor( $argv[1] )["rowMethod"] === null ? "requests" : "method requests";' "$2")" ||
     fail "the file of the module $2 can't be read"
@@ -89,19 +92,21 @@ run_all() {
 }
 
 facts() {
-  local module before status=0
+  local module part before status=0
   mkdir -p "$OUT"
   for module in "$@"; do
     before=$SECONDS
     echo "query+$module"
-    rm -f "$OUT/query+$module.json" "$OUT/query+$module.json.part"
+    rm -f "$OUT/query+$module.json"
     inside php /rows/count.php "$module"
     run_all facts "$module"
     if inside php /rows/merge.php facts "$module"; then
       # Under another name until it is whole: a run that is cut off leaves nothing that looks like facts.
-      docker cp -q "$NAME:/tmp/out/query+$module.json" "$OUT/query+$module.json.part"
-      sync "$OUT/query+$module.json.part"
-      mv "$OUT/query+$module.json.part" "$OUT/query+$module.json"
+      # The name is this run's own, as another may write the same module.
+      part="$OUT/query+$module.json.$NAME.part"
+      docker cp -q "$NAME:/tmp/out/query+$module.json" "$part"
+      sync "$part"
+      mv "$part" "$OUT/query+$module.json"
     else
       status=1
     fi
@@ -149,6 +154,7 @@ self_test() {
 misspelt|: titel is in no row, so it is not checked
 no-group|.tsv: the head `default` names `titel`, which is no group
 no-parent|.tsv: params.example: there is no line of params
+twice|.tsv: the key title twice
 FILES
   echo "self-test passed"
 }
@@ -165,7 +171,8 @@ case "$COMMAND" in
   check)
     if [ "${1:-}" = --files ]; then
       [ "$#" -gt 1 ] || usage
-      FILES="$2"
+      # A folder is named as the caller sees it.
+      case "$2" in /*) FILES="$2" ;; *) FILES="$FROM/$2" ;; esac
       shift 2
     fi
     [ "$#" -gt 0 ] || usage

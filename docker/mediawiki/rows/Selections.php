@@ -10,6 +10,8 @@ class Selections {
 	private array $default;
 	/** @var string[] the paths of the keys inside others */
 	private array $nested = [];
+	/** @var array<string,int> how many lines each key has */
+	private array $times = [];
 	/** @var string[] what is wrong with the file: it would be checked only in part */
 	public readonly array $faults;
 
@@ -18,6 +20,8 @@ class Selections {
 		$this->default = $defaults;
 		$columns = null;
 		$named = [];
+		// As codegen's `BindingFile` reads it: a mark of the byte order and CRLF are no fault.
+		$text = str_replace( "\r\n", "\n", preg_replace( '/^\xEF\xBB\xBF/', '', $text ) );
 		foreach ( explode( "\n", rtrim( $text ) ) as $number => $line ) {
 			if ( str_starts_with( $line, '# default: ' ) ) {
 				$this->default = $named = explode( '|', substr( $line, strlen( '# default: ' ) ) );
@@ -35,7 +39,8 @@ class Selections {
 		if ( $this->lines === [] ) {
 			throw new RuntimeException( 'there is no line of a key' );
 		}
-		$faults = [];
+		$faults = array_map( static fn ( $key ) => "the key $key twice",
+			array_keys( array_filter( $this->times, static fn ( $times ) => $times > 1 ) ) );
 		foreach ( array_diff( $named, array_column( $this->lines, 'group' ) ) as $name ) {
 			$faults[] = "the head `default` names `$name`, which is no group";
 		}
@@ -49,6 +54,7 @@ class Selections {
 
 	private function add( array $line ): void {
 		$key = $line['key'];
+		$this->times[$key] = ( $this->times[$key] ?? 0 ) + 1;
 		if ( Answer::keyOf( $key ) !== $key ) {
 			$this->nested[] = $key;
 			return; // it comes with the key that it is under, whose whole value is compared
