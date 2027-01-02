@@ -146,7 +146,12 @@ object SavedCases:
       "silent functions and switches" -> HtmlCases.silent,
       "parts of pages and their tags" -> HtmlCases.sections,
       "parts of German pages and their tags" -> HtmlCases.germanSections,
-      "parts of Hebrew pages and their tags" -> HtmlCases.hebrewSections
+      "parts of Hebrew pages and their tags" -> HtmlCases.hebrewSections,
+      "scans" -> HtmlCases.scans,
+      "scans in English" -> HtmlCases.englishScans,
+      "scans in Persian" -> HtmlCases.persianScans,
+      "scans in Bengali" -> HtmlCases.bengaliScans,
+      "scans in Serbian" -> HtmlCases.serbianScans
     ).map(of(_, _))
 
   /** Those among the pages of `wiki`, which the name `from` stands for. */

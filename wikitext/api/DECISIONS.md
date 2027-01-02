@@ -73,6 +73,10 @@ in `src/test/resources/api/differs.tsv`.
 - **How many pages a category has** (`{{PAGESINCATEGORY:}}`) is asked for when a page needs it (`CategoryInfo.byNames`) and kept for 5 minutes. A category without a page of its own has its number too; one that the wiki does not know has 0. Categories are asked for one at a time as the page is expanded, as protections are. Counts that are wrong in the wiki are raised as MediaWiki does it (`Category::initialize`), since the API tells them as they are.
 - **What the wiki counts is asked for when a page first needs it**, and used again for an hour, for all pages: on a big wiki it is another with each edit, and a page is rarely made anew for that.
 - **Which links lead to pages of disambiguation** comes with what the pages are, by `inprop=linkclasses`: the wiki has followed redirects then, and no request more is sent. A wiki that does not tell the classes (MediaWiki 1.35) leaves it unknown.
+- **How far scans are proofread** comes by the same answer (`inprop=linkclasses`), without a request more.
+- **The scans of a work** are asked for with `list=proofreadpagesinindex`, work by work, and kept like the other answers, up to 100,000 scans together. Without the module, and for a work whose list the API cuts, they are not known, and `<pages>` stays as it is written. The texts of the scans come in one question, 50 to a request.
+- **The templates of a page with `<pages>`** (`prop=templates`) have the index page, as in MediaWiki. They have the style sheet of the work too when it is not there, which MediaWiki leaves out.
+- **What ProofreadPage adds outside the text** is not there: its styles (`ext.proofreadpage.article`), the bar of how far the scans are, and the link to the index.
 - **Known gap of the tests:** `LiveTimelinesSpec`, "be asked by two pages in turns", waits for the second page with ScalaTest's usual 150 ms (`eventually`), so it can fail on a busy computer.
 
 ## The items of Wikidata (`LiveEntities`)

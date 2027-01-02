@@ -101,7 +101,7 @@ Something that works in part counts by how much of it works, wherever we counted
 
 What differs by 3 points or more from a half for each, and which words:
 
-- **Gained**: mediawiki4s (Tags of extensions 61 to 66 %, Languages and settings 38 to 41 %); XOWA (Languages and settings 59 to 62 %); wikiparser-node (Languages and settings 73 to 76 %).
+- **Gained**: mediawiki4s (Tags of extensions 61 to 66 %, Languages and settings 38 to 41 %, Families of wikis 22 to 27 %); XOWA (Languages and settings 59 to 62 %); wikiparser-node (Languages and settings 73 to 76 %).
 - **Lost**: rWikiText (Templates 40 to 35 %); WikiCloth (Templates 50 to 30 %); WikiOxide (Templates 40 to 35 %); wtf_wikipedia (Templates 30 to 16 %); XOWA (Wikidata 42 to 35 %); wikitextprocessor (Wikidata 23 to 17 %).
 - **Another word**: WikiCloth (Templates, few in the place of some).
 
@@ -631,9 +631,9 @@ What each feature holds:
 
 | Parser | Wikisource | Wikivoyage | Commons | Wiktionary |
 | --- | --- | --- | --- | --- |
-| **Classic** | [says yes](https://www.mediawiki.org/w/index.php?oldid=8757164) | [yes (4 not measured)](#other) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8719946) | not measured yet |
+| **Classic** | [yes (3 not measured)](#tags) | [yes (4 not measured)](#other) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8719946) | not measured yet |
 | **Parsoid** | unknown | unknown | unknown | not measured yet |
-| mediawiki4s | [no (1 not measured)](#tags) | [partly, 4 of 8](#dates-and-times) | [no](#the-page-and-its-revision) | not measured yet |
+| mediawiki4s | [partly, 0 of 3 (1 in part, 1 not measured)](#tags) | [partly, 4 of 8](#dates-and-times) | [no](#the-page-and-its-revision) | not measured yet |
 | XOWA | [yes, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/proofreadPage/Pp_pages_nde.java) | [partly, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/pagebanners/Pgbnr_func.java) | unknown | not measured yet |
 | wikitext&#8203;processor | unknown | unknown | unknown | not measured yet |
 | wikiparser-java | unknown | unknown | unknown | not measured yet |
@@ -652,7 +652,7 @@ What each feature holds:
 | wikitext&#8203;2html | unknown | unknown | unknown | not measured yet |
 | scatter-wikitext-expand | unknown | unknown | unknown | not measured yet |
 
-- **Only mediawiki4s was run** for: Wikisource; Commons.
+- **Only mediawiki4s was run** for: Commons.
 - **Wiktionary** has no names of its own.
 - **XOWA**, Wikivoyage: banners and listings; `<maplink>` and `<mapframe>` give nothing.
 - **Classic**, Commons: by the extension Translate.
@@ -834,7 +834,7 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
 
 ### The pages of our tests
 
-The tests of mediawiki4s have 9253 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 5791 do. The 3462 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
+The tests of mediawiki4s have 9532 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 6013 do. The 3519 others use several names or none. How many of these differ from MediaWiki's: 4, of which 3 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
@@ -890,6 +890,7 @@ Pages of our tests that use several names or none:
 | --- | --- | --- |
 | `mark-4` | modules | MediaWiki numbers the marks of a page with modules from 1, which only a page that cuts a mark shows. |
 | `text-34` | indicators | – |
+| `twice-1` | scans | – |
 
 ## Gaps
 
@@ -926,7 +927,6 @@ So for a switch the count is near the truth, and for a function in a template it
 
 | Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What it tells |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `pages` | tag | – | – | 95% (533,506, frwikisource) | – | 7 | no, says so | `NoTag:pages` |
 | `templatedata` | tag | 71% (292,538, hewiki) | – | <0.1% (251, hewikisource) | – | 14 | no | `NoTag:templatedata` |
 | `phonos` | tag | 1.2% (38,449, dewiki) | 39% (329,400, plwiktionary) | – | <0.1% (1, enwikivoyage) | 14 | no, says so | `NoTag:phonos` |
 | `isbn` | function or variable | <0.1% (1, ukwiki) | 24% (200,453, plwiktionary) | – | – | 4 | no | `NoFunction:isbn` |
@@ -1002,6 +1002,7 @@ So for a switch the count is near the truth, and for a function in a template it
 | `fullpagenamee` | function or variable | 38% (552,843, ukwiki) | 13% (942,102, frwiktionary) | <0.1% (20, hewikisource) | >99.9% (34,967, enwikivoyage) | 23 | partly 10/11, **silent** | – |
 | `indicator` | tag | 71% (21,356, crhwiki) | <0.1% (4, plwiktionary) | 66% (15,333, bnwikisource) | >99.9% (34,967, enwikivoyage) | 22 | partly 102/104, **silent** | – |
 | `subpagename` | function or variable | 78% (1,045,380, arwiki) | 18% (1,303,538, frwiktionary) | 99.8% (23,321, bnwikisource) | 67% (23,375, enwikivoyage) | 27 | partly 12/13, **silent** | – |
+| `pages` | tag | – | – | 95% (533,506, frwikisource) | – | 7 | partly 210/220 | `NoScansHeader:Index:Book.djvu`, `NoScansHeader:Індекс:Альбом`, `NoScansHeader:Індекс:Книга.djvu`, `NoScansHeader:فهرست:Book.djvu`, `NoScansHeader:নির্ঘণ্ট:Book.djvu`, `NoTag:pages` |
 | `basepagename` | function or variable | 54% (381,451, srwiki) | 0.5% (36,479, frwiktionary) | 90% (357,453, ukwikisource) | 2.1% (733, enwikivoyage) | 27 | partly 10/11, **silent** | – |
 | `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | partly 2/3 | `NoHighlighting:php` |
 | `maplink` | tag | 72% (2,296,619, dewiki) | – | 30% (94,820, dewikisource) | 84% (29,551, enwikivoyage) | 15 | partly 255/275, **silent** | `MapErrors`, `MessageNotKnown:kartographer-coord-lat-pos-lon-pos` |
@@ -1051,13 +1052,13 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 | zhwiktionary | 2,949,176 | `categorytree` <0.1%, `hiero` <0.1%, `score` <0.1% |
 | frwiktionary | 7,062,584 | `inputbox` <0.1%, `hiero` <0.1%, `score` <0.1%, `categorytree` <0.1%, `categorytree` <0.1% |
 | enwiktionary | 10,486,259 | `categorytree` 0.2%, `score` <0.1%, `special` <0.1%, `timeline` <0.1% |
-| ukwikisource | 397,513 | `pages` 35%, `pageid` 0.6%, `expectwithoutscans` 0.3%, `score` <0.1%, `inputbox` <0.1% |
-| arwikisource | 93,375 | `pages` 11%, `dir` 0.6%, `mw.ext.proofreadPage` <0.1%, `categorytree` <0.1%, `inputbox` <0.1% |
-| bnwikisource | 23,378 | `pages` 87%, `inputbox` 3.0%, `pageid` 0.2%, `score` <0.1% |
-| hewikisource | 277,841 | `pages` 1.1%, `categorytree` 0.5%, `inputbox` 0.2%, `templatedata` <0.1%, `score` <0.1% |
-| dewikisource | 312,742 | `expectwithoutscans` 2.8%, `pages` 0.4%, `inputbox` <0.1%, `chart` <0.1%, `score` <0.1% |
-| frwikisource | 561,665 | `pages` 95%, `score` 0.8%, `inputbox` 0.6%, `pageid` <0.1%, `expectwithoutscans` <0.1% |
-| enwikisource | 704,429 | `pages` 68%, `expectwithoutscans` 1.1%, `score` 0.3%, `inputbox` <0.1%, `mw.ext.proofreadPage` <0.1% |
+| ukwikisource | 397,513 | `pageid` 0.6%, `expectwithoutscans` 0.3%, `score` <0.1%, `inputbox` <0.1%, `categorytree` <0.1% |
+| arwikisource | 93,375 | `dir` 0.6%, `mw.ext.proofreadPage` <0.1%, `categorytree` <0.1%, `inputbox` <0.1% |
+| bnwikisource | 23,378 | `inputbox` 3.0%, `pageid` 0.2%, `score` <0.1% |
+| hewikisource | 277,841 | `categorytree` 0.5%, `inputbox` 0.2%, `templatedata` <0.1%, `score` <0.1%, `hiero` <0.1% |
+| dewikisource | 312,742 | `expectwithoutscans` 2.8%, `inputbox` <0.1%, `chart` <0.1%, `score` <0.1%, `hiero` <0.1% |
+| frwikisource | 561,665 | `score` 0.8%, `inputbox` 0.6%, `pageid` <0.1%, `expectwithoutscans` <0.1%, `mw.ext.proofreadPage` <0.1% |
+| enwikisource | 704,429 | `expectwithoutscans` 1.1%, `score` 0.3%, `inputbox` <0.1%, `mw.ext.proofreadPage` <0.1%, `hiero` <0.1% |
 | enwikivoyage | 34,980 | `categorytree` <0.1%, `inputbox` <0.1%, `phonos` <0.1% |
 
 ### Why these wikis
@@ -1883,9 +1884,9 @@ The states of mediawiki4s:
 | State | Names | Meaning |
 | --- | --- | --- |
 | yes | 142 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
-| partly n/m | 26 | n of m answers are |
+| partly n/m | 27 | n of m answers are |
 | no | 23 | none is |
-| no, says so | 31 | the judge lacks the name, so nothing was compared; mediawiki4s tells that it lacks it |
+| no, says so | 30 | the judge lacks the name, so nothing was compared; mediawiki4s tells that it lacks it |
 | not measured | 7 | no judge and it tells nothing, or fewer than 3 cases |
 
 **Silent** is an answer that is not MediaWiki's while mediawiki4s tells no problem. All others that differ are told (`Problem`), so a caller knows of them.
@@ -1920,7 +1921,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `page-collection` | 33 | – | lacks it | lacks it | no, says so |
 | `pagelist` | 7 | – | lacks it | lacks it | no, says so |
 | `pagequality` | 7 | – | lacks it | lacks it | no, says so |
-| `pages` | 7 | 95% (533,506, frwikisource) | lacks it | lacks it | no, says so |
+| `pages` | 7 | 95% (533,506, frwikisource) | judge | not measured | partly 210/220 |
 | `phonos` | 33 | 39% (329,400, plwiktionary) | lacks it | lacks it | no, says so |
 | `poem` | 33 | 49% (11,542, bnwikisource) | judge | same | yes |
 | `pre` | 33 | 32% (3,305,373, enwiktionary) | judge | same | yes |

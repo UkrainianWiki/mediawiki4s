@@ -219,6 +219,15 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **Gap: a page that puts itself in by `{{#lsth:}}` to the last depth**, with headings in it, differs there: a heading or two more than MediaWiki gives, or one where it gives only the notice of the depth. 5 of 7,962 pages by chance do, no other differs by these functions.
 - **The category of pages that ask for a part which is not there** is not in `Expansion.categories`, as none is that only finds pages with something in them.
 
+## Scans of a work
+
+What `<pages>` of ProofreadPage needs is here, the tag itself [in `wikitext-html`](../html/DECISIONS.md#scans-of-a-work-pages).
+
+- **Which scans a work has only the source tells** (`PageSource.scans`, by the page of its index), since they follow from its file and its `<pagelist>`. `None` is "not known", which leaves the tag as it is written. `Used.works` has the works that were asked for: a page changes with them when the file does.
+- **The namespaces of scans and works** (`ExpansionSite.scanSpaces`) go by their canonical names `Page` and `Index`. Without these they are 250 and 252, and nothing when the wiki does not list `<pages>`. The older numbers of Wikimedia's wikis are not taken: 106 is the index in the English Wikisource and a portal in the French one.
+- **How far a scan is proofread** (`ScanText.levelOf`) is read from its text: its `<pagequality>`, or 1 without one. Gap: a text that is stored as JSON, which the extension reads too, and a level by the categories of very old pages.
+- **A scan that is put in** is its body, without the header and the footer that are saved with it in `<noinclude>`.
+
 ## Limits, files and redirects
 
 - A template's text that is longer than `includeBytes` is left out, as in MediaWiki, and is not held while it grows. Any other text, such as an argument, may
