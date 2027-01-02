@@ -548,8 +548,9 @@ class Documents(unittest.TestCase):
         gaps = made["parser-features.md"].split("## Gaps")[1].split("## By language")[0]
         table, by_wiki = gaps.split("### The most used gaps of each wiki")
         names = [line.split("`")[1] for line in table.splitlines() if line.startswith("| `")]
-        self.assertEqual(names[0], "pages")
+        self.assertEqual(names[0], "templatedata")
         in_part = table.split("### Right in part")[1]
+        self.assertIn("| `pages` | tag |", in_part)
         self.assertIn("| `mw.wikibase` | Lua library |", in_part)
         self.assertIn("| `invoke` |", in_part)
         self.assertNotIn("| `math` |", in_part)
