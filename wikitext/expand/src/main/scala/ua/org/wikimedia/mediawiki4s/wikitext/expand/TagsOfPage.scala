@@ -65,8 +65,8 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
     TagPage.expanded(run, text, tagAt)(document => Frame.root(run, document.source))
 
   /** `text` of the page `title`, as `action=expandtemplates` gives it there, with limits of its own
-    * (`Parser::preprocess`). When something that it needs is not here, this throws [[Unsupported]],
-    * which leaves the outermost call as it is written.
+    * (`Parser::preprocess`). A call that needs what is not here stays as it is written, with a
+    * problem at the call that gave the tag.
     */
   def expandedOn(title: Title, text: String): String = run.expandedOn(title, text)
 

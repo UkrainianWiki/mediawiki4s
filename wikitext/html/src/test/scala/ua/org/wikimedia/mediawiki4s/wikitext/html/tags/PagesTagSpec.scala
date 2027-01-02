@@ -36,11 +36,12 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
     page.html should include("toc;one")
   }
 
-  "A header" should "be written as the tag is when its work's table of contents is not known" in {
-    val source = HeadedBook("{{Nobody knows}} [[Example]]")
+  "A header" should "have the chapters that are known, and tell of what is not" in {
+    val source = HeadedBook("{{Nobody knows|[[A]]}} [[Example|this]]")
     val page = render(tag("from=1 to=2 header=1"), source)
     kinds(page) shouldBe Vector(Kind.PageNotKnown(PageTitle("Template:Nobody knows")))
-    page.html should include("&lt;pages")
+    page.html should include("1;<a class=\"mw-selflink selflink\">this</a>;")
+    page.html should include("second")
   }
 
   it should "not need the table of contents when the tag names the chapters" in {

@@ -193,8 +193,7 @@ private[expand] final class Run(
 
   private def alone(document: Document): String =
     messages.ask(Messages.namedIn(document))
-    val frame = Frame.root(this, document.source)
-    marks.writtenOut(frame.expand(document.nodesWithoutLinks.iterator))
+    marks.writtenOut(Frame.root(this, document.source).page(document.nodesWithoutLinks))
 
   /** Whether `title` is a page, for `#ifexist`. */
   def isThere(title: Title): Boolean =
