@@ -1,8 +1,8 @@
 <?php
 /** What a binding made from a metadata file asks for, and what it reads from the answer. */
 class Selections {
-	/** The user of an answer is read with its flags, which have no lines. */
-	private const FLAGS = [ 'anon', 'temp', 'userhidden' ];
+	/** The flags that a user is read with, which have no lines. */
+	private const FLAGS = [ 'anon', 'temp' ];
 
 	/** @var array<string,array{group:string,parts:list<string[]>,reads:string[]}> by key */
 	private array $lines = [];
@@ -15,8 +15,9 @@ class Selections {
 	/** @var string[] what is wrong with the file: it would be checked only in part */
 	public readonly array $faults;
 
-	/** @param string[] $defaults the prop values that the module sends when it is asked for none */
-	public function __construct( string $text, array $defaults ) {
+	/** @param string[] $defaults the prop values that the module sends when it is asked for none
+	 * @param string[] $opaque the keys that are not opened, so nothing is known of what is inside */
+	public function __construct( string $text, array $defaults, array $opaque = [] ) {
 		$file = new Metadata( $text );
 		$named = $file->default ?? [];
 		$this->default = $file->default ?? $defaults;
@@ -31,6 +32,8 @@ class Selections {
 		foreach ( $this->nested as $path ) {
 			if ( !isset( $this->lines[Answer::keyOf( $path )] ) ) {
 				$faults[] = "$path: there is no line of " . Answer::keyOf( $path );
+			} elseif ( in_array( Answer::keyOf( $path ), $opaque, true ) ) {
+				$faults[] = "$path: nothing inside " . Answer::keyOf( $path ) . ' is checked, so it has no lines';
 			}
 		}
 		$this->faults = $faults;
@@ -56,15 +59,13 @@ class Selections {
 
 	/** The keys, nested ones too, that are in none of these paths.
 	 * @param string[] $paths of all the answers that were compared
-	 * @param string[] $opaque keys that are not opened, so nothing is known of what is inside
 	 * @return string[] */
-	public function notIn( array $paths, array $opaque ): array {
+	public function notIn( array $paths ): array {
 		$in = static function ( string $key ) use ( $paths ): bool {
 			$pattern = str_replace( '\{\}', '\.[^.\[]+', preg_quote( $key, '/' ) ); // `{}` is a key that is data
 			return preg_grep( "/^$pattern$/D", $paths ) !== [];
 		};
-		$keys = [ ...array_map( 'strval', array_keys( $this->lines ) ),
-			...array_filter( $this->nested, static fn ( $path ) => !in_array( Answer::keyOf( $path ), $opaque, true ) ) ];
+		$keys = [ ...array_map( 'strval', array_keys( $this->lines ) ), ...$this->nested ];
 		$out = array_values( array_filter( $keys, static fn ( $key ) => !$in( $key ) ) );
 		sort( $out );
 		return $out;

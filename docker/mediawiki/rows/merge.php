@@ -51,7 +51,7 @@ if ( $what === 'facts' ) {
 	$file = "/tmp/files/query+$name.tsv";
 	$text = file_get_contents( $file );
 	$unseen = ( new Selections( $text, [] ) )
-		->notIn( array_map( 'strval', array_keys( $seen ) ), $given['opaque'] ?? [] );
+		->notIn( array_map( 'strval', array_keys( $seen ) ) );
 	$named = $given['unseen'] ?? [];
 	foreach ( array_diff( $unseen, array_keys( $named ) ) as $key ) {
 		$faults[] = "$key is in no row, so it is not checked";
@@ -70,7 +70,7 @@ if ( $what === 'facts' ) {
 	}
 	echo '  ', count( $differences ), ' differences in ', array_sum( array_column( $runs, 'rows' ) ), " rows\n";
 	$right = $differences === [] && $faults === [] && $left === [];
-	file_put_contents( $file, ( new Metadata( $text ) )->after( $right ) );
+	file_put_contents( $file, ( new Metadata( $text ) )->after( $right, $differences !== [] ) );
 	echo $right ? "  checked\n" : "  not noted as checked\n";
 }
 foreach ( array_unique( $faults ) as $fault ) {

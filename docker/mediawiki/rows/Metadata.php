@@ -49,10 +49,12 @@ class Metadata {
 		return substr( hash( 'sha256', $text ), 0, self::FINGERPRINT_LENGTH );
 	}
 
-	/** The file's text with what a check found. One without a fault puts the fingerprint in the head; one
-	 * with a fault takes an earlier fingerprint out, but keeps the reason of a file that can't be checked. */
-	public function after( bool $right ): string {
-		$drop = $right ? '' : '(?!no, )';
+	/** The file's text with what a check found. One without a fault puts the fingerprint in the head. One
+	 * with a difference takes the head out, whatever it said: the file is known to be wrong. One that only
+	 * left something unchecked takes an earlier fingerprint out, and keeps the reason of a file that can't
+	 * be checked. */
+	public function after( bool $right, bool $differs = false ): string {
+		$drop = $right || $differs ? '' : '(?!no, )';
 		$text = preg_replace( '/^' . self::CHECKED . "$drop.*\n/m", '', $this->text );
 		// It is the last head, before the line of the columns.
 		return $right ? preg_replace( '/^(?!#)/m', self::CHECKED . $this->fingerprint() . "\n", $text, 1 ) : $text;

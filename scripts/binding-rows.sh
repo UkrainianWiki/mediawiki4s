@@ -178,6 +178,7 @@ misspelt|: titel is in no row, so it is not checked
 no-group|.tsv: the head `default` names `titel`, which is no group
 no-parent|.tsv: params.example: there is no line of params
 twice|.tsv: the key title twice
+opaque|.tsv: params.nosuchkey: nothing inside params is checked
 FILES
   echo "self-test passed"
 }
