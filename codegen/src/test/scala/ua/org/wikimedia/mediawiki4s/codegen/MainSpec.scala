@@ -66,7 +66,10 @@ class MainSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       case (status, _) => status shouldBe 0
     Files.readString(fileOf(r)) shouldBe first
 
-    val settled = first.replace("\t?always\trecorded/-", "\talways\trecorded/source")
+    val settled = first.replace(
+      "\t?always\t-\t-\trecorded/recorded/-",
+      "\talways\t-\t-\trecorded/recorded/source"
+    )
     settled should not be first
     Files.writeString(fileOf(r), settled)
     val changed = ujson.read(recorded)

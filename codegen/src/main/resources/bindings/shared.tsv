@@ -1,0 +1,4 @@
+# The types that a metadata file (bindings/{set}/{path}.tsv) may name though they are written by hand
+# or belong to another binding: the name, then its path in Scala. Each has a given FieldReader in
+# its companion. The lines are sorted.
+ChangeType	ua.org.wikimedia.mediawiki4s.modules.RecentChanges.ChangeType

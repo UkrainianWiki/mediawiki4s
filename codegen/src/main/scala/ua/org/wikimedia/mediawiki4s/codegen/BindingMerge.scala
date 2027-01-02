@@ -71,9 +71,12 @@ object BindingMerge:
       recording.path,
       before.fold(recording.rows)(_.rows),
       before.fold(asked.generator)(_.generator),
+      before.flatMap(_.model),
       before.flatMap(_.default),
       facts.unanswered.toVector.sorted,
-      (lines.map(_.line) ++ notSeen.toVector.map(known)).sortBy(_.key)
+      before.fold(Vector.empty)(_.lists),
+      before.flatMap(_.checked),
+      inOrder(before, lines.map(_.line))
     )
     Merged(
       file,
@@ -82,6 +85,19 @@ object BindingMerge:
         lines.flatMap(_.contradictions),
       notSeen.toVector.sorted
     )
+
+  /** The lines of `before` in its order, those of `merged` in their place, and after them the new
+    * ones by name: the order is that of the fields, which a person gives them.
+    */
+  private[codegen] def inOrder(
+      before: Option[BindingFile],
+      merged: Vector[BindingLine]
+  ): Vector[BindingLine] =
+    val old = before.fold(Vector.empty)(_.lines)
+    val byKey = merged.map(line => line.key -> line).toMap
+    val own = old.map(_.key).toSet
+    old.map(line => byKey.getOrElse(line.key, line)) ++
+      merged.filterNot(line => own(line.key)).sortBy(_.key)
 
   /** A merged line, and where the recording says otherwise. */
   private final case class Line(line: BindingLine, contradictions: Vector[String])
@@ -98,12 +114,11 @@ object BindingMerge:
     ).flatten
 
   /** The settled prop values that the module does not have. */
-  private def unknownProps(file: BindingFile, values: Set[String]): Vector[String] =
+  private[codegen] def unknownProps(file: BindingFile, values: Set[String]): Vector[String] =
     for
       line <- file.lines
-      value <- line.prop match
-        case Settled(prop) => prop.split('|').toVector.filterNot(values + BindingFile.Always)
-        case Open(_)       => Vector.empty
+      props <- line.props.toVector
+      value <- props.values.filterNot(values)
     yield s"${line.key}: $value is no value of the module's prop"
 
   private val Rows = "rows"
@@ -200,10 +215,10 @@ object BindingMerge:
   private def nested(key: String): Boolean = key.contains('.')
 
   /** The prop value's own name when there is one; a nested key belongs to its parent's. */
-  private def groupOf(key: String, prop: Cell): Cell = prop match
-    case _ if nested(key)                                                      => Settled("")
-    case Settled(value) if value != BindingFile.Always && !value.contains('|') => Settled("")
-    case _                                                                     => Open(None)
+  private[codegen] def groupOf(key: String, prop: Cell): Cell = prop match
+    case _ if nested(key)                                  => Settled("")
+    case Settled(value) if Props.of(value).single.nonEmpty => Settled("")
+    case _                                                 => Open(None)
 
   private val ExamplesRemark = Remark(SeenIn, Set("MediaWiki's examples only"))
 
@@ -376,7 +391,11 @@ object BindingMerge:
           Open(None),
           Open(None),
           None,
+          Vector.empty,
           None,
+          None,
+          None,
+          "",
           ExamplesRemark.text
         )
       else
@@ -390,8 +409,12 @@ object BindingMerge:
           prop,
           typed.cell,
           presence,
+          None,
+          Vector.empty,
+          basisOf(prop),
           typed.basis,
           presenceBasis,
+          "",
           noteOf(
             broughtRemarks(prop, fact.presentWith) ++ typeRemarks(fact, typed) ++ remarksOf(fact)
           )
@@ -434,12 +457,17 @@ object BindingMerge:
       line.copy(
         group = if line.group.isOpen then groupOf(line.key, prop) else line.group,
         prop = prop,
+        propBasis = if line.prop.isOpen then basisOf(prop) else line.propBasis,
         tpe = tpe.cell,
         presence = presence,
         typeBasis = tpe.basis,
         presenceBasis = presenceBasis,
         note = noted(kept, noteOf(broughtRemarks(prop, brought) ++ onType ++ remarksOf(fact)))
       )
+
+    /** The basis of a `prop` that the recording filled in. */
+    private def basisOf(prop: Cell): Option[Basis] =
+      Option.unless(prop.isOpen)(Basis.Recorded)
 
     private def propOf(fact: KeyFact): Cell =
       if !fact.singleValued || fact.presentWith.isEmpty then Open(None)
@@ -460,7 +488,9 @@ object BindingMerge:
       */
     private def propFrom(before: Cell, fresh: Cell, brought: Set[String]): Cell =
       (before, fresh) match
-        case (Settled(_), _) | (_, Open(None))                                => before
+        case (Settled(_), _) | (_, Open(None)) => before
+        // A recording does not tell parts from alternatives.
+        case (Open(Some(values)), _) if Props.of(values).parts.size > 1       => before
         case (_, Settled(BindingFile.Always)) | (Open(None), _)               => fresh
         case (_, Settled(seen)) if seen == joined(brought.toVector*)          => fresh
         case (Open(Some(BindingFile.Always)), Open(Some(BindingFile.Always))) => before
@@ -611,13 +641,18 @@ object BindingMerge:
       ).filter(_.items.nonEmpty)
 
     /** Where the recording says otherwise than a settled `prop`. A value that brought no key at all
-      * says nothing, and a flag's values are those of the states that were seeded.
+      * says nothing, and a flag's values are those of the states that were seeded. Of several parts
+      * one alone may bring the key or not, and with a part `always` every value may.
       */
     private def ofProp(line: BindingLine, fact: KeyFact): Vector[String] = line.prop match
       case Settled(value) if fact.singleValued =>
-        val settled = if value == BindingFile.Always then allValues else value.split('|').toSet
+        val props = Props.of(value)
+        val settled =
+          if props.parts.exists(_.contains(BindingFile.Always)) then allValues
+          else props.values.toSet
         val lacking =
-          if stateFlag(fact) then Set.empty else settled.intersect(bringing) -- fact.presentWith
+          if stateFlag(fact) || props.parts.size > 1 then Set.empty
+          else settled.intersect(bringing) -- fact.presentWith
         lacking.toVector.sorted
           .map(one => s"brought by $one, but not in this recording") ++
           (fact.presentWith -- settled).toVector.sorted

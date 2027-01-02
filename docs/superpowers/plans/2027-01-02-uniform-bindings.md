@@ -144,9 +144,15 @@ Columns, in order: `key group field prop type presence since column basis doc no
 
 One fingerprint for the file does what the design asks for each group: any change of a group changes it.
 
-- [ ] **Step 1: Failing spec.** The round trip with every new column and head; lines keep the file's order, and an unsorted file is no error any more; refused with the line number: a `doc` with `::`, `()`, `*/` or a tab; `since` that is not `1.{number}`; a `column` that is not `table.column`; `always` as an alternative beside another; an unknown `one-of`; a closed list nobody uses or named twice; a `basis` of two parts. The fingerprint changes with a key's group, its `prop` and `default`, and not with `doc`, `note` or the order.
-- [ ] **Step 2:** `sbt "codegen/testOnly *BindingFileSpec *BindingMergeSpec"` fails. **Step 3:** implement; `BindingMerge` adds new keys after the file's own, those among themselves by name. **Step 4:** it passes.
-- [ ] **Step 5:** commit `codegen: descriptions, versions, columns and closed lists in the metadata file`.
+- [x] **Step 1: Failing spec.** The round trip with every new column and head; lines keep the file's order, and an unsorted file is no error any more; refused with the line number: a `doc` with `::`, `()`, `*/` or a tab; `since` that is not `1.{number}`; a `column` that is not `table.column`; `always` as an alternative beside another; an unknown `one-of`; a closed list nobody uses or named twice; a `basis` of two parts. The fingerprint changes with a key's group, its `prop` and `default`, and not with `doc`, `note` or the order.
+- [x] **Step 2:** `sbt "codegen/testOnly *BindingFileSpec *BindingMergeSpec"` fails. **Step 3:** implement; `BindingMerge` adds new keys after the file's own, those among themselves by name. **Step 4:** it passes.
+- [x] **Step 5:** commit `codegen: descriptions, versions, columns and closed lists in the metadata file`.
+
+Changed while it was built:
+
+- The head of a file whose groups can't be checked is `# checked: no, {reason}`; several columns in `column` are joined by `|`.
+- A settled `prop` needs a basis, as a type and a presence do, and `rows` is no basis for a `Long`, a closed list or a shared type.
+- A `prop` of several parts is not contradicted by a recording in which one of its values did not bring the key: a part alone may give it or not.
 
 ### Task 3: Rows into a file
 

@@ -60,8 +60,48 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     file.default shouldBe None
   }
 
-  it should "sort the keys" in {
-    merged(fact("b"), fact("a")).file.lines.map(_.key) shouldBe Vector("a", "b")
+  it should "sort the keys of a new file, and add new ones after a file's own" in {
+    val first = merged(fact("b"), fact("a")).file
+    first.lines.map(_.key) shouldBe Vector("a", "b")
+    val moved = first.copy(lines = first.lines.reverse)
+    again(moved, fact("aa"), fact("b"), fact("a"), fact("Z")).file.lines.map(_.key) shouldBe
+      Vector("b", "a", "Z", "aa")
+    // one that was not seen keeps its place
+    again(moved, fact("a"), fact("c")).file.lines.map(_.key) shouldBe Vector("b", "a", "c")
+  }
+
+  it should "say that the recording settled a prop, and keep what it does not know of" in {
+    line(fact("a")).propBasis shouldBe Some(Basis.Recorded)
+    line(fact("a").copy(singleValued = false)).propBasis shouldBe None
+    val own = merged(fact("a"), others).file
+    val person = settled(own, "a")(
+      _.copy(since = Some("1.41"), columns = Vector("page.page_id"), doc = "A text.")
+    ).copy(model = Some("Example"), checked = Some(Checked.Unchecked("a reason")))
+    val result = again(person, fact("a").copy(absentIn = Absent), others).file
+    result.copy(lines = result.lines.drop(1)) shouldBe person.copy(lines = person.lines.drop(1))
+    result.lines.take(1).map(l => (l.since, l.columns, l.doc)) shouldBe
+      Vector((Some("1.41"), Vector("page.page_id"), "A text."))
+  }
+
+  it should "ask of a prop of parts only that no other value brought the key" in {
+    val base = merged(fact("a"), others).file
+    def problems(prop: String, by: String*) =
+      again(
+        settled(base, "a")(_.copy(prop = Settled(prop), propBasis = Some(Basis.Rows))),
+        fact("a").copy(presentWith = by.toSet),
+        others,
+        fact("zz")
+      ).contradictions
+    // Each part alone gives some of it: what one brought in the seeded states shows no more.
+    problems("ids|title&user", "ids") shouldBe empty
+    problems("ids|title&user", "ids", "details") shouldBe
+      Vector("a: brought by details too, which the line lacks")
+    problems("always&user", "ids", "title", "user", "details") shouldBe empty
+    problems("ids&titel", "ids") shouldBe Vector("a: titel is no value of the module's prop")
+    val open = settled(base, "a")(_.copy(prop = Open(Some("ids&user")), propBasis = None))
+    again(open, fact("a").copy(presentWith = Set("ids")), others).file.lines
+      .map(_.prop)
+      .headOption shouldBe Some(Open(Some("ids&user")))
   }
 
   it should "settle the prop values that brought a key alone" in {
@@ -472,6 +512,7 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     val before = settled(merged(fact("a", "boolean"), others).file, "a")(
       _.copy(
         prop = Settled("details"),
+        propBasis = Some(Basis.Source),
         presence = Settled("flag"),
         presenceBasis = Some(Basis.Source)
       )
@@ -576,8 +617,12 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
         Settled("details"),
         Settled("PageTitle"),
         Open(Some("optional")),
+        None,
+        Vector.empty,
+        Some(Basis.Recorded),
         Some(Basis.Source),
         None,
+        "",
         "ApiQueryExamples::run; missing in: a state, other state"
       )
     )
@@ -726,7 +771,9 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
   it should "not report a flag's settled prop values that no seeded state shows" in {
     val flag = fact("a", "boolean").copy(presentWith = Set("ids", "title"), absentIn = Absent)
     val person =
-      settled(merged(flag, fact("z")).file, "a")(_.copy(prop = Settled("ids|title|user")))
+      settled(merged(flag, fact("z")).file, "a")(
+        _.copy(prop = Settled("ids|title|user"), propBasis = Some(Basis.Source))
+      )
     again(person, flag, fact("z")).contradictions shouldBe empty
     // Nor when every kept row has it.
     again(person, flag.copy(absentIn = Vector.empty), fact("z")).contradictions shouldBe empty
@@ -736,7 +783,9 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "report a settled prop value that the module does not have, seen or not" in {
-    val typo = settled(merged(fact("a"), others).file, "a")(_.copy(prop = Settled("details|titel")))
+    val typo = settled(merged(fact("a"), others).file, "a")(
+      _.copy(prop = Settled("details|titel"), propBasis = Some(Basis.Source))
+    )
     val expected = Vector("a: titel is no value of the module's prop")
     again(typo, fact("a"), others).contradictions shouldBe expected
     again(typo, others).contradictions shouldBe expected
