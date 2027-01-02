@@ -170,3 +170,34 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told("<table><td>one</td></table>\n* a\n* b", "one" -> "\n* x") shouldBe Some("a list")
     told("<table><td>one</td></table>\n\n* a\n* b", "one" -> "\n* x") shouldBe None
   }
+
+  /** MediaWiki ends it where it ends the one around it, with an empty row more. */
+  it should "tell of a table without its end in the text that goes" in {
+    val page = "<table><tr><td>\n{|\n</td><td>x</td></tr></table>"
+    told(page, "\n{|\n</td><td>x</td></tr></table>" -> "z") shouldBe Some(
+      "a table without its end"
+    )
+    told("{|\n| a\n{|\n<table><td>b</table>\n|}\nend", "\n{|\n<table><td>b</table>" -> "") shouldBe
+      Some("a table without its end")
+    told("{|\n|+ <table>\n| b\n|}\nend", "<table>\n| b\n|}\nend" -> "a") shouldBe
+      Some("a table without its end")
+  }
+
+  /** In the line of a mark it splits the text behind a `</table>` at each `||`, and else not. */
+  it should "tell of a new line before the end in HTML of a table of marks" in {
+    val page = "{|\n| one</table> || b\n"
+    told(page, "one" -> "a\nc") shouldBe Some("a table that ends in HTML")
+    told(page, "one" -> "a") shouldBe None
+    told("{|\n| one\n</table> || b\n", "one" -> "a\nc") shouldBe None
+  }
+
+  /** In lines with a tag of a cell MediaWiki begins or ends the paragraphs of what follows. */
+  it should "tell of a new line before a text that is in no cell of a table in HTML" in {
+    val page = "<table><tr><td>one</td></tr> b\nc\n<tr><td>two</td></tr></table>"
+    told(page, "one" -> "\na") shouldBe Some("a text in no cell of table 1")
+    told(page, "one" -> "<div>a</div>") shouldBe Some("a text in no cell of table 1")
+    told(page, "one" -> "x") shouldBe None
+    told(page, "two" -> "\nd") shouldBe None
+    told("<table><td>one</td><caption>a\nb</caption></table>", "one" -> "c\nd") shouldBe
+      Some("a caption behind the cells of table 1")
+  }

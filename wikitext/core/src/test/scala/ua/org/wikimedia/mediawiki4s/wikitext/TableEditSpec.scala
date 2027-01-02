@@ -203,6 +203,33 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     after("{|\n| a<!--x-->\n|}", "a", "b <!--c-->") shouldBe "{|\n| b <!--c--><!--x-->\n|}"
   }
 
+  /** MediaWiki reads its braces as text and ends the cell at its `|`. */
+  it should "refuse a call that no page can answer" in {
+    refusal("{|\n| a || b\n|}", "a", "{{c<b>|d}}") shouldBe EditRefusal.Value
+    refusal("{|\n! a !! b\n|}", "a", "{{!!-->}}") shouldBe EditRefusal.Value
+    refusal("{|\n| {{c<b>|d}} || b\n|}", "{{c<b>|d}}", "a") shouldBe EditRefusal.Page
+    after("{|\n| a || b\n|}", "a", "{{c<b>}}") shouldBe "{|\n| {{c<b>}} || b\n|}"
+  }
+
+  /** A `<ref>` that is not closed takes the rest of its row, or of the table, into the cell. */
+  it should "refuse to take away other cells that a tag has made a part of the text" in {
+    def first(page: String): String = parse(page).tables.head.rows.head.cells.head.text
+    Vector(
+      "{|\n| a<ref>b || c\n|-\n| d<ref>e</ref>\n|}",
+      "{|\n| a<ref>b\n| c</ref>\n|}",
+      "<table><tr><td>a<ref>b</td><td>c<ref>d</ref></td></tr></table>"
+    ).foreach: page =>
+      withClue(page):
+        refusal(page, first(page), "x") shouldBe EditRefusal.OtherCalls
+        val read = parse(page)
+        val cell = read.tables.head.rows.head.cells.head
+        read.edited(Vector(cell.set("x", Swallowed.Drop))) should include("x")
+    val two = "{|\n| a<ref>b\n|}\n{|\n| c</ref>\n|}"
+    refusal(two, first(two), "x") shouldBe EditRefusal.OtherCalls
+    val whole = "{|\n| a<ref>[[b|c]] {{d|e}}\n{|\n| f || g\n|}</ref>\n|}"
+    after(whole, first(whole), "x") shouldBe "{|\n| x\n|}"
+  }
+
   it should "refuse marks that count where the page is transcluded" in {
     refused(EditRefusal.Value, table, "c")(
       "<noinclude>a</noinclude>",

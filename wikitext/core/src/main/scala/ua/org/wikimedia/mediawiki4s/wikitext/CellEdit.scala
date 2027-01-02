@@ -105,19 +105,25 @@ private[wikitext] final class CellEdit(
       .collect { case Node.Text(span) => alone.text(span) }
       .exists(written => written.contains("[[") || written.contains("{{"))
     if isOpen then refuse(EditRefusal.Value, "a bracket in the new text is not closed")
+    if hasUnanswered(alone, alone.all) then
+      refuse(EditRefusal.Value, "the new text has a call of a name that no page can have")
     val comments = alone.all.collect { case Node.Comment(span) => Blanks.trimmed(alone.text(span)) }
     if !comments.forall(isWhole) then
       refuse(EditRefusal.Value, "a comment in the new text is not closed")
 
   private def checkAlone(change: Edit.Change): Unit =
-    val (before, after) = around(change.span)
+    if !isOneCell(change.text, around(change.span)) then
+      refuse(EditRefusal.Value, "the new text would not be read as that of one cell")
+
+  /** Whether `written`, between what stays of the content, is read as the text of one cell. */
+  private def isOneCell(written: String, rest: (String, String)): Boolean =
+    val (before, after) = rest
     val start = s"$beginning$mark$before"
     val end = s"$after$ending"
     val plain = Wikitext.parse(s"$start$Plain$end", page.syntax)
-    val made = Edit.Change(Span(start.length, start.length + Plain.length), change.text)
-    val read = Wikitext.parse(s"$start${change.text}$end", page.syntax)
-    if TableGuard.damage(plain, Vector(made), read).isDefined then
-      refuse(EditRefusal.Value, "the new text would not be read as that of one cell")
+    val made = Edit.Change(Span(start.length, start.length + Plain.length), written)
+    val read = Wikitext.parse(s"$start$written$end", page.syntax)
+    TableGuard.damage(plain, Vector(made), read).isEmpty
 
   private def isInMarks: Boolean = page.tablePlaces.isInMarks(cell.span)
   private def isHtml: Boolean = mark.startsWith("<")
@@ -142,12 +148,25 @@ private[wikitext] final class CellEdit(
       s"$end$next $Plain\n|}"
 
   private def checkLoss(old: Span): Unit =
+    val gone = content.nodes.filter(_.span.start < old.end)
+    if hasUnanswered(page, gone.iterator) then
+      refuse(EditRefusal.Page, "it has a call of a name that no page can have")
     page.surroundings.loss(old).foreach(refuse(EditRefusal.Page, _))
     if swallowed == Swallowed.Refuse && page.tablePlaces.hasCallLine(old) then
       refuse(
         EditRefusal.OtherCalls,
         "a line of its text begins with a call, which may stand for rows or cells"
       )
+    if swallowed == Swallowed.Refuse && gone.exists(hasCells) then
+      refuse(EditRefusal.OtherCalls, "a tag in its text has other cells in it")
+
+  /** Whether `node` is a tag such as `<ref>` that has more than the text of one cell in it. */
+  private def hasCells(node: Node): Boolean = node match
+    case tag: Node.Extension if WikiSyntax.WikitextTags(tag.tag) =>
+      tag.content
+        .map(page.text)
+        .exists(written => written.exists("|!<".contains(_)) && !isOneCell(written, ("", "")))
+    case _ => false
 
 private object CellEdit:
 
@@ -161,6 +180,15 @@ private object CellEdit:
 
   /** The marks of a cell that is not the first of its line. */
   private val Seconds = Vector(TableMarks.Cells, TableMarks.Headers, "{{!}}{{!}}")
+
+  /** Whether `nodes` have a call of a name that no page can have, with a `|`, a `!` or more lines.
+    * Its braces are text for MediaWiki, and what is between them may be marks of the table.
+    */
+  private def hasUnanswered(page: Document, nodes: Iterator[Node]): Boolean = nodes.exists:
+    case call: Node.Template =>
+      page
+        .calledBy(call) == CalledName.Impossible && page.text(call.span).exists("|!\n".contains(_))
+    case _ => false
 
   private def isWhole(comment: String): Boolean =
     comment.endsWith(TagMarks.CommentEnd) &&

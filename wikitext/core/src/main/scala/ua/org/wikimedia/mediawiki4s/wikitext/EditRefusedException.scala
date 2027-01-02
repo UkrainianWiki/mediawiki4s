@@ -24,6 +24,7 @@ enum EditRefusal:
 
   /** Calls would go with the old text, which [[Swallowed.Drop]] allows: others of the same template
     * with a value, and with the text of a cell those that begin a line, which may stand for rows.
+    * Or other cells would go, which a tag without its end has made a part of the text.
     */
   case OtherCalls
 

@@ -22,6 +22,9 @@ private[wikitext] object TableGuard:
         val rest = Vector(
           Option.when(isInLine && markGoesOn(changed))(EmphasisName),
           Option.when(isInLine && webLinkGoesOn(before, after, changed))(WebLinkName),
+          Option.when(hasNoEnd(changed))("a table without its end"),
+          Option.when(endsInLine(before, changed))("a table that ends in HTML"),
+          Option.when(isInLine)(looseBehind(before, changed)).flatten,
           Option.when(isIndentOther(before, after, changed))("the indent of a table"),
           Option.when(quotationGoesOn(before, after, changed))("a quotation")
         )
@@ -103,8 +106,10 @@ private[wikitext] object TableGuard:
         Seen(Sort.Table, table.span, attributes(table.attributes), Vector(table.isHtml))(name)
       val caption = table.caption.map(cell(_, TablePlaces.caption(name)))
       val loose = table.loose.iterator.map: span =>
-        Seen(Sort.Loose, span, Vector.empty, Vector.empty)(s"a text in no cell of $name")
+        Seen(Sort.Loose, span, Vector.empty, Vector.empty)(looseIn(name))
       Iterator.single(whole) ++ caption ++ rows(table, name) ++ loose
+
+  private def looseIn(table: String): String = s"a text in no cell of $table"
 
   private def rows(table: Table, name: String): Iterator[Seen] =
     table.rows.iterator.zipWithIndex.flatMap: (row, r) =>
@@ -196,7 +201,63 @@ private[wikitext] object TableGuard:
         isOtherEnd || (goesOn && was.hasEndBehind(one.old.end))
     }
 
+  /** The text in no cell of a table in HTML, or its caption where that stands behind cells, that
+    * has other lines before it than it had. In a line with a tag of a cell or a block MediaWiki
+    * begins or ends the paragraphs of the next ones.
+    */
+  private def looseBehind(before: Document, changed: Vector[Changed]): Option[String] =
+    val meant = changed.filter(_.has(_.exists(char => char == '\n' || char == '<'))).map(_.old.end)
+    val ends = meant.toArray
+    def nameOf(table: Table, n: Int): Option[String] =
+      val name = TablePlaces.table(n)
+      val cells = table.rows.flatMap(_.cells).map(_.span.start).toArray
+      // behind a change in the table, with no cell between the two
+      def isNext(place: Int): Boolean = meant
+        .lift(NodeRow.lastUpTo(ends, place))
+        .exists: from =>
+          from > table.span.start &&
+            cells.lift(NodeRow.lastUpTo(cells, place - 1)).forall(_ < from)
+      table.loose
+        .collectFirst { case span if isNext(span.start) => looseIn(name) }
+        .orElse:
+          table.caption.collect:
+            case caption if isNext(caption.span.start) => s"a caption behind the cells of $name"
+    before.tables.iterator.zipWithIndex
+      .filter((table, _) => table.isHtml && (table.loose.nonEmpty || table.caption.nonEmpty))
+      .flatMap(nameOf)
+      .nextOption()
+
+  /** Whether a change puts a line's end before the `</table>` that ends a table of marks, or takes
+    * one: in the line of a mark MediaWiki splits the text behind that tag too.
+    */
+  private def endsInLine(before: Document, changed: Vector[Changed]): Boolean =
+    val meant = changed.filter(_.has(_.contains('\n'))).map(_.old.end)
+    val starts = meant.toArray
+    meant.nonEmpty && before.tables.exists: table =>
+      !table.isHtml && endsWithTag(before, table.span) &&
+        meant
+          .lift(NodeRow.lastUpTo(starts, table.span.end))
+          .exists: from =>
+            val line = before.source.indexOf('\n', from)
+            from > table.span.start && (line < 0 || line >= table.span.end)
+
+  private def endsWithTag(page: Document, table: Span): Boolean =
+    val tag = page.source.lastIndexOf('<', table.end - 1)
+    tag >= table.start && EndTag.matches(page.text(Span(tag, table.end)))
+
   // What holds for the rest of the page
+
+  /** Whether a table without its end goes or comes: what ends the one around it ends it too, and
+    * MediaWiki then gives that one a row more.
+    */
+  private def hasNoEnd(changed: Vector[Changed]): Boolean =
+    def isOpen(page: Document, spans: Vector[Span]): Boolean =
+      val starts = spans.map(_.start).toArray
+      page.tables.exists: table =>
+        !hasEnd(page, table) &&
+          spans.lift(NodeRow.lastUpTo(starts, table.span.start)).exists(table.span.start < _.end)
+    changed.headOption.exists: one =>
+      isOpen(one.before, changed.map(_.old)) || isOpen(one.after, changed.map(_.now))
 
   /** Whether the last `{|` before the end of a changed text has another indent than before. By it
     * MediaWiki ends the indent of the table around the text too.
@@ -208,6 +269,10 @@ private[wikitext] object TableGuard:
   ): Boolean =
     val (was, is) = (Indents(before), Indents(after))
     changed.exists(one => was.at(one.old.end) != is.at(one.now.end))
+
+  private def hasEnd(page: Document, table: Table): Boolean =
+    if table.isHtml then endsWithTag(page, table.span)
+    else page.source.charAt(table.span.end - 1) == '}'
 
   private final class Indents(page: Document):
     private val tables = page.tables.filterNot(_.isHtml)
@@ -241,4 +306,5 @@ private[wikitext] object TableGuard:
 
   private val EmphasisName = "a bold or italic text"
   private val WebLinkName = "a link to the web"
+  private val EndTag = "(?i)</table[^<>]*>".r
   private val Quotation = "(?i)</?blockquote".r

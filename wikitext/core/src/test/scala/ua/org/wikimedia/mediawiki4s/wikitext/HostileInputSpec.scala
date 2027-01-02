@@ -480,7 +480,9 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "a row of two cells" -> s"{|\n${s"|-\n| $cells || @\n" * NestedTimes}|}",
     "cells of one line in HTML" ->
       s"<table>${s"<tr><td>$cells</td><td>@</td></tr>" * NestedTimes}</table>",
-    "tables in one another" -> ("{|\n| @\n" * NestedTimes + "|}\n" * NestedTimes)
+    "tables in one another" -> ("{|\n| @\n" * NestedTimes + "|}\n" * NestedTimes),
+    "tables in HTML in one another" ->
+      ("<table><caption>a</caption>b<tr><td>@" * NestedTimes + "</td></tr></table>" * NestedTimes)
   )
 
   behavior of "TableGuard"
@@ -489,8 +491,8 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     it should s"compare $NestedTimes changes, each in $what, in a time that grows with them" in {
       val pieces = text.split('@').toVector
       val places = pieces.init.scanLeft(-1)((at, piece) => at + piece.length + 1).tail
-      val changes = places.map(at => Edit.Change(Span(at, at + 1), "[//example.org e] ''f''"))
-      val after = pieces.mkString("[//example.org e] ''f''")
+      val changes = places.map(at => Edit.Change(Span(at, at + 1), "[//example.org e] ''f''<br>"))
+      val after = pieces.mkString("[//example.org e] ''f''<br>")
       val nanos = SmallStack:
         val threads = ManagementFactory.getThreadMXBean
         val before = threads.getCurrentThreadCpuTime

@@ -149,7 +149,9 @@ final class TableCell private[wikitext] (
     *   - a `<noinclude>`, `<onlyinclude>` or `<includeonly>` in it or in the old text;
     *   - a cell that a link or the like reaches out of, `[[a||b]]`;
     *   - an old text with a line that begins with a call: that may stand for rows or cells, as
-    *     [[Table.loose]] tells. The form with [[Swallowed]] may drop it.
+    *     [[Table.loose]] tells. The form with [[Swallowed]] may drop it;
+    *   - an old text with a `<ref>` or the like that has other cells in it, as one without its end
+    *     has. That form may drop these too.
     *
     * A list or a table in the new text has to begin a line: `"\n* a"`. A cell of a page read with
     * [[Wikitext.parseTranscluded]] is a mistake of the program, for which there is a plain
@@ -157,8 +159,9 @@ final class TableCell private[wikitext] (
     */
   def set(text: String): Edit = set(text, Swallowed.Refuse)
 
-  /** The same, told what to do with lines of the old text that begin with a call:
-    * [[Swallowed.Drop]] takes them away with it. All else that is refused is refused then too.
+  /** The same, told what to do with lines of the old text that begin with a call, and with cells
+    * that a tag has in it: [[Swallowed.Drop]] takes them away with it. All else that is refused is
+    * refused then too.
     */
   def set(text: String, swallowed: Swallowed): Edit = source.edit(this, text, swallowed)
 

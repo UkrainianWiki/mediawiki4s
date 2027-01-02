@@ -288,6 +288,32 @@ the memory of its text, so a tool that reads many pages keeps the values and not
 - **Edits inside a parameter's name** may make it equal to another name. Then the later one counts, as in MediaWiki; this is not refused.
 - **Refusals** are an `IllegalArgumentException`, never a value, and some messages do not name the parameter.
 
+### Cells of tables (`TableCell.set`)
+
+[The design](../../docs/superpowers/specs/2027-01-01-editing-tables-design.md); [checked against MediaWiki](../../docs/research/2027-01-02-table-edits.md).
+
+- **The finished page is read again:** tables, rows, cells, calls, links, tags of extensions and headings outside of the new texts have to be as before, else
+  the edit is refused as `Page`. An edit of calls alone is not read again. The new text is first read in a small table of its own, and refused as `Value`
+  when it is not the text of one cell there, whatever the page is.
+- **`{{!}}` is read as the `|` that it gives:** refused in a plain cell, where MediaWiki ends the attributes at it and shows only what follows, and allowed
+  where a `|` is. So a `|` is allowed in a cell in HTML, behind attributes that the cell has, and in a link.
+- **Blanks** at the ends of a new text are allowed, unlike in a named value of a call: a list or a table in a cell has to begin a line. `text` is then read
+  back without them. An empty cell gets the blanks that the one beside it has, and a text that begins with `-`, `+` or `}` a blank behind a `|` that
+  begins a line.
+- **A line of the old text that begins with a call** may stand for rows or cells, and only the wiki knows. Such an edit is refused as `OtherCalls`, which
+  says what can be done: `Swallowed.Drop`. So is a cell with a `<ref>` that has other cells in it, since it lacks its end. In a `<td>` of a table that is all in HTML a call makes no rows by its line, and is not asked about.
+- **In HTML cells of one line** MediaWiki reads bold, italic and `[https://… ]` over the line as a whole, and begins paragraphs and ends lists by it. An
+  edit that would change those of other cells is refused.
+- **An indented table (`:{|`)** is ended by the indent of the last `{|` before its `|}`. A table in its cell with another indent is refused, coming and going.
+- **Refused though MediaWiki would change one cell only:** a text with a bracket, comment or table that is not closed, one that would lose a part (`a | b`
+  shows `b`), one with `<onlyinclude>` and its kin, and some edits next to an open `<blockquote>`.
+- **Old text that is broken:** a table without its end, or a call whose name no page can have with a `|` or a line in it (`{{a<b>|c}}`, whose braces are
+  text for MediaWiki, so that the cell ends at the `|`), is not taken away.
+- **Known gaps:** cells that a tag without wikitext in it (`<math>`, `<nowiki>`) has taken are not seen, and go with the old text. Footnotes are numbered over the page, so the numbers in other cells change, and a `<ref>` in a `<ref>` is an error that goes when the
+  inner one is taken. What a template gives is not known: a call in the page that begins or ends a table or a tag is taken as text, also in a new text.
+  A call whose name no page can have is read as a call in the rest of the page too.
+- **Not yet:** rows are added and removed by a step of their own, and Java has no edits of tables.
+
 ### Pages that are broken already
 
 - **Rows in a value:** a tag that is not closed can make the next rows a part of a value. `set` and `remove` refuse to take away another call of the same
