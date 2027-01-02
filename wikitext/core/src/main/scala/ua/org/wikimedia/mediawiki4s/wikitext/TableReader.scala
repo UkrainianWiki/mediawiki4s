@@ -69,8 +69,9 @@ private final class TableReader(
       case one: TableTag.Begin if one.kind == Kind.Table => beginTable(one)
       case one: TableTag.Begin                           => open.headOption.foreach(_.begin(one))
       case one: TableTag.RowMark                         => open.headOption.foreach(_.mark(one))
-      case TableTag.End(Kind.Table, before, _, until)    =>
-        if open.nonEmpty then close(before, lines.after(until - 1))
+      case TableTag.End(Kind.Table, before, start, until) =>
+        if open.nonEmpty then
+          close(before, lines.after(until - 1), isByMark = text.charAt(start) != '<')
       case one: TableTag.End => open.headOption.foreach(_.end(one))
     open.headOption.foreach(_.read = tag.until)
 
@@ -81,12 +82,14 @@ private final class TableReader(
     open.push(table): Unit
     if !tag.isHtml then openWithMarks.push(table): Unit
 
-  /** Ends the innermost table, whose last cell ends at `before`, at `end` of the source. */
-  private def close(before: Int, end: Int): Unit =
+  /** Ends the innermost table, whose last cell ends at `before`, at `end` of the source: `isByMark`
+    * when a `|}` does.
+    */
+  private def close(before: Int, end: Int, isByMark: Boolean = false): Unit =
     val closed = open.pop()
     if openWithMarks.headOption.exists(_ eq closed) then openWithMarks.pop(): Unit
     closed.endRow(before)
-    val table = closed.made(end)
+    val table = closed.made(end, isByMark)
     done += table
     open.headOption.foreach: outer =>
       outer.piece.foreach(_.tables += table)
@@ -146,9 +149,10 @@ private final class TableReader(
         if row.isEmpty then
           val nowhere = Span(lines.place(tag.start), lines.place(tag.start))
           row = Some(
-            rowMark
+            tag.rowMark
               .filter(_ => tag.isFirst)
-              .fold(OpenRow(tag.start, nowhere))(mark => OpenRow(mark.start, mark.attributes))
+              .fold(OpenRow(tag.start, nowhere)): mark =>
+                OpenRow(if rowMark.contains(mark) then mark.start else tag.start, mark.attributes)
           )
         rowMark = None
         piece = Some(OpenPiece(tag, isLoose = false))
@@ -180,7 +184,7 @@ private final class TableReader(
       row.foreach(one => rows ++= one.made(end))
       row = None
 
-    def made(end: Int): Table =
+    def made(end: Int, isByMark: Boolean): Table =
       val before = NodeRow.lastUpTo(headingEnds, from)
       Table(
         document,
@@ -193,7 +197,8 @@ private final class TableReader(
         Span(lines.place(tag.line), end),
         tag.isHtml,
         emptyLines,
-        hasRowMark
+        hasRowMark,
+        isByMark
       )
   // scalafix:on DisableSyntax.var
 

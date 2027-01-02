@@ -305,6 +305,20 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     headed.loose shouldBe empty
   }
 
+  /** MediaWiki keeps them for the next cell with a mark, whatever stands between. */
+  it should "have the attributes of the last |- before the first cell with a mark" in {
+    def attributes(text: String): Vector[String] =
+      val read = page(text)
+      read.tables.flatMap(_.rows).map(row => read.text(row.attributes))
+    attributes("{|\n<tr><td>a\n|- class=x\n| b\n|}") shouldBe Vector("", "class=x")
+    attributes("{|\n|- class=x\n|+ c\n| b\n| c\n|-\n| d\n|}") shouldBe Vector("class=x", "")
+    attributes("{|\n|- class=x\n<tr class=y><td>a</td></tr>\n| b\n|}") shouldBe
+      Vector("class=y", "class=x")
+    attributes("{|\n|- class=x\n|-\n|+ c\n| b\n|}") shouldBe Vector("")
+    val read = page("{|\n|- class=x\n|+ c\n| b\n|}")
+    read.text(read.tables.head.rows.head.span) shouldBe "| b"
+  }
+
   it should "be none in another piece, or among the attributes of a mark" in {
     only("{|\n| a <ref><td></ref> {{a|<td>}} <nowiki><td></nowiki> <tdx>\n|}").map(_.size) shouldBe
       Vector(1)

@@ -33,6 +33,9 @@ private[wikitext] object TableGuard:
           Option.when(isInLine && (markGoesOn(changed) || callPartsMarks(changed)))(EmphasisName),
           Option.when(isOfHtmlRow && markEndsTag(before, after, rowPlaces))(EmphasisName),
           Option.when(linkHolds(before, newRows(made)))(LinkName),
+          Option.when(hasEmptyLines(before, rowPlaces))("an empty line"),
+          looseBefore(before, rowPlaces),
+          Option.when(losesFootnote(before, after, changed))(FootnoteName),
           Option.when(isInLine && webLinkGoesOn(before, after, changed))(WebLinkName),
           Option.when(hasNoEnd(changed))("a table without its end"),
           Option.when(endsInLine(before, changed))("a table that ends in HTML"),
@@ -90,6 +93,37 @@ private[wikitext] object TableGuard:
     val rows = ChangedPlaces(made.filter(one => Edit.Part.isRow(one.part)).map(_.change))
     rows.replaced.nonEmpty &&
     page.tables.exists(table => rows.isHolder(table.span) && hasTags(page, table))
+
+  /** Whether a row comes or goes in a table with a tag of HTML that has empty lines behind one
+    * another between its rows. MediaWiki makes a paragraph of those, but of none behind a line that
+    * begins a row or the table.
+    */
+  private def hasEmptyLines(page: Document, rows: ChangedPlaces): Boolean =
+    rows.replaced.nonEmpty && page.tables.exists: table =>
+      table.emptyLines > 0 && rows.isHolder(table.span) && hasTags(page, table)
+
+  /** The text in no cell right before a row that goes, in a table with tags of HTML: what stands
+    * behind the row may end or join its paragraph.
+    */
+  private def looseBefore(page: Document, rows: ChangedPlaces): Option[String] =
+    val gone = rows.replaced.filter(span => span.start < span.end).map(_.start)
+    val starts = gone.toArray
+    def isMeant(table: Table): Boolean =
+      val cells = table.rows.flatMap(_.cells).map(_.span.start).toArray
+      table.loose.exists: text =>
+        gone
+          .lift(NodeRow.lastUpTo(starts, text.start) + 1)
+          .filter(_ < table.span.end)
+          .exists(row => cells.lift(NodeRow.lastUpTo(cells, row - 1)).forall(_ < text.start))
+    Option
+      .when(gone.nonEmpty)(page.tables.iterator.zipWithIndex)
+      .flatMap(_.find((table, _) => table.loose.nonEmpty && hasTags(page, table) && isMeant(table)))
+      .map((_, n) => looseIn(TablePlaces.table(n)))
+
+  /** Whether a text that goes had the only text of a footnote that is still in use. */
+  private def losesFootnote(before: Document, after: Document, changed: Vector[Changed]): Boolean =
+    changed.exists(one => Footnotes.mayBeIn(before.text(one.old))) &&
+      before.footnotes.defined.diff(after.footnotes.defined).exists(after.footnotes.used)
 
   /** Whether `table` has a tag of HTML for itself, a row or a cell. */
   private def hasTags(page: Document, table: Table): Boolean =
@@ -559,6 +593,7 @@ private[wikitext] object TableGuard:
       tags.lift(NodeRow.lastUpTo(starts, place - 1)).exists(!_.isEnd)
 
   private val LinkName = "a link"
+  private val FootnoteName = "a footnote that has its text only there"
   private val EmphasisName = "a bold or italic text"
   private val ListName = "a list"
 

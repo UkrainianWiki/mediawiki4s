@@ -501,6 +501,20 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     refusalOf(page, first.set("x"), calls.head.set("b", "3")) shouldBe EditRefusal.Overlap
   }
 
+  it should "refuse a cell with the only text of a footnote that others use" in {
+    val page = "{|\n| a<ref name=x>T</ref> || b<ref name=x/>\n|}"
+    refused(EditRefusal.Page, page, "a<ref name=x>T</ref>")("c", "", "a<ref name=x/>")
+    after(page, "a<ref name=x>T</ref>", "c<ref name=x>U</ref>") should include("| c<ref name=x>U")
+    after(page, "b<ref name=x/>", "c") should include("|| c")
+  }
+
+  /** The template gives two lines, and the `||` is text behind the second. */
+  it should "refuse a cell with a line's end in a value of a call when a cell follows" in {
+    refused(EditRefusal.Page, "{|\n| {{t|x|\n}} || b\n|}", "{{t|x|\n}}")("c")
+    after("{|\n| {{t|x=1\n}} || b\n|}", "{{t|x=1\n}}", "c") shouldBe "{|\n| c || b\n|}"
+    after("{|\n| {{t|x|\n}}\n| b\n|}", "{{t|x|\n}}", "c") shouldBe "{|\n| c\n| b\n|}"
+  }
+
   it should "set cells and calls together" in {
     val page = parse("{{t|a=0}}\n{|\n| {{t|a=1}} || || {{t|a=2}} x\n|-\n| y\n|}")
     val calls = page.templates("t")

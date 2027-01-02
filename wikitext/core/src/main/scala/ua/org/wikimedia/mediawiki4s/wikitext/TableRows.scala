@@ -38,22 +38,23 @@ private[wikitext] final class TableRows(page: Document, val table: Table, n: Int
       .groupMapReduce((_, column) => column)((place, _) => place.cell.isHeader)(_ && _)
     Vector.tabulate(columns)(named.getOrElse(_, false))
 
-  /** Where a text of the table stands that is in no cell and no call. */
+  /** What stands in no cell: a line of a cell that begins with a call is in [[Table.loose]] too. */
+  private lazy val outside: Vector[Span] =
+    val cells = (table.caption ++ rows.flatMap(_.cells)).map(_.span).toVector.sortBy(_.start)
+    val starts = cells.map(_.start).toArray
+    table.loose.filterNot: span =>
+      cells.lift(NodeRow.lastUpTo(starts, span.start)).exists(span.start < _.end)
+
+  /** Where a text of the table stands that is in no cell and is more than calls. */
   private lazy val texts: Array[Int] =
-    table.loose.map(_.start).filterNot(page.tablePlaces.isCallLine).toArray
+    outside.filterNot(page.tablePlaces.isOfCalls).map(_.start).toArray
 
   /** Whether `span` has such a text. */
   def hasText(span: Span): Boolean =
     NodeRow.lastUpTo(texts, span.end - 1) > NodeRow.lastUpTo(texts, span.start - 1)
 
-  /** Whether a line in no cell begins with a call, which may give rows. */
-  lazy val hasCallBetween: Boolean =
-    val cells = (table.caption ++ rows.flatMap(_.cells)).map(_.span).toVector.sortBy(_.start)
-    val starts = cells.map(_.start).toArray
-    table.loose
-      .map(_.start)
-      .filter(page.tablePlaces.isCallLine)
-      .exists(at => !cells.lift(NodeRow.lastUpTo(starts, at)).exists(at < _.end))
+  /** Whether a call stands in no cell: it may give rows, also behind another text. */
+  lazy val hasCallBetween: Boolean = outside.exists(page.tablePlaces.hasCall)
 
   /** Whether the last cell of the row `r` has a line of this table that begins with a call. */
   def endsWithCallLine(r: Int): Boolean =

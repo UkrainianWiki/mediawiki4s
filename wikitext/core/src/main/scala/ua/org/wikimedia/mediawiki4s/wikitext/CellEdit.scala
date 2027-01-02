@@ -32,6 +32,7 @@ private[wikitext] final class CellEdit(
       .conflict(s"$before${change.text}$after", change.text, content.span.start)
       .foreach(refuse)
     checkLoss(change.span)
+    checkOldLines()
     Edit(page.mark, Vector(change), Edit.Part.Cell)
 
   private def refuse(reason: EditRefusal, why: String): Nothing =
@@ -137,23 +138,35 @@ private[wikitext] final class CellEdit(
     * is text: a `||` begins no cell there. MediaWiki takes them from the ends of a named value.
     */
   private def checkLines(): Unit =
+    if text.contains('\n') && isBeforeCell && hasLines(alone, alone.nodesWithoutLinks) then
+      refuse(
+        EditRefusal.Value,
+        "a call in the new text has the end of a line in a value, and a cell follows in its line"
+      )
+
+  /** The same for the old text, without which the next cell, no text any more, would be one. */
+  private def checkOldLines(): Unit =
+    if page.text(content.span).contains('\n') && isBeforeCell && hasLines(page, content.nodes) then
+      refuse(
+        EditRefusal.Page,
+        "a call in its text has the end of a line in a value, and a cell follows in its line"
+      )
+
+  private def isBeforeCell: Boolean =
     val places = page.tablePlaces
-    def isBefore = places.isBeforeCell(cell.span.end) ||
-      (!isHtml && places.secondAt(cell.span.end).isDefined)
-    if text.contains('\n') && isBefore then
-      val nodes = alone.allWithoutLinks.toVector
-      val apart = Places:
-        TableReader.apart(nodes.collect { case tag: Node.Extension => tag.span })
-      val hasLines = nodes.exists:
-        case call: Node.Template =>
-          call.arguments.exists(hasLine(alone, _)) && !apart.hold(call.span)
-        case one: Node.Parameter => one.defaults.exists(hasLine(alone, _)) && !apart.hold(one.span)
-        case _                   => false
-      if hasLines then
-        refuse(
-          EditRefusal.Value,
-          "a call in the new text has the end of a line in a value, and a cell follows in its line"
-        )
+    places.isBeforeCell(cell.span.end) ||
+    (!isHtml && places.secondAt(cell.span.end).isDefined)
+
+  /** Whether a call in `among`, nodes of `written`, gives the end of a line, and is in no tag. */
+  private def hasLines(written: Document, among: Vector[Node]): Boolean =
+    val nodes = written.allAmong(among).toVector
+    val apart = Places:
+      TableReader.apart(nodes.collect { case tag: Node.Extension => tag.span })
+    nodes.exists:
+      case call: Node.Template =>
+        call.arguments.exists(hasLine(written, _)) && !apart.hold(call.span)
+      case one: Node.Parameter => one.defaults.exists(hasLine(written, _)) && !apart.hold(one.span)
+      case _                   => false
 
   /** Whether `written` in a cell as this one makes more cells of it or ends its table. A tag is one
     * thing for its line, so the next cell stands on another one.

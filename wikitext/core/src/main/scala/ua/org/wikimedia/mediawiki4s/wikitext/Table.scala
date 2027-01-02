@@ -30,12 +30,14 @@ final class Table private[wikitext] (
     private[wikitext] val withIndent: Span,
     val isHtml: Boolean,
     private[wikitext] val emptyLines: Int,
-    private[wikitext] val hasRowMark: Boolean
+    private[wikitext] val hasRowMark: Boolean,
+    private[wikitext] val endsWithMark: Boolean
 ):
 
   // `emptyLines` counts those between the rows that stand behind another one: MediaWiki makes a
   // paragraph of them, before the table. A `|-` that ends no row is an empty line for it. Where the
-  // marks of a `{|` have begun no row (`hasRowMark`), it has an empty one at its end.
+  // marks of a `{|` have begun no row (`hasRowMark`), it has an empty one at its end. It
+  // `endsWithMark` when a `|}` ends it.
 
   /** The heading of the section in which the table begins. */
   lazy val section: Option[Node.Heading] = heading.map(document.withLinks)
@@ -89,7 +91,8 @@ final class Table private[wikitext] (
   /** Adds a row with the texts `cells` right below the row `after`. It is written as that one: with
     * marks or tags, in one line or with a line for each cell, and with the same blanks. It has no
     * attributes, and a header in a column where all rows that have another cell too have one, as
-    * with the names of the rows. Several rows added below one come in the order of the edits.
+    * with the names of the rows. Several rows added below one come in the order of the edits. No
+    * row can be put above the first one.
     *
     * The page read again has these texts in the cells of this row, and every other cell, row,
     * table, call and link as before. Where that cannot be promised the change is refused with an
@@ -98,6 +101,8 @@ final class Table private[wikitext] (
     *   - a text that [[TableCell.set]] refuses in its place;
     *   - a place that a merged cell reaches over, one from below the last row on too, and a table
     *     whose [[grid]] is not whole;
+    *   - a table in HTML with empty lines behind one another between its rows, which MediaWiki shows
+    *     before the table;
     *   - a table with a call between its rows, and a row `after` whose last cell has a line that
     *     begins with a call: each may give rows, and nobody knows where the new one would stand;
     *   - the end of a table that is not closed;
@@ -116,7 +121,9 @@ final class Table private[wikitext] (
     if isTold then grid.rows.headOption.getOrElse(Vector.empty) else Vector.empty
 
 /** A row of a [[Table]], from its `|-` or `<tr>`, or from its first cell without one, until the end
-  * of its last cell or its `</tr>`. `attributes` is what stands behind the `|-` or in the `<tr>`.
+  * of its last cell or its `</tr>`. `attributes` is what stands behind the `|-` or in the `<tr>`. A
+  * `|-` may stand before the row, with a caption or a row in HTML between the two, and give its
+  * attributes all the same.
   */
 final class TableRow private[wikitext] (
     source: CellSource,
@@ -138,7 +145,15 @@ final class TableRow private[wikitext] (
     *     for rows or cells. The form with [[Swallowed]] may drop it;
     *   - one with a `<ref>` or the like that has other cells in it, as one without its end has.
     *     That form may drop these too;
-    *   - one with a text in no cell, which shows before the table;
+    *   - one with a text in no cell, which shows before the table, also in the line of such a call;
+    *   - one in HTML right behind a text in no cell, such as a `<tbody>`, or in a table with empty
+    *     lines behind one another between the rows: what MediaWiki shows of them before the table
+    *     may depend on the row;
+    *   - one with the `|-` that gives the next row its attributes, in a cell in HTML without an
+    *     end;
+    *   - one with the only text of a footnote that stays in use elsewhere by its name, `<ref
+    *     name="x" />`. Set that text in another place in the same [[Document.edited]], or take the
+    *     other uses away with it. Names and texts that a template gives are not seen;
     *   - one with a `<noinclude>`, `<onlyinclude>` or `<includeonly>`.
     *
     * A row of a page read with [[Wikitext.parseTranscluded]] is a mistake of the program, for which
@@ -219,6 +234,10 @@ final class TableCell private[wikitext] (
     *   - a bracket, a tag of an extension or a comment in it that is not closed;
     *   - a `<noinclude>`, `<onlyinclude>` or `<includeonly>` in it or in the old text;
     *   - a cell that a link or the like reaches out of, `[[a||b]]`;
+    *   - an old text with the only text of a footnote that stays in use elsewhere by its name, as
+    *     [[TableRow.remove]] tells, when the new one lacks it;
+    *   - an old text with a call that has the end of a line in a value, where another cell follows
+    *     in the same line: the page may have no such cell;
     *   - an old text with a line that begins with a call: that may stand for rows or cells, as
     *     [[Table.loose]] tells. The form with [[Swallowed]] may drop it;
     *   - an old text with a `<ref>` or the like that has other cells in it, as one without its end

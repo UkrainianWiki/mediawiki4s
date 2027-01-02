@@ -36,7 +36,7 @@ private[wikitext] final class RowRemoval(
     if table.isJoinedAt(number) || (next < table.size && table.isJoinedAt(next)) then
       refuse(EditRefusal.Page, "a merged cell covers it and another row")
 
-  /** Of what stands in no cell a call may be dropped, but a text shows before the table. */
+  /** Of what stands in no cell calls may be dropped, but a text shows before the table. */
   private def checkTexts(): Unit =
     if table.hasText(row.span) then
       refuse(EditRefusal.Page, "a text in no cell stands before its cells")

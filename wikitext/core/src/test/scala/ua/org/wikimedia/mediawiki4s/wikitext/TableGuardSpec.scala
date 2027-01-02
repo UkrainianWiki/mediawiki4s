@@ -346,7 +346,6 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told("{|\n| <blockquote>one\n|}\n\n pre", "one" -> "x") shouldBe None
   }
 
-  /** MediaWiki ends a table by the indent of the last `{|` before its `|}`. */
   /** MediaWiki ends the list behind the line, and its `</li>` ends that item as well. */
   it should "tell of a list whose line goes on to an item in HTML without its end" in {
     val page = "<table><tr><td>\n@</td><td><li>b\nc</td></tr></table>"
@@ -362,6 +361,7 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told(page, "@" -> "x") shouldBe None
   }
 
+  /** MediaWiki ends a table by the indent of the last `{|` before its `|}`. */
   it should "tell of a table in a cell that takes the indent of the one around it" in {
     told(":{|\n| one\n|}\nend", "one" -> "\n{|\n| x\n|}") shouldBe Some("the indent of a table")
     told(":{|\n| \n{|\n| x\n|}\n|}\nend", "\n{|\n| x\n|}" -> "one") shouldBe

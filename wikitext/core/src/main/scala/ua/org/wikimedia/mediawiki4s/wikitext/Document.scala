@@ -45,7 +45,10 @@ final class Document private[wikitext] (
   def all: Iterator[Node] = Walk(nodes, inside)
 
   /** The same with the links still text. */
-  private[wikitext] def allWithoutLinks: Iterator[Node] = Walk(nodesWithoutLinks, inside)
+  private[wikitext] def allWithoutLinks: Iterator[Node] = allAmong(nodesWithoutLinks)
+
+  /** `nodes` of this document and every node in them. */
+  private[wikitext] def allAmong(nodes: Vector[Node]): Iterator[Node] = Walk(nodes, inside)
 
   /** Every call of `{{…}}` at any depth, in the order of the text: of templates, of parser
     * functions and variables, and those whose name no page can have.
@@ -270,6 +273,9 @@ final class Document private[wikitext] (
 
   /** What edits of its tables have to know of them. */
   private[wikitext] lazy val tablePlaces: TablePlaces = TablePlaces(this)
+
+  /** The footnotes, found when an edit of a table takes one away. */
+  private[wikitext] lazy val footnotes: Footnotes = Footnotes(this)
 
   /** `call`, of [[nodesWithoutLinks]], as it is among [[nodes]]. */
   private[wikitext] def withLinks(call: Node.Template): Node.Template =

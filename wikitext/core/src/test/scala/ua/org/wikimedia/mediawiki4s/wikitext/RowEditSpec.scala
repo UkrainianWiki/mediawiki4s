@@ -466,6 +466,106 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
     withRow("[[a|b\n{|\n| c\n|}\n]]", "c", "x") shouldBe "[[a|b\n{|\n| c\n|-\n| x\n|}\n]]"
   }
 
+  /** Cite tells an error where the others use the name. */
+  it should "refuse a row with the only text of a footnote that others use by its name" in {
+    def row(text: String) = s"{|\n| $text\n|-\n| b\n|}\n"
+    val text = "a<ref name=x>T</ref>"
+    def isLost(rest: String, a: String = text): Unit = withClue(s"$a $rest: "):
+      refused(without(row(a) + rest, a)).getMessage shouldBe
+        "the change in row 1 of table 1 would have the page read otherwise elsewhere, " +
+        "first a footnote that has its text only there"
+    def isKept(rest: String, a: String = text): Unit = withClue(s"$a $rest: "):
+      without(row(a) + rest, a) should not include "| a"
+    isLost("<ref name=x />")
+    isLost("<ref name=\"x\"></ref>")
+    isLost("<REF NAME=' x '/>")
+    isLost("<ref name=x/><ref name=X>U</ref><ref name=x> </ref>")
+    isLost("{{t|<ref name=x/>}}")
+    isLost("<gallery>\nFile:A.png|b<ref name=x/>\n</gallery>")
+    isLost("<ref name=x group=g/>", "a<ref group=\"g\" name=x>T</ref>")
+    isLost("<ref name=x/><references group=g><ref name=x>T</ref></references>")
+    isLost("<ref name=x/><references/><ref name=x>T</ref>")
+    isLost("<ref name='a b'/>", "a<ref name=\"a  b\">T</ref>")
+    isKept("")
+    isKept("<ref name=y/>")
+    isKept("<ref name=x/><ref name=x>U</ref>")
+    isKept("<ref name=x/><references><ref name=x>T</ref></references>")
+    isKept(
+      "<ref name=x group=g/><references group=g><ref name=x>T</ref></references>",
+      "a<ref name=x group=g>T</ref>"
+    )
+    isKept("<references/><ref name=x/>")
+    isKept("<ref name=x group=g/>")
+    isKept("<nowiki><ref name=x/></nowiki>")
+    isKept("<ref name=1/>", "a<ref name=1>T</ref>")
+    isKept("<ref name=x/>", "a<ref name=x/>")
+    isKept("<ref name=x/>", "a<ref>T</ref>")
+  }
+
+  it should "look at the footnotes of several edits together" in {
+    val page = parse(
+      "{|\n| a<ref name=x>T</ref>\n|-\n| b<ref name=x/>\n|-\n| c<ref name=x>T</ref>\n|}"
+    )
+    val rows = page.tables.head.rows
+    page.edited(rows.map(_.remove)) shouldBe "{|\n|}"
+    page.edited(rows.take(2).map(_.remove)) should include("| c<ref")
+    val error = refused(page.edited(Vector(rows(0).remove, rows(2).remove)))
+    error.getMessage should startWith("the change in row 3 of table 1 would")
+    val moved = rows(1).cells.head.set("b<ref name=x>T</ref>")
+    page.edited(Vector(rows(0).remove, rows(2).remove, moved)) should include("b<ref name=x>T")
+  }
+
+  /** The `|-` stands in the cell in HTML before it, or counts from before a caption. */
+  it should "refuse a row whose going would change the attributes of the next one" in {
+    val open = "{|\n<tr><td>a\n|- class=x\n| b\n|}"
+    refused(without(open, "a\n|- class=x")).getMessage should include("first row 2 of table 1")
+    val behind = "{|\n| z\n|- class=r\n|-\n| a\n|+ cap\n| b\n|}"
+    refused(without(behind, "a")).getMessage should include("the page read otherwise")
+    without(open.replace("a\n", "a</td></tr>\n"), "a") shouldBe "{|\n|- class=x\n| b\n|}"
+  }
+
+  it should "refuse a row in HTML in a table with empty lines between the rows" in {
+    val gap = "text\n<table>\n<tr><td>a</td></tr>\n\n\n<tr><td>b</td></tr>\n</table>"
+    refused(without(gap, "a")).getMessage should include("an empty line")
+    refused(withRow(gap, "b", "x")).getMessage should include("an empty line")
+    without(gap.replace("\n\n\n", "\n\n"), "a") should not include "<td>a"
+  }
+
+  it should "refuse a row in HTML with a text in no cell before it" in {
+    val page = "<table>\n<tr><th>h</th></tr>\n<tbody><tr><td>a</td></tr>\n</table>\nend"
+    refused(without(page, "a")).getMessage should include("first a text in no cell of table 1")
+    withRow(page, "a", "x") should include("<td>x</td>")
+  }
+
+  it should "see a call between rows behind other text" in {
+    refused(withRow("{|\n| a\n|-\n''{{t}}''\n| b\n|}", "a", "x")).getMessage should
+      include("a call stands between rows")
+    val tags = "<table>\n<tbody>{{t}}\n<tr><td>a</td></tr></tbody></table>"
+    refused(withRow(tags, "a", "x")).getMessage should include("a call stands between rows")
+  }
+
+  it should "drop a call before the cells, but no text in its line" in {
+    val page = parse("{|\n| a\n|-\n{{t}} note\n| b\n|-\n{{t}} {{u}}\n| c\n|-\n| d\n{{t}} e\n|}")
+    Swallowed.values.foreach: swallowed =>
+      refused(row(page, "b").remove(swallowed)).getMessage should include("a text in no cell")
+    refused(row(page, "c").remove).reason shouldBe EditRefusal.OtherCalls
+    page.edited(Vector(row(page, "c").remove(Swallowed.Drop))) should not include "{{u}}"
+    page.edited(Vector(row(page, "d\n{{t}} e").remove(Swallowed.Drop))) should not include "| d"
+  }
+
+  it should "tell that a table is not closed behind a call at the end of the page" in {
+    val page = "{|\n| a\n|-\n| {{t}}"
+    refused(without(page, "{{t}}")).getMessage should include("the table is not closed")
+    refused(withRow("{|\n| a {{t}}", "a {{t}}", "x")).getMessage should include("is not closed")
+    withRow("{|\n| a\n{{!}}}", "a", "x") shouldBe "{|\n| a\n|-\n| x\n{{!}}}"
+  }
+
+  /** The end of the italic text would end the tag too. */
+  it should "refuse a new row with a mark behind a tag that it ends and begins itself" in {
+    val page = "<i>o\n<table>\n<tr><td></i>b</td></tr></table>\ne"
+    refused(withRow(page, "</i>b", "<i>''x")).getMessage should include("a bold or italic text")
+  }
+
   it should "refuse a row of another table and of another page" in {
     val page = parse("{|\n| a\n|}\n{|\n| b\n|}")
     an[IllegalArgumentException] should be thrownBy
