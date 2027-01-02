@@ -1270,6 +1270,9 @@ class EngineHistorySpec extends AnyFlatSpec with Matchers with InputFiles:
         fixture.text("report.wiki") should include(
           "| Pages created, Wikisource || whole affiliate || 1 || count || – || incomplete"
         )
+        withClue("the year's page came from the files: ") {
+          ReportData.read(fixture.text("report.json")).get.historyVersion shouldBe Some("2026-11")
+        }
       }
   }
 

@@ -85,8 +85,17 @@ final case class Counted(
     */
   private[metrics] def historyOfYear: Option[HistoryVersion] =
     history.filter(_ =>
-      counts.exists(count => ofFiles(count.activity.id) || isProofreadFromFiles(count))
+      counts.exists(count =>
+        ofFiles(count.activity.id) || isProofreadFromFiles(count) || hasSomeProofread(count)
+      )
     )
+
+  /** Whether the year has pages of a Wikisource from `count`, though not all that were proofread
+    * there are known.
+    */
+  private def hasSomeProofread(count: ActivityCount): Boolean =
+    val on = count.activity.proofreadWikis.toSet
+    (count.created ++ count.validated).exists(page => on(page.wiki))
 
   /** Whether the report is to tell the setting of the rule `id`: the rules `year` and `tagged` only
     * where they say something.
