@@ -10,7 +10,7 @@ MediaWiki makes HTML of the page before and after the edit. Going down both page
 
 ## Made-up cases
 
-- **A table of layouts:** 34 small tables (marks of every kind, attributes, nested tables, HTML, lists, links and comments around the cell) times about 170 texts, each put in a cell with a text and in an empty one: 11,764 edits. 8,570 were made, none wrong. Of the 3,194 refused, MediaWiki changes more than the cell in 1,882, or the text is lost. The other 1,312 are refused though MediaWiki changes one cell only: most are texts that lose a part (`a | b` shows `b`) or leave a bracket, a comment or a tag open.
+- **A table of layouts:** 34 small tables (marks of every kind, attributes, nested tables, HTML, lists, links and comments around the cell) times about 170 texts, each put in a cell with a text and in an empty one: 11,764 edits. 8,552 were made, none wrong. Of the 3,212 refused, MediaWiki changes more than the cell in 1,882, or the text is lost. The other 1,330 are refused though MediaWiki changes one cell only: most are texts that lose a part (`a | b` shows `b`) or leave a bracket, a comment or a tag open.
 - **Pages by chance:** 120,000 made-up pages of tables, calls, tags and brackets that mostly do not match, one cell each. 71,060 edits were made. They were made with `Swallowed.Drop`. One differs elsewhere too: the cell had a `<ref>` that had taken the next cells, and with `Drop` they go.
 - **Tables with calls that give rows:** the 58 tables of the design, whose templates are there. 39 edits were made and are right; 19 were refused as `OtherCalls`. With `Swallowed.Drop` those 19 are made too, and in 13 the rows that the calls gave are gone, as the name says.
 
@@ -26,7 +26,7 @@ The first runs of both showed faults of ours that `TableGuard` by itself does no
 
 ## Real pages
 
-Articles with a table from the dumps of 2026-12-01: every third one from the beginning of several files of each dump until there were 20,000. Crimean Tatar Wikipedia has 152 in all. On each table one cell by chance was set to a word, emptied, or set to a link or a call, and all edits of a page that do not overlap were made together. Templates are not there, so MediaWiki shows a call as a link; where a call stands in the attributes of a cell, it then shows the attributes as text, which has to stay as it is.
+Articles with a table from the dumps of 2026-12-01: every third one from the beginning of several files of each dump until there were 20,000. Crimean Tatar Wikipedia has 152 in all. On each table one cell by chance was set, and all edits of a page that do not overlap were made together. The value was by chance one of four: a word (`Zz0q`), nothing, a link (`[[Zz0q]]`) or a call (`{{Zz0q}}`). None has bold text, a list, a tag or a second line: for those there are the made-up cases. Templates are not there, so MediaWiki shows a call as a link; where a call stands in the attributes of a cell, it then shows the attributes as text, which has to stay as it is.
 
 | Wiki | Articles | Edits tried | Made | Wrong | Refused | A line begins with a call | `<ref>` with other cells | `Page` | `Value` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

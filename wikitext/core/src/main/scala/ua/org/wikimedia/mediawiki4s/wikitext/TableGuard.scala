@@ -236,7 +236,7 @@ private[wikitext] object TableGuard:
   ): Boolean =
     val meant = changed.filter(_.has(_.exists(char => char == '[' || char == ']')))
     meant.nonEmpty && {
-      val (was, is) = (OpenWebLinks(before.source), OpenWebLinks(after.source))
+      val (was, is) = (OpenWebLinks(before), OpenWebLinks(after))
       meant.exists: one =>
         val isOtherEnd = was.isOpen(one.old.start) &&
           before.text(one.old).contains(']') != after.text(one.now).contains(']')

@@ -150,6 +150,20 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told("{|\n| one || ''two'' three\n|}", "one" -> "''x") shouldBe None
   }
 
+  /** They are gone from the line when MediaWiki looks for links to the web. */
+  it should "look for the end of a link to the web behind links, tags and comments" in {
+    val hidden = Vector("[[a]]", "[[a|b\nc]]", "<nowiki>]</nowiki>", "<ref>]</ref>", "<!--]\n-->")
+    hidden.foreach: text =>
+      withClue(text):
+        val open = s"<table><td>[//example.org b</td><td>$text</td><td>one</td></table>"
+        told(open, "one" -> "x]") shouldBe Some("a link to the web")
+        told(open.replace("one", "one]"), "one]" -> "x") shouldBe Some("a link to the web")
+        told(
+          s"<table><td>one</td><td>$text</td></table>",
+          "one" -> "[//example.org b"
+        ) shouldBe None
+  }
+
   /** MediaWiki makes no `<pre>` of lines with a blank after a `<blockquote>`, until one ends. */
   it should "tell of a quotation that goes on behind a cell" in {
     told("{|\n| one\n|}\n\n pre", "one" -> "<blockquote>x") shouldBe Some("a quotation")
