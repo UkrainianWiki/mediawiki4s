@@ -1,0 +1,8 @@
+# rows: query.logevents[]
+# generator: false
+# default: ids|title
+key	group	field	prop	type	presence	basis	note
+logid	ids	-	ids	LogId	always	source/source	-
+title	-	-	title	PageTitle	optional	source/source	-
+params	raw	-	details&ids|title	Json	optional	source/source	-
+params.nosuchkey	-	-	details&ids|title	String	optional	source/source	-

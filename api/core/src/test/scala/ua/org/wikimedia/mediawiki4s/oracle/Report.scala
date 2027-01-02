@@ -89,8 +89,12 @@ object Report:
         "absentIn" -> ujson.Arr.from(absent),
         "fromExamplesOnly" -> f.fromExamplesOnly,
         "zeroOrEmptySeen" -> f.zeroOrEmptySeen,
+        "falseSeen" -> f.falseSeen,
+        "timesSeen" -> f.timesSeen,
+        "timesOnly" -> f.timesOnly,
         "singleValued" -> f.singleValued,
-        "matches" -> ujson.Arr.from(f.matches.toVector.sorted)
+        "matches" -> ujson.Arr.from(f.matches.toVector.sorted),
+        "someMatches" -> ujson.Arr.from(f.someMatches.toVector.sorted)
       )
     }
     val units = probes.sortBy(_.unit.label).map { p =>
@@ -128,6 +132,8 @@ object Report:
     case Some(Gate.Always)    => ujson.Str("always")
     case Some(Gate.AnyOf(ps)) => ujson.Arr.from(ps.sorted)
     case Some(Gate.AllOf(ps)) => ujson.Obj("all" -> ujson.Arr.from(ps.sorted))
+    case Some(Gate.Parts(ps)) =>
+      ujson.Obj("parts" -> ujson.Arr.from(ps.map(part => ujson.Arr.from(part.sorted))))
 
   /** One line per kind of wait, in the order of its first wait: how many, their total and the
     * longest.

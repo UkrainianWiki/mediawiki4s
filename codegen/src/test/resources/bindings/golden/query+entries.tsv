@@ -1,0 +1,39 @@
+# rows: query.entries[]
+# generator: true
+# one-of EntryKind: edit, new page, 2fa
+# checked: b0c2f56c3bffb38b
+key	group	field	prop	type	presence	since	column	basis	doc	note
+actor	who	-	user	Actor	always	-	-	source/source/source	Who made it.	ApiQueryEntries::run, a text alone
+added	-	-	time	Instant	always	-	-	source/source/source	When it was made.	-
+bot	flags	-	flags	Boolean	flag	-	-	source/source/source	Made by a bot.	missing in: example state
+comment	-	-	comment	String	none-if-empty	-	-	source/source/source	What was said of it.	ApiQueryEntries::run writes "" for none; seen: 0 or empty
+count	-	-	count	Long	optional	-	-	source/source/source	How often it was read.	ApiQueryEntries::run leaves it out of an entry that was never counted
+editors	who	-	user	Vector[Actor]	optional	-	-	source/source/source	Who changed it since.	-
+expiry	-	-	expiry	Instant	none-if-empty	-	-	source/source/source	When it ends.	-
+extra	-	-	extra	Json	optional	-	-	source/source/source	More of it.	null for an entry without one
+extra.hidden	-	-	extra	Boolean	flag	-	-	source/source/source	Kept from most readers.	-
+extra.size	-	bytes	extra	Long	optional	-	-	source/source/source	Its size in bytes.	-
+id	page	-	ids	PageId	always	-	-	source/source/source	The id of its page.	-
+labels	-	-	labels	Json	always	-	-	source/source/source	Its labels, by language.	-
+labels{}.by	-	-	labels	UserName	none-if-empty	-	-	source/source/source	Who wrote the label.	-
+labels{}.text	-	-	labels	String	always	-	-	source/source/source	The label.	-
+new	flags	newpage	flags	Boolean	flag	-	-	source/source/source	The first of its page.	-
+ns	page	-	always	Namespace	always	-	-	source/source/source	The namespace of its page.	-
+oldid	page	-	ids	RevisionId	none-if-empty	-	-	source/source/source	The revision before it.	ApiQueryEntries::run sends 0 for the first one
+params	-	-	raw	Json	always	-	-	source/source/source	What the log says of it.	-
+params.kind	-	-	raw	String	always	-	-	source/source/source	What kind of log entry it is.	-
+parts	-	-	parts	Vector[Json]	always	-	-	source/source/source	The pages it consists of.	-
+parts[].title	-	-	parts	PageTitle	always	-	-	source/source/source	The title of the part.	-
+parts[].user	-	-	parts	actor	optional	-	-	source/source/source	Who added the part.	reads: anon, temp
+parts[].where	-	-	parts	Json	optional	-	-	source/source/source	Where in the page it is.	data of any shape
+target	-	-	target	PageTitle	none-if-empty	-	-	source/source/source	The page it leads to.	-
+title	-	-	title	PageTitle	always	-	-	source/source/source	The title of its page.	-
+user	who	-	user|userid	actor	optional	-	-	source/source/source	Who made it, by name or id.	ApiQueryEntries::run leaves it out where it is hidden; reads: anon, temp
+patrolled	flags	-	flags	Boolean	always	-	-	rows/rows/rows	Seen by a patroller.	-
+suppressed	suppressed	-	ids|title&user|userid	Boolean	flag	-	-	rows/rows/rows	Something of it is kept from administrators too.	-
+marked	visibility	-	always&comment	Boolean	flag	-	-	rows/rows/rows	Something of it is hidden.	-
+kind	-	-	kind	one-of:EntryKind	always	-	-	source/source/rows	What was done.	-
+kinds	-	-	kind	Vector[one-of:EntryKind]	optional	-	-	source/source/rows	All that was done.	-
+change	-	-	change	ChangeType	optional	-	-	source/source/rows	The kind of the change that made it.	-
+watchers	count	-	count	Long	always	1.41	-	source/source/rows	How many watch it.	-
+unseen	count	-	count	Boolean	always	1.42	-	source/source/rows	Nobody has read it yet.	-

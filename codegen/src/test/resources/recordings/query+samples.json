@@ -1,0 +1,48 @@
+{
+  "module": "query+samples",
+  "rows": "query.samples[]",
+  "keptRows": 4,
+  "keptByReader": { "Anonymous": 1, "Sysop": 3, "Suppressor": 0 },
+  "notAnswered": { "Anonymous": ["title"] },
+  "own": ["query", "query.samples", "query.samples[]", "query.samples[].pageid", "query.samples[].size", "query.total"],
+  "keys": [
+    {
+      "path": "query.samples",
+      "types": ["array"], "presentWith": ["ids"], "absentIn": [],
+      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "falseSeen": false,
+      "timesSeen": false, "timesOnly": false, "someMatches": [], "singleValued": true, "matches": []
+    },
+    {
+      "path": "query.samples[]",
+      "types": ["object"], "presentWith": ["ids"], "absentIn": [],
+      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "falseSeen": false,
+      "timesSeen": false, "timesOnly": false, "someMatches": [], "singleValued": true, "matches": []
+    },
+    {
+      "path": "query.samples[].pageid",
+      "types": ["integer"], "presentWith": ["ids"],
+      "absentIn": [{ "state": "example state", "reader": "Sysop" }],
+      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "falseSeen": false,
+      "timesSeen": false, "timesOnly": false, "someMatches": [], "singleValued": true, "matches": ["PageId"]
+    },
+    {
+      "path": "query.samples[].size",
+      "types": ["integer"], "presentWith": ["title"], "absentIn": [],
+      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "falseSeen": false,
+      "timesSeen": false, "timesOnly": false, "someMatches": [], "singleValued": true, "matches": []
+    },
+    {
+      "path": "query.samples[].baseline",
+      "types": ["string"], "presentWith": [], "absentIn": [],
+      "fromExamplesOnly": false, "zeroOrEmptySeen": false, "falseSeen": false,
+      "timesSeen": false, "timesOnly": false, "someMatches": [], "singleValued": false, "matches": []
+    },
+    {
+      "path": "query.pages[].title",
+      "types": ["string"], "presentWith": [], "absentIn": [],
+      "fromExamplesOnly": true, "zeroOrEmptySeen": false, "falseSeen": false,
+      "timesSeen": false, "timesOnly": false, "someMatches": [], "singleValued": false, "matches": []
+    }
+  ],
+  "probes": []
+}

@@ -1,0 +1,12 @@
+# rows: query.reports.results[]
+# generator: true
+# model: ReportRow
+# checked: no, a module without prop values has no groups to ask for
+key	group	field	prop	type	presence	since	column	basis	doc	note
+pageid	-	-	always	PageId	none-if-empty	-	-	source/source/source	The id of the page.	-
+title	-	-	always	PageTitle	always	-	-	source/source/source	The title of the page.	-
+value	-	-	always	Long	optional	-	-	source/source/source	What the report counts.	-
+links	-	-	always	Vector[Json]	always	1.41	-	source/source/source	The pages that the report is about.	-
+links[].ns	-	-	always	Namespace	always	-	-	source/source/source	The namespace of the page.	-
+links[].user	-	-	always	Actor	optional	-	-	source/source/source	Who made the link.	-
+data	-	-	always	Object	optional	-	-	source/source/source	Whatever else the report knows.	-

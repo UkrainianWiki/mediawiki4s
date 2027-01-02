@@ -1,0 +1,11 @@
+# rows: query.logevents[]
+# generator: false
+# default: ids|title|user
+key	group	field	prop	type	presence	basis	note
+actionhidden	hidden	-	ids|title	Boolean	flag	source/source	-
+commenthidden	hidden	-	comment|parsedcomment	Boolean	flag	source/source	-
+logid	ids	-	ids	LogId	always	source/source	-
+pageid	ids	-	ids	PageId	none-if-empty	source/source	-
+title	-	-	title	PageTitle	optional	source/source	-
+user	-	-	user	actor	optional	source/source	-
+userhidden	hidden	-	user|userid	Boolean	flag	source/source	-

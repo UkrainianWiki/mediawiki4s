@@ -204,6 +204,118 @@ described under [The dump tables](#the-dump-tables); the others are:
   unless `ReadOutside` lists it as one of a module without a binding. A new id, namespace, title
   or user that a binding reads gets a line here.
 
+### The metadata of an answer
+
+`src/main/resources/bindings/{set}/{module path}.tsv` holds what a binding needs to know of a module's
+answer, a line a key, and `sbt generateModules` writes `{Module}Binding.scala` from it
+([design](../docs/superpowers/specs/2027-01-02-uniform-bindings-design.md)). There is none yet. Made-up
+rows that go through MediaWiki's own code settle most of it, a recording more, and a person the rest:
+
+1. `scripts/binding-rows.sh facts blocks` writes `target/binding-rows/query+blocks.json`: which prop
+   values have to be asked for together, the types, whether a key can be missing, its column in the
+   database. A new module needs a file of its own for it
+   ([docker/README.md](../docker/README.md#made-up-rows-through-mediawikis-code)).
+2. `MEDIAWIKI4S_CONTAINER=1 sbt "core/testOnly *ResponseOracleSpec"` records the modules of the oracle
+   in `target/response-oracle/`, with the container. A module without a binding has its entry in core's
+   test `RecordedModules`.
+3. `sbt "recordBinding core query+blocks"` merges the rows and then the recording into the file, or
+   makes it. One of the two may be missing, and it says so. It prints how many cells each settled, the
+   open ones, the keys that were in no row or not in the recording, and the module's keys beside the
+   rows, which the file does not hold, and each key without a line, with the reason. Repeating it
+   changes nothing.
+4. Settle each cell that begins with `?` from MediaWiki's source: take the mark away, or write another
+   value, with the basis `source`. Give each key its `doc`, a `field` and a `group` where they need one,
+   and `since` from the release branches, and put the lines in the order that the fields shall have.
+5. `scripts/binding-rows.sh check blocks` asks for each field, each group and the default with their own
+   prop values only. Where they give what a request for everything gives, it writes `# checked` into the
+   file; else it prints what differs. It opens no log parameters, so these are one line of `Json` and
+   nothing inside them has a line. After a change of a key, a group, a `prop`, a type or the default
+   it has to run again.
+6. `sbt generateModules` stops at an open cell, a key without a `doc` and a file that was not checked as
+   it is now.
+
+The file begins with its heads, `# {name}: {value}`:
+
+| Head | Holds |
+|---|---|
+| `rows` | the path of the rows (`query.blocks[]`, `query.querypage.results[]`) |
+| `generator` | `true` or `false` |
+| `model` | the name of the case class of a row, only for a module without a parameter `prop` |
+| `default` | the groups of the binding's `default`, joined by `\|`, where they are not the prop parameter's own |
+| `unanswered` | written by the recording: the readers that got no answer with any of the keys, so nothing is known of what they see |
+| `one-of {Name}` | a closed list and its values, joined by `, `; the source has to show that there are no others |
+| `checked` | the fingerprint that `check` wrote, or `no, {reason}` where the groups can't be checked; such a module is listed with its reason in `UncheckedModulesSpec` too |
+
+Then come the names of the columns and the lines. A merge keeps their order and puts new keys at the
+end. An empty column is `-`; `?` is an open cell, and `?PageId` one with a suggestion.
+
+| Column | Holds |
+|---|---|
+| `key` | the path under the rows: `[]` for an array's elements, `{}` for the values of an object keyed by data (`restrictions.pages[].id`) |
+| `group` | the selection, where it is not the prop value's name; `-` for a nested key and in a module without a parameter `prop` |
+| `field` | the name in Scala, where it is not the key |
+| `prop` | what brings it: `always`, or prop values joined by `\|`, any of which does; parts joined by `&` each bring a share of it, and it is whole with one value of each (`ids\|title&user\|userid`) |
+| `type` | a kind of `id-keys.tsv`, `String`, `Long`, `Boolean`, `Instant`, `Json`, `Object` (JSON that is an object), `actor` (a `user` with its flags `anon` and `temp`, which have no lines; `userhidden` has one of its own, for no reader of a user tells it), `one-of:{Name}`, a name of `bindings/shared.tsv`, or `Vector[…]` of one |
+| `presence` | `always`, `optional`, `flag` (missing is false; only a `Boolean`) or `none-if-empty` (0 or "" is none; only an id, a name, a text or a time) |
+| `since` | the version that first sent it (`1.41`), where that is later than the oldest we support: an older wiki's answer reads as none, a `Boolean` too |
+| `column` | the columns of the database that it comes from, joined by `\|`; written by the rows |
+| `basis` | of the prop, the type and the presence, `{prop}/{type}/{presence}`: `rows`, `recorded`, `table` (a `*` line of `id-keys.tsv`, for a type) or `source`; `-` for an open one |
+| `doc` | what the value means, as a sentence for the library's user, which becomes the scaladoc; no name of PHP code; for a key that comes only with a parameter beside `prop` (`needs` in the note), it names that parameter |
+| `note` | why, for the next person who reads the file: what was seen, the place in the source; never in the scaladoc |
+
+**Who settles what.**
+
+- **The rows** settle `prop`, a type that has one kind or no number, and a presence. They settle
+  `always` only when all of the row code ran, but for the lines that the module's file names as out of
+  reach, the key needs no parameter of the request beside `prop`, and every possible row had it for
+  every reader who may ask. A number without a kind is a suggestion, `?Long`, which a recording may confirm.
+- **A recording** settles what the rows left open and agrees with, and contradicts the rest. By itself
+  it cannot show an `always`, a `none-if-empty` or a kind. `values match: PageId` beside a `Long` says
+  that all its values were ids of pages of the small wiki: by chance, or because it is one.
+- **A person** settles the rest with the basis `source`, a closed list and a shared type among it: no
+  row shows that a list is complete.
+
+No run changes a settled cell. Where the rows or a recording contradict one, the command says so and
+ends with status 1, each time: a mistake in the file is corrected by hand, and so is a line whose key
+is gone. Where the source is right against the rows (an old row that today's code does not write), the
+cell has the basis `source` and the note says `against the rows: presence`. Where the source does give
+a second JSON type, `recorded as: integer, string` in the note says that it is known, and
+`elements recorded as: integer, string` the same of an array's elements. The rules are in `RowMerge`
+and `BindingMerge` and their specs. A wrong one is corrected there, with made-up facts, and not in the
+file alone.
+
+Three things stay unseen and are for the review, of the settled cells too
+([what they did in six modules](../docs/research/2027-01-02-binding-metadata-recordings.md)):
+
+- a number with a fraction that was whole in every row;
+- an id or a name settled as `Long` or `String`, because neither its column nor its key nor a seeded
+  value told;
+- rows that an older MediaWiki wrote and this one does not: `sha1` of `allimages` and `filearchive` is
+  `false` in an old row that was stored without a hash, since PHP's `base_convert` of an empty text
+  gives `false`.
+
+**What `BindingCode` makes of it:** a selection (`Fields`) for each group, the `default`, the entry
+points, a case class for each object whose keys have lines and an enum for each closed list, in an
+object that only the library sees. The public object is written by hand, exports it and adds what is
+irregular.
+
+- **Groups.** A key of one prop value is in the group of that name. A key of several, or of every
+  answer, needs the name of a group. Without `# default`, the default has the groups that the prop
+  parameter's default values bring whole. A selection asks for one value of each part, one that it asks
+  for anyway before the first.
+- **A module without `prop`** has one case class for the row, `# model`, and no groups.
+- **Objects.** A `Json` with lines below it is a case class, `Vector[Json]` with `key[].…` below it a
+  vector of them, and `Json` with `key{}.…` a map. Without lines below it the value stays JSON, which
+  is right for data of any shape. A nested key has no group, and the prop values of its holder.
+- **Null and none.** Where a key may be missing, null is read as missing. An object none of whose keys
+  is `always` may come as the empty array that PHP writes for it.
+- **Closed lists.** A value that is not in the list fails and is named.
+- **Names.** A keyword, a member of every named tuple (`size`) or object, and what is no name need
+  another in the column `field`, in a nested object too.
+
+It refuses, with all its reasons at once, a module that is no list and whatever it has no code for:
+that binding is written by hand.
+
 ### MediaWiki added or changed a parameter
 
 1. When the container's version moved, set `mediawiki` in `snapshots/core/set.json` to it.
