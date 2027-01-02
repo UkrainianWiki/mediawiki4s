@@ -44,13 +44,28 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
 
   it should "fail for no template that may not be needed" in:
     val asked = Asked(
-      Step.api(
-        ("action" -> "query") +: ("generator" -> "templates") +: ("gtllimit" -> "max") +:
-          ("titles" -> "Example") +: Texts*
-      )(Reply.json("""{"errors":[{"code":"internal_api_error_Example"}]}""")),
+      templatesOfNothing("Example"),
       NothingUsed
     )
     asked.live.expect(PageTitle("Example"), Vector(PageTitle("Template:A")))
+    asked.isWhole()
+
+  private def callsOf(called: String*) =
+    Vector(PageTitle("Page:A/1") -> called.map(PageTitle(_)).toVector)
+
+  it should "ask for what scans call, and by name for what it does not have among it" in:
+    val asked = Asked(
+      templatesOf("Page:A/1")(page(101, 10, "Template:A", "a")),
+      textsOf("Template:B")(page(102, 10, "Template:B", "{{C}}")),
+      templatesOf("Template:B")(page(103, 10, "Template:C", "c"))
+    )
+    asked.live.source.expectCalled(callsOf("Template:A", "Template:B"))
+    asked.live.source.expectCalled(callsOf("Template:B", "Template:C"))
+    asked.isWhole()
+
+  it should "fail for no template of a scan that may not be needed" in:
+    val asked = Asked(templatesOfNothing("Page:A/1"))
+    asked.live.source.expectCalled(callsOf("Template:A"))
     asked.isWhole()
 
   it should "ask again after the time is over" in:
@@ -694,7 +709,13 @@ private object LiveWikiSpec:
   def textsOf(titles: String*)(all: String*): Step =
     Step.api(("action" -> "query") +: ("titles" -> titles.mkString("|")) +: Texts*)(pages(all*))
 
-  def templatesOf(titles: String*)(all: String*): Step =
+  def templatesOf(titles: String*)(all: String*): Step = templatesBy(pages(all*))(titles*)
+
+  /** The wiki fails to tell the templates of the page `title`. */
+  def templatesOfNothing(title: String): Step =
+    templatesBy(Reply.json("""{"errors":[{"code":"internal_api_error_Example"}]}"""))(title)
+
+  private def templatesBy(reply: Reply)(titles: String*): Step =
     val generator =
       Vector("generator" -> "templates", "gtllimit" -> "max", "titles" -> titles.mkString("|"))
-    Step.api(("action" -> "query") +: (generator ++ Texts)*)(pages(all*))
+    Step.api(("action" -> "query") +: (generator ++ Texts)*)(reply)

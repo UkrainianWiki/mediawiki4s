@@ -42,9 +42,9 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
           val message = Escaping.htmlWithApostrophe(page.message(key))
           ReadTag(Vector(Part.Html(s"<strong class=\"error\">$message</strong>")), Print.Source)
         case Right(work) =>
-          page.expectPages(
-            work.scans.map(_.title) ++ ofNumbers :+ titles.pageTitle(work.index) :+
-              stylesOf(work.index)
+          page.expectPutIn(
+            work.scans.map(_.title) ++ ofNumbers,
+            Vector(titles.pageTitle(work.index), stylesOf(work.index))
           )
           val text = wikitext(work, Parts.of(attributes.get))
           page.holdBeside(text.length.toLong)

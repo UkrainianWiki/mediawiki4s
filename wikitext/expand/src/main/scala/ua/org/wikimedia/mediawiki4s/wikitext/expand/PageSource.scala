@@ -116,6 +116,12 @@ trait PageSource:
     */
   def scans(@unused index: PageTitle): Option[ScansOf] = None
 
+  /** Tells that the pages of `calls`, scans of a work with their texts from [[pages]], are to be
+    * put in, each with the templates that its text calls: a source that is far away may ask for
+    * these together before they are needed. Nothing is done unless a source says otherwise.
+    */
+  def expectCalled(@unused calls: Vector[(PageTitle, Vector[PageTitle])]): Unit = ()
+
   /** How far each of `titles`, scans that are there, is proofread, for the class that links to them
     * have: from 0, one without text, to 4, `None` for a redirect. One that the source leaves out is
     * read from its text ([[pages]]), and so is every one unless a source says otherwise.

@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.api
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, Instant, ZoneId}
 
+import scala.annotation.tailrec
 import scala.concurrent.duration.DurationInt
 
 import sttp.client4.Backend
@@ -157,6 +158,11 @@ final class LiveWiki private (
         told <- state.isDisambiguation
       yield title -> told
     override def scans(index: PageTitle): Option[ScansOf] = works(Vector(index)).get(index)
+    override def expectCalled(calls: Vector[(PageTitle, Vector[PageTitle])]): Unit =
+      try
+        askByPages(calls)
+        askLeft(calls.flatMap((_, called) => called))
+      catch case _: WikiError => ()
     override def scanLanguages(titles: Vector[PageTitle]): Map[PageTitle, String] =
       for
         (title, state) <- states(titles)
@@ -237,10 +243,25 @@ final class LiveWiki private (
   private def ask(page: PageTitle, called: Vector[PageTitle]): Unit =
     if called.nonEmpty then
       if texts.lacks(called).nonEmpty then keepTemplatesOf(Vector(page))
-      val left = texts.lacks(called)
-      if left.nonEmpty then
-        val found = texts(left).collect { case (title, Some(_)) => title }.toVector
-        if found.nonEmpty then keepTemplatesOf(found)
+      askLeft(called)
+
+  /** Asks for those of `called` that are not kept, with their templates. */
+  private def askLeft(called: Vector[PageTitle]): Unit =
+    val left = texts.lacks(called)
+    if left.nonEmpty then
+      val found = texts(left).collect { case (title, Some(_)) => title }.toVector
+      if found.nonEmpty then keepTemplatesOf(found)
+
+  /** Asks for the templates of those pages that call one that is not kept, as many pages at a time
+    * as a question takes: the later ones may call only what the earlier ones brought.
+    */
+  @tailrec private def askByPages(calls: Vector[(PageTitle, Vector[PageTitle])]): Unit =
+    val lacking = texts.lacks(calls.flatMap((_, called) => called)).toSet
+    val (now, later) =
+      calls.filter((_, called) => called.exists(lacking)).splitAt(wiki.multiValueLimit)
+    if now.nonEmpty then
+      keepTemplatesOf(now.map((page, _) => page))
+      askByPages(later)
 
   private def keepTemplatesOf(pages: Vector[PageTitle]): Unit =
     pages

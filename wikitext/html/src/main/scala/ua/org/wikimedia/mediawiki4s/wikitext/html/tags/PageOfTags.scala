@@ -127,8 +127,9 @@ final private[html] class PageOfTags(
   def scanLanguages(titles: Vector[PageTitle]): Map[PageTitle, String] =
     open.scanLanguages(titles)
 
-  /** As [[TagPage.expectPages]]. */
-  def expectPages(titles: Vector[PageTitle]): Unit = open.expectPages(titles)
+  /** As [[TagPage.expectPutIn]]. */
+  def expectPutIn(all: Vector[PageTitle], beside: Vector[PageTitle]): Unit =
+    open.expectPutIn(all, beside)
 
   /** As [[TagPage.number]]. */
   def number(text: String): String = open.number(text)

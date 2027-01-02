@@ -154,8 +154,11 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
   def scanLanguages(titles: Vector[PageTitle]): Map[PageTitle, String] =
     run.pages.scanLanguages(titles)
 
-  /** Asks at once about the pages `titles`, which the page is to need. */
-  def expectPages(titles: Vector[PageTitle]): Unit = run.pages.expectPages(titles)
+  /** Asks at once about the pages `all`, which the page is to put in, and those `beside` them, and
+    * tells the source what the former call.
+    */
+  def expectPutIn(all: Vector[PageTitle], beside: Vector[PageTitle]): Unit =
+    run.pages.expectPutIn(all, beside)
 
   /** `text` with the numbers that the wiki's language writes as digits that PHP reads
     * (`Language::parseFormattedNumber`).

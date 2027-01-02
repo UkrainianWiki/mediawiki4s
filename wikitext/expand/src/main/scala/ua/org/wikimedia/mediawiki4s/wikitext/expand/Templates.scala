@@ -282,8 +282,23 @@ private[expand] final class Templates(
   /** The languages of those of `all`, scans, of which the source knows them. */
   def scanLanguages(all: Vector[PageTitle]): Map[PageTitle, String] = source.scanLanguages(all)
 
+  /** Asks at once about `all`, which the page is to put in, and those `beside` them, and tells the
+    * source what the former call.
+    */
+  def expectPutIn(all: Vector[PageTitle], beside: Vector[PageTitle]): Unit =
+    expectPages(all ++ beside)
+    val calls = for
+      name <- all.distinct
+      title <- titles.parsed(name)
+      case PageAnswer.Found(text, _) <- answers.getOrElse(name, pagesAhead.get(name).flatten)
+      // The page reads the same document later.
+      called = cache.read(name, putInOf(title, text)).templates.flatMap(_.title)
+      if called.nonEmpty
+    yield name -> called.distinct
+    if calls.nonEmpty then source.expectCalled(calls)
+
   /** Asks at once about all of `all` that are not known. */
-  def expectPages(all: Vector[PageTitle]): Unit =
+  private def expectPages(all: Vector[PageTitle]): Unit =
     val left = all.distinct.filterNot(name => answers.contains(name) || pagesAhead.contains(name))
     if left.nonEmpty then
       val found = source.pages(left)
@@ -354,8 +369,10 @@ private[expand] final class Templates(
 
   /** What `title` puts in: of a scan only its text, not what stands above and below it. */
   private def putIn(title: Title, name: PageTitle): Option[String] =
-    val text = textOf(title, name)
-    if site.scanSpaces.exists(_.scans == title.ns) then text.map(ScanText.of(_).body) else text
+    textOf(title, name).map(putInOf(title, _))
+
+  private def putInOf(title: Title, text: String): String =
+    if site.scanSpaces.exists(_.scans == title.ns) then ScanText.of(text).body else text
 
   private def textOf(title: Title, name: PageTitle): Option[String] =
     if title.ns.value < Namespace.Main.value then None
