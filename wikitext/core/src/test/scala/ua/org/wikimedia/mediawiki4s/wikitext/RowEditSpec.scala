@@ -5,11 +5,20 @@ import java.util.concurrent.{Callable, CountDownLatch, Executors}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, TitleCodec}
 
 class RowEditSpec extends AnyFlatSpec with Matchers:
 
-  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+  private val files = NamespaceInfo(
+    Namespace.File,
+    "File",
+    Some("File"),
+    NamespaceInfo.Case.FirstLetter,
+    content = false,
+    subpages = false
+  )
+
+  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector(files)))
 
   private def parse(source: String): Document = Wikitext.parse(source, syntax)
 
@@ -466,16 +475,23 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
     withRow("[[a|b\n{|\n| c\n|}\n]]", "c", "x") shouldBe "[[a|b\n{|\n| c\n|-\n| x\n|}\n]]"
   }
 
+  private val footnote = "a<ref name=x>T</ref>"
+
+  /** The row `gone` above another one and `rest`, without it. */
+  private def withRest(gone: String, rest: String): String =
+    without(s"{|\n| $gone\n|-\n| b\n|}\n$rest", gone)
+
+  /** That no row with `gone` is taken from a page with `rest` behind the table. */
+  private def isLost(rest: String, gone: String = footnote): Unit = withClue(s"$gone $rest: "):
+    refused(withRest(gone, rest)).getMessage shouldBe
+      "the change in row 1 of table 1 would have the page read otherwise elsewhere, " +
+      "first a footnote that has its text only there"
+
+  private def isKept(rest: String, gone: String = footnote): Unit = withClue(s"$gone $rest: "):
+    withRest(gone, rest) should not include "| a"
+
   /** Cite tells an error where the others use the name. */
   it should "refuse a row with the only text of a footnote that others use by its name" in {
-    def row(text: String) = s"{|\n| $text\n|-\n| b\n|}\n"
-    val text = "a<ref name=x>T</ref>"
-    def isLost(rest: String, a: String = text): Unit = withClue(s"$a $rest: "):
-      refused(without(row(a) + rest, a)).getMessage shouldBe
-        "the change in row 1 of table 1 would have the page read otherwise elsewhere, " +
-        "first a footnote that has its text only there"
-    def isKept(rest: String, a: String = text): Unit = withClue(s"$a $rest: "):
-      without(row(a) + rest, a) should not include "| a"
     isLost("<ref name=x />")
     isLost("<ref name=\"x\"></ref>")
     isLost("<REF NAME=' x '/>")
@@ -514,6 +530,36 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
     error.getMessage should startWith("the change in row 3 of table 1 would")
     val moved = rows(1).cells.head.set("b<ref name=x>T</ref>")
     page.edited(Vector(rows(0).remove, rows(2).remove, moved)) should include("b<ref name=x>T")
+  }
+
+  it should "take 0 to 9 alone for the digits of a footnote's name" in
+    isLost("<ref name=\u0661/>", "a<ref name=\u0661>T</ref>")
+
+  /** The list in the caption shows what stands before it. */
+  it should "see the footnotes beside a list in the caption of a picture" in {
+    isLost("<gallery>\nFile:A.png|b<ref name=x/><references/>\n</gallery>")
+    isKept("<gallery>\nFile:A.png|<references/><ref name=x/>\n</gallery>")
+  }
+
+  /** A line with a `#` is a comment there. */
+  it should "see the footnotes of an image map" in {
+    isLost("<imagemap>\nFile:A.png|b<ref name=x/>\n</imagemap>")
+    isLost("<ref name=x/><imagemap>\nFile:A.png|b\n # <ref name=x>T</ref>\n</imagemap>")
+    isLost("<ref name=x/><imagemap>\nFile:A.png|b\nrect 0 0 9 9 [[B|<ref name=x>T</ref>]]\n</imagemap>")
+    isKept("<ref name=x/><imagemap>\nFile:A.png|b<ref name=x>T</ref>\n</imagemap>")
+  }
+
+  /** With the list the footnotes behind it count for another one. */
+  it should "see a footnote that loses its text with a list" in {
+    val cell = "<references/><ref name=x>T</ref>"
+    def page(text: String) = s"<table><tr><td>$text</td></tr><tr><td>b</td></tr></table>"
+    refused(without(page(cell) + "<ref name=x/>", cell)).getMessage should
+      include("first a footnote that has its text only there")
+    without(page("<references/>") + "<ref name=x>T</ref><ref name=x/>", "<references/>") should
+      include("<table><tr><td>b")
+    val parted = s"$footnote${page("c")}<ref name=x/>"
+    refused(withRow(parted, "c", "<references/>")).getMessage should include("first a footnote")
+    withRow(parted, "c", "d") should include("<td>d</td>")
   }
 
   /** The `|-` stands in the cell in HTML before it, or counts from before a caption. */

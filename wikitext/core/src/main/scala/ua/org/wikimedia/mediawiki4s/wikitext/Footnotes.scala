@@ -29,16 +29,16 @@ private[wikitext] final class Footnotes(page: Document):
   private def listAround(note: Tag): Option[Tag] =
     lists.lift(NodeRow.lastUpTo(listStarts, note.span.start)).filter(note.span.end <= _.span.end)
 
-  /** Those with a text, and those that take the text of another one by its name. Cite refuses a
-    * name of digits alone.
+  /** Those with a text, and by their places those that take the text of another one by its name.
+    * Cite refuses a name of the digits 0 to 9 alone.
     */
-  val (defined: Set[Name], used: Set[Name]) =
+  val (defined: Set[Name], uses: Map[Int, Name]) =
     val (texts, others) = notes
-      .filter(note => !note.name.forall(_.isDigit))
+      .filter(note => !note.name.forall(char => char >= '0' && char <= '9'))
       .partition(_.hasText)
     (
       texts.map(nameOf).toSet,
-      others.filter(listAround(_).isEmpty).map(nameOf).toSet
+      others.filter(listAround(_).isEmpty).map(note => note.span.start -> nameOf(note)).toMap
     )
 
   private def nameOf(note: Tag): Name =
@@ -67,11 +67,24 @@ private[wikitext] object Footnotes:
     tag.tag.toLowerCase(Locale.ROOT) match
       case "ref"        => Iterator.single(read(page, tag, isList = false))
       case "references" => Iterator.single(read(page, tag, isList = true))
-      case "gallery"    =>
-        // its lines are wikitext, which the page does not tell
-        val inside = tag.content.map(page.text).filter(mayBeIn).map(Wikitext.parse(_, page.syntax))
-        inside.iterator.flatMap(_.footnotes.tags).map(_.copy(span = tag.span))
-      case _ => Iterator.empty
+      case "gallery"    => tag.content.iterator.flatMap(tagsOf(page, _))
+      case "imagemap"   => tag.content.flatMap(pictureIn(page, _)).iterator.flatMap(tagsOf(page, _))
+      case _            => Iterator.empty
+
+  /** Those in the wikitext at `span`, which the page does not tell as such. */
+  private def tagsOf(page: Document, span: Span): Iterator[Tag] =
+    Some(page.text(span))
+      .filter(mayBeIn)
+      .iterator
+      .flatMap(Wikitext.parse(_, page.syntax).footnotes.tags)
+      .map: tag =>
+        tag.copy(span = Span(span.start + tag.span.start, span.start + tag.span.end))
+
+  /** The line of an image map with its picture, whose caption is the only wikitext in it. */
+  private def pictureIn(page: Document, content: Span): Option[Span] =
+    Picture
+      .findFirstMatchIn(page.text(content))
+      .map(line => Span(content.start + line.start, content.start + line.end))
 
   private def read(page: Document, tag: Node.Extension, isList: Boolean): Tag =
     val whole = page.text(Span(tag.span.start, tag.content.fold(tag.span.end)(_.start)))
@@ -86,3 +99,6 @@ private[wikitext] object Footnotes:
     Tag(tag.span, isList, valueOf("name"), valueOf("group"), hasText)
 
   private val Begin = "(?i)<ref".r
+
+  /** The first line that is neither empty nor a comment. */
+  private val Picture = """(?dm)^[ \t\r\x0B\x00]*+[^ \t\r\x0B\x00\n#][^\n]*+""".r

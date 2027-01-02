@@ -35,7 +35,7 @@ private[wikitext] object TableGuard:
           Option.when(linkHolds(before, newRows(made)))(LinkName),
           Option.when(isInLine && meetsEmptyLines(before, made, changed))("an empty line"),
           looseBefore(before, rowPlaces),
-          Option.when(losesFootnote(before, after, changed))(FootnoteName),
+          Option.when(losesFootnote(before, after, changed, places))(FootnoteName),
           Option.when(isInLine && webLinkGoesOn(before, after, changed))(WebLinkName),
           Option.when(hasNoEnd(changed))("a table without its end"),
           Option.when(endsInLine(before, changed))("a table that ends in HTML"),
@@ -130,10 +130,25 @@ private[wikitext] object TableGuard:
       .flatMap(_.find((table, _) => table.loose.nonEmpty && hasTags(page, table) && isMeant(table)))
       .map((_, n) => looseIn(TablePlaces.table(n)))
 
-  /** Whether a text that goes had the only text of a footnote that is still in use. */
-  private def losesFootnote(before: Document, after: Document, changed: Vector[Changed]): Boolean =
-    changed.exists(one => Footnotes.mayBeIn(before.text(one.old))) &&
-      before.footnotes.defined.diff(after.footnotes.defined).exists(after.footnotes.used)
+  /** Whether a footnote that stays, or one in a new text, no longer finds the text that it had by
+    * its name: that went, or a list that comes or goes parts the two.
+    */
+  private def losesFootnote(
+      before: Document,
+      after: Document,
+      changed: Vector[Changed],
+      places: ChangedPlaces
+  ): Boolean =
+    changed.exists(_.has(Footnotes.mayBeIn)) && {
+      val was = before.footnotes
+      val now = after.footnotes
+      def at(place: Int): Span = Span(place, place + 1)
+      def isLost(place: Int): Boolean = now.uses.get(place).exists(!now.defined(_))
+      was.uses.exists: (place, name) =>
+        was.defined(name) && !places.isReplaced(at(place)) && isLost(places.behind(place))
+      || now.uses.exists: (place, name) =>
+        was.defined(name) && places.isNew(at(place)) && isLost(place)
+    }
 
   /** Whether `table` has a tag of HTML for itself, a row or a cell. */
   private def hasTags(page: Document, table: Table): Boolean =
