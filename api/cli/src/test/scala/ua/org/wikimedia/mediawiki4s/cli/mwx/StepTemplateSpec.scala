@@ -625,6 +625,35 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
     made.fill(json(row, 1)) shouldBe Right(Fills(Vector(Filled(Vector("ExampleUser"))), 2))
   }
 
+  it should "fill several parameters from one array, each element's values together" in {
+    val row = json(
+      """{"ns":0,"title":"X","links":[{"ns":2,"title":"User:ExampleUser"},
+        {"ns":2,"title":"User:192.0.2.1"},{"ns":0,"title":"Example"},
+        {"ns":2,"title":"User:ExampleBot"}]}""",
+      1
+    )
+    def fills(words: String*) =
+      later(after("links"), words*).fold(e => fail(e.render), identity).fill(row)
+    // The address is no account, so `ususers` leaves its element out for both.
+    fills(
+      "list=users|usercontribs",
+      "ususers={links[].title}",
+      "ucuser={links[].title}"
+    ) shouldBe Right(
+      Fills(Vector("ExampleUser", "ExampleBot").map(user => Filled(Vector(user, user))), 2)
+    )
+    fills(
+      "list=users",
+      "ususers={links[].title}",
+      "titles={links[].title}"
+    ) shouldBe Right(
+      Fills(
+        Vector("ExampleUser", "ExampleBot").map(user => Filled(Vector(user, s"User:$user"))),
+        2
+      )
+    )
+  }
+
   it should "stop at a row without the title, as another written field does" in {
     later(rowsOf("allpages"), "list=users", "ususers={title}")
       .fold(e => fail(e.render), identity)

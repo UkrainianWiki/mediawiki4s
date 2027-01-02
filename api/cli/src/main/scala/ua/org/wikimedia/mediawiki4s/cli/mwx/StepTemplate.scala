@@ -128,9 +128,10 @@ private[mediawiki4s] final case class StepTemplate(
     holes.exists(_.fill.isInstanceOf[Fill.UserPage])
 
   /** The values of `row` for the holes: one [[Filled]] for each value of the one field that gives
-    * several (an array path), the other fields' values repeated beside each. A row that sends
-    * nothing (a field with an empty array, or a bare parameter it gives nothing) is left out
-    * ([[RowProblem.LeftOut]]).
+    * several (an array path), the other fields' values repeated beside each. Holes that take the
+    * same field take the same element's value, and an element that one of them leaves out is left
+    * out for all. A row that sends nothing (a field with an empty array, or a bare parameter it
+    * gives nothing) is left out ([[RowProblem.LeftOut]]).
     */
   def fill(row: Row): Either[RowProblem, Fills] = row match
     case Row.Line(text, number) =>
@@ -147,28 +148,25 @@ private[mediawiki4s] final case class StepTemplate(
             case (path, FieldValue.NotAValue) => RowProblem.NotAValue(number, path)
           }
           .toLeft(read.collect { case (path, FieldValue.Values(values)) =>
-            Source.Named(path) -> values
+            Column(Source.Named(path), path, values.map(Some(_)))
           })
-        bare <- judged.foldLeft[Either[RowProblem, Vector[(Source, Kept)]]](
-          Right(Vector.empty)
-        ) { case (sofar, (fill, index)) =>
-          sofar.flatMap(done =>
-            judgedValues(fill, value, number).map(found => done :+ (Source.Bare(index) -> found))
-          )
+        judged <- judged.foldLeft[Either[RowProblem, Vector[Column]]](Right(Vector.empty)) {
+          case (sofar, (fill, index)) =>
+            for
+              done <- sofar
+              (path, values) <- judgedValues(fill, value, number)
+              // A hole that leaves out every value leaves out the row, whatever the next ones read.
+              _ <- Either.cond(values.exists(_.isDefined), (), RowProblem.LeftOut)
+            yield done :+ Column(Source.Bare(index), path, values)
         }
-        sources = paths.map(Source.Named(_)) ++ judged.map((_, index) => Source.Bare(index))
-        filled <- units(
-          (named ++ bare.map((source, kept) => source -> kept.values)).toMap,
-          sources,
-          number
-        )
-      yield Fills(filled, bare.map((_, kept) => kept.dropped).sum)
+        fills <- units(named ++ judged, number)
+      yield fills
 
   private def judgedValues(
       fill: Fill.Linked | Fill.UserPage,
       row: ujson.Value,
       number: Int
-  ): Either[RowProblem, Kept] = fill match
+  ): Either[RowProblem, Judged] = fill match
     case bare: Fill.Linked   => linkedValues(bare, row)
     case page: Fill.UserPage => usersOfPages(page, row, number)
 
@@ -179,15 +177,15 @@ private[mediawiki4s] final case class StepTemplate(
       fill: Fill.UserPage,
       row: ujson.Value,
       number: Int
-  ): Either[RowProblem, Kept] =
+  ): Either[RowProblem, Judged] =
     FieldPath.read(fill.path, row) match
       case FieldValue.Missing        => Left(RowProblem.NoField(number, fill.path))
       case FieldValue.NotAValue      => Left(RowProblem.NotAValue(number, fill.path))
       case FieldValue.Values(titles) =>
-        val sent = titles.zip(namespacesOf(fill.path, row, titles.size)).flatMap { (title, ns) =>
+        val namespaces = namespacesOf(fill.path, row, titles.size)
+        Right(fill.path -> titles.zip(namespaces).map { (title, ns) =>
           sentBy(Conditions.userOfPage(fill.condition, title, ns))
-        }
-        kept(sent, titles.size)
+        })
 
   /** The `ns` beside each of the `size` values of `path`. */
   private def namespacesOf(path: FieldPath, row: ujson.Value, size: Int): Vector[Option[Int]] =
@@ -202,7 +200,7 @@ private[mediawiki4s] final case class StepTemplate(
   private def linkedValues(
       fill: Fill.Linked,
       row: ujson.Value
-  ): Either[RowProblem, Kept] =
+  ): Either[RowProblem, Judged] =
     if Conditions.isUser(fill.field.field.key.kind) then linkedUsers(fill, row)
     else linkedOthers(fill, row)
 
@@ -211,24 +209,23 @@ private[mediawiki4s] final case class StepTemplate(
     * name that `list=users` calls `invalid` is no user's, and is dropped too. A user is a text:
     * `list=watchlist` read for the ids alone sends the id under `user` too.
     */
-  private def linkedUsers(fill: Fill.Linked, row: ujson.Value): Either[RowProblem, Kept] =
+  private def linkedUsers(fill: Fill.Linked, row: ujson.Value): Either[RowProblem, Judged] =
     val found =
       for
         path <- fill.field.paths.iterator
         name <- path.segments.lastOption.map(_.name)
         holders = FieldPath.holders(path, row)
         if holders.exists(_.value.contains(name))
-      yield name -> holders
-    found.nextOption().toRight(RowProblem.LeftOut).flatMap { (name, holders) =>
-      val sent =
+      yield (path, name, holders)
+    found.nextOption().toRight(RowProblem.LeftOut).map { (path, name, holders) =>
+      path -> holders.map { holder =>
         for
-          holder <- holders
-          if !BindingSupport.flagOf(holder, StepTemplate.Invalid)
           value <- holder.value.get(name).flatMap(_.strOpt)
+          if !BindingSupport.flagOf(holder, StepTemplate.Invalid)
           temp = BindingSupport.flagOf(holder, StepTemplate.Temp)
           user <- sentOf(fill, value, Conditions.Beside(None, temp))
         yield user
-      kept(sent, holders.size)
+      }
     }
 
   private def sentOf(
@@ -243,54 +240,45 @@ private[mediawiki4s] final case class StepTemplate(
       case Conditions.Outcome.Send(text) => Some(text)
       case Conditions.Outcome.LeftOut    => None
 
-  /** The values sent of `all`, the row left out when none is. */
-  private def kept(sent: Vector[String], all: Int): Either[RowProblem, Kept] =
-    if sent.isEmpty then Left(RowProblem.LeftOut) else Right(Kept(sent, all - sent.size))
-
-  private def linkedOthers(fill: Fill.Linked, row: ujson.Value): Either[RowProblem, Kept] =
+  private def linkedOthers(fill: Fill.Linked, row: ujson.Value): Either[RowProblem, Judged] =
     fill.field.paths.iterator
       .map(path => path -> FieldPath.read(path, row))
       .collectFirst { case (path, FieldValue.Values(values)) => path -> values }
       .toRight(RowProblem.LeftOut)
-      .flatMap { (path, values) =>
-        val sent = values
+      .map { (path, values) =>
+        path -> values
           .zip(namespacesOf(path, row, values.size))
-          .flatMap((value, ns) => sentOf(fill, value, Conditions.Beside(ns, temp = false)))
-        kept(sent, values.size)
+          .map((value, ns) => sentOf(fill, value, Conditions.Beside(ns, temp = false)))
       }
 
-  /** The values a bare parameter sends from a row, and how many its condition dropped. */
-  private final case class Kept(values: Vector[String], dropped: Int)
-
-  private def units(
-      values: Map[Source, Vector[String]],
-      sources: Vector[Source],
-      number: Int
-  ): Either[RowProblem, Vector[Filled]] =
-    val many = sources.filter(source => values.get(source).forall(_.size != 1))
-    def filled(chosen: Map[Source, String]) =
-      val named = chosen.collect { case (Source.Named(path), value) => path -> value }
-      Filled(holes.zipWithIndex.map { (hole, index) =>
-        hole.fill match
-          case Fill.Written(template) => template.render(named, "")
-          case _                      => chosen(Source.Bare(index))
-      })
-    val single = values.collect { case (source, Vector(one)) => source -> one }
-    if values.exists((_, found) => found.isEmpty) then Left(RowProblem.LeftOut)
+  /** The units of a row's columns, and how many elements of its arrays were left out. */
+  private def units(columns: Vector[Column], number: Int): Either[RowProblem, Fills] =
+    val fields = columns.map(_.path).distinct.map { path =>
+      val inside = columns.filter(_.path == path)
+      val size = inside.map(_.values.size).max
+      val elements = Vector.tabulate(size) { place =>
+        val found = inside.flatMap(c => c.values.lift(place).flatten.map(c.source -> _))
+        Option.when(found.size == inside.size)(found.toMap)
+      }
+      Elements(path, elements.flatten, elements.count(_.isEmpty))
+    }
+    val (single, many) = fields.partition(_.sent.size == 1)
+    val repeated = single.flatMap(_.sent).flatten.toMap
+    if fields.exists(_.sent.isEmpty) then Left(RowProblem.LeftOut)
     else
-      many match
-        case Vector()       => Right(Vector(filled(single)))
-        case Vector(source) =>
-          Right(values(source).map(value => filled(single + (source -> value))))
-        case several => Left(RowProblem.ManyArrays(number, several.map(pathOf)))
+      val units = many match
+        case Vector()      => Right(Vector(filled(repeated)))
+        case Vector(field) => Right(field.sent.map(values => filled(repeated ++ values)))
+        case several       => Left(RowProblem.ManyArrays(number, several.map(_.path)))
+      units.map(Fills(_, fields.map(_.leftOut).sum))
 
-  private def pathOf(source: Source): FieldPath = source match
-    case Source.Named(path) => path
-    case Source.Bare(index) =>
-      holes(index).fill match
-        case Fill.Linked(field, _)  => field.paths.head
-        case Fill.UserPage(path, _) => path
-        case Fill.Written(_)        => FieldPath(Vector.empty)
+  private def filled(chosen: Map[Source, String]): Filled =
+    val named = chosen.collect { case (Source.Named(path), value) => path -> value }
+    Filled(holes.zipWithIndex.map { (hole, index) =>
+      hole.fill match
+        case Fill.Written(template) => template.render(named, "")
+        case _                      => chosen(Source.Bare(index))
+    })
 
   /** The request of `units`: a hole of a parameter of several values takes every unit's value, each
     * once, in order, beside the parameter's other values; a hole of one value takes the first
@@ -319,6 +307,17 @@ private[mediawiki4s] final case class StepTemplate(
 private enum Source:
   case Named(path: FieldPath)
   case Bare(hole: Int)
+
+/** The field that a judged hole read, and what is sent of each of its values: none for a value that
+  * the condition leaves out.
+  */
+private type Judged = (FieldPath, Vector[Option[String]])
+
+/** What a source takes of each value at `path`, in the row's order. */
+private final case class Column(source: Source, path: FieldPath, values: Vector[Option[String]])
+
+/** The elements of a field that every source reading it sends, and how many are left out. */
+private final case class Elements(path: FieldPath, sent: Vector[Map[Source, String]], leftOut: Int)
 
 private[mediawiki4s] object StepTemplate:
 

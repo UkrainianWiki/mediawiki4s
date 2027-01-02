@@ -64,9 +64,12 @@ object UserName:
     * wiki; one that is taken is valid, whatever the case of its first letter.
     */
   private[mediawiki4s] def isValidAnywhere(text: String): Boolean =
-    text.exists(c => c != ' ' && c != '_') && !UserTarget.Ip.isLike(text) &&
-      NeverInName.findFirstIn(text).isEmpty && !Dots.contains(text) &&
-      text.getBytes(UTF_8).length <= MaxBytes
+    // The wiki takes the outer blanks off first, so an address between them is an address.
+    val name = OuterBlanks.replaceAllIn(text, "")
+    name.nonEmpty && !UserTarget.Ip.isLike(name) && NeverInName.findFirstIn(name).isEmpty &&
+    !Dots.contains(name) && name.getBytes(UTF_8).length <= MaxBytes
+
+  private val OuterBlanks: Regex = "^[ _]+|[ _]+$".r
 
   private val MaxBytes = 85
   private val Dots = Set(".", "..")
