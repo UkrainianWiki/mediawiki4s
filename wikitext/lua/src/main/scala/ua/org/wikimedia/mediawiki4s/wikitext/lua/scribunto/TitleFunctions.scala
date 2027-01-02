@@ -260,20 +260,48 @@ private[lua] final class TitleFunctions(
   private def ofMissing: Value = exchange.table("exists" -> Bool.False)
 
   private def factsOf(file: FileFacts): Value =
-    // The table has the size of each page, which a source cannot tell.
-    if file.pageCount.isDefined then throw Unsupported(Kind.NoLuaFunction("mw.title.file.pages"))
-    exchange.toLua(
-      Php.Entries(
-        Vector(
-          "exists" -> Php.Truth(true),
-          "width" -> Php.Whole(file.width),
-          "height" -> Php.Whole(file.height),
-          "mimeType" -> Php.Text(LuaString.of(file.mime)),
-          "length" -> Php.Real(file.seconds),
-          "size" -> Php.Whole(file.bytes),
-          "pages" -> Php.Null
-        ).map((name, value) => LuaString.of(name) -> value)
+    val made = exchange.toLua(
+      entries(
+        "exists" -> Php.Truth(true),
+        "width" -> Php.Whole(file.width),
+        "height" -> Php.Whole(file.height),
+        "mimeType" -> Php.Text(LuaString.of(file.mime)),
+        "length" -> Php.Real(file.seconds),
+        "size" -> Php.Whole(file.bytes),
+        "pages" -> file.pageCount.fold(Php.Null)(pagesOf(file, _))
       )
+    )
+    for
+      facts <- tableOf(made)
+      pages <- tableOf(exchange.field(facts, "pages"))
+      number <- 2 to file.pageCount.getOrElse(0)
+      size <- tableOf(pages.get(number))
+    do size.metatable = Some(NotTold)
+    made
+
+  /** The sizes of the pages of a book: a source tells only that of the first, so the others are
+    * empty.
+    */
+  private def pagesOf(file: FileFacts, count: Int): Php =
+    val first = entries("width" -> Php.Whole(file.width), "height" -> Php.Whole(file.height))
+    Php.Entries(
+      (1 to count).toVector.map: number =>
+        number.toLong -> (if number == 1 then first else Php.Entries(Vector.empty))
+    )
+
+  private def entries(all: (String, Php)*): Php =
+    Php.Entries(all.toVector.map((name, value) => LuaString.of(name) -> value))
+
+  private def tableOf(value: Value): Option[LuaTable] = value match
+    case table: LuaTable => Some(table)
+    case _               => None
+
+  /** What stops a module that reads a field of the table that has it. Without `__pairs`, as each
+    * `{{#invoke:}}` copies what an earlier one asked of files, for which Scribunto has a global.
+    */
+  private lazy val NotTold: LuaTable =
+    exchange.library(
+      "__index" -> (_ => throw Unsupported(Kind.NoLuaFunction("mw.title.file.pages")))
     )
 
   private def fileMetadata(call: Arguments): Array[Value] =

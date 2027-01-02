@@ -143,9 +143,9 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **What a module asks of a file** (`mw.title.new('File:…').file`) is what `PageSource.files` tells: `exists`, `width`, `height`, `mimeType`, `size` and
   `length`. When that does not know the file, `filesExist` is asked: a file that is missing by either is missing. Any other is the problem
   `PageNotKnown` with the name `Media:…`. The source is asked once a page, and each new title object costs one of the page's expensive questions, as there.
-- **A file with pages** (PDF, DjVu, TIFF) is the problem `NoLuaFunction` with `mw.title.file.pages`, for its width too: MediaWiki's table has the size of each
-  page, which the API does not tell, and Scribunto's Lua leaves no way to notice later that a module reads it. So are `metadata` and `languages`
-  of a file that is there.
+- **A file with pages** (PDF, DjVu, TIFF) has the size of its first page, as in MediaWiki, and as many `pages` as it has. The size of any other page, which the API does not tell, is the
+  problem `NoLuaFunction` with `mw.title.file.pages` when a module reads it. Gap: one that goes over it with `pairs` or `next` finds nothing. `metadata` and `languages`
+  of a file that is there are such a problem too.
 - `mw.site.interwikiMap` gives the prefixes that the caller gave (`ExpansionSite.interwiki`, from `meta=siteinfo`), in their order; without them it is
   the problem `NoLuaFunction`. The words for an extra language (`displayText`, `tooltip`) are those of `meta=siteinfo` too.
 - The content of a page in one of `$wgNonincludableNamespaces` is given, where MediaWiki gives `nil`, and `isIncludable` is true of every namespace: the

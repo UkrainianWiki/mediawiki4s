@@ -162,6 +162,15 @@ class ToldFile extends LocalFile {
     public function pageCount() {
         return $this->pages ?? false;
     }
+
+    // Each page of a book is as large as the first here: no extension tells their sizes.
+    public function getWidth($page = 1) {
+        return $this->isMultipage() ? $this->width : parent::getWidth($page);
+    }
+
+    public function getHeight($page = 1) {
+        return $this->isMultipage() ? $this->height : parent::getHeight($page);
+    }
 }
 
 // The store of revisions, which has those of the case for who does not ask the parser.
