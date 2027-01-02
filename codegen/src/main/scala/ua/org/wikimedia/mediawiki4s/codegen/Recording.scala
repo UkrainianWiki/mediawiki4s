@@ -21,7 +21,8 @@ import scala.util.control.NonFatal
   * @param zeroOrEmptySeen
   *   whether a row had it with 0 or ""
   * @param falseSeen
-  *   whether a row had it with `false`: then a missing key does not say false
+  *   whether any answer, an example's too, had it with `false`: then a missing key does not say
+  *   false
   * @param timesSeen
   *   whether a value was a time as the API writes one
   * @param timesOnly

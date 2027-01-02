@@ -12,9 +12,9 @@ import Cell.{Open, Settled}
   * thing an id or a name is of. What had left a cell open is in the line's note, so that a later
   * recording that shows less does not settle it.
   *
-  * Two things look like a plain number or text and are settled as one: a number with a fraction
-  * that was seen whole only, and an id or a name that neither its key's name nor a seeded value
-  * tells.
+  * Three things look like a plain number or text and are settled as one: a number with a fraction
+  * that was seen whole only, an id or a name that neither its key's name nor a seeded value tells,
+  * and a key that has another JSON type in a state that was not seeded.
   */
 object BindingMerge:
 
@@ -110,6 +110,7 @@ object BindingMerge:
   private val Generator = "generator"
 
   // The remarks of a note, `{label}: {item}, {item}`, joined by `; `.
+  private val BroughtBy = "brought by"
   private val MissingIn = "missing in"
   private val RecordedAs = "recorded as"
   private val ElementsAs = "elements recorded as"
@@ -143,7 +144,13 @@ object BindingMerge:
     Vector(RecordedAs, ElementsAs, Match, SomeMatch, Shape).exists(itemsOf(note, _).isDefined) ||
       says(note, Seen, SomeTimes)
 
-  private def noteOf(remarks: Vector[Remark]): String = remarks.map(_.text).mkString(RemarkEnd)
+  /** The note with the remarks, those of one label joined: a note has each label once. */
+  private def noteOf(remarks: Vector[Remark]): String =
+    remarks
+      .map(_.label)
+      .distinct
+      .map(label => Remark(label, remarks.filter(_.label == label).flatMap(_.items).toSet).text)
+      .mkString(RemarkEnd)
 
   /** A note with the remarks of a newer recording: one with the same label takes the new items too,
     * any other text stays as it is.
@@ -179,18 +186,6 @@ object BindingMerge:
       case _ if strong && itemsOf(line.note, RecordedAs).isEmpty => fresh
       case (Open(None), Settled(_)) if !typeLeftOpen(line.note)  => fresh
       case _                                                     => before
-
-  /** An open `prop` with what the recording says: to suggested values it adds its own, since the
-    * rows of other states show other values and take none away. In place of a suggested `always`
-    * comes only what a recording shows in which every value brought some key (`whole`).
-    */
-  private def propFrom(before: Cell, fresh: Cell, whole: Boolean): Cell = (before, fresh) match
-    case (Settled(_), _)                                    => before
-    case (_, Settled(BindingFile.Always)) | (Open(None), _) => fresh
-    case (Open(Some(BindingFile.Always)), _)                => if whole then fresh else before
-    case (Open(_), Open(None)) | (_, Open(Some(BindingFile.Always))) => before
-    case (Open(Some(known)), Settled(seen))    => Open(Some(joined(known, seen)))
-    case (Open(Some(known)), Open(Some(seen))) => Open(Some(joined(known, seen)))
 
   private def joined(values: String*): String =
     values.flatMap(_.split('|')).distinct.sorted.mkString("|")
@@ -387,7 +382,9 @@ object BindingMerge:
           presence,
           typed.basis,
           presenceBasis,
-          noteOf(typeRemarks(fact, typed) ++ remarksOf(fact))
+          noteOf(
+            broughtRemarks(prop, fact.presentWith) ++ typeRemarks(fact, typed) ++ remarksOf(fact)
+          )
         )
 
     /** The line with its open cells filled in, and where the recording says otherwise. A cell that
@@ -415,7 +412,9 @@ object BindingMerge:
       val (presence, presenceBasis) =
         if !line.presence.isOpen || !typeHolds then (line.presence, line.presenceBasis)
         else presenceOf(fact, tpe.cell, Evidence.of(fact, line.note))
-      val prop = propFrom(line.prop, propOf(fact), bringing == allValues)
+      val brought =
+        broughtBefore(line) ++ (if fact.singleValued then fact.presentWith else Set.empty)
+      val prop = propFrom(line.prop, propOf(fact), brought)
       line.copy(
         group = if line.group.isOpen then groupOf(line.key, prop) else line.group,
         prop = prop,
@@ -423,7 +422,7 @@ object BindingMerge:
         presence = presence,
         typeBasis = tpe.basis,
         presenceBasis = presenceBasis,
-        note = noted(kept, noteOf(onType ++ remarksOf(fact)))
+        note = noted(kept, noteOf(broughtRemarks(prop, brought) ++ onType ++ remarksOf(fact)))
       )
 
     private def propOf(fact: KeyFact): Cell =
@@ -435,14 +434,40 @@ object BindingMerge:
       else if fact.presentWith == bringing then Open(Some(BindingFile.Always))
       else
         val values = joined(fact.presentWith.toVector*)
-        // Another prop value can bring the flag in a state that was not seeded.
-        if stateFlag(fact) then Open(Some(values)) else Settled(values)
+        // Another prop value can bring the flag in a state that was not seeded, and one that
+        // brought no key at all can bring this one.
+        if stateFlag(fact) || bringing != allValues then Open(Some(values)) else Settled(values)
 
-    /** A boolean that some state lacks and that was not seen `false`: it is there in one state
-      * alone, as of a hidden user.
+    /** An open `prop` with what the recording says: the rows of other states show other values and
+      * take none away, so that it is settled only where this recording shows all of `brought`, the
+      * values seen in this and in earlier ones.
+      */
+    private def propFrom(before: Cell, fresh: Cell, brought: Set[String]): Cell =
+      (before, fresh) match
+        case (Settled(_), _) | (_, Open(None))                                => before
+        case (_, Settled(BindingFile.Always)) | (Open(None), _)               => fresh
+        case (_, Settled(seen)) if seen == joined(brought.toVector*)          => fresh
+        case (Open(Some(BindingFile.Always)), Open(Some(BindingFile.Always))) => before
+        case _ if brought == allValues => Open(Some(BindingFile.Always))
+        case _                         => Open(Some(joined(brought.toVector*)))
+
+    /** The prop values that earlier recordings saw bring the key of an open `prop`. */
+    private def broughtBefore(line: BindingLine): Set[String] = line.prop match
+      case Open(Some(BindingFile.Always)) => itemsOf(line.note, BroughtBy).getOrElse(Set.empty)
+      case Open(Some(values))             => values.split('|').toSet
+      case _                              => Set.empty
+
+    /** Which values are behind a suggested `always`, where the module has more than one. */
+    private def broughtRemarks(prop: Cell, brought: Set[String]): Vector[Remark] =
+      if prop == Open(Some(BindingFile.Always)) && allValues.size > 1 && brought.nonEmpty then
+        Vector(Remark(BroughtBy, brought))
+      else Vector.empty
+
+    /** A boolean that was not seen `false`: it is there in some state alone, as of a hidden user,
+      * also when every kept row was in that state.
       */
     private def stateFlag(fact: KeyFact): Boolean =
-      fact.types == Set(Truth) && fact.absentIn.nonEmpty && !fact.falseSeen
+      fact.types == Set(Truth) && !fact.falseSeen
 
     /** The paths of the objects with the form of any shape: each row has other keys in them. */
     private val varying: Set[String] =
@@ -538,13 +563,16 @@ object BindingMerge:
       val kinds = named(typed.cell).map(tpe => elementOf(tpe).getOrElse(tpe)) match
         case Some(tpe) => Set(tpe)
         case None      => NameKinds
-      def odd(types: Set[String]): Set[String] =
-        if types.size > 1 || !types.subsetOf(PlainTypes.keySet + Array) then types else Set.empty
+      def odd(types: Set[String], plain: Set[String]): Set[String] =
+        if types.size > 1 || !types.subsetOf(plain) then types else Set.empty
       val unknown = typed.cell == Open(None)
       val ofType = Vector(
         Remark(Reads, flagsOf(fact.path)),
-        Remark(RecordedAs, odd(fact.types)),
-        Remark(ElementsAs, if values eq fact then Set.empty else odd(values.types)),
+        Remark(RecordedAs, odd(fact.types, PlainTypes.keySet + Array)),
+        Remark(
+          ElementsAs,
+          if values eq fact then Set.empty else odd(values.types, PlainTypes.keySet)
+        ),
         Remark(Match, values.matches.intersect(kinds)),
         Remark(SomeMatch, values.someMatches.intersect(kinds)),
         Remark(Seen, if values.timesSeen && !values.timesOnly then Set(SomeTimes) else Set.empty),
