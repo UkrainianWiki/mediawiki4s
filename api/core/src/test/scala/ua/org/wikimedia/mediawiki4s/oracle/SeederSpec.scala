@@ -8,6 +8,7 @@ import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.oracle.scan.{ExchangeLog, SeedAttempts}
 
 class SeederSpec extends AnyFlatSpec with Matchers:
 
@@ -88,4 +89,53 @@ class SeederSpec extends AnyFlatSpec with Matchers:
     // Four intervals reach the timeout; the read at the deadline is the last one.
     poll.sleeps shouldBe Vector.fill(4)(interval)
     poll.reads shouldBe 5
+  }
+
+  "Seeder.seed" should "make each state of the recorded modules once" in {
+    val wiki = SeededWiki()
+    // One log for the seeder's own reads, as a scan has; the accounts' wikis share its state.
+    val log = ExchangeLog(wiki.backend("ExampleAdmin"))
+    val seeded = Seeder(
+      admin = wiki.loggedIn("ExampleAdmin", log),
+      anonymous = wiki.loggedIn("ExampleVandal"),
+      editor = wiki.loggedIn("ExampleOracle"),
+      blocked = wiki.loggedIn("ExampleOracleBlocked"),
+      hidden = wiki.loggedIn("ExampleOracleHidden"),
+      partial = wiki.loggedIn("ExampleOraclePartial"),
+      watcher = wiki.loggedIn("ExamplePatroller"),
+      attempts = SeedAttempts.tolerant(log)
+    ).seed("1700000000-abcd")
+
+    seeded.gaps.filter(gap => Catalogue.Recorded.exists(gap.states.contains)) shouldBe empty
+    Catalogue.Recorded.foreach { state =>
+      withClue(state.name)(seeded.targets.getOrElse(state, Vector.empty) should have size 1)
+    }
+    seeded.users.get("ExampleOraclePartial") shouldBe Some(Catalogue.PartialBlock)
+    seeded.users.get(Seeder.BlockedRange) shouldBe Some(Catalogue.RangeBlock)
+
+    val watches = wiki.requests("watch")
+    watches.flatMap(_.get("titles")) shouldBe Vector(
+      "Oracle 1700000000-abcd/Watched",
+      "Oracle 1700000000-abcd/Watched until",
+      "Oracle 1700000000-abcd/Watched changed",
+      "Oracle 1700000000-abcd/Watched suppressed"
+    )
+    watches.map(_.get("expiry")) shouldBe Vector(None, Some(Seeder.Until), None, None)
+    val created = wiki.requests("protect").filter(_.get("protections").contains("create=sysop"))
+    created.flatMap(_.get("expiry")) shouldBe Vector(Seeder.Infinite, Seeder.Until)
+    // A deleted file's page is in no later read: its id is read before the deletion.
+    val deletedFiles = wiki
+      .requests("delete")
+      .filterNot(_.contains("oldimage"))
+      .flatMap(_.get("title"))
+      .filter(_.startsWith("File:"))
+    deletedFiles should have size 3
+    deletedFiles.map(wiki.firstSave).filterNot(seeded.ids(Seeded.PageIds)) shouldBe empty
+    val partial = wiki.requests("block").filter(_.contains("partial"))
+    partial.flatMap(_.get("user")) shouldBe Vector("ExampleOraclePartial")
+    partial.forall(_.contains("reblock")) shouldBe true
+    // The changed page is edited again after it is watched.
+    wiki
+      .requests("edit")
+      .count(_.get("title").contains("Oracle 1700000000-abcd/Watched changed")) shouldBe 2
   }

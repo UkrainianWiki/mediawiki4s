@@ -14,6 +14,17 @@ object Seeded:
   /** The id MediaWiki sends for none. */
   val NoId = 0L
 
+  /** The names of the kinds the seeding knows values of ([[Seeded.kinds]]). */
+  val PageIds = "PageId"
+  val UserIds = "UserId"
+  val BlockIds = "BlockId"
+  val RevisionIds = "RevisionId"
+  val LogIds = "LogId"
+  val ChangeIds = "RecentChangeId"
+  val Titles = "PageTitle"
+  val FileNames = "FileName"
+  val UserNames = "UserName"
+
   /** The key under which the observer writes a row's state when the row cannot tell it itself (its
     * identity came from a shadow request); never a key of the server's.
     */
@@ -80,6 +91,12 @@ final case class Waited(kind: String, took: Duration)
   *   the seeding's waits for the wiki, in order, which the report sums by kind
   * @param gaps
   *   the steps a tolerant seeding skipped, in order ([[scan.SeedAttempts]]); none when strict
+  * @param ids
+  *   the ids of what the run made or used that label no row, by the name of their kind (`PageId`,
+  *   `UserId`, `BlockId`, and `RevisionId` for the revisions the wiki wrote itself, as a protection
+  *   does)
+  * @param accounts
+  *   the names of the accounts the seeding used, its admin's and its watcher's too
   */
 final case class Seeded(
     run: String,
@@ -92,8 +109,26 @@ final case class Seeded(
     targets: Map[StateId, Vector[String]],
     started: Instant,
     waits: Vector[Waited] = Vector.empty,
-    gaps: Vector[SeedGap] = Vector.empty
+    gaps: Vector[SeedGap] = Vector.empty,
+    ids: Map[String, Set[Long]] = Map.empty,
+    accounts: Set[String] = Set.empty
 ):
+
+  /** The seeded ids and names by the name of their kind (`query.ValueKind.Names`), as texts. */
+  def kinds: Map[String, Set[String]] =
+    val files =
+      titles.keySet.filter(_.startsWith(Seeder.FilePrefix)).map(_.drop(Seeder.FilePrefix.length))
+    val numbers = ids ++ Map(
+      Seeded.RevisionIds -> (revisions.keySet ++ ids.getOrElse(Seeded.RevisionIds, Set.empty)),
+      Seeded.LogIds -> logs.keySet,
+      Seeded.ChangeIds -> changes.keySet
+    )
+    numbers.map((kind, known) => kind -> known.map(_.toString)) ++ Map(
+      Seeded.Titles -> titles.keySet,
+      // A file list gives a name as the database has it, with underscores.
+      Seeded.FileNames -> (files ++ files.map(_.replace(' ', '_'))),
+      Seeded.UserNames -> accounts
+    )
 
   /** How far back the lists of every run's rows are read: [[started]] less [[Seeder.ClockMargin]].
     */

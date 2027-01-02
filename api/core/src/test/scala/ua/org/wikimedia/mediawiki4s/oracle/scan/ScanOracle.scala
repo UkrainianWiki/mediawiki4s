@@ -155,7 +155,7 @@ object ScanOracle:
           seeded,
           OracleTable.entries,
           OracleRefusals.entries,
-          Catalogue.all
+          Catalogue.bound
         )
         OracleRun.report(
           report,

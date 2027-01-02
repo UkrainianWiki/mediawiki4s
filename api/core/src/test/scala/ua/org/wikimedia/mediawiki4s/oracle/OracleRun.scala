@@ -107,7 +107,9 @@ object OracleRun:
 
   /** The entries of `expected` that no refusal of `runs` matched. */
   def staleRefusals(expected: Seq[ExpectedRefusal], runs: Seq[ModuleRun]): Vector[Finding] =
-    val refusals = runs.flatMap(_.observation.refusals)
+    unused(expected, runs.flatMap(_.observation.refusals))
+
+  private def unused(expected: Seq[ExpectedRefusal], refusals: Seq[Refusal]): Vector[Finding] =
     expected.toVector
       .filterNot(entry => refusals.exists(entry.matches))
       .map(Finding.StaleRefusal(_))
@@ -148,10 +150,18 @@ object OracleRun:
       seeded: Seeded,
       states: Seq[StateId]
   ): Vector[(StateId, Int)] =
+    rowsOf(runs.map(run => run.module -> run.observation), seeded, states)
+
+  /** [[rowsPerState]] of the modules' observations. */
+  private def rowsOf(
+      observations: Seq[(OracleModule, Observation)],
+      seeded: Seeded,
+      states: Seq[StateId]
+  ): Vector[(StateId, Int)] =
     val labels = for
-      run <- runs.toVector
-      rows <- run.module.rows.toVector
-      answer <- run.observation.answers if !answer.isExample && !answer.isBaseline
+      (module, observation) <- observations.toVector
+      rows <- module.rows.toVector
+      answer <- observation.answers if !answer.isExample && !answer.isBaseline
       row <- KeyPath.at(answer.body, rows)
       state <- stateOfRow(seeded, row)
     yield state
@@ -186,13 +196,72 @@ object OracleRun:
     )
 
   /** What a run of the oracle concludes: each module's run, the stale entries of both tables
-    * ([[stale]], then [[staleRefusals]]) and the kept rows of each state ([[rowsPerState]]).
+    * ([[stale]], then [[staleRefusals]]), the kept rows of each state ([[rowsPerState]]) and the
+    * modules without a binding ([[withRecorded]]).
     */
   final case class Outcome(
       runs: Vector[ModuleRun],
       stale: Vector[Finding],
-      states: Vector[(StateId, Int)]
+      states: Vector[(StateId, Int)],
+      recorded: Vector[RecordedRun] = Vector.empty
   )
+
+  /** What a run recorded of a module without a binding: its observation, the facts, and the
+    * refusals no entry expects. Nothing else of it is judged.
+    */
+  final case class RecordedRun(
+      module: OracleModule,
+      observation: Observation,
+      observed: Observed,
+      unexpected: Vector[Finding]
+  ):
+    /** Why the recording is no evidence, a line each: no row of the run, an unexpected refusal. */
+    def problems: Vector[String] =
+      Option.when(observed.keptRows == 0)(s"${module.path}: no kept row").toVector ++
+        unexpected.map(Report.describe)
+
+  /** `outcome` with the modules without a binding: their facts from `observations`, the entries of
+    * `expected` that none of their refusals used among the stale ones, and after the bound modules'
+    * states, whose counts stay as they are, those of `shownBy` that are not among them, each
+    * counted in its own module ([[shown]]).
+    */
+  def withRecorded(
+      outcome: Outcome,
+      observations: Seq[(OracleModule, Observation)],
+      seeded: Seeded,
+      expected: Seq[ExpectedRefusal],
+      shownBy: Map[StateId, String]
+  ): Outcome =
+    val recorded = observations.toVector.map((module, observation) =>
+      RecordedRun(
+        module,
+        observation,
+        Observed(module.path, module.rows, observation.answers, seeded, module.maps),
+        unexpected(observation.refusals, expected)
+      )
+    )
+    outcome.copy(
+      stale = outcome.stale ++ unused(expected, observations.flatMap((_, seen) => seen.refusals)),
+      states = outcome.states ++ shown(
+        recorded,
+        seeded,
+        shownBy -- outcome.states.map((state, _) => state)
+      ),
+      recorded = recorded
+    )
+
+  /** How many kept rows each state of `shownBy` labels in the module named with it, by the states'
+    * names; 0 when that module was not recorded.
+    */
+  def shown(
+      recorded: Seq[RecordedRun],
+      seeded: Seeded,
+      shownBy: Map[StateId, String]
+  ): Vector[(StateId, Int)] =
+    shownBy.toVector.sortBy((state, _) => state.name).flatMap { (state, path) =>
+      val own = recorded.filter(_.module.path == path)
+      rowsOf(own.map(run => run.module -> run.observation), seeded, Vector(state))
+    }
 
   /** Each module [[judge]]d on its observation, over its own units of `seeded`, then [[conclude]]d.
     */
@@ -230,11 +299,12 @@ object OracleRun:
     val runs = outcome.runs
     Report.write(
       dir,
-      runs.map(_.observed),
+      runs.map(_.observed) ++ outcome.recorded.map(_.observed),
       runs.flatMap(_.probes),
-      verdict(runs, outcome.stale),
+      verdict(runs, outcome.stale ++ outcome.recorded.flatMap(_.unexpected)),
       timings,
-      runs.flatMap(_.observation.refusals),
+      runs.flatMap(_.observation.refusals) ++
+        outcome.recorded.flatMap(_.observation.refusals),
       outcome.states
     )
 

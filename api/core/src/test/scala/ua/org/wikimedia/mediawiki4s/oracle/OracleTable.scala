@@ -146,6 +146,8 @@ object OracleTable:
       "blockanononly",
       "blockedbyid",
       "blockedtimestampformatted",
+      "blockexpiryformatted",
+      "blockexpiryrelative",
       "blockemail",
       "blocknocreate",
       "blockowntalk",
