@@ -1,8 +1,8 @@
 <?php
 /** What a binding made from a metadata file asks for, and what it reads from the answer. */
 class Selections {
-	/** The user of an answer is read with its flags, which have no lines. */
-	private const FLAGS = [ 'anon', 'temp', 'userhidden' ];
+	/** The flags that a user is read with, which have no lines. */
+	private const FLAGS = [ 'anon', 'temp' ];
 
 	/** @var array<string,array{group:string,parts:list<string[]>,reads:string[]}> by key */
 	private array $lines = [];
@@ -15,29 +15,14 @@ class Selections {
 	/** @var string[] what is wrong with the file: it would be checked only in part */
 	public readonly array $faults;
 
-	/** @param string[] $defaults the prop values that the module sends when it is asked for none */
-	public function __construct( string $text, array $defaults ) {
-		$this->default = $defaults;
-		$columns = null;
-		$named = [];
-		// As codegen's `BindingFile` reads it: a mark of the byte order and CRLF are no fault.
-		$text = str_replace( "\r\n", "\n", preg_replace( '/^\xEF\xBB\xBF/', '', $text ) );
-		foreach ( explode( "\n", rtrim( $text ) ) as $number => $line ) {
-			if ( str_starts_with( $line, '# default: ' ) ) {
-				$this->default = $named = explode( '|', substr( $line, strlen( '# default: ' ) ) );
-			} elseif ( $line !== '' && $line[0] !== '#' ) {
-				$cells = explode( "\t", $line );
-				if ( $columns === null ) {
-					$columns = $cells;
-				} elseif ( count( $cells ) !== count( $columns ) ) {
-					throw new RuntimeException( 'line ' . ( $number + 1 ) . ': not a cell for each column' );
-				} else {
-					$this->add( array_combine( $columns, $cells ) );
-				}
-			}
-		}
-		if ( $this->lines === [] ) {
-			throw new RuntimeException( 'there is no line of a key' );
+	/** @param string[] $defaults the prop values that the module sends when it is asked for none
+	 * @param string[] $opaque the keys that are not opened, so nothing is known of what is inside */
+	public function __construct( string $text, array $defaults, array $opaque = [] ) {
+		$file = new Metadata( $text );
+		$named = $file->default ?? [];
+		$this->default = $file->default ?? $defaults;
+		foreach ( $file->lines as $line ) {
+			$this->add( $line );
 		}
 		$faults = array_map( static fn ( $key ) => "the key $key twice",
 			array_keys( array_filter( $this->times, static fn ( $times ) => $times > 1 ) ) );
@@ -47,6 +32,8 @@ class Selections {
 		foreach ( $this->nested as $path ) {
 			if ( !isset( $this->lines[Answer::keyOf( $path )] ) ) {
 				$faults[] = "$path: there is no line of " . Answer::keyOf( $path );
+			} elseif ( in_array( Answer::keyOf( $path ), $opaque, true ) ) {
+				$faults[] = "$path: nothing inside " . Answer::keyOf( $path ) . ' is checked, so it has no lines';
 			}
 		}
 		$this->faults = $faults;
@@ -72,15 +59,13 @@ class Selections {
 
 	/** The keys, nested ones too, that are in none of these paths.
 	 * @param string[] $paths of all the answers that were compared
-	 * @param string[] $opaque keys that are not opened, so nothing is known of what is inside
 	 * @return string[] */
-	public function notIn( array $paths, array $opaque ): array {
+	public function notIn( array $paths ): array {
 		$in = static function ( string $key ) use ( $paths ): bool {
 			$pattern = str_replace( '\{\}', '\.[^.\[]+', preg_quote( $key, '/' ) ); // `{}` is a key that is data
 			return preg_grep( "/^$pattern$/D", $paths ) !== [];
 		};
-		$keys = [ ...array_map( 'strval', array_keys( $this->lines ) ),
-			...array_filter( $this->nested, static fn ( $path ) => !in_array( Answer::keyOf( $path ), $opaque, true ) ) ];
+		$keys = [ ...array_map( 'strval', array_keys( $this->lines ) ), ...$this->nested ];
 		$out = array_values( array_filter( $keys, static fn ( $key ) => !$in( $key ) ) );
 		sort( $out );
 		return $out;
@@ -141,13 +126,14 @@ class Selections {
 	 * @param iterable<callable(?array):?Answer> $sample
 	 * @param string[] $refused the prop values that this reader may not ask for. MediaWiki answers a
 	 *  selection with one of them with an error, which misleads nobody, so it is left out.
-	 * @return array{differences:array<string,int>,seen:array<string,true>,rows:int,skipped:int} */
+	 * @return array{differences:array<string,int>,seen:array<string,true>,rows:int,skipped:string[]} the prop values
+	 *  of each selection left out */
 	public function check( iterable $sample, array $refused ): array {
 		$selections = [];
-		$skipped = 0;
+		$skipped = [];
 		foreach ( $this->all() as $selection ) {
 			if ( array_intersect( $selection['props'], $refused ) !== [] ) {
-				$skipped++;
+				$skipped[implode( '|', $selection['props'] )] = true;
 			} else {
 				$selections[json_encode( $selection['props'] )][] = $selection;
 			}
@@ -174,6 +160,6 @@ class Selections {
 				}
 			}
 		}
-		return [ 'differences' => $differences, 'seen' => $seen, 'rows' => $rows, 'skipped' => $skipped ];
+		return [ 'differences' => $differences, 'seen' => $seen, 'rows' => $rows, 'skipped' => array_map( 'strval', array_keys( $skipped ) ) ];
 	}
 }

@@ -144,9 +144,15 @@ Columns, in order: `key group field prop type presence since column basis doc no
 
 One fingerprint for the file does what the design asks for each group: any change of a group changes it.
 
-- [ ] **Step 1: Failing spec.** The round trip with every new column and head; lines keep the file's order, and an unsorted file is no error any more; refused with the line number: a `doc` with `::`, `()`, `*/` or a tab; `since` that is not `1.{number}`; a `column` that is not `table.column`; `always` as an alternative beside another; an unknown `one-of`; a closed list nobody uses or named twice; a `basis` of two parts. The fingerprint changes with a key's group, its `prop`, its type (an `actor` is read with its flags) and `default`, and not with `doc`, `note` or the order.
-- [ ] **Step 2:** `sbt "codegen/testOnly *BindingFileSpec *BindingMergeSpec"` fails. **Step 3:** implement; `BindingMerge` adds new keys after the file's own, those among themselves by name. **Step 4:** it passes.
-- [ ] **Step 5:** commit `codegen: descriptions, versions, columns and closed lists in the metadata file`.
+- [x] **Step 1: Failing spec.** The round trip with every new column and head; lines keep the file's order, and an unsorted file is no error any more; refused with the line number: a `doc` with `::`, `()`, `*/` or a tab; `since` that is not `1.{number}`; a `column` that is not `table.column`; `always` as an alternative beside another; an unknown `one-of`; a closed list nobody uses or named twice; a `basis` of two parts. The fingerprint changes with a key's group, its `prop`, its type (an `actor` is read with its flags) and `default`, and not with `doc`, `note` or the order.
+- [x] **Step 2:** `sbt "codegen/testOnly *BindingFileSpec *BindingMergeSpec"` fails. **Step 3:** implement; `BindingMerge` adds new keys after the file's own, those among themselves by name. **Step 4:** it passes.
+- [x] **Step 5:** commit `codegen: descriptions, versions, columns and closed lists in the metadata file`.
+
+Changed while it was built:
+
+- The head of a file whose groups can't be checked is `# checked: no, {reason}`; several columns in `column` are joined by `|`.
+- A settled `prop` needs a basis, as a type and a presence do, and `rows` is no basis for a `Long`, a closed list or a shared type.
+- A `prop` of several parts is not contradicted by a recording in which one of its values did not bring the key: a part alone may give it or not.
 
 ### Task 3: Rows into a file
 
@@ -167,10 +173,22 @@ One fingerprint for the file does what the design asks for each group: any chang
 
 A `Namespace` is never `none-if-empty`. A nested key's presence is that in its parent. A closed list is never guessed.
 
-- [ ] **Step 1: Failing spec,** a made-up file for each rule, and: a cell settled before by another basis that the rows contradict is reported and stays; the same facts twice change nothing; a recording afterwards in which an `always` key is missing is a contradiction that names both.
-- [ ] **Step 2:** `sbt "codegen/testOnly *RowMergeSpec *MainSpec"` fails. **Step 3:** implement. **Step 4:** it passes.
-- [ ] **Step 5: On the four modules,** into a folder under `target/`: compare with the trial's settled files. The differences must be those of the experiment (`logpage`, `centralids.local`, `sha1`) and those that the new rules explain (`title`, whose empty text means none); any other is a fault of the tool or of the merge. The figures go in the note.
-- [ ] **Step 6:** commit `codegen: facts from rows merged into the metadata`.
+- [x] **Step 1: Failing spec,** a made-up file for each rule, and: a cell settled before by another basis that the rows contradict is reported and stays; the same facts twice change nothing; a recording afterwards in which an `always` key is missing is a contradiction that names both.
+- [x] **Step 2:** `sbt "codegen/testOnly *RowMergeSpec *MainSpec"` fails. **Step 3:** implement. **Step 4:** it passes.
+- [x] **Step 5: On the four modules,** into a folder under `target/`: compare with the trial's settled files. The differences must be those of the experiment (`logpage`, `centralids.local`, `sha1`) and those that the new rules explain (`title`, whose empty text means none); any other is a fault of the tool or of the merge. The figures go in the note.
+- [x] **Step 6:** commit `codegen: facts from rows merged into the metadata`.
+
+Changed while it was built (the figures are in [the note](../../research/2027-01-02-binding-rows.md)):
+
+- **Null alone is read as missing,** so a key that is null in some row and never 0 or empty is `optional`, an id too.
+- **A number of which 0 was seen** has an open presence as long as its type is open: 0 means none for an id and nothing of the kind for a `Long`.
+- **A suggested type that the recording agrees with is settled,** as `recorded`.
+- **The rows are merged once more after the recording,** since a type that the recording settled may settle a presence.
+- **A cell that a person settled against the rows** has the basis `source` and `against the rows: presence` in the note; without the note it is reported each time.
+- **The keys inside a value settled as `Json`** by the rows or a person get no lines: the parameters of log entries have any shape.
+- **A key of a module without prop values** has no group, settled as `-`.
+- **Only `anon` and `temp` are read with a user.** `userhidden` has a line of its own; no reader of a user tells it.
+- **`recordBinding` names each key that gets no line,** with the reason.
 
 ### Task 4: The generator
 
@@ -190,9 +208,21 @@ What changes against it:
 | rows at a nested path | the path of the head |
 | `checked` | refused when it is missing or is not the file's fingerprint; `Unchecked` needs a reason |
 
-- [ ] **Step 1: Failing spec.** Golden files for a module with a closed list, a shared type, a `since` and a part joined by `&`; one with a fixed row at a nested path; refusals: a field without `doc`, a stale and a missing `checked`, an unknown shared name. In `core`, `EntriesBindingSpec`: a selection of `suppressed` alone sends one value of each part; a selection that has `title` already sends no second alternative of `ids|title`; a missing boolean reads as false, one with a `since` as `None`.
-- [ ] **Step 2:** `sbt "codegen/testOnly *BindingCodeSpec *GeneratorSpec" "core/testOnly *EntriesBindingSpec *BindingSupportSpec"` fails. **Step 3:** implement. If `Gate` cannot hold parts, add the case to it in `query`, with its own spec; existing gates keep their meaning. **Step 4:** it passes, and `sbt generateModules coverageReport` leaves no change in git.
-- [ ] **Step 5:** `codegen/CONTRIBUTING.md`: the whole way, from `binding-rows.sh facts` to the generated file, and who settles what. Full checks of `codegen` and `core` side by side, lint, format, `sbt compatCheck`. Commit `codegen: bindings generated from rows, with descriptions and checked groups`.
+- [x] **Step 1: Failing spec.** Golden files for a module with a closed list, a shared type, a `since` and a part joined by `&`; one with a fixed row at a nested path; refusals: a field without `doc`, a stale and a missing `checked`, an unknown shared name. In `core`, `EntriesBindingSpec`: a selection of `suppressed` alone sends one value of each part; a selection that has `title` already sends no second alternative of `ids|title`; a missing boolean reads as false, one with a `since` as `None`.
+- [x] **Step 2:** `sbt "codegen/testOnly *BindingCodeSpec *GeneratorSpec" "core/testOnly *EntriesBindingSpec *BindingSupportSpec"` fails. **Step 3:** implement. If `Gate` cannot hold parts, add the case to it in `query`, with its own spec; existing gates keep their meaning. **Step 4:** it passes, and `sbt generateModules coverageReport` leaves no change in git.
+- [x] **Step 5:** `codegen/CONTRIBUTING.md`: the whole way, from `binding-rows.sh facts` to the generated file, and who settles what. Full checks of `codegen` and `core` side by side, lint, format, `sbt compatCheck`. Commit `codegen: bindings generated from rows, with descriptions and checked groups`.
+
+Changed while it was built:
+
+- **`Gate` has a new case, `Parts`,** with the constructor `Gate.parts`. A part that is `always` asks for nothing, so `always&comment|parsedcomment` is a plain `Gate.anyOf`.
+- **Several fields in a group** have a line each in the scaladoc, with what brings each where that differs. With a `since`, it says which version first sent the value.
+- **A closed list fails at a value that is not in it** and names the value.
+- **`checked` is asked for of a module without `prop` too.** Whether `check` can ask for its one selection is for Task 5 to see, with `querypage`.
+- **A failed `check` takes an old fingerprint out of the file,** and keeps a `no, {reason}`. With a difference that goes too. It writes nothing into a file that was edited while it ran.
+- **A line inside a key that `check` does not open** (log parameters) is refused.
+- **Alternatives in the scaladoc** are written one by one (`` `leprop=ids` or `leprop=title` ``), since `leprop=ids|title` asks for both.
+- **A key that needs a parameter** is refused when its `doc` does not name it.
+- **The type `Object`** (JSON that is an object) came with the trial's generator.
 
 ---
 

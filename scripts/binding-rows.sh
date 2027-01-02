@@ -5,7 +5,9 @@
 #   check [--files {folder}] {module}…  ask for each field and group of query+{module}.tsv with its own
 #                                       prop values only, and print what it then reads otherwise than
 #                                       from a request for everything, as {group}.{key}: {state} as {state};
-#                                       a key of the file that is in no row is a failure
+#                                       a key of the file that is in no row is a failure; where nothing
+#                                       is wrong or left out, it writes `# checked: {fingerprint}` into
+#                                       the file, for the generator, and else takes an old one out
 #   self-test                           both, with known answers; takes about seven minutes
 # The modules are those of docker/mediawiki/rows/modules/. Each call has a container of its own: no
 # network, no port, six CPUs; it is removed at the end, and ends by itself when this script is killed.
@@ -117,36 +119,57 @@ facts() {
 
 # check {folder} {module}…
 check() {
-  local folder="$1" module before status=0
+  local folder="$1" module before file part status=0
   shift
   for module in "$@"; do
     before=$SECONDS
     echo "query+$module"
     inside mkdir -p /tmp/files
-    docker cp -q "$folder/query+$module.tsv" "$NAME:/tmp/files/query+$module.tsv"
+    file="$folder/query+$module.tsv"
+    cp "$file" "$MADE/given.tsv"
+    docker cp -q "$MADE/given.tsv" "$NAME:/tmp/files/query+$module.tsv"
     inside php /rows/read.php "$module" || { status=1; continue; }
     run_all check "$module"
     inside php /rows/merge.php check "$module" || status=1
+    docker cp -q "$NAME:/tmp/files/query+$module.tsv" "$MADE/noted.tsv"
+    if ! cmp -s "$file" "$MADE/given.tsv"; then
+      echo "binding-rows: $file was changed during the check, so nothing is noted in it" >&2
+      status=1
+    elif ! cmp -s "$file" "$MADE/noted.tsv"; then
+      part="$file.$NAME.part"
+      cp "$MADE/noted.tsv" "$part"
+      mv "$part" "$file"
+    fi
     echo "  $((SECONDS - before)) s"
   done
   return "$status"
 }
 
 self_test() {
-  local modules=(logevents recentchanges usercontribs allusers) printed folder expected
+  local modules=(logevents recentchanges usercontribs allusers) printed folder expected files
+  inside mkdir -p /tmp/files
+  docker cp -q codegen/src/test/resources/bindings/example.tsv "$NAME:/tmp/files/example.tsv"
   inside php /rows/self-test.php parts
   facts "${modules[@]}"
   inside php /rows/self-test.php facts
+  # The check writes into the files.
+  files="$MADE/self-test"
+  cp -r "$TOOL/self-test" "$files"
   # The second has `patrolled`, for which an anonymous reader may not ask.
-  check "$TOOL/self-test/right" logevents usercontribs || fail "the check finds a fault in a right file"
-  if printed="$(check "$TOOL/self-test/misleading" logevents)"; then
+  check "$files/right" logevents usercontribs || fail "the check finds a fault in a right file"
+  for folder in logevents usercontribs; do
+    [ "$(grep -cE '^# checked: [0-9a-f]{16}$' "$files/right/query+$folder.tsv")" = 1 ] ||
+      fail "the check does not note that query+$folder is right"
+  done
+  if printed="$(check "$files/misleading" logevents)"; then
     fail "the check finds nothing in a file whose group misleads"
   fi
+  ! grep -q "^# checked" "$files/misleading/query+logevents.tsv" || fail "a file whose group misleads is noted as right"
   echo "$printed"
   grep -qx 'hidden.userhidden: true as absent' <<< "$printed" ||
     fail "the check does not report hidden.userhidden"
   while IFS='|' read -r folder expected; do
-    if printed="$(check "$TOOL/self-test/$folder" logevents 2>&1)"; then
+    if printed="$(check "$files/$folder" logevents 2>&1)"; then
       fail "the check finds nothing in the file of $folder"
     fi
     grep -qF "query+logevents$expected" <<< "$printed" || fail "the check of $folder prints: $printed"
@@ -155,6 +178,7 @@ misspelt|: titel is in no row, so it is not checked
 no-group|.tsv: the head `default` names `titel`, which is no group
 no-parent|.tsv: params.example: there is no line of params
 twice|.tsv: the key title twice
+opaque|.tsv: params.nosuchkey: nothing inside params is checked
 FILES
   echo "self-test passed"
 }

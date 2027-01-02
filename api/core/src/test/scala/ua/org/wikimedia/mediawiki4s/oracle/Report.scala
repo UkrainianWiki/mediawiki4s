@@ -132,6 +132,8 @@ object Report:
     case Some(Gate.Always)    => ujson.Str("always")
     case Some(Gate.AnyOf(ps)) => ujson.Arr.from(ps.sorted)
     case Some(Gate.AllOf(ps)) => ujson.Obj("all" -> ujson.Arr.from(ps.sorted))
+    case Some(Gate.Parts(ps)) =>
+      ujson.Obj("parts" -> ujson.Arr.from(ps.map(part => ujson.Arr.from(part.sorted))))
 
   /** One line per kind of wait, in the order of its first wait: how many, their total and the
     * longest.

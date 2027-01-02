@@ -340,6 +340,50 @@ class OutputSpec extends AnyFlatSpec with Matchers:
     Files.exists(root.resolve("z-main")) shouldBe false
   }
 
+  it should "write a binding from a metadata file, and nothing at all when one is refused" in {
+    val root = sampleRoot()
+    val bindings = root.resolve("codegen/src/main/resources/bindings")
+    def metadata(name: String, presence: String, basis: String): Unit =
+      val file = bindings.resolve(name)
+      Files.createDirectories(file.getParent)
+      val line =
+        Vector(
+          "id",
+          "-",
+          "-",
+          "ids",
+          "PageId",
+          presence,
+          "-",
+          "-",
+          s"source/source/$basis",
+          "The id.",
+          "-"
+        ).mkString("\t")
+      Files.writeString(
+        file,
+        s"""# rows: query.samples[]
+           |# generator: true
+           |# default: ids
+           |# checked: no, made up
+           |key\tgroup\tfield\tprop\ttype\tpresence\tsince\tcolumn\tbasis\tdoc\tnote
+           |$line
+           |""".stripMargin
+      ): Unit
+    def refused(): String = (the[GenerationError] thrownBy Main.generate(root)).getMessage
+    metadata("sample/query+samples.tsv", "?always", "-")
+    refused() shouldBe "bindings of query+samples: id: presence is open"
+    Files.exists(root.resolve("out-main")) shouldBe false
+    metadata("sample/query+samples.tsv", "always", "source")
+    Main.generate(root)
+    text(root.resolve("out-main/SamplesBinding.scala")) should include("object SamplesBinding:")
+    metadata("sample/notes.txt", "always", "source")
+    refused() shouldBe "bindings/sample/notes.txt is no metadata of a module"
+    Files.delete(bindings.resolve("sample/notes.txt"))
+    metadata("others/query+samples.tsv", "always", "source")
+    refused() shouldBe "bindings/others: there is no set others"
+  }
+
   it should "write nothing at all when a later output directory is refused" in {
     val root = sampleRoot()
     copyTree(root.resolve("snapshots/sample"), root.resolve("snapshots/zzz"))

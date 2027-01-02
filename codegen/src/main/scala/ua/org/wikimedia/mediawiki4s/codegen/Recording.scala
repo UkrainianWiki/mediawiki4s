@@ -55,6 +55,9 @@ final case class KeyFact(
   *   the facts of the keys under `rows`
   * @param outside
   *   the module's keys beside its rows, which a metadata file does not hold (`name` of `querypage`)
+  * @param foreign
+  *   the keys under `rows` that are not the module's, as those that only a prop module's baseline
+  *   has
   */
 final case class Recording(
     path: String,
@@ -62,7 +65,8 @@ final case class Recording(
     keptRows: Int,
     notAnswered: Map[String, Set[String]],
     keys: Vector[KeyFact],
-    outside: Vector[String]
+    outside: Vector[String],
+    foreign: Vector[String] = Vector.empty
 )
 
 object Recording:
@@ -92,19 +96,19 @@ object Recording:
     Newer.find(fact => json("keys").arr.exists(!_.obj.contains(fact))).foreach { fact =>
       throw GenerationError(s"$path: an older oracle made it, without `$fact`: record it again")
     }
-    val keys = json("keys").arr.toVector
-      .map(key => key("path").str -> factOf(key))
-      .collect {
-        case (at, fact) if at.startsWith(under) && (own(at) || fact.examplesOnly) =>
-          fact.copy(path = at.stripPrefix(under))
-      }
+    val (keys, foreign) = json("keys").arr.toVector
+      .map(factOf)
+      .filter(_.path.startsWith(under))
+      .partition(fact => own(fact.path) || fact.examplesOnly)
+    def inRows(fact: KeyFact) = fact.copy(path = fact.path.stripPrefix(under))
     Recording(
       path,
       rows,
       json("keptRows").num.toInt,
       json("notAnswered").obj.iterator.map((reader, values) => reader -> texts(values)).toMap,
-      keys,
-      own.filterNot(at => at.startsWith(under) || holds(at, rows)).toVector.sorted
+      keys.map(inRows),
+      own.filterNot(at => at.startsWith(under) || holds(at, rows)).toVector.sorted,
+      foreign.map(inRows(_).path).sorted
     )
 
   /** Whether the rows are at the path or under it. */

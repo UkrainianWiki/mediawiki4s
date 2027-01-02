@@ -89,6 +89,22 @@ object Generator:
       answerKeys: IdKeys,
       linked: Map[String, String]
   ): Generated =
+    generate(set, names, open, ids, titles, sums, answerKeys, Vector.empty, linked)
+
+  /** File name to content for one set, as the overload with `answerKeys`; each module that
+    * `bindings` has the metadata of gets a `{Module}Binding` file too ([[BindingCode]]).
+    */
+  def generate(
+      set: SnapshotSet,
+      names: ModuleNames,
+      open: OpenEnums,
+      ids: IdParams,
+      titles: TitleParams,
+      sums: SumParams,
+      answerKeys: IdKeys,
+      bindings: Vector[BindingFile],
+      linked: Map[String, String]
+  ): Generated =
     val config = set.config
     val models =
       set.modules
@@ -99,7 +115,7 @@ object Generator:
             .module(m, open, ids, titles, set.help.get(m.path))
             .copy(groups = set.groups.flatMap(_.modules.find(_.path == m.path)))
         )
-    if models.isEmpty then Generated(Map.empty, Map.empty, Vector.empty, None)
+    if models.isEmpty && bindings.isEmpty then Generated(Map.empty, Map.empty, Vector.empty, None)
     else
       val classes = classNames(models, names)
       val rendered = models.map(m =>
@@ -135,7 +151,18 @@ object Generator:
             "module-names.tsv"
         )
       }
-      val main = rendered.map(r => s"${r.output.className}.scala" -> r.output.source).toMap +
+      bindings.map(_.path).diff(models.map(_.path)).foreach { path =>
+        throw GenerationError(
+          s"bindings/${config.name}/$path.tsv: the set generates no such module"
+        )
+      }
+      val bound = for
+        file <- bindings
+        module <- rendered.find(_.module.path == file.path)
+      yield s"${module.output.className.stripSuffix("Params")}Binding.scala" ->
+        BindingCode.render(config, module.module, file, module.output)
+      val main = rendered.map(r => s"${r.output.className}.scala" -> r.output.source).toMap ++
+        bound +
         (s"$registry.scala" ->
           registryFile(config, rendered.map(_.output.className), models.exists(_.deprecated)))
       val test = Map(s"${registry}Examples.scala" -> examplesFile(config, rendered))
