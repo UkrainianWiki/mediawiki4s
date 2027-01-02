@@ -278,6 +278,28 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     after(line, "a", "''d''") shouldBe line.replace(">a<", ">''d''<")
   }
 
+  /** MediaWiki has the cells in HTML of a line in one line there too. */
+  it should "refuse a mark that changes the next cell in HTML of a table with marks" in {
+    val html = "{|\n|-\n<td>a</td><td>''b''</td>\n|}"
+    Vector("x ''", "''x", "'''''x").foreach: text =>
+      withClue(text)(refusal(html, "a", text) shouldBe EditRefusal.Page)
+    after(html, "a", "''x''") shouldBe html.replace(">a<", ">''x''<")
+    refusal("{|\n| a <td>''b''</td>\n|}", "a", "x ''") shouldBe EditRefusal.Page
+    refusal("{|\n| q\n| a <th>''b''</th>\n|}", "a", "''x") shouldBe EditRefusal.Page
+    val apart = "{|\n| q\n<td>a</td>\n<td>''b''</td>\n|}"
+    after(apart, "a", "''x") shouldBe apart.replace(">a<", ">''x<")
+  }
+
+  it should "refuse to take a mark that the next cell in HTML needs" in {
+    val open = "{|\n|-\n<td>a ''</td><td>''b'' c</td>\n|}"
+    Vector("", "a", "'''x").foreach: text =>
+      withClue(text)(refusal(open, "a ''", text) shouldBe EditRefusal.Page)
+    refusal("{|\n| a '' <td>''b'' c</td>\n|}", "a ''", "") shouldBe EditRefusal.Page
+    val alone = "{|\n|-\n<td>''a</td><td>b</td>\n|}"
+    after(alone, "''a", "") shouldBe alone.replace("''a", "")
+    after(alone, "''a", "a") shouldBe alone.replace("''a", "a")
+  }
+
   it should "set a cell of a table in a cell, and both at once where they are apart" in {
     val source = "{|\n| a\n{|\n| b || c\n|}\n| d\n|}"
     after(source, "b", "x") shouldBe source.replace("b", "x")

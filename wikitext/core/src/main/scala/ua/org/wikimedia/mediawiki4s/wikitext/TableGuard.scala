@@ -146,13 +146,15 @@ private[wikitext] object TableGuard:
 
   // What reaches over the cells of a line
 
-  /** Whether a change is in a cell in HTML. MediaWiki gives each cell of a `{|` lines of its own,
-    * but those in HTML may stand on one line, which it reads as a whole for some marks.
+  /** Whether a change is in a cell in HTML, or in one with a tag right behind it. MediaWiki gives
+    * each cell with a mark lines of its own, but those in HTML may stand on one line, which it
+    * reads as a whole for some marks.
     */
   private def isInHtml(places: ChangedPlaces, page: Document): Boolean =
     page.tables.exists: table =>
       (table.caption ++ table.rows.flatMap(_.cells)).exists: cell =>
-        places.isHolder(cell.content) && page.source.charAt(cell.span.start) == '<'
+        places.isHolder(cell.content) &&
+          Vector(cell.span.start, cell.content.end).exists(page.source.startsWith("<", _))
 
   private def inLines(page: Document): Iterator[Seen] =
     page.emphasis.iterator.map: one =>

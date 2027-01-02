@@ -190,7 +190,7 @@ Known gaps:
 - **A text goes to its own mark, also over others:** `'''a ''b''' c''` are two that cross. HTML has no such thing, so MediaWiki ends the italic one at the `'''` and begins it again; each character looks the same.
 - **`'''''a'''''` is one text** that is both bold and italic. Where the five end at two places they are two texts, and the one that ends last is the outer one.
 - **A mark without an end** is given, to the end of its line. Many are empty, as the second of `''a⏎b''`. The HTML ends it earlier where the repair of the page does, at a `</td>` or `</span>`.
-- **A line is what MediaWiki has as one** when it looks for the marks: a cell of a table made with marks, a heading, a footnote, a value of a call and the label of a link are read by themselves, and cells in HTML are not. In a label and in a file an end of a line is a blank.
+- **A line is what MediaWiki has as one** when it looks for the marks: a cell written with a mark (`|`, `!`), a heading, a footnote, a value of a call and the label of a link are read by themselves. The `<td>` and `<tr>` of a line are not, in a table that begins with `{|` too. In a label and in a file an end of a line is a blank.
 - **Of a file** all texts are read as one line, before the links in them, so a text may end in the label of a link there (`[[File:a.jpg|thumb|a [[b|''c]] d'' e]]`). What stands in `alt=` and `link=` alone is not given, since the page shows it without marks.
 - **The words** of cells, items and labels take the marks away by their runs as before, and do not ask for these texts.
 
@@ -304,7 +304,8 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   which says what can be done: `Swallowed.Drop`. So is a cell with a `<ref>` that has other cells in it, since it lacks its end. In a `<td>` of a
   table that is all in HTML a call makes no rows by its line, and is not asked about.
 - **In HTML cells of one line** MediaWiki reads bold, italic and `[https://… ]` over the line as a whole, and begins paragraphs and ends lists by it.
-  An edit that would change those of other cells is refused.
+  An edit that would change those of other cells is refused. That holds for a `<td>` in a table that begins with `{|` too, and for a cell with a mark that has one
+  behind it in its line, `| a <td>''b''</td>`.
 - **A table of marks without its `|}`** goes on for MediaWiki to the end of the page, so marks are looked for in the HTML tables behind it too.
 - **An indented table (`:{|`)** is ended by the indent of the last `{|` before its `|}`. A table in its cell with another indent is refused, coming
   and going.

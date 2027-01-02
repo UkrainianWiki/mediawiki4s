@@ -163,9 +163,10 @@ final class Document private[wikitext] (
   /** The bold and italic texts that `''`, `'''` and `'''''` make, at any depth and in the order of
     * the text, a wider one before those in it. They are read when they are first asked for.
     *
-    * MediaWiki reads each line by itself, and so each cell, each label of a link, each caption and
-    * each value of a call. A mark without an end is given too, often with an empty `content`, for
-    * which the page shows nothing. `<b>` and `<i>` are among [[tags]].
+    * MediaWiki reads each line by itself, and so each cell with a mark, each label of a link, each
+    * caption and each value of a call, but not each `<td>` of a line. A mark without an end is
+    * given too, often with an empty `content`, for which the page shows nothing. `<b>` and `<i>`
+    * are among [[tags]].
     */
   lazy val emphasis: Vector[Emphasis] = EmphasisReader.read(this)
 

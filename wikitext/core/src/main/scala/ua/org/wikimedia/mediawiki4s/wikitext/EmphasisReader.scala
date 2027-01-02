@@ -109,8 +109,8 @@ private[wikitext] object EmphasisReader:
       read: (Row, SourceLines, Vector[Mark], Int) => Unit
   ): Unit =
     if document.source.indexOf('\'') >= 0 then
-      // MediaWiki has the cells of a table in HTML in one line.
-      val borders = Borders.of(document.tables.filterNot(_.isHtml))
+      // MediaWiki leaves cells in HTML in one line, whatever began their table.
+      val borders = Borders.ofMarks(document.source, document.tables)
       val left = mutable.Stack(Row(document.nodes, isOneLine = false, Nowhere))
       while left.nonEmpty do
         val row = left.pop()
