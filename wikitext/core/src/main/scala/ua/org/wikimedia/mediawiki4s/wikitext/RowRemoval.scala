@@ -8,7 +8,9 @@ private[wikitext] final class RowRemoval(
     swallowed: Swallowed
 ):
 
-  private val RowPlace(table, number) = page.tablePlaces.rowPlaces(row)
+  private val place = page.tablePlaces.rowPlaces(row)
+  private def table = place.table
+  private def number = place.number
 
   /** The change, for [[Document.edited]] of `page`. It asks each cell by `cellAt` what would go. */
   def edit(cellAt: (TableCell, () => String) => CellEdit): Edit =

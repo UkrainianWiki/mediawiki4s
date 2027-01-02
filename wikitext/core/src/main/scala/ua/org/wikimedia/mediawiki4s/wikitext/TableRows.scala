@@ -80,14 +80,12 @@ private[wikitext] final class TableRows(page: Document, val table: Table, n: Int
   def indentOf(r: Int): String = page.text(Span(lined(r).from, rows(r).span.start))
 
   private lazy val lined: Vector[Lined] =
-    val caption = table.caption.map(_.span.end).toVector
     val ends = rows.scanLeft(table.span.start)((_, row) => row.span.end)
     rows
       .zip(ends)
       .map: (row, before) =>
-        val floor = (caption.filter(_ <= row.span.start) :+ before).max
         val first = source.lastIndexWhere(!isIndent(_), row.span.start - 1) + 1
-        val isAtLine = first >= floor && startsLine(first)
+        val isAtLine = first >= before && startsLine(first)
         val end = source.indexWhere(char => !isIndent(char) && char != '\r', row.span.end)
         val behind = if source.startsWith("\n", end) then end + 1 else row.span.end
         Lined(if isAtLine then first else row.span.start, isAtLine, behind)

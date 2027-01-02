@@ -270,6 +270,8 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
     val empty = html.tables.head.rows.head
     val edits = Vector(empty.cells.head.set("x"), html.tables.head.addRow(Vector("y")))
     refused(html.edited(edits)).reason shouldBe EditRefusal.Overlap
+    refused(html.edited(Vector(empty.remove, empty.cells.head.set("x")))).reason shouldBe
+      EditRefusal.Overlap
   }
 
   it should "refuse another number of cells than the table has columns" in {
@@ -331,7 +333,7 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
       "{|\n| a\n|-\n{{x}}\n|}" -> "a",
       "{|\n| a || b\n{{x}}\n|}" -> "a"
     ).foreach: (source, word) =>
-      val cells = Vector.fill(rowOf(parse(source), word)._2.cells.size)("x")
+      val cells = Vector.fill(row(parse(source), word).cells.size)("x")
       withClue(s"$source: "):
         refused(withRow(source, word, cells*)).reason shouldBe EditRefusal.Page
     withRow("{|\n| a\n{{x}}\n|-\n| b\n|}", "b", "x") should include("| b\n|-\n| x\n|}")
@@ -411,6 +413,16 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
     val text = "x\n| y"
     refused(withRow(s"{|\n|\n$inner\n|}", "a", text)).reason shouldBe EditRefusal.Value
     withRow(inner, "a", text) shouldBe s"<table><tr><td>a</td></tr><tr><td>$text</td></tr></table>"
+  }
+
+  it should "refuse a row in HTML whose blanks the caption has taken" in {
+    refused(without("{|\n|+ c\n  <tr><td>a</td></tr>\n|}", "a")).reason shouldBe EditRefusal.Page
+  }
+
+  it should "take and bring the long end of a line with a row in HTML" in {
+    val page = "<table>\r\n<tr><td>a</td></tr>\r\n<tr><td>b</td></tr>\r\n</table>"
+    without(page, "a") shouldBe "<table>\r\n<tr><td>b</td></tr>\r\n</table>"
+    withRow(page, "a", "x") shouldBe page.replace("<tr><td>b", "<tr><td>x</td></tr>\r\n<tr><td>b")
   }
 
   it should "leave the end of a line that the row shares" in {

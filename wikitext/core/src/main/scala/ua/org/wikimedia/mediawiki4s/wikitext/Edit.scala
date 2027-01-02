@@ -143,14 +143,18 @@ object Edit:
     made.zip(made.drop(1)).find((one, next) => next.change.span.start < one.change.span.end)
 
   /** Two that put a text into one cell, which has none, or take one row away. Rows may be added at
-    * one place, but not where a text of a cell is.
+    * one place, but not where a text of a cell is, and no text in a cell without one at the very
+    * end of a row that goes.
     */
   private def setTwice(made: Vector[Made]): Option[(Made, Made)] =
     val ofTables = made.filter(_.part != Part.Call)
     ofTables
       .zip(ofTables.drop(1))
       .find: (one, next) =>
-        one.change.span == next.change.span && !Vector(one, next).map(_.part).forall(Part.isNewRow)
+        val (first, second) = (one.change.span, next.change.span)
+        val isInRow = one.part.isInstanceOf[Part.OldRow] && next.part == Part.Cell
+        (first == second && !Vector(one, next).map(_.part).forall(Part.isNewRow)) ||
+        (isInRow && first.end == second.start)
 
   /** Whether the parameters added at one place, the end of a call, have a name twice. */
   private def addTwice(page: Document, made: Vector[Made]): Boolean =

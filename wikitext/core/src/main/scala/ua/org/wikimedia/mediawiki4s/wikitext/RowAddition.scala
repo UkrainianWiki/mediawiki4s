@@ -11,7 +11,8 @@ import RowLayout.NewCell
   */
 private[wikitext] final class RowAddition(page: Document, above: RowPlace, texts: Vector[String]):
 
-  private val RowPlace(table, number) = above
+  private def table = above.table
+  private def number = above.number
 
   /** The change, for [[Document.edited]] of `page`. */
   def edit: Edit =
@@ -24,7 +25,8 @@ private[wikitext] final class RowAddition(page: Document, above: RowPlace, texts
         refuse(EditRefusal.Page, "the row above has cells in marks and in HTML")
     if layout.beginsLine && !table.startsLine(at) then
       refuse(EditRefusal.Page, "more stands in the line in which the row above ends")
-    val lineEnd = if page.source.startsWith("\r\n", at - 2) then "\r\n" else "\n"
+    val lineEnd =
+      if page.source.startsWith(LongLineEnd, at - LongLineEnd.length) then LongLineEnd else "\n"
     val cells = texts.zip(table.headers).map(NewCell(_, _))
     val (row, shape) = made(layout.written(cells, lineEnd), lineEnd)
     page.surroundings.conflict(row, row, at).foreach(refuse)
@@ -87,6 +89,8 @@ private[wikitext] final class RowAddition(page: Document, above: RowPlace, texts
     else ("<table>", "</table>")
 
 private object RowAddition:
+
+  private val LongLineEnd = "\r\n"
 
   private def rowIn(page: Document, at: Int): Option[TableRow] =
     page.tables.flatMap(_.rows).find(_.span.start == at)

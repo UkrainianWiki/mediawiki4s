@@ -63,14 +63,14 @@ private[wikitext] object RowLayout:
     def isTag(at: Int): Boolean = source.charAt(at) == '<'
     val (tags, marks) = row.cells.partition(cell => isTag(cell.span.start))
     if marks.isEmpty then
-      val before =
-        row.cells.take(2).map(cell => lineBlanks(source, cell.span.start, row.span.start))
+      def before(cell: Option[TableCell]): String =
+        cell.fold("")(cell => lineBlanks(source, cell.span.start, row.span.start))
       val end = source.lastIndexOf('<', row.span.end - 1)
       val hasEnd = end > row.cells.last.content.end && source.startsWith("</tr", end)
       Some(
         Html(
-          before.headOption.getOrElse(""),
-          before.lift(1).getOrElse(""),
+          before(row.cells.headOption),
+          before(row.cells.lift(1)),
           if hasEnd then lineBlanks(source, end, row.span.start) else ""
         )
       )
