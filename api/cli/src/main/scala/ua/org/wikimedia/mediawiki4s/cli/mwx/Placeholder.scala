@@ -53,26 +53,36 @@ private[mediawiki4s] object FieldPath:
     * `true` or `false`; `[]` over an array gives each element's value.
     */
   def read(path: FieldPath, row: ujson.Value): FieldValue =
-    val found = path.segments.foldLeft[Option[Vector[ujson.Value]]](Some(Vector(row))) {
-      (at, segment) =>
-        at.flatMap { values =>
-          val inner = values.map(child(_, segment.name))
-          if inner.exists(_.isEmpty) then None
-          else
-            val got = inner.flatten
-            if !segment.each then Some(got)
-            else
-              val arrays = got.map {
-                case ujson.Arr(items) => Some(items.toVector)
-                case _                => None
-              }
-              Option.when(arrays.forall(_.isDefined))(arrays.flatten.flatten)
-        }
-    }
-    found.fold(FieldValue.Missing) { values =>
+    at(path.segments, row).fold(FieldValue.Missing) { values =>
       val texts = values.map(text)
       if texts.exists(_.isEmpty) then FieldValue.NotAValue
       else FieldValue.Values(texts.flatten)
+    }
+
+  /** The objects of `row` that hold the last name of `path`, or would: the row itself, or each
+    * element of an array.
+    */
+  def holders(path: FieldPath, row: ujson.Value): Vector[ujson.Obj] =
+    at(path.segments.dropRight(1), row)
+      .getOrElse(Vector.empty)
+      .collect { case holder: ujson.Obj => holder }
+
+  /** The values at the end of `segments`; none when a name of them is missing. */
+  private def at(segments: Vector[Segment], row: ujson.Value): Option[Vector[ujson.Value]] =
+    segments.foldLeft[Option[Vector[ujson.Value]]](Some(Vector(row))) { (at, segment) =>
+      at.flatMap { values =>
+        val inner = values.map(child(_, segment.name))
+        if inner.exists(_.isEmpty) then None
+        else
+          val got = inner.flatten
+          if !segment.each then Some(got)
+          else
+            val arrays = got.map {
+              case ujson.Arr(items) => Some(items.toVector)
+              case _                => None
+            }
+            Option.when(arrays.forall(_.isDefined))(arrays.flatten.flatten)
+      }
     }
 
   private def child(value: ujson.Value, name: String): Option[ujson.Value] = value match

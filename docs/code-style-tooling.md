@@ -33,7 +33,7 @@ The rules of `.scalafix.conf`:
 | `NestedFlatMap` (local) | a `flatMap` whose lambda ends in another `flatMap` | for-comprehensions |
 | `NoMagicNumber` (local) | a number other than -1, 0, 1 not named by a `val`, a constant or an enum case | named constants |
 | `NoQualifiedName` (local) | a name written from `java`, `javax`, `scala` or `ua` outside an import, export or package clause (`_root_.` allowed) | imports, not full names |
-| `NoHandReadId` (local; core and the packs only) | an id, a namespace or a title made from a JSON value in place (`PageId(row("pageid").num.toLong)`, `id.PageId(…)`, `PageId.apply(…)`, a `map` or a case over one), `requiredKey`, `optionalKey` or upickle's `read` of its type, a derived reader (`macroR`) beside `IdCodecs`; a `DeclaredKey` made elsewhere than in a `val` of an object | an answer's ids are read through a field or a `DeclaredKey`, which `IdKeyCheck` holds to `id-keys.tsv`. A tripwire: it does not see a value read into a name or by a helper first, a `for` of several generators, a summoned reader (`summon[Reader[PageId]]`), `transform(reader[PageId])`, or a declared key that a method places with `.at` |
+| `NoHandReadId` (local; core and the packs only) | an id, a namespace, a title or a user made from a JSON value in place (`PageId(row("pageid").num.toLong)`, `UserTarget.parse(row("user").str)`, `id.PageId(…)`, `PageId.apply(…)`, a `map` or a case over one), `requiredKey`, `optionalKey` or upickle's `read` of its type, a derived reader (`macroR`) beside `IdCodecs`; a `DeclaredKey` made elsewhere than in a `val` of an object | an answer's ids are read through a field or a `DeclaredKey`, which `IdKeyCheck` holds to `id-keys.tsv`. A tripwire: it does not see a value read into a name or by a helper first, a `for` of several generators, a summoned reader (`summon[Reader[PageId]]`), `transform(reader[PageId])`, or a declared key that a method places with `.at` |
 | `RedundantSyntax` | `final` on an object, `new` on a case class, … (rewrites) | (general) |
 | `OrganizeImports` | java and javax, scala, the rest, each a block of its own; one import a package, its names in braces (`groupedImports = Merge`), more than five as the package's wildcard (`coalesceToWildcardImportThreshold = 5`; givens and renames stay named); unused removed (rewrites) | imports, not full names |
 | `ExplicitResultTypes` | a public member without a declared type, a bare reference included (rewrites) | (general) |
@@ -75,7 +75,7 @@ catches those.
   `scalafix-core`), so the build has no rules project. All four are syntactic. `NoQualifiedName`
   flags the root of a selection chain (`java` in `java.util.Locale`), so a name written in full
   counts once however long it is, and a string or a comment is never code; it cannot tell a
-  package from a local value named `java` or `scala`, which nothing here has. `NoHandReadId` goes by the names of the id and title types and leaves alone what stands in a
+  package from a local value named `java` or `scala`, which nothing here has. `NoHandReadId` goes by the names of the id, title and user types and leaves alone what stands in a
   `using` clause, the reader of a field or a key. The other two cannot
   tell an effect `F` from a collection: `NestedFlatMap` flags a `flatMap` ending in a `flatMap` on either
   (three steps or more read better as a `for` on both), and leaves a `flatMap` that ends in a `map`

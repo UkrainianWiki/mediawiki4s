@@ -121,6 +121,21 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     line should include("fed by, when its namespace is Category: compare fromtitle")
   }
 
+  it should "say which users feed a parameter, and the forms it takes" in {
+    val users = wide("query", "list=users").find(_.startsWith("ususers=")).value
+    users should include("fed by: query+allusers name")
+    users should include("fed by, when it is a name or a temporary account: compare fromuser")
+    val contribs = wide("query", "list=usercontribs").find(_.startsWith("ucuser=")).value
+    contribs should include("fed by: compare fromuser")
+    contribs should not include "fed by, when"
+  }
+
+  it should "name a user and a user's name among the answer fields" in {
+    val changes = wide("query", "list=recentchanges")
+    changes.find(_.startsWith("user (a user)")).value should include("feedcontributions user")
+    wide("query", "list=users").exists(_.startsWith("name (a user's name)")) shouldBe true
+  }
+
   it should "end with the fields of every answer, once" in {
     val lines = wide("query", "list=categorymembers")
     lines.count(_ == "fields of every answer") shouldBe 1

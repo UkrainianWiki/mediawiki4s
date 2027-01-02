@@ -180,6 +180,10 @@ object Users:
       case ujson.Str(text) if text.nonEmpty => Instant.parse(text)
     }
 
+  /** Who blocked the account; an empty `blockedby` reads as nobody. */
+  private def readBlocker(obj: ujson.Obj): Option[UserName] =
+    BlockedByKey.optional(obj).map(_.wire).filter(_.nonEmpty).map(UserName(_))
+
   /** A block is present when the item has `blockexpiry`; `blockid` may be null, `blockedby` empty.
     * `blockautoblocking` (since 1.46) and `blockhidden` (since 1.47) are absent from older answers:
     * [[UserBlock]] says how each reads then.
@@ -188,7 +192,7 @@ object Users:
     obj.value.get("blockexpiry").filter(_ != ujson.Null).map { expiry =>
       UserBlock(
         BlockIdKey.optional(obj),
-        BlockedByKey.optional(obj).map(_.wire).filter(_.nonEmpty).map(UserName(_)),
+        readBlocker(obj),
         obj("blockreason").str,
         Instant.parse(obj("blockedtimestamp").str),
         expiry.str,
