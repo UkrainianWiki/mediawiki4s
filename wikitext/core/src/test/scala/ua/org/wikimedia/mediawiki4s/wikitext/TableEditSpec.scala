@@ -243,6 +243,16 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     after("{|\n! class=c|a!!b\n|}", "a", "") shouldBe "{|\n! class=c| !!b\n|}"
   }
 
+  /** MediaWiki looks for its `|}` to the end of the page, whatever ends the table in HTML. */
+  it should "refuse a mark in a cell in HTML behind a table of marks without its end" in {
+    val rest = "<table><tr><td>a</td><td>b</td></tr></table>"
+    refusal(s"<table><tr><td>\n{|\n</td></tr></table>\n$rest", "a", "\n|-\nc") shouldBe
+      EditRefusal.Value
+    after(s"{|\n| d\n|}\n$rest", "a", "\n|-\nc") should startWith(
+      "{|\n| d\n|}\n<table><tr><td>\n|-\nc<"
+    )
+  }
+
   it should "refuse marks that count where the page is transcluded" in {
     refused(EditRefusal.Value, table, "c")(
       "<noinclude>a</noinclude>",

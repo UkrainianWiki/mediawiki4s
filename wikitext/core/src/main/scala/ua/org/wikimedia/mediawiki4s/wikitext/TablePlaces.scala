@@ -7,9 +7,17 @@ private[wikitext] final class TablePlaces(page: Document):
   private val marked = TableReader.apart(page.tables.filterNot(_.isHtml).map(_.span))
   private val markedStarts = marked.map(_.start).toArray
 
+  /** Where the first of them begins that lacks its `|}`: MediaWiki looks for it to the end of the
+    * page, also where something else ends the table in its HTML.
+    */
+  private val open: Option[Int] =
+    marked.find(table => page.source.charAt(table.end - 1) != '}').map(_.start)
+
   /** Whether the lines in `span` are looked at for the marks of a table. */
   def isInMarks(span: Span): Boolean =
-    marked.lift(NodeRow.lastUpTo(markedStarts, span.start)).exists(span.end <= _.end)
+    open.exists(_ < span.start) || marked
+      .lift(NodeRow.lastUpTo(markedStarts, span.start))
+      .exists(span.end <= _.end)
 
   /** Where calls begin that may stand for rows or cells. */
   private lazy val callLines: Array[Int] =
