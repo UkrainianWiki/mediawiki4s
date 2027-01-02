@@ -24,10 +24,10 @@ The first runs of both showed faults of ours that `TableGuard` by itself does no
 
 ### With the cell that was meant
 
-The comparison above does not see which cell changed. A reviewer wrote another, with made-up pages of its own: it knows the table, row and column that was set, and looks there for the new value as MediaWiki shows it, and in all other cells for what stood there. Its pages mix tables of marks with cells in HTML, put cells of HTML in one line, nest tables, and lack ends. Fifteen sets of them, by chance: 255,179 edits on 182,876 pages, several on a page. None changes another cell. 231 pages were told as different and were looked at:
+The comparison above does not see which cell changed. A reviewer wrote another, with made-up pages of its own: it knows the table, row and column that was set, and looks there for the new value as MediaWiki shows it, and in all other cells for what stood there. Its pages mix tables of marks with cells in HTML, put cells of HTML in one line, nest tables, and lack ends. Fifteen sets of them, by chance: 255,179 edits on 182,876 pages, several on a page. None changes another cell, but for the last one below. 215 pages were told as different and were looked at:
 
-- 212 by the list of footnotes at the end, where a `<ref>` came or went;
-- 14 by a `==a==` put in at the beginning of a line, which is a heading there;
+- 197 by the list of footnotes at the end, where a `<ref>` came or went;
+- 13 by a `==a==` put in at the beginning of a line, which is a heading there;
 - two more by that list, which a table without its end in a `<ref>` takes in;
 - two by a `'''` without its end, which shows a `'` in the cell that was set;
 - one by `Swallowed.Drop`, which takes the cells that a call gave, as its name says.
