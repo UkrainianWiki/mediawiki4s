@@ -32,7 +32,7 @@ The two types that differ are `logpage`, where the experiment is right (`PageId`
 | Outcomes of an `if` | 52 of 52 | 66 of 66 | 36 of 36 | 42 of 44 |
 | Seconds | 66 | 140 | 65 | 84 |
 
-Of these seconds the rows given to the method take 12, 41 and 14, beside the requests. Installing the wiki takes 2 seconds, `check` of `logevents` 16 to 19, the whole self-test about 7 minutes. No module takes three minutes, so no pair was left out for time.
+Of these seconds the rows given to the method take 12, 41 and 14, beside the requests. Installing the wiki takes 2 seconds, `check` of `logevents` 16 to 19, the whole self-test about 7 minutes. No module takes three minutes, so no pair was left out for time. A second run, with other work on the computer, gave the same counts in 67, 200, 93 and 84 seconds.
 
 **Against the experiment:** the same 133 keys. Each is missing, null, 0, empty or `false` in the same way, and has the same JSON types (`registration` is a time or empty; the experiment called the empty text a type of its own). What differs was meant to:
 

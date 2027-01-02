@@ -101,7 +101,7 @@ Changed while it was built (the figures are in [the note](../../research/2027-01
 - **The rules about impossible rows are written once** for both ways, over the columns of the tables. A rule about a column that the rows lack says nothing, which mends the experiment's fault with a change without a revision.
 - **`check` prints a field alone without a group** (`userhidden: true as absent`), and takes another folder with `--files`. It uses 600 possible rows and the single changes of each scenario, not the pairs. It refuses a file with an open group or `prop`.
 - **The parameters of log entries have no part in the tool:** the design keeps them as one line of `Json`.
-- **No pair had to be left out:** the slowest module takes 140 seconds.
+- **No pair had to be left out:** the slowest module takes 140 seconds, or 200 when the computer has other work.
 - **For Task 3:** one statement of the code of `allusers` can't run (a block by the system is never in the database), so by the rule for `always` all its `always` would stay suggestions. Either a module's file names such a line with its reason, or a person settles them.
 - **The trial's older plan** was reworded as the note was.
 
