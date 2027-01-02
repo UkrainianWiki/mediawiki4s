@@ -26,9 +26,9 @@ trait Scripting:
   private[mediawiki4s] def hasItems: Boolean
 
   /** What runs the modules of `page`; asked at its first call of one, or of one of [[functions]] or
-    * [[variables]].
+    * [[variables]]. They have what is left of the work that a page may do after `workBefore`.
     */
-  private[mediawiki4s] def begin(page: ScriptPage): Scripts
+  private[mediawiki4s] def begin(page: ScriptPage, workBefore: Long): Scripts
 
   /** What `{{#language:code|language}}` gives: the name of a language in another, or in itself.
     */
@@ -44,7 +44,7 @@ object Scripting:
     private[mediawiki4s] def functions: Set[String] = Set.empty
     private[mediawiki4s] def variables: Set[String] = Set.empty
     private[mediawiki4s] def hasItems: Boolean = false
-    private[mediawiki4s] def begin(page: ScriptPage): Scripts =
+    private[mediawiki4s] def begin(page: ScriptPage, workBefore: Long): Scripts =
       throw Unsupported(Kind.NoFunction(Functions.Invoke))
     private[mediawiki4s] def languageName(code: String, language: Option[String]): String =
       throw Unsupported(Kind.NoFunction("language"))
@@ -73,6 +73,9 @@ private[mediawiki4s] trait Scripts:
     * signs of its formula stand for. Asked only of one that [[Scripting.hasItems]].
     */
   def signs(item: EntityId, asked: Set[String]): Map[String, SignLink]
+
+  /** The work so far, as [[Scripting.begin]] takes it. */
+  def work: Long
 
   /** Tells that an outermost call was given up, whose tags are forgotten. */
   def giveUp(): Unit

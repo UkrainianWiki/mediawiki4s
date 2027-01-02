@@ -46,6 +46,8 @@ private[lua] final class ScriptRun(
   private def libraries = others.flatMap: (extension, onPage) =>
     extension.libraries.map(_ -> onPage)
 
+  def work: Long = meter.count + meterOfFunctions.count
+
   // scalafix:off DisableSyntax.var
   /** The machine of the modules, from the first call on. */
   private var running: Option[(Machine, Host)] = None

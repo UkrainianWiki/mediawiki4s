@@ -162,6 +162,15 @@ class ToldFile extends LocalFile {
     public function pageCount() {
         return $this->pages ?? false;
     }
+
+    // Each page of a book is as large as the first here: no extension tells their sizes.
+    public function getWidth($page = 1) {
+        return $this->isMultipage() ? $this->width : parent::getWidth($page);
+    }
+
+    public function getHeight($page = 1) {
+        return $this->isMultipage() ? $this->height : parent::getHeight($page);
+    }
 }
 
 // The store of revisions, which has those of the case for who does not ask the parser.
@@ -183,6 +192,11 @@ class RevisionsOfCase extends RevisionStore {
 
     public function getRevisionByTitle($page, $revId = 0, $flags = 0) {
         return $this->ofCase[Title::newFromLinkTarget($page)->getPrefixedDBkey()] ?? null;
+    }
+
+    // A text that the extension expands by itself has its templates from here.
+    public function getKnownLatestRevision($page, $revId = 0) {
+        return $this->ofCase[Title::newFromPageIdentity($page)->getPrefixedDBkey()] ?? false;
     }
 }
 
@@ -337,6 +351,8 @@ class Truth extends Maintenance {
         'proofreadpage_pagesnotallowed', 'proofreadpage_index_expected', 'proofreadpage_nosuch_index',
         'proofreadpage_nosuch_file', 'proofreadpage_number_expected', 'proofreadpage_invalid_interval',
         'proofreadpage_interval_too_large',
+        'proofreadpage_index_attributes', 'proofreadpage_js_attributes', 'proofreadpage_default_header',
+        'proofreadpage_default_footer',
     ];
     private const OF_FORMULAS = [
         'math_failure', 'math_syntax_error', 'math_unknown_function', 'math_other_error',
@@ -1276,6 +1292,11 @@ class Truth extends Maintenance {
         }
         $insert = static fn($table, $row) => $db->newInsertQueryBuilder()
             ->insertInto($table)->row($row)->caller(__METHOD__)->execute();
+        // It keeps where a page leads, which another case may have under the same name.
+        $redirects = MediaWikiServices::getInstance()->getRedirectStore();
+        (function () {
+            $this->procCache->clear();
+        })->bindTo($redirects, \MediaWiki\Page\RedirectStore::class)();
         $ofName = array_map(static fn($name) => Title::newFromTextThrow($name)->getPrefixedDBkey(),
             $disambiguations);
         foreach ($pages as $name => $record) {
@@ -1287,7 +1308,8 @@ class Truth extends Maintenance {
             $target = $content->getRedirectTarget();
             if ($target) {
                 $insert('redirect', ['rd_from' => $id, 'rd_namespace' => $target->getNamespace(),
-                    'rd_title' => $target->getDBkey(), 'rd_interwiki' => $target->getInterwiki()]);
+                    'rd_title' => $target->getDBkey(), 'rd_interwiki' => $target->getInterwiki(),
+                    'rd_fragment' => $target->getFragment()]);
             }
             if (in_array((string)$name, $ofName, true)) {
                 $insert('page_props', ['pp_page' => $id, 'pp_propname' => 'disambiguation',
@@ -1315,8 +1337,12 @@ class Truth extends Maintenance {
         if (!$store instanceof RevisionsOfCase) {
             $store = RevisionsOfCase::of($store);
             (function () use ($store) {
-                $this->services['RevisionStore'] = $store;
+                $this->services['RevisionStore'] = $this->services['RevisionLookup'] = $store;
             })->bindTo($services, ServiceContainer::class)();
+            // The options of a parser that the extension makes keep the store that was there before.
+            (function () {
+                self::$defaults = null;
+            })->bindTo(null, ParserOptions::class)();
         }
         $store->ofCase = $pages;
         // Some wikis have others.
