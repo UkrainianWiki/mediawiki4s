@@ -121,3 +121,30 @@ syntaxhighlight	Inline attribute (inline code)	colours
 syntaxhighlight	Enclose none (inline code)	colours
 syntaxhighlight	tabs plus tidy (T32930, T59826)	colours
 syntaxhighlight	T398967: Nowiki escaping content to parser function	colours
+proofreadpage_index_templatestyles	Transcluding page with CSS	revisions
+proofreadpage_lua_smoke	ProofreadPage Lua: Default namespaces	calls
+proofreadpage_pagequality	pagequality simple	tags
+proofreadpage_pagequality	pagesquality empty	tags
+proofreadpage_pagequality	pagesquality invalid level number	tags
+proofreadpage_pagequality	pagesquality invalid level value	tags
+proofreadpage_pages_pagelist	pages: without file: Header	header
+proofreadpage_pages_pagelist	pages: without file: TOC	header
+proofreadpage_pages_pagelist	pages: recursion	header
+proofreadpage_pages_pagelist	pages: with file: TOC	header
+proofreadpage_pages_pagelist	pagelist: not in an Index: page	tags
+proofreadpage_pages_pagelist	pagelist: without file	tags
+proofreadpage_pages_pagelist	pagelist: with single page file	tags
+proofreadpage_pages_pagelist	pagelist: default	tags
+proofreadpage_pages_pagelist	pagelist: from	tags
+proofreadpage_pages_pagelist	pagelist: to	tags
+proofreadpage_pages_pagelist	pagelist: invalid from/to interval	tags
+proofreadpage_pages_pagelist	pagelist: invalid from	tags
+proofreadpage_pages_pagelist	pagelist: invalid to	tags
+proofreadpage_pages_pagelist	pagelist: with to with a decimal	tags
+proofreadpage_pages_pagelist	pagelist: with to that exceeded PHP_INT_MAX	tags
+proofreadpage_pages_pagelist	pagelist: (high)roman	tags
+proofreadpage_pages_pagelist	pagelist: special characters	tags
+proofreadpage_pages_pagelist	pagelist: formatting	tags
+proofreadpage_pages_pagelist	pagelist: shift	tags
+proofreadpage_pages_pagelist	pagelist: empty	tags
+proofreadpage_pages_pagelist	pages: with file: Header	header

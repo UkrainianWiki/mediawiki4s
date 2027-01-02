@@ -2,12 +2,13 @@ package ua.org.wikimedia.mediawiki4s.query
 
 import ua.org.wikimedia.mediawiki4s.id.*
 import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** What a field's value is, when it names a thing of the shared model: the name of an id type
   * (`PageId`, `RevisionId`, `UserId`, `GlobalUserId`, `LogId`, `RecentChangeId`, `BlockId`,
-  * `AbuseLogId`, `AbuseFilterId`, `FileArchiveId`), `Namespace`, or the name of a title type
-  * (`PageTitle`, `FileTitle`, `CategoryTitle`, `FileName`, `CategoryName`, `TitleText`), else
-  * `None`.
+  * `AbuseLogId`, `AbuseFilterId`, `FileArchiveId`), `Namespace`, the name of a title type
+  * (`PageTitle`, `FileTitle`, `CategoryTitle`, `FileName`, `CategoryName`, `TitleText`), `UserName`
+  * (an account's name) or `Actor` (whoever did something, `UserTarget.Actor`), else `None`.
   *
   * A field records it where it is built ([[Fields.Define]], `BindingSupport.optionalBy`), because
   * an opaque id is a `Long` (and a title a `String`) at run time and its type cannot be told
@@ -23,9 +24,13 @@ object ValueKind extends ValueKind.Fallback:
   private[mediawiki4s] val TitleNames: Set[String] =
     Set("PageTitle", "FileTitle", "CategoryTitle", "FileName", "CategoryName", "TitleText")
 
-  /** The names a kind may have: the id types of the shared model, `Namespace` and the title types.
+  /** The names of the user types, each a text in an answer. */
+  private[mediawiki4s] val UserNames: Set[String] = Set("UserName", "Actor")
+
+  /** The names a kind may have: the id types of the shared model, `Namespace`, the title types and
+    * the user types.
     */
-  val Names: Set[String] = TitleNames ++ Set(
+  val Names: Set[String] = TitleNames ++ UserNames ++ Set(
     "PageId",
     "RevisionId",
     "UserId",
@@ -76,6 +81,10 @@ object ValueKind extends ValueKind.Fallback:
   given ValueKind[CategoryName] = named("CategoryName")
 
   given ValueKind[TitleText] = named("TitleText")
+
+  given ValueKind[UserName] = named("UserName")
+
+  given ValueKind[UserTarget.Actor] = named("Actor")
 
   /** Every other value: no kind. */
   trait Fallback:

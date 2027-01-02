@@ -302,12 +302,13 @@ object TitleParams:
 
   def load(): TitleParams = parse(TsvFile.read("/title-params.tsv"))
 
-/** The response keys that hold an id of the shared model, a namespace or a title, by module path
-  * (or `*`, every module) and key path in the answer object a selection reads (`merged[].id` for a
-  * key of the objects of an array): `id-keys.tsv`. Its kinds are `id-params.tsv`'s type names,
-  * `Namespace` and the title types (`TitleKinds`). The generator writes its lines into each set's
-  * docs resource as the answer keys (`DocsResource`); core's test `IdKeyCheck` compares it with the
-  * bindings' fields, and this loader is what refuses a malformed line.
+/** The response keys that hold an id of the shared model, a namespace, a title or a user, by module
+  * path (or `*`, every module) and key path in the answer object a selection reads (`merged[].id`
+  * for a key of the objects of an array): `id-keys.tsv`. Its kinds are `id-params.tsv`'s type
+  * names, `Namespace`, the title types (`TitleKinds`) and the user types (`UserKinds`). The
+  * generator writes its lines into each set's docs resource as the answer keys (`DocsResource`);
+  * core's test `IdKeyCheck` compares it with the bindings' fields, and this loader is what refuses
+  * a malformed line.
   */
 final class IdKeys(val rules: Vector[IdKeys.Rule]):
 
@@ -339,8 +340,14 @@ object IdKeys:
   val TitleKinds: Set[String] =
     Set("PageTitle", "FileTitle", "CategoryTitle", "FileName", "CategoryName", "TitleText")
 
+  /** The kinds of a user key: an account's name (`user.UserName`), and whoever did something, an
+    * account or not (`user.UserTarget.Actor`).
+    */
+  val UserKinds: Set[String] = Set("UserName", "Actor")
+
   /** Every kind a line may name. */
-  val Kinds: Set[String] = IdKind.values.map(_.modelName).toSet + NamespaceKind ++ TitleKinds
+  val Kinds: Set[String] =
+    IdKind.values.map(_.modelName).toSet + NamespaceKind ++ TitleKinds ++ UserKinds
 
   final case class Rule(module: String, path: String, kind: String):
     /** The line as the file writes it. */

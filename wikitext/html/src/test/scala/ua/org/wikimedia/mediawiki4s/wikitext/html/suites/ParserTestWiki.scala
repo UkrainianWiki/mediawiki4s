@@ -53,7 +53,8 @@ object ParserTestWiki:
   /** Those of MediaWiki itself and of the runner. */
   private val Tags = Vector("pre", "nowiki", "gallery", "indicator", "langconvert") ++
     Vector("ref", "references", "mapframe", "maplink", "imagemap", "poem") ++
-    Vector("syntaxhighlight", "source", "section") ++
+    Vector("syntaxhighlight", "source", "section", "pages", "pagelist", "pagequality") ++
+    Vector("templatestyles") ++
     Vector("tag", "tåg", "statictag", "asidetag", "divtag", "spantag", "spantaglegacy", "pwraptest")
 
   /** The functions of LabeledSectionTransclusion and the names of each, which `english` has not. */
@@ -78,6 +79,13 @@ object ParserTestWiki:
     namespaces("4")("name") = "TestWiki"
     namespaces("5")("name") = "TestWiki talk"
     for (id, name) <- Vector(100 -> "MemoryAlpha", 101 -> "MemoryAlpha talk") do
+      val copy = ujson.copy(namespaces("4"))
+      copy("id") = id
+      copy("name") = name
+      copy("canonical") = name
+      namespaces(id.toString) = copy
+    for (id, name) <- Vector(250 -> "Page", 251 -> "Page talk", 252 -> "Index", 253 -> "Index talk")
+    do
       val copy = ujson.copy(namespaces("4"))
       copy("id") = id
       copy("name") = name
@@ -147,6 +155,7 @@ object ParserTestWiki:
       extends PageSource:
     export source.exist
     override def files(names: Vector[FileName]): Map[FileName, FileAnswer] = source.files(names)
+    override def scans(index: PageTitle): Option[ScansOf] = source.scans(index)
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       source.linked(titles)
     def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
@@ -158,7 +167,17 @@ object ParserTestWiki:
     val wiki = if one.options("subpage") then subpages else flat
     val articles = one.articles.map((name, text) => whole(wiki, name) -> text)
     val title = PageTitle(whole(wiki, one.title))
-    val source = PageCase("", title.value, one.text, articles, Files ++ redirects(articles))
+    val works = articles.collect { case (name @ s"Index:$work", text) =>
+      PageTitle(name) -> ScansOf.of(PageTitle(name), scansOf(work, text))
+    }
+    val source = PageCase(
+      "",
+      title.value,
+      one.text,
+      articles,
+      Files ++ redirects(articles),
+      works = Some(works)
+    )
       .source(wiki.site.syntax)
     val known =
       if one.options("lastsavedrevision") then SavedToo(source, title, one.text) else source
@@ -184,6 +203,24 @@ object ParserTestWiki:
     )
     HtmlRenderer(site, rules, known)
       .render(title, one.text, Now, PageState.Saved(Revision))
+
+  private val LinkOfScan = "\\[\\[(Page:[^|\\]]+)\\|([^\\]]+)\\]\\]".r
+
+  /** The numbers of the one file with many pages, as its two index pages have them. */
+  private val PlainNumbers = Vector("1", "2", "3", "4", "5")
+  private val MixedNumbers = Vector("i", "II", "1", "2", "3")
+
+  /** The scans of `work` by the `text` of its index page, for the indexes of these tests alone. */
+  private def scansOf(work: String, text: String): Vector[Scan] =
+    val numbers =
+      if text.contains("<pagelist/>") then PlainNumbers
+      else if text.contains("<pagelist ") then MixedNumbers
+      else Vector.empty
+    val ofFile = numbers.zipWithIndex.map: (number, n) =>
+      Scan(PageTitle(s"Page:$work/${n + 1}"), number)
+    ofFile ++ LinkOfScan
+      .findAllMatchIn(text)
+      .map(one => Scan(PageTitle(one.group(1)), one.group(2)))
 
   private val Groups = "wgKartographerWikivoyageMode"
   private val Colours = "wgKartographerUseMarkerStyle"

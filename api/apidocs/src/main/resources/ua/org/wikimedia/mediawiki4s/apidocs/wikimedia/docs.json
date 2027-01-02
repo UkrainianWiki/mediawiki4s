@@ -1440,6 +1440,10 @@
     {
      "kind": "PageTitle",
      "path": "title"
+    },
+    {
+     "kind": "Actor",
+     "path": "user"
     }
    ],
    "className": "AbuseLogParams",
@@ -4099,6 +4103,10 @@
     {
      "kind": "UserId",
      "path": "merged[].id"
+    },
+    {
+     "kind": "UserName",
+     "path": "name"
     }
    ],
    "className": "GlobalUserInfoParams",

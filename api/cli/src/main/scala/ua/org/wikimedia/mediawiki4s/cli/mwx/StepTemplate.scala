@@ -407,8 +407,11 @@ private[mediawiki4s] object StepTemplate:
     case AnswerSource.Module(module) => facts.links.otherWiki(module, field.field.key.path)
     case AnswerSource.Shared         => false
 
-  private def kindName(kind: AnswerKind): String = kind match
+  /** What a key holds, as messages and help say it. */
+  private[mwx] def kindName(kind: AnswerKind): String = kind match
     case AnswerKind.Id(idType) => idType.toString
+    case AnswerKind.UserName   => "user's name"
+    case AnswerKind.Actor      => "user"
     case other                 => other.toString
 
   /** A written value's fields against what the step before's rows hold: a field of another wiki is

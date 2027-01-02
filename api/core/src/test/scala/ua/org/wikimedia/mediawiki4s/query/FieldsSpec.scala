@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, LogId, PageId, RevisionId,
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, CategoryInfo, Info}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 
 class FieldsSpec extends AnyFlatSpec with Matchers:
@@ -268,6 +269,16 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
     kind(Fields.required[String]("title")) shouldBe None
     kind(Fields.flag("minor", Gate.Always)) shouldBe None
     kind(Fields.computed("computed", Gate.Always)(_ => 1)) shouldBe None
+  }
+
+  it should "record an account's name and whoever did something" in {
+    kind(Fields.required[UserName]("name")) shouldBe Some("UserName")
+    summon[ValueKind[UserTarget.Actor]].name shouldBe Some("Actor")
+    kind(BindingSupport.actorByFlags("user", Gate.anyOf("user"))) shouldBe Some("Actor")
+    kind(BindingSupport.actorById("touser", Gate.anyOf("user"), "touserid")) shouldBe Some("Actor")
+    kind(BindingSupport.requiredActorById("user", Gate.Always, "userid")) shouldBe Some("Actor")
+    kind(BindingSupport.actorByAddress("user", Gate.anyOf("user"))) shouldBe Some("Actor")
+    ValueKind.Names should contain allOf ("UserName", "Actor")
   }
 
   it should "keep its kind when its reader is given explicitly" in {

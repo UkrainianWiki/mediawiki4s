@@ -348,7 +348,7 @@ private[mediawiki4s] object BindingSupport:
       label: String & Singleton,
       gate: Gate
   ): Fields[label.type *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
-    Fields.keyed(label, gate, Vector(UserKey, AnonKey, TempKey))(obj =>
+    Fields.keyed(label, gate, Vector(UserKey, AnonKey, TempKey), ActorKind)(obj =>
       userName(label, UserKey, obj).map(
         actorOf(_, anon = flagSet(obj, AnonKey), temp = flagSet(obj, TempKey))
       )
@@ -372,7 +372,7 @@ private[mediawiki4s] object BindingSupport:
       gate: Gate,
       idKey: String
   ): Fields[label.type *: EmptyTuple, Option[UserTarget.Actor] *: EmptyTuple] =
-    Fields.keyed(label, gate, Vector(label, idKey))(obj =>
+    Fields.keyed(label, gate, Vector(label, idKey), ActorKind)(obj =>
       userName(label, label, obj).map(byId(label, idKey, obj))
     )
 
@@ -384,7 +384,7 @@ private[mediawiki4s] object BindingSupport:
       gate: Gate,
       idKey: String
   ): Fields[label.type *: EmptyTuple, UserTarget.Actor *: EmptyTuple] =
-    Fields.keyed(label, gate, Vector(label, idKey))(obj =>
+    Fields.keyed(label, gate, Vector(label, idKey), ActorKind)(obj =>
       byId(label, idKey, obj)(requiredName(label, obj))
     )
 
@@ -397,16 +397,22 @@ private[mediawiki4s] object BindingSupport:
       label: String & Singleton,
       gate: Gate
   ): Fields[label.type *: EmptyTuple, UserTarget.Actor *: EmptyTuple] =
-    Fields.keyed(label, gate, Vector(label)) { obj =>
-      val name = requiredName(label, obj)
-      UserTarget.Ip
-        .parse(name)
-        .getOrElse(
-          if name.contains(ExternalMark) then UserTarget.Interwiki(name)
-          else UserTarget.Name(UserName(name))
-        )
-    }
+    Fields.keyed(label, gate, Vector(label), ActorKind)(obj => byText(requiredName(label, obj)))
 
+  /** The reader of a user that an answer sends as a name alone, by the rule of [[actorByAddress]]:
+    * for a `DeclaredKey` (a block's `blockedby`).
+    */
+  val actorText: FieldReader[UserTarget.Actor] = value => byText(value.str)
+
+  private def byText(name: String): UserTarget.Actor =
+    UserTarget.Ip
+      .parse(name)
+      .getOrElse(
+        if name.contains(ExternalMark) then UserTarget.Interwiki(name)
+        else UserTarget.Name(UserName(name))
+      )
+
+  private val ActorKind = summon[ValueKind[UserTarget.Actor]]
   private val UserKey = "user"
   private val AnonKey = "anon"
   private val TempKey = "temp"
