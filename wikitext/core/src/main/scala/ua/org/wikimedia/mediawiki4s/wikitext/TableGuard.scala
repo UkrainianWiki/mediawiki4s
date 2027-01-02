@@ -25,7 +25,7 @@ private[wikitext] object TableGuard:
           Option.when(hasNoEnd(changed))("a table without its end"),
           Option.when(endsInLine(before, changed))("a table that ends in HTML"),
           Option.when(isInLine)(looseBehind(before, changed)).flatten,
-          Option.when(isInLine && (listGoesOn(changed) || captionGoesOn(changed)))(ListName),
+          Option.when(isInLine && hasOtherLists(before, changed))(ListName),
           Option.when(isIndentOther(before, after, changed))("the indent of a table"),
           Option.when(quotationGoesOn(before, after, changed))("a quotation")
         )
@@ -173,6 +173,9 @@ private[wikitext] object TableGuard:
       case list :: left => Some((list, list.items.flatMap(_.lists).toList ::: left))
       case Nil          => None
 
+  private def hasOtherLists(before: Document, changed: Vector[Changed]): Boolean =
+    listGoesOn(changed) || captionGoesOn(changed) || itemGoesOn(before, changed)
+
   /** Whether a list of marks in a changed text has what stands behind its cell in its last line,
     * where that changes the page. MediaWiki ends the list behind that line: one with a `:` or `;`
     * then ends an indent that is open before it. And in the line of a list it looks for no tag: it
@@ -227,6 +230,24 @@ private[wikitext] object TableGuard:
       .partition(one => hasLineEnd(one.after, one.now))
     parted.headOption.exists(one => endsIn(one.after, parted.map(_.now))) ||
     joined.headOption.exists(one => endsIn(one.before, joined.map(_.old)))
+
+  /** Whether a text in a table in HTML in the line of an item gets or loses the end of a line, or
+    * other lists: MediaWiki ends the item there, but the HTML goes on with it behind the table.
+    */
+  private def itemGoesOn(before: Document, changed: Vector[Changed]): Boolean =
+    def linesOf(page: Document, span: Span): (Boolean, Vector[String]) =
+      val marks = page.text(span).split('\n').drop(1).map(_.takeWhile(ListMarks.contains(_)))
+      (hasLineEnd(page, span), marks.filter(_.nonEmpty).toVector)
+    val meant = changed.filter(one => linesOf(one.before, one.old) != linesOf(one.after, one.now))
+    meant.nonEmpty && {
+      val ends = before.source.indices.filter(before.source.charAt(_) == '\n').toArray
+      def firstLine(item: Span): Span =
+        val end = ends.lift(NodeRow.lastUpTo(ends, item.start) + 1)
+        Span(item.start, end.fold(item.end)(math.min(_, item.end)))
+      val items = allLists(before).filterNot(_.isHtml).flatMap(_.items)
+      val lines = Places(TableReader.apart(items.map(item => firstLine(item.span)).toVector))
+      meant.exists(one => lines.hold(Span(one.old.start - 1, one.old.start)))
+    }
 
   private def hasLineEnd(page: Document, span: Span): Boolean = page.text(span).contains('\n')
 
@@ -283,7 +304,11 @@ private[wikitext] object TableGuard:
     * begins or ends the paragraphs of the next ones.
     */
   private def looseBehind(before: Document, changed: Vector[Changed]): Option[String] =
-    val meant = changed.filter(_.has(_.exists(char => char == '\n' || char == '<'))).map(_.old.end)
+    def isList(text: String): Boolean = text.headOption.exists(ListMarks.contains(_))
+    def isMeant(one: Changed): Boolean =
+      one.has(_.exists(char => char == '\n' || char == '<')) ||
+        isList(one.before.text(one.old)) != isList(one.after.text(one.now))
+    val meant = changed.filter(isMeant).map(_.old.end)
     val ends = meant.toArray
     def nameOf(table: Table, n: Int): Option[String] =
       val name = TablePlaces.table(n)
@@ -385,5 +410,7 @@ private[wikitext] object TableGuard:
 
   private val EmphasisName = "a bold or italic text"
   private val ListName = "a list"
+
+  private val ListMarks = "*#:;"
   private val WebLinkName = "a link to the web"
   private val Quotation = "(?i)</?blockquote".r

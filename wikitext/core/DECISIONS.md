@@ -315,6 +315,9 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   And it does not look for tags in the line of a list: it does not see that a `<td>` begins behind a `<caption>`, and makes no paragraphs there, nor
   that a `<blockquote>` begins or ends. With the end of a line behind the list all are allowed. Refused too is a text that brings or takes the end of
   the line in which such a list of a `<caption>` stands, though the next cell may have no paragraphs to lose.
+- **A table in HTML in the line of an item** (`* <table><td>a</td></table>`) takes no text that brings or takes the end of a line or a list:
+  MediaWiki ends the item at the end of that line, its HTML does not, and the rest of the page goes into the item. Refused too where the new list
+  has the mark of the outer one, which does no harm.
 - **A table of marks without its `|}`** goes on for MediaWiki to the end of the page, so marks are looked for in the HTML tables behind it too.
 - **An indented table (`:{|`)** is ended by the indent of the last `{|` before its `|}`. A table in its cell with another indent is refused, coming
   and going.
@@ -326,8 +329,7 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   numbered over the page, so the numbers in other cells change, and a `<ref>` in a `<ref>` is an error that goes when the inner one is taken. What a
   template gives by itself is not known: a call that begins or ends a table or a tag, or gives a `|` or the end of a line, is taken as text, in the page
   and in a new text. A call whose name no page
-  can have is read as a call in the rest of the page too. A table in HTML in the last item of a list at the end of the page (`* <table><td>a</td></table>`) takes the
-  page's list of footnotes into that item when a text with the end of a line is set in it.
+  can have is read as a call in the rest of the page too.
 - **Not yet:** rows are added and removed by a step of their own, and Java has no edits of tables.
 
 ### Pages that are broken already

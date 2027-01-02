@@ -150,6 +150,27 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told("{|\n| one || ''two'' three\n|}", "one" -> "''x") shouldBe None
   }
 
+  /** MediaWiki ends the outer list where the line of its item ends, and then the HTML does not. */
+  it should "tell of the end of a line or a list in a table in HTML in the line of an item" in {
+    val page = "* <table><td>one</td></table>"
+    Vector(page, s"$page\nz", s"<blockquote>\n$page\nz").foreach: text =>
+      withClue(text):
+        told(text, "one" -> "\n# x") shouldBe Some("a list")
+        told(text, "one" -> "x\ny") shouldBe Some("a list")
+        told(text.replace("one", "one\n# b"), "one\n# b" -> "x") shouldBe Some("a list")
+        told(text, "one" -> "x") shouldBe None
+    val two = page.replace("one", "one\n# b\nc")
+    told(two, "one\n# b\nc" -> "x\n# y\nz\nz") shouldBe None
+    told("<table><td>\n* a</td><td>one</td></table>", "one" -> "x\n# y") shouldBe None
+  }
+
+  it should "tell of a list whose line goes on to a text between the rows" in {
+    val page = "<table>\n<tr><td>\n* one</td></tr>\nk\nl\n<tr><td>b</td></tr></table>"
+    told(page, "* one" -> "x") shouldBe Some("a text in no cell of table 1")
+    told(page.replace("* one", "one"), "one" -> "* x") shouldBe Some("a text in no cell of table 1")
+    told(page, "* one" -> "* x") shouldBe None
+  }
+
   /** In the line of the list MediaWiki sees no cell begin, and makes no paragraphs behind it. */
   it should "tell of a cell that parts or joins the line of a list in a caption in HTML" in {
     val page = "<table><caption>\n: a</caption><tr><td>one</td><td>b\nc\nd</td></tr></table>"
