@@ -118,7 +118,7 @@ final class TemplateCall private[wikitext] (
     * value of itself needs it. All else that is refused is refused then too.
     */
   def set(name: String, value: String, swallowed: Swallowed): Edit =
-    requireViewed()
+    document.requireViewed()
     ArgumentEdit(document, this, name, value, swallowed).edit
 
   /** Removes the parameter `name`; [[Document.edited]] puts the change in the page. All arguments
@@ -150,14 +150,8 @@ final class TemplateCall private[wikitext] (
     * [[set]]: [[Swallowed.Refuse]] refuses the removal, and [[Swallowed.Drop]] takes them away too.
     */
   def remove(name: String, swallowed: Swallowed): Edit =
-    requireViewed()
+    document.requireViewed()
     ArgumentRemoval(document, this, name, swallowed).edit
-
-  private def requireViewed(): Unit =
-    if document.reading != Reading.Viewed then
-      throw IllegalArgumentException(
-        "a page that is read as it is transcluded cannot be changed: parse its text as it is viewed"
-      )
 
   /** The arguments with their names, a number for one without a name. */
   private[wikitext] lazy val parameters: Vector[CallParameter] =

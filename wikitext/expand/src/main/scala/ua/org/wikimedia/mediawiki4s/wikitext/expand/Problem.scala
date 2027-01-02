@@ -107,11 +107,6 @@ object Problem:
       */
     case ScansNotKnown(index: PageTitle)
 
-    /** A `<pages>` asks for the header of its work, `index`, by `header` or by naming no scans,
-      * which this library does not make. The tag stays as it is written.
-      */
-    case NoScansHeader(index: PageTitle)
-
     /** The page has links to pages of which the source does not know whether they are of
       * disambiguation, for which a wiki with the extension Disambiguator gives links a class. Told
       * once a page, at the first of them.

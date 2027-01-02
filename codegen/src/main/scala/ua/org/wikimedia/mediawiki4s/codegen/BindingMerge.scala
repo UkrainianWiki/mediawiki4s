@@ -180,12 +180,19 @@ object BindingMerge:
     val before = Typed(line.tpe, line.typeBasis)
     val strong =
       fresh.basis.contains(Basis.Table) || fresh.cell == Settled(BindingFile.ActorByFlags)
+    def againstStrong = Vector(RecordedAs, Shape).exists(itemsOf(line.note, _).isDefined)
+    // An array seen empty only is no reason against one with elements, nor against an object,
+    // which PHP writes as an empty array where it has no keys.
+    def noteFor(tpe: String) =
+      if jsonOf(tpe).forall(EmptyOrObject) then
+        line.note.split(RemarkEnd).filterNot(_ == EmptyArray.text).mkString(RemarkEnd)
+      else line.note
     (before.cell, fresh.cell) match
-      case (Settled(_), _) | (Open(Some(_)), Open(_))            => before
-      case (Open(None), Open(_))                                 => fresh
-      case _ if strong && itemsOf(line.note, RecordedAs).isEmpty => fresh
-      case (Open(None), Settled(_)) if !typeLeftOpen(line.note)  => fresh
-      case _                                                     => before
+      case (Settled(_), _) | (Open(Some(_)), Open(_))                => before
+      case (Open(None), Open(_))                                     => fresh
+      case _ if strong && !againstStrong                             => fresh
+      case (Open(None), Settled(tpe)) if !typeLeftOpen(noteFor(tpe)) => fresh
+      case _                                                         => before
 
   private def joined(values: String*): String =
     values.flatMap(_.split('|')).distinct.sorted.mkString("|")
@@ -209,6 +216,9 @@ object BindingMerge:
   private val Array = "array"
   private val Object = "object"
   private val EmptyOrObject = Set(Array, Object)
+
+  /** What the note of an open type has for an array that was seen without elements only. */
+  private val EmptyArray = Remark(RecordedAs, Set(Array))
 
   /** The type of a JSON value that names nothing. */
   private val PlainTypes = Map(
@@ -391,7 +401,10 @@ object BindingMerge:
       * would not fit a settled one is such a place too, and the line stays.
       */
     def merged(line: BindingLine, fact: KeyFact): Line =
-      if fact.examplesOnly then Line(line, Vector.empty)
+      // The examples fill in nothing, but a value of theirs can still say otherwise than a settled
+      // cell. That other rows lack the key says nothing.
+      if fact.examplesOnly then
+        Line(line, (typeProblems(line, fact) ++ flagProblem(line, fact)).map(shown(line, _)))
       else
         val ofType = typeProblems(line, fact)
         val problems = ofProp(line, fact) ++ ofType ++ ofPresence(line, fact)
@@ -399,8 +412,11 @@ object BindingMerge:
         val unfit = BindingFile.problemOf(next)
         Line(
           if unfit.isEmpty then next else line,
-          (problems ++ unfit).map(problem => s"${line.key}: $problem")
+          (problems ++ unfit).map(shown(line, _))
         )
+
+    private def shown(line: BindingLine, problem: String): String =
+      s"${Shown(line.key)}: $problem"
 
     private def filled(line: BindingLine, fact: KeyFact, typeHolds: Boolean): BindingLine =
       val typed = typeOf(fact)
@@ -569,6 +585,8 @@ object BindingMerge:
       val ofType = Vector(
         Remark(Reads, flagsOf(fact.path)),
         Remark(RecordedAs, odd(fact.types, PlainTypes.keySet + Array)),
+        if unknown && (values eq fact) && fact.types == Set(Array) then EmptyArray
+        else Remark(RecordedAs, Set.empty),
         Remark(
           ElementsAs,
           if values eq fact then Set.empty else odd(values.types, PlainTypes.keySet)
@@ -576,7 +594,7 @@ object BindingMerge:
         Remark(Match, values.matches.intersect(kinds)),
         Remark(SomeMatch, values.someMatches.intersect(kinds)),
         Remark(Seen, if values.timesSeen && !values.timesOnly then Set(SomeTimes) else Set.empty),
-        Remark(Shape, if unknown && underLoose(fact.path) then Set("differs") else Set.empty)
+        Remark(Shape, if underLoose(fact.path) then Set("differs") else Set.empty)
       )
       ofType.filter(_.items.nonEmpty)
 
@@ -634,10 +652,15 @@ object BindingMerge:
             s"$tpe, which does not read ${unread.toVector.sorted.mkString(ItemEnd)} beside it"
           )
 
+    private def flagProblem(line: BindingLine, fact: KeyFact): Option[String] =
+      Option.when(line.presence == Settled(BindingFile.Flag) && fact.falseSeen)(
+        "`flag`, but seen false"
+      )
+
     private def ofPresence(line: BindingLine, fact: KeyFact): Vector[String] = line.presence match
       case Settled(BindingFile.Always) =>
         fact.absentIn.map((state, reader) => s"`always`, but missing in $state for $reader")
-      case Settled(BindingFile.Flag) if fact.falseSeen => Vector("`flag`, but seen false")
+      case Settled(BindingFile.Flag) => flagProblem(line, fact).toVector
       case Settled(BindingFile.Optional) if fact.zeroOrEmptySeen && undone(line) =>
         Vector(s"`optional`, but seen $ZeroOrEmpty")
       case _ => Vector.empty

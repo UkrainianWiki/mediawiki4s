@@ -67,11 +67,19 @@ class ModuleFilesSpec extends AnyFlatSpec with Matchers:
     expand(source).text shouldBe "falsenil"
   }
 
-  it should "stop the module when it has pages, whose sizes nobody tells" in {
-    val book = FileAnswer.Found(facts.copy(mime = "application/pdf", pageCount = Some(3)))
-    val done = expand(Files(s"$File.width", Some(book)))
-    done.text shouldBe "{{#invoke:M|f}}"
-    done.problems.map(_.kind) shouldBe Vector(Kind.NoLuaFunction("mw.title.file.pages"))
+  private val book = FileAnswer.Found(facts.copy(mime = "application/pdf", pageCount = Some(3)))
+
+  it should "have the size of its first page when it has pages" in {
+    expand(Files(s"$File.width", Some(book))).text shouldBe "400"
+    expand(Files(s"#$File.pages", Some(book))).text shouldBe "3"
+    expand(Files(s"$File.pages[1].height", Some(book))).text shouldBe "300"
+  }
+
+  it should "stop the module that asks for the size of another page, which nobody tells" in {
+    for body <- Vector(s"$File.pages[2].width", s"$File.pages[3].other") do
+      val done = expand(Files(body, Some(book)))
+      done.text shouldBe "{{#invoke:M|f}}"
+      done.problems.map(_.kind) shouldBe Vector(Kind.NoLuaFunction("mw.title.file.pages"))
   }
 
   it should "stop the module that asks for its metadata or its languages" in {

@@ -174,9 +174,9 @@ object Main:
     val open = merged.file.lines.filter(_.open.nonEmpty)
     RecordedBinding(
       s"$path: ${merged.file.lines.size} keys, ${merged.file.open.size} open cells in $name" +:
-        (open.map(line => s"  ${line.key}: ${line.open.mkString(", ")}") ++
-          merged.notSeen.map(key => s"  $key: not in this recording") ++
-          recording.outside.map(key => s"  $key: outside the rows, not in the file")),
+        (open.map(line => s"  ${Shown(line.key)}: ${line.open.mkString(", ")}") ++
+          merged.notSeen.map(key => s"  ${Shown(key)}: not in this recording") ++
+          recording.outside.map(key => s"  ${Shown(key)}: outside the rows, not in the file")),
       merged.contradictions
     )
 

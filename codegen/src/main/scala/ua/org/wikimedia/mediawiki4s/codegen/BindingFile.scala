@@ -114,7 +114,7 @@ final case class BindingFile(
     val head = heads.map((name, value) => s"# $name: $value") :+ BindingFile.Header
     lines.foreach { line =>
       BindingFile.problemOf(line).foreach { problem =>
-        throw GenerationError(s"$path: ${line.key}: $problem")
+        throw GenerationError(s"$path: ${Shown(line.key)}: $problem")
       }
     }
     val text = (head ++ lines.map(BindingFile.textOf)).map(_ + "\n").mkString
@@ -325,9 +325,13 @@ object BindingFile:
       case _                => throw GenerationError(s"$path.tsv: no line of the columns")
     val lines = body.map((number, line) => number -> lineOf(path, number, line))
     lines.zip(lines.drop(1)).foreach { case ((_, before), (number, line)) =>
-      if before.key == line.key then throw bad(path, number, s"the key ${line.key} twice")
+      if before.key == line.key then throw bad(path, number, s"the key ${Shown(line.key)} twice")
       if before.key > line.key then
-        throw bad(path, number, s"keys are not sorted: ${line.key} after ${before.key}")
+        throw bad(
+          path,
+          number,
+          s"keys are not sorted: ${Shown(line.key)} after ${Shown(before.key)}"
+        )
     }
     BindingFile(
       path,

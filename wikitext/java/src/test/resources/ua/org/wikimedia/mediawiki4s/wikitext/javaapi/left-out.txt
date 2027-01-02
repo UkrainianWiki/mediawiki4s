@@ -8,6 +8,8 @@ TemplateCall.to(ProductOf)	it is to(Class), of a record
 TemplateCall.to(FieldNames,ProductOf)	it is to(RecordReader), which has the names and the readers
 TemplateCall.over(A,FieldNames,ProductOf)	it is over(Record,RecordReader)
 TemplateCall.others(FieldNames)	it is others(RecordReader)
+TableCell.set(String)	not yet: edits of tables come to Java in a step of their own
+TableCell.set(String,Swallowed)	not yet: edits of tables come to Java in a step of their own
 Edit.changes()	an edit is opaque here: Page.edited is what it is for
 CategoryLink.node()	it is Category.link
 Span.in(String)	Page.text gives the text of a span, and only of its own page

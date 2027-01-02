@@ -52,6 +52,12 @@ class ScansOfLiveWikiSpec extends AnyFlatSpec with Matchers:
     ) shouldBe
       Once ++ Map("texts" -> 6, "templates" -> 4, "pages" -> 4, "links" -> 1)
 
+  "The header of a work" should "come with the scans and be made with one request more" in:
+    val wiki = BookWiki()
+    wiki.render("page" -> "Headed").json("parse")("text").str should include("Work, before")
+    wiki.takeAsked().filterNot((kind, _) => kind == "usage" || kind == "messages") shouldBe
+      Once ++ Map("texts" -> 5, "templates" -> 3, "pages" -> 1, "links" -> 1)
+
 private object ScansOfLiveWikiSpec:
 
   private val Scans = 200
@@ -60,6 +66,7 @@ private object ScansOfLiveWikiSpec:
 
   private val Index = "Index:Book.djvu"
   private val OfNumbers = "MediaWiki:Proofreadpage pagenum template"
+  private val OfHeader = "MediaWiki:Proofreadpage header template"
 
   private def scan(place: Int) = s"Page:Book.djvu/$place"
 
@@ -147,7 +154,14 @@ private object ScansOfLiveWikiSpec:
         "Bare" -> put(Scans + 1),
         "Chapter 1" -> s"{{Own}}${put(1)}",
         "Chapter 2" -> s"{{Own}}${put(Scans + 1)}",
-        Index -> "",
+        "Headed" -> put(Scans + 1).replace(" />", " header=1 />"),
+        Index -> "{{Any|Title=Work|Contents={{Links}} [[Headed]]}}",
+        OfHeader -> "{{{title}}}, {{Before}}",
+        "MediaWiki:Proofreadpage index data config.json" ->
+          """{"Title": {"header": true}, "Contents": {"data": "toc"}}""",
+        "Template:Any" -> "",
+        "Template:Before" -> "before",
+        "Template:Links" -> "[[Bare]]",
         OfNumbers -> "[[{{{page}}}|{{{num}}}]]",
         "Template:Own" -> "own ",
         "Template:Deep" -> "template"
@@ -165,7 +179,7 @@ private object ScansOfLiveWikiSpec:
       OfBook ++ scans ++ templates
 
     private val Numbers = Texts.keys.toVector.sorted.zipWithIndex.toMap
-    private val Call = "\\{\\{(\\w+)\\}\\}".r
+    private val Call = "(?<!\\{)\\{\\{(\\w+)[|}]".r
     private val Put = "<pages .*from=(\\d+)".r.unanchored
 
     /** All that a page puts in, as the wiki has it in its table of templates. */

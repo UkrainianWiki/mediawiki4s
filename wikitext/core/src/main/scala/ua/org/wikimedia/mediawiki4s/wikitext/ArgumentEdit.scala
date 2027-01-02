@@ -91,29 +91,15 @@ private[wikitext] final class ArgumentEdit(
     * is before its first comment and the end of its line.
     */
   private def placeInNamed(old: Part): Span =
-    placeOf(old, withoutBlanks).getOrElse:
-      val at = old.span.start + Blanks.beforeLineEnd(page.text(old.span)).length
-      Span(at, at)
+    ValuePlace(page)
+      .withoutBlanks(old)
+      .getOrElse:
+        val at = old.span.start + Blanks.beforeLineEnd(page.text(old.span)).length
+        Span(at, at)
 
   /** The place of a value without a name, whose blanks count: without the comments at its ends. */
   private def placeInUnnamed(old: Part): Span =
-    placeOf(old, Some(_)).getOrElse(Span(old.span.start, old.span.start))
-
-  /** From the first to the last of what counts in `old`, its texts as `ofText` leaves them. */
-  private def placeOf(old: Part, ofText: Span => Option[Span]): Option[Span] =
-    val counted = old.nodes.flatMap:
-      case Node.Text(span)                  => ofText(span)
-      case _: (Node.Comment | Node.Ignored) => None
-      case node                             => Some(node.span)
-    for
-      first <- counted.headOption
-      last <- counted.lastOption
-    yield Span(first.start, last.end)
-
-  private def withoutBlanks(span: Span): Option[Span] =
-    val text = page.text(span)
-    val start = span.start + Blanks.leading(text).length
-    Option.when(start < span.end)(Span(start, span.end - Blanks.trailing(text).length))
+    ValuePlace(page).withBlanks(old).getOrElse(Span(old.span.start, old.span.start))
 
   // A parameter that is not there
 
