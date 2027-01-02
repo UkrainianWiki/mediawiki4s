@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# What a list module of MediaWiki answers, from made-up rows that go through MediaWiki's own code.
+#   facts {module}…                     write target/binding-rows/query+{module}.json: which prop values
+#                                       bring each key, its types, when it is missing, its columns
+#   check [--files {folder}] {module}…  ask for each field and group of query+{module}.tsv with its own
+#                                       prop values only, and print what it then reads otherwise than
+#                                       from a request for everything, as {group}.{key}: {state} as {state}
+#   self-test                           both, with known answers, for the four modules of the first trial
+# The modules are those of docker/mediawiki/rows/modules/. Each call has a container of its own: no
+# network, no port, six CPUs; it is removed at the end, and ends by itself when this script is killed.
+# No value of an answer is written or printed: key names, types, states, counts and column names only.
+# Exit status: 0 done; 2 a usage error; 1 a failure or, of check, a difference.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+SELF=scripts/binding-rows.sh
+IMAGE=mediawiki:1.47
+TOOL=docker/mediawiki/rows
+OUT=target/binding-rows
+FILES=codegen/src/main/resources/bindings/core
+READERS=(anonymous sysop suppressor)
+LONGEST_SECONDS=7200
+NAME="mediawiki4s-binding-rows-$$"
+
+usage() {
+  echo "usage: $SELF facts {module}… | check [--files {folder}] {module}… | self-test" >&2
+  exit 2
+}
+
+fail() {
+  echo "binding-rows: $1" >&2
+  exit 1
+}
+
+# Every module has to be there before anything is started.
+known() {
+  local module
+  for module in "$@"; do
+    if ! [[ "$module" =~ ^[a-z]+$ ]] || [ ! -f "$TOOL/modules/$module.php" ]; then
+      echo "binding-rows: no file $TOOL/modules/$module.php" >&2
+      exit 2
+    fi
+  done
+}
+
+remove() { docker rm -f "$NAME" > /dev/null 2>&1 || true; }
+
+inside() { docker exec "$NAME" "$@"; }
+
+start() {
+  trap remove EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  docker run -d --rm --name "$NAME" --network none --cpus 6 --memory 8g --shm-size 1g \
+    -v "$PWD/$TOOL:/rows:ro" --entrypoint sleep "$IMAGE" "$LONGEST_SECONDS" > /dev/null
+  local before=$SECONDS
+  inside bash /rows/install.sh
+  echo "installed in $((SECONDS - before)) s"
+}
+
+# run_all {facts|check} {module}: both ways and all readers side by side.
+run_all() {
+  local way reader failed=0 pids=() pid ways=(requests)
+  if inside php -r 'require "/rows/load.php"; exit( givenFor( $argv[1] )["rowMethod"] === null ? 1 : 0 );' "$2"; then
+    ways=(method requests)
+  fi
+  for way in "${ways[@]}"; do
+    for reader in "${READERS[@]}"; do
+      # The requests change a database, so each run has a copy of its own, in memory.
+      # shellcheck disable=SC2016
+      inside sh -c 'export ROWS_DATABASE="/dev/shm/$2-$4"
+        cp -r /var/www/data "$ROWS_DATABASE"
+        php /var/www/html/maintenance/run.php /rows/run.php "$1" "$2" "$3" "$4"
+        status=$?
+        rm -rf "$ROWS_DATABASE"
+        exit "$status"' run "$1" "$way" "$2" "$reader" &
+      pids+=("$!")
+    done
+  done
+  for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+  [ "$failed" = 0 ] || fail "a run of query+$2 failed"
+}
+
+facts() {
+  local module before status=0
+  mkdir -p "$OUT"
+  for module in "$@"; do
+    before=$SECONDS
+    echo "query+$module"
+    rm -f "$OUT/query+$module.json"
+    inside php /rows/count.php "$module"
+    run_all facts "$module"
+    if inside php /rows/merge.php facts "$module"; then
+      docker cp -q "$NAME:/tmp/out/query+$module.json" "$OUT/query+$module.json"
+    else
+      status=1
+    fi
+    echo "  $((SECONDS - before)) s"
+  done
+  return "$status"
+}
+
+# check {folder} {module}…
+check() {
+  local folder="$1" module before status=0
+  shift
+  for module in "$@"; do
+    before=$SECONDS
+    echo "query+$module"
+    inside mkdir -p /tmp/files
+    docker cp -q "$folder/query+$module.tsv" "$NAME:/tmp/files/query+$module.tsv"
+    run_all check "$module"
+    inside php /rows/merge.php check "$module" || status=1
+    echo "  $((SECONDS - before)) s"
+  done
+  return "$status"
+}
+
+self_test() {
+  local modules=(logevents recentchanges usercontribs allusers) printed
+  inside php /rows/self-test.php parts
+  facts "${modules[@]}"
+  inside php /rows/self-test.php facts
+  check "$TOOL/self-test/right" logevents || fail "the check finds a difference in a right file"
+  if printed="$(check "$TOOL/self-test/misleading" logevents)"; then
+    fail "the check finds nothing in a file whose group misleads"
+  fi
+  echo "$printed"
+  grep -qx 'hidden.userhidden: true as absent' <<< "$printed" ||
+    fail "the check does not report hidden.userhidden"
+  echo "self-test passed"
+}
+
+COMMAND="${1:-}"
+[ "$#" -gt 0 ] && shift
+case "$COMMAND" in
+  facts)
+    [ "$#" -gt 0 ] || usage
+    known "$@"
+    start
+    facts "$@"
+    ;;
+  check)
+    if [ "${1:-}" = --files ]; then
+      [ "$#" -gt 1 ] || usage
+      FILES="$2"
+      shift 2
+    fi
+    [ "$#" -gt 0 ] || usage
+    known "$@"
+    for module in "$@"; do
+      [ -f "$FILES/query+$module.tsv" ] || { echo "binding-rows: no file $FILES/query+$module.tsv" >&2; exit 2; }
+    done
+    start
+    check "$FILES" "$@"
+    ;;
+  self-test)
+    [ "$#" = 0 ] || usage
+    start
+    self_test
+    ;;
+  *) usage ;;
+esac
