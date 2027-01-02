@@ -114,6 +114,9 @@ private[expand] final class Run(
   private var argumentBytes = 0L
   private var gone = 0L
   private var expensive = 0
+
+  /** What is left for all texts that are expanded apart from the page. */
+  private var leftApart = limits
   private var readsTime = false
   private var clockOffset: Option[ZoneOffset] = None
   private var isInCall = false
@@ -158,8 +161,9 @@ private[expand] final class Run(
       SectionStarts.of(document)
     )
 
-  /** `text` of the page `title`, expanded apart from this page: with limits of its own, and told to
-    * nobody who reads tags. What it puts in counts for what this page holds.
+  /** `text` of the page `title`, expanded apart from this page: with limits of its own, which all
+    * such texts share, and told to nobody who reads tags. What it puts in counts for what this page
+    * holds.
     */
   def expandedOn(title: Title, text: String): String =
     val other =
@@ -169,7 +173,7 @@ private[expand] final class Run(
         titles,
         pages,
         messages,
-        limits,
+        leftApart,
         at,
         Some(PageState.Unsaved),
         scripting,
@@ -177,6 +181,10 @@ private[expand] final class Run(
         text
       )
     val expanded = other.alone(Wikitext.parse(Siblings.readFrom(text), site.syntax))
+    leftApart = leftApart.copy(
+      nodes = (leftApart.nodes - other.nodes).max(0),
+      expensive = (leftApart.expensive - other.expensive).max(0)
+    )
     readsTime ||= other.readsTime
     clockOffset = clockOffset.orElse(other.clockOffset)
     other.problems.foreach(problem => note(problem.kind))

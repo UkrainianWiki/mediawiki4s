@@ -68,6 +68,13 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
     kinds(render(tags, many, limits)) should contain(Unsupported.TooLong.kind)
   }
 
+  it should "ask no more for the contents of many works than for those of one" in {
+    val source = HeadedBook((1 to 100).map(n => s"{{#ifexist:{{PAGENAME}} $n|[[A]]}}").mkString)
+    val tags = (1 to 20).map(n => tag("header=1").replace("Book", s"Book$n")).mkString
+    kinds(render(tags, source)).distinct shouldBe Vector(Kind.OverLimit("expensive"))
+    source.soughtAfter shouldBe Limits.Default.expensive
+  }
+
   it should "read a table of contents of brackets alone at once" in {
     val source = HeadedBook("[[" * 500_000 + "\n" + "[[a|" * 200_000)
     kinds(render(tag("header=1"), source)) shouldBe empty
@@ -228,7 +235,9 @@ private object PagesTagSpec:
           val one = PageTitle(title.value.replaceFirst("Book\\d+", "Book"))
           title -> known.get(one).fold(PageAnswer.Missing)(PageAnswer.Found(_, None))
         .toMap
+    var soughtAfter = 0 // scalafix:ok DisableSyntax.var
     def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
+      soughtAfter += titles.size
       titles.map(title => title -> has(title)).toMap
     override def scans(index: PageTitle): Option[ScansOf] =
       Some(ScansOf(Vector(1, 2).map(n => Scan(scan(n), n.toString)), isFile = true))
