@@ -9,9 +9,12 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
   *   that of the text, when it is saved
   * @param language
   *   the one that the page is written in
+  * @param ofWiki
+  *   that of the wiki
   */
 final private[html] case class PageFacts(
     title: PageTitle,
     revision: Option[RevisionId],
-    language: String
+    language: String,
+    ofWiki: String
 )

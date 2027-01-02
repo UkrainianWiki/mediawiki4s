@@ -19,7 +19,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   * models of pages whose titles do not tell them; without one a page holds wikitext. `isSaved`
   * tells whether the page is the one of its title in `pages`. `disambiguations` has the pages with
   * the switch of Disambiguator, there or not, and `categories` how many pages are in the categories
-  * of these names; any other is empty.
+  * of these names; any other is empty. `works` has the scans of each index page, by its title, and
+  * is `None` where nobody knows them. `scanLanguages` has the languages of scans.
   */
 final case class PageCase(
     id: String,
@@ -34,7 +35,10 @@ final case class PageCase(
     numbers: Option[SiteInfo.Numbers] = None,
     isSaved: Boolean = false,
     disambiguations: Set[PageTitle] = Set.empty,
-    categories: Map[String, CategorySize] = Map.empty
+    categories: Map[String, CategorySize] = Map.empty,
+    works: Option[Map[PageTitle, ScansOf]] = None,
+    scanLanguages: Map[PageTitle, String] = Map.empty,
+    scanJoins: ScanJoins = ScanJoins.Default
 ):
 
   /** The page as the revision that its wiki has of it, or as one that nobody has saved. */
@@ -90,6 +94,10 @@ final case class PageCase(
       override def disambiguations(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
         titles.map(title => title -> isDisambiguation(title)).toMap
       override def numbers: Option[SiteInfo.Numbers] = PageCase.this.numbers
+      override def scans(index: PageTitle): Option[ScansOf] =
+        works.map(_.getOrElse(index, ScansOf(Vector.empty, isFile = false)))
+      override def scanLanguages(titles: Vector[PageTitle]): Map[PageTitle, String] =
+        PageCase.this.scanLanguages.view.filterKeys(titles.contains).toMap
       override def categorySizes(titles: Vector[PageTitle]): Map[PageTitle, CategorySize] =
         titles
           .map: title =>
@@ -185,8 +193,32 @@ object PageCase:
     json.obj
       .get("categories")
       .flatMap(_.objOpt)
-      .fold(Map.empty)(_.view.mapValues(categorySize).toMap)
+      .fold(Map.empty)(_.view.mapValues(categorySize).toMap),
+    json.obj
+      .get("works")
+      .map(_.obj.map((name, one) => PageTitle(name) -> scans(one)).toMap),
+    json.obj
+      .get("works")
+      .fold(Map.empty): works =>
+        val scans = works.obj.values.flatMap(_("scans").arr)
+        scans.map(one => PageTitle(one(0).str) -> one(LanguageOfScan).str).toMap
+    ,
+    json.obj
+      .get("scanJoins")
+      .fold(ScanJoins.Default): joins =>
+        def of(name: String, usual: String) = joins.obj.get(name).fold(usual)(_.str)
+        val usual = ScanJoins.Default
+        ScanJoins(of("separator", usual.separator), of("joiner", usual.joiner))
   )
+
+  /** Where the language stands beside the title and the number of a scan. */
+  private val LanguageOfScan = 2
+
+  private def scans(json: ujson.Value): ScansOf =
+    ScansOf(
+      json("scans").arr.map(one => Scan(PageTitle(one(0).str), one(1).str)).toVector,
+      json("isFile").bool
+    )
 
   private def categorySize(json: ujson.Value): CategorySize =
     def of(name: String) = json(name).num.toLong

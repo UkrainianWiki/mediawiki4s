@@ -43,8 +43,9 @@ private[html] object EditLinks:
 
   private val Tag = "mw:editsection"
 
+  /** The name has tags when a line in it was read as one of a list. */
   private val Place = Pattern.compile(
-    s"""<$Tag page="(?<page>[^"]*+)" section="(?<section>[^"]*+)">(?<name>[^<]*+)</$Tag>"""
+    s"""(?s)<$Tag page="(?<page>[^"]*+)" section="(?<section>[^"]*+)">(?<name>.*?)</$Tag>"""
   )
 
   def removed(html: String): String = replaced(html)(_ => "")
