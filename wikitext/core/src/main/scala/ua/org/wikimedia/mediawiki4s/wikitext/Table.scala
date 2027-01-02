@@ -134,7 +134,8 @@ final class TableCell private[wikitext] (
     * mark or tag and its attributes stay, and so do the blanks, the ends of lines and the comments
     * around the text, while what stands in it goes, tables too. An empty cell gets blanks as the
     * one beside it has them, and a text that would make another mark of a `|` right before it, such
-    * as `-1`, gets one. An empty text leaves an empty cell.
+    * as `-1`, gets one. An empty text leaves an empty cell, with a blank where a `||` would stand
+    * right behind the `|` of its attributes.
     *
     * The page read again has this text in this cell, and every other cell, row, table, call and
     * link as before. Where that cannot be promised the change is refused with an

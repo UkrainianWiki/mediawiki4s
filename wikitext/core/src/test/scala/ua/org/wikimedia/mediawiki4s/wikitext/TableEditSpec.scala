@@ -230,6 +230,16 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     after(whole, first(whole), "x") shouldBe "{|\n| x\n|}"
   }
 
+  /** `class=c|||` would be a cell with the text `class=c` and one that begins with a `|`. */
+  it should "leave a blank in a cell with attributes that is emptied before a ||" in {
+    after("{|\n| class=c|a||b\n|}", "a", "") shouldBe "{|\n| class=c| ||b\n|}"
+    after("{|\n| class=c| a ||b\n|}", "a", "") shouldBe "{|\n| class=c|  ||b\n|}"
+    after("{|\n| a||b\n|}", "a", "") shouldBe "{|\n| ||b\n|}"
+    after("{|\n|a||b\n|}", "a", "") shouldBe "{|\n|||b\n|}"
+    after("{|\n| class=c|a\n|b\n|}", "a", "") shouldBe "{|\n| class=c|\n|b\n|}"
+    after("{|\n! class=c|a!!b\n|}", "a", "") shouldBe "{|\n! class=c| !!b\n|}"
+  }
+
   it should "refuse marks that count where the page is transcluded" in {
     refused(EditRefusal.Value, table, "c")(
       "<noinclude>a</noinclude>",

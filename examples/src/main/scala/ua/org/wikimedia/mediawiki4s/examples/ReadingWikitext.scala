@@ -46,6 +46,13 @@ object ReadingWikitext:
     println(table.grid.rows(2).map(_.cell.words)) // Vector(Another, 1, 12)
     println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
 
+    val edits =
+      for
+        record <- table.records.toVector.flatten
+        if record("Name").words == "Another"
+      yield record("Photos").set("13")
+    println(results.edited(edits).linesIterator.toVector(6)) // | Another || 13
+
     val city = Wikitext.parse(
       """* [[Kyiv]]
         |** [[Podil]]
