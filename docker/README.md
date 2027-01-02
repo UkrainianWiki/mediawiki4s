@@ -22,13 +22,15 @@ scripts/mediawiki-container.sh down
 
 ## Made-up rows through MediaWiki's code
 
-`scripts/binding-rows.sh` finds what a list module answers by giving made-up rows to MediaWiki's own PHP. No spec needs it, and CI does not run it. Each call has a container of its own (`mediawiki4s-binding-rows-{number}`, no network, no port, six CPUs), which it removes, also when it fails or is stopped:
+`scripts/binding-rows.sh` finds what a list module answers by giving made-up rows to MediaWiki's own PHP. No spec needs it, and CI does not run it. Each call has a container of its own (`mediawiki4s-binding-rows-{number}`, no network, no port, six CPUs), which it removes, also when it fails or is stopped. After `kill -9` nothing removes it: it ends by itself within two hours, or with `docker rm -f`. Two runs of `facts` for the same module at a time write the same file, and the later one stays.
+
 ```bash
 scripts/binding-rows.sh facts logevents usercontribs   # Write target/binding-rows/query+{module}.json
 scripts/binding-rows.sh check logevents                # Ask for each field and group with its own prop values only
-scripts/binding-rows.sh self-test                      # Both, with known answers; about seven minutes
+scripts/binding-rows.sh self-test                      # Both, with known answers; about eight minutes
 ```
-The facts are key names, types, states, counts and column names, never a value. `check` reads `codegen/src/main/resources/bindings/core/query+{module}.tsv`, or the file of that name in the folder after `--files`. It prints what a selection reads otherwise than a request for everything does (`hidden.userhidden: true as absent`), and then ends with status 1.
+
+The facts are key names, types, states, counts and column names, never a value. `check` reads `codegen/src/main/resources/bindings/core/query+{module}.tsv`, or the file of that name in the folder after `--files`. It prints what a selection reads otherwise than a request for everything does (`hidden.userhidden: true as absent`), and then ends with status 1. It does so too for a file that it can't check whole: a key that no row has, a name in `default` that is no group, a nested key without the line of the key that it is in. A selection with a prop value that a reader may not ask for (`patrolled`) is left out for that reader, and the output says how many were.
 
 The tool is in [mediawiki/rows](mediawiki/rows). `columns.tsv` and `MadeUp.php` hold what is kept by hand once for all modules: the kinds of the columns, the rows, their values and the common rules about impossible rows. `modules/{module}.php` holds what one module needs:
 
@@ -38,9 +40,11 @@ The tool is in [mediawiki/rows](mediawiki/rows). `columns.tsv` and `MadeUp.php` 
 | `rowCode` | the code whose statements and conditions are counted: functions by file, or the texts of its first line (`from`) and of the line after it (`to`) |
 | `columns` | the columns of a row given to the method, by their names in the query: `table.column`, or `from`, `joined` (a left join, so null too) and `values` |
 | `prepare` | sets the properties that the module computes for all rows at once |
-| `never` | the impossible rows: the reason, which names what in MediaWiki rules the row out, and the rule |
+| `never` | the impossible rows: the reason, which names what in MediaWiki rules the row out, and the rule. It has to hold for imports and maintenance scripts too; where older versions may have written such a row, the reason says so |
+| `unreachable` | the lines and outcomes of `rowCode` that no row can reach (`{file}:{line}`, `{file}:{line} false`), each with the reason. The facts list them apart and do not count them as not run; one that did run fails the run |
+| `unseen` | the keys of the metadata file that no row can have, each with the reason; `check` then prints them instead of failing |
 | `errors` | the errors that MediaWiki gives for possible rows, a part of the text each, with the reason; any other one fails the run |
-| `scenarios` | the rows of the database that a request needs, and its parameters |
+| `scenarios` | the rows of the database that a request needs, and its parameters; `with` names those that bring keys of their own (`activeusers`), and the facts name them at such a key |
 | `opaque`, `refused`, `params` | keys whose content is data; the prop values that a reader may not ask for; what every request of the method needs |
 
 What it found and what it cannot reach: [the note](../docs/research/2027-01-02-binding-rows.md).

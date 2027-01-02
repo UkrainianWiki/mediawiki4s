@@ -94,11 +94,14 @@ facts() {
   for module in "$@"; do
     before=$SECONDS
     echo "query+$module"
-    rm -f "$OUT/query+$module.json"
+    rm -f "$OUT/query+$module.json" "$OUT/query+$module.json.part"
     inside php /rows/count.php "$module"
     run_all facts "$module"
     if inside php /rows/merge.php facts "$module"; then
-      docker cp -q "$NAME:/tmp/out/query+$module.json" "$OUT/query+$module.json"
+      # Under another name until it is whole: a run that is cut off leaves nothing that looks like facts.
+      docker cp -q "$NAME:/tmp/out/query+$module.json" "$OUT/query+$module.json.part"
+      sync "$OUT/query+$module.json.part"
+      mv "$OUT/query+$module.json.part" "$OUT/query+$module.json"
     else
       status=1
     fi

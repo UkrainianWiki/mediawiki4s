@@ -70,11 +70,12 @@ The experiment's scripts are in the perf folder `2027-01-02-row-combinations`; t
 ```json
 { "path": "query+logevents", "rows": "query.logevents[]", "mediawiki": "1.47.1",
   "counts": { "possible": 1, "impossible": { "{reason}": 1 } },
-  "coverage": { "statements": [60, 60], "outcomes": [52, 52], "never": ["{file}:{line}"] },
-  "readers": ["anonymous", "sysop", "suppressor"],
+  "coverage": { "statements": [60, 60], "outcomes": [52, 52], "never": ["{file}:{line}"],
+    "unreachable": { "{file}:{line}": "{reason}" } },
+  "readers": ["anonymous", "sysop", "suppressor"], "onlyImpossible": ["{path}"],
   "keys": [ { "path": "logpage", "types": ["integer"], "missing": true, "zero": true, "empty": false,
       "null": false, "falseSeen": false, "onlyImpossible": ["missing"],
-      "parts": [["ids"]], "partly": { "{prop}": [676, 877] },
+      "parts": [["ids"]], "partly": { "{prop}": [676, 877] }, "with": ["{parameter}"],
       "kinds": ["PageId"], "columns": ["logging.log_page"] } ] }
 ```
 
@@ -101,8 +102,11 @@ Changed while it was built (the figures are in [the note](../../research/2027-01
 - **The rules about impossible rows are written once** for both ways, over the columns of the tables. A rule about a column that the rows lack says nothing, which mends the experiment's fault with a change without a revision.
 - **`check` prints a field alone without a group** (`userhidden: true as absent`), and takes another folder with `--files`. It uses 600 possible rows and the single changes of each scenario, not the pairs. It refuses a file with an open group or `prop`.
 - **The parameters of log entries have no part in the tool:** the design keeps them as one line of `Json`.
-- **No pair had to be left out:** the slowest module takes 140 seconds, or 200 when the computer has other work.
-- **For Task 3:** one statement of the code of `allusers` can't run (a block by the system is never in the database), so by the rule for `always` all its `always` would stay suggestions. Either a module's file names such a line with its reason, or a person settles them.
+- **No pair had to be left out:** the slowest module takes 140 seconds, or up to 250 when the computer has other work.
+- **Lines that no row can reach** are named in the module's file, each with its reason (`unreachable`): in `allusers` a block by the system, which is never in the database. The JSON lists them apart (`coverage.unreachable`), they do not count as not run, and a named line that did run is an error. So the rule for `always` in Task 3 holds for `allusers` too.
+- **Keys that need a parameter** (`recentactions`, `attachedwiki.local`) name it in `with`. A path seen only in impossible rows is in the list `onlyImpossible` of the whole file.
+- **`check` refuses what it can't check whole:** a key in no row (unless the module's file names it in `unseen` with a reason), a name in `default` that is no group, a nested key without the line of its parent. It leaves out the selections that a reader may not ask for, and takes other random rows than `facts`.
+- **A rule about impossible rows has to hold for imports and maintenance scripts too.** Five did not, and an empty `type` and `action` of a log entry are now possible.
 - **The trial's older plan** was reworded as the note was.
 
 ---
@@ -156,7 +160,8 @@ One fingerprint for the file does what the design asks for each group: any chang
 | type | one JSON type: with one kind that kind, with none `String`, `Boolean`, `Json` settled and a number `?Long`; more kinds or types: open, named in the note |
 | presence, boolean | never missing: `always`; missing and never false: `flag`; else `optional` |
 | presence, others | id, time, user or title seen as 0, empty or null: `none-if-empty`; missing or null: `optional`; else `always` |
-| `always` | settled only when every statement and outcome of the row code ran; else `?always` |
+| `always` | settled only when every statement and outcome of the row code ran, those in `coverage.unreachable` left aside; else `?always` |
+| `with` | the key needs a parameter of the request beside its prop values: never `always`, and the parameter is named in the note |
 | `onlyImpossible` | not used for the cell; told in the note |
 | `columns` | as they are; written anew by each run |
 
