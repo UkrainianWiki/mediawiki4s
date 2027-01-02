@@ -67,8 +67,9 @@ final class LuaModules private (
     val name = language.fold(naming.own(code))(naming.in(code, _))
     name.getOrElse(LanguageTable.standard(code))
 
-  private[mediawiki4s] def begin(page: ScriptPage): Scripts =
-    ScriptRun(page, limits, absent, extensions, naming, read)
+  private[mediawiki4s] def begin(page: ScriptPage, workBefore: Long): Scripts =
+    val left = limits.copy(work = (limits.work - workBefore).max(0))
+    ScriptRun(page, left, absent, extensions, naming, read)
 
   /** The module `name`, whose text is `text`, read again only when that has changed. */
   private def read(name: String, text: String): Either[LuaError, Chunk] =

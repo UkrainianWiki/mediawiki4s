@@ -8,6 +8,11 @@ private[wikitext] final class CellSource(document: Document, nodes: Vector[Node]
   /** What the source has in `span`, without comments and without blanks at its ends. */
   def text(span: Span): String = Blanks.trimmed(document.kept(Part(span, row.in(span))))
 
+  /** Puts `text` into `cell`, one of these, as [[TableCell.set]] tells. */
+  def edit(cell: TableCell, text: String, swallowed: Swallowed): Edit =
+    document.requireViewed()
+    CellEdit(document, cell, Part(cell.content, row.in(cell.content)), text, swallowed).edit
+
   /** What the address in `span` leads to, with the calls in it as they are written. */
   def address(span: Span): String =
     val nodes = row.in(span)

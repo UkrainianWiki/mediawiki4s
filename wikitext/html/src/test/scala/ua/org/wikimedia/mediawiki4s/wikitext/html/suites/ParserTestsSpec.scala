@@ -45,13 +45,6 @@ class ParserTestsSpec extends AnyFlatSpec with Matchers:
     told.filter(_.isEmpty) shouldBe empty
   }
 
-  "A header of a work" should "be told" in {
-    val asking = ParserTests.cases.filter(one => Known.get(Key.of(one)).contains("header"))
-    val kinds = asking.map(ParserTestWiki.made(_).problems.map(_.kind))
-    kinds should not be empty
-    kinds.filterNot(_.exists(_.isInstanceOf[Problem.Kind.NoScansHeader])) shouldBe empty
-  }
-
   "Every reason" should "be one of those that are told" in {
     Known.values.toSet.diff(Reasons) shouldBe empty
   }
@@ -66,8 +59,8 @@ object ParserTestsSpec:
     * `special pages`: which there are. `anchors`: only the older form of an anchor is written.
     * `magic links`: the name of a page holds one. `map errors`: the list of what is wrong with the
     * data of a map, which `MapErrors` tells instead. `colours`: those of a code, which
-    * `NoHighlighting` tells instead. `header`: that of a work, which `NoScansHeader` tells.
-    * `revisions`: the number of a style sheet's revision, which nobody tells here.
+    * `NoHighlighting` tells instead. `revisions`: the number of a style sheet's revision, which
+    * nobody tells here.
     */
   private val Reasons =
     Set(
@@ -79,7 +72,6 @@ object ParserTestsSpec:
       "magic links",
       "map errors",
       "colours",
-      "header",
       "revisions"
     )
 

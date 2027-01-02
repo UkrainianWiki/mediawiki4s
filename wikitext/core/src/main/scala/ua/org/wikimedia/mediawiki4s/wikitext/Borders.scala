@@ -21,12 +21,25 @@ private[wikitext] object Borders:
   /** What stands in `tables` and in no cell of them. They are all of a page, those in cells of
     * others too.
     */
-  def of(tables: Vector[Table]): Places =
-    val spans = tables.flatMap: table =>
-      val cells = table.caption.toVector ++ table.rows.flatMap(_.cells)
-      (table.attributes +: table.rows.map(_.attributes)) ++
-        cells.map(cell => Span(cell.span.start, cell.content.start))
-    Places(spans.filter(span => span.start < span.end).sortBy(_.start))
+  def of(tables: Vector[Table]): Places = placesOf(tables.flatMap(partsOf))
+
+  /** The same without those that `source` writes as tags: a `<td>` ends no line, in a table that
+    * begins with `{|` too.
+    */
+  def ofMarks(source: String, tables: Vector[Table]): Places =
+    placesOf(tables.flatMap(partsOf).filter(part => source.charAt(part.written) != '<'))
+
+  /** A part of a table that is no text of a cell, and where its mark or tag begins. */
+  private final case class TablePart(written: Int, span: Span)
+
+  private def partsOf(table: Table): Vector[TablePart] =
+    val cells = table.caption.toVector ++ table.rows.flatMap(_.cells)
+    (TablePart(table.span.start, table.attributes) +:
+      table.rows.map(row => TablePart(row.span.start, row.attributes))) ++
+      cells.map(cell => TablePart(cell.span.start, Span(cell.span.start, cell.content.start)))
+
+  private def placesOf(parts: Vector[TablePart]): Places =
+    Places(parts.map(_.span).filter(span => span.start < span.end).sortBy(_.start))
 
   /** The text of `lines`, which are those of `nodes`, with an end of a line for each character in
     * one of `borders` and for the blanks behind it, which MediaWiki takes from a cell, and for what

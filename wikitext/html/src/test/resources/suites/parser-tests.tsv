@@ -127,10 +127,6 @@ proofreadpage_pagequality	pagequality simple	tags
 proofreadpage_pagequality	pagesquality empty	tags
 proofreadpage_pagequality	pagesquality invalid level number	tags
 proofreadpage_pagequality	pagesquality invalid level value	tags
-proofreadpage_pages_pagelist	pages: without file: Header	header
-proofreadpage_pages_pagelist	pages: without file: TOC	header
-proofreadpage_pages_pagelist	pages: recursion	header
-proofreadpage_pages_pagelist	pages: with file: TOC	header
 proofreadpage_pages_pagelist	pagelist: not in an Index: page	tags
 proofreadpage_pages_pagelist	pagelist: without file	tags
 proofreadpage_pages_pagelist	pagelist: with single page file	tags
@@ -147,4 +143,3 @@ proofreadpage_pages_pagelist	pagelist: special characters	tags
 proofreadpage_pages_pagelist	pagelist: formatting	tags
 proofreadpage_pages_pagelist	pagelist: shift	tags
 proofreadpage_pages_pagelist	pagelist: empty	tags
-proofreadpage_pages_pagelist	pages: with file: Header	header

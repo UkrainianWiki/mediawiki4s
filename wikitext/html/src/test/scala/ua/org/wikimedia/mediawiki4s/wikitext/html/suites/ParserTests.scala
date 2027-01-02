@@ -86,7 +86,11 @@ object ParserTests:
           .findAllMatchIn(own.getOrElse("options", ""))
           .map(one => one.group(1) -> Option(one.group(2)).getOrElse(""))
           .toMap
-        val title = options.get("title").fold(DefaultTitle)(_.stripPrefix("[[").stripSuffix("]]"))
+        val title = options
+          .get("title")
+          .fold(DefaultTitle)(
+            _.stripPrefix("[[").stripSuffix("]]").stripPrefix("\"").stripSuffix("\"")
+          )
         val settings = own
           .getOrElse("config", "")
           .linesIterator

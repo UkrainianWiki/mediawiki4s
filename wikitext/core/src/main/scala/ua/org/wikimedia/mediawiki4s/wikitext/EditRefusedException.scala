@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
-/** A change that [[TemplateCall.set]], [[TemplateCall.remove]] or [[Document.edited]] refuses,
-  * since the page would not read afterwards as they promise. The message tells the parameter's name
-  * and never its value.
+/** A change that [[TemplateCall.set]], [[TemplateCall.remove]], [[TableCell.set]] or
+  * [[Document.edited]] refuses, since the page would not read afterwards as they promise. The
+  * message tells the parameter's name, or the table, the row and the column, and never a text.
   *
   * A mistake of the program, such as an edit of another document, is a plain
   * `IllegalArgumentException`.
@@ -13,16 +13,18 @@ final class EditRefusedException private[wikitext] (val reason: EditRefusal, mes
 /** Why a change is refused, by what can be done about it. */
 enum EditRefusal:
 
-  /** The name or the value does not fit there: another one may. */
+  /** The name, the value or the text of a cell does not fit there: another one may. */
   case Value
 
-  /** What the page has in the call or around it stands in the way, such as a `<noinclude>`. A value
-    * without markup and `=` may still go in; if that is refused too, a person has to look at the
-    * page.
+  /** What the page has in the call or the cell or around it stands in the way, such as a
+    * `<noinclude>`. A value without markup and `=` may still go in; if that is refused too, a
+    * person has to look at the page.
     */
   case Page
 
-  /** Other calls of the same template would go with the old value, which [[Swallowed.Drop]] allows.
+  /** Calls would go with the old text, which [[Swallowed.Drop]] allows: others of the same template
+    * with a value, and with the text of a cell those that begin a line, which may stand for rows.
+    * Or other cells would go, which a tag without its end has made a part of the text.
     */
   case OtherCalls
 

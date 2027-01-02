@@ -31,7 +31,7 @@ class EmphasisAsMediaWikiSpec extends AnyFlatSpec with Matchers:
   )
 
   "Bold and italic" should "be what MediaWiki makes of each character" in {
-    cases.pages.size should be >= 126
+    cases.pages.size should be >= 135
     val wrong = cases.pages
       .filterNot(one => otherwise.contains(one.page.id))
       .flatMap: one =>
