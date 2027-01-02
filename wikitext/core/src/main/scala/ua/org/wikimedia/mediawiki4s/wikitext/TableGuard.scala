@@ -25,6 +25,7 @@ private[wikitext] object TableGuard:
           Option.when(hasNoEnd(changed))("a table without its end"),
           Option.when(endsInLine(before, changed))("a table that ends in HTML"),
           Option.when(isInLine)(looseBehind(before, changed)).flatten,
+          Option.when(isInLine && listGoesOn(changed))(ListName),
           Option.when(isIndentOther(before, after, changed))("the indent of a table"),
           Option.when(quotationGoesOn(before, after, changed))("a quotation")
         )
@@ -162,15 +163,46 @@ private[wikitext] object TableGuard:
     ++ page.webLinks.iterator.map(link => part(Sort.WebLink, link.span, WebLinkName))
       ++ lists(page)
 
+  private def lists(page: Document): Iterator[Seen] = allLists(page).flatMap: list =>
+    part(Sort.List, list.span, ListName, list.kind, list.isHtml) +:
+      list.items.map(item => part(Sort.Item, item.span, "an item of a list", item.isTerm))
+
   /** Lists in one another may be as many as a line has marks, so no depth takes stack. */
-  private def lists(page: Document): Iterator[Seen] =
-    Iterator
-      .unfold(page.lists.toList):
-        case list :: left => Some((list, list.items.flatMap(_.lists).toList ::: left))
-        case Nil          => None
-      .flatMap: list =>
-        part(Sort.List, list.span, "a list", list.kind, list.isHtml) +:
-          list.items.map(item => part(Sort.Item, item.span, "an item of a list", item.isTerm))
+  private def allLists(page: Document): Iterator[WikiList] =
+    Iterator.unfold(page.lists.toList):
+      case list :: left => Some((list, list.items.flatMap(_.lists).toList ::: left))
+      case Nil          => None
+
+  /** Whether a list of marks in a changed text has what stands behind its cell in its last line,
+    * where that changes the page. MediaWiki ends the list behind that line: one with a `:` or `;`
+    * then ends an indent that is open before it. And in the line of a list it looks for no tag, so
+    * behind a caption it does not see that a cell begins, and makes no paragraphs there.
+    */
+  private def listGoesOn(changed: Vector[Changed]): Boolean =
+    def goesOn(page: Document, spans: Vector[Span]): Boolean =
+      val starts = spans.map(_.start).toArray
+      val open = Indents(page).firstOpen
+      val captions = Places:
+        TableReader.apart:
+          page.tables
+            .flatMap(_.caption)
+            .map(_.span)
+            .filter(at => page.source.charAt(at.start) == '<')
+      allLists(page)
+        .filterNot(_.isHtml)
+        .exists: list =>
+          val at = list.span.start
+          val isLast = spans
+            .lift(NodeRow.lastUpTo(starts, at))
+            .exists(span => at < span.end && !endsIn(page, list, span))
+          isLast && (captions.hold(Span(at, at)) ||
+            (list.kind == ListKind.Definitions && open.exists(_ <= at)))
+    changed.headOption.exists: one =>
+      goesOn(one.before, changed.map(_.old)) || goesOn(one.after, changed.map(_.now))
+
+  /** Whether the last line of `list` ends in `span` or right behind it. */
+  private def endsIn(page: Document, list: WikiList, span: Span): Boolean =
+    list.span.end <= span.end && page.source.startsWith("\n", list.span.end)
 
   /** Whether a mark of bold or italic text without an end in a changed text has others behind it in
     * its line: then the HTML ends and begins texts there otherwise.
@@ -276,10 +308,16 @@ private[wikitext] object TableGuard:
     private val tables = page.tables.filterNot(_.isHtml)
     private val starts = tables.map(_.span.start).toArray
 
-    def at(place: Int): Int =
-      tables
-        .lift(NodeRow.lastUpTo(starts, place - 1))
-        .fold(0)(table => page.text(Span(table.withIndent.start, table.span.start)).count(_ == ':'))
+    def at(place: Int): Int = tables.lift(NodeRow.lastUpTo(starts, place - 1)).fold(0)(of)
+
+    /** Where the first table ends that leaves a part of its indent open. */
+    def firstOpen: Option[Int] = tables
+      .filter(table => hasEnd(page, table) && at(table.span.end) < of(table))
+      .map(_.span.end)
+      .minOption
+
+    private def of(table: Table): Int =
+      page.text(Span(table.withIndent.start, table.span.start)).count(_ == ':')
 
   /** Whether other lines than before stand behind a `<blockquote>` without its end: MediaWiki makes
     * no `<pre>` of those among them that begin with a blank, whatever is around the tag.
@@ -303,5 +341,6 @@ private[wikitext] object TableGuard:
       tags.lift(NodeRow.lastUpTo(starts, place - 1)).exists(!_.isEnd)
 
   private val EmphasisName = "a bold or italic text"
+  private val ListName = "a list"
   private val WebLinkName = "a link to the web"
   private val Quotation = "(?i)</?blockquote".r

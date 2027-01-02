@@ -91,6 +91,19 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told("{|\n! one\n! two\n|}", "\n! t" -> "\n| t") shouldBe Some("row 1, column 2 of table 1")
   }
 
+  it should "tell of a header that became a cell where it stood" in {
+    told("{|\n! one || two\n|}", "! one " -> "| one ") shouldBe Some("row 1, column 2 of table 1")
+  }
+
+  it should "tell of the attributes of a cell and of a row" in {
+    told("{|\n|one|two\n|}", "one|" -> "") shouldBe Some("row 1, column 1 of table 1")
+    told("{|\n|- one\n| two\n|}", " one\n" -> "\n") shouldBe Some("row 1 of table 1")
+  }
+
+  it should "tell of the level of a heading" in {
+    told("== one =", "one " -> "one =") shouldBe Some("a heading")
+  }
+
   it should "tell of a cell that covers more rows or columns" in {
     told("{|\n| rowspan=2 | one\n| two\n|}", "rowspan=2" -> "rowspan=3") should not be empty
   }
@@ -169,6 +182,32 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told(page, "one" -> "\n* x\n") shouldBe None
     told("<table><td>one</td></table>\n* a\n* b", "one" -> "\n* x") shouldBe Some("a list")
     told("<table><td>one</td></table>\n\n* a\n* b", "one" -> "\n* x") shouldBe None
+  }
+
+  /** Its `</dl>` stands behind the line of its last item, so behind the table in HTML. The indent
+    * of the first table stays open, as the last `{|` in it has another one.
+    */
+  it should "tell of a list with : that ends an indent left open before it" in {
+    val open = ":{|\n| a\n{|\n| b\n|}\n|}\n"
+    val page = s"$open<table><tr><td>one</td></tr></table>\nend"
+    for text <- Vector("\n: x", "\n; x", "\n*: x") do
+      withClue(text)(told(page, "one" -> text) shouldBe Some("a list"))
+    for text <- Vector("\n* x", "\n: x\n", "\n: x\ny", "<dl><dd>x</dd></dl>") do
+      withClue(text)(told(page, "one" -> text) shouldBe None)
+    told(page.replace("one", "\n: one"), ": one" -> "x") shouldBe Some("a list")
+    told(page.replace(open, ":{|\n| a\n|}\n"), "one" -> "\n: x") shouldBe None
+    told(page.replace(open, "::{|\n| a\n:{|\n| b\n|}\n|}\n"), "one" -> "\n: x") shouldBe
+      Some("a list")
+  }
+
+  /** In the line of a list it looks for no tag that begins a cell, and makes no paragraphs then. */
+  it should "tell of a list that ends in the line of a caption in HTML" in {
+    val page = "<table><caption>one</caption><tr><td>\n\nb\n\nc</td></tr></table>"
+    told(page, "one" -> "\n* x") shouldBe Some("a list")
+    told(page, "one" -> "\n: x") shouldBe Some("a list")
+    told(page.replace("one", "\n* one"), "* one" -> "x") shouldBe Some("a list")
+    for text <- Vector("\n* x\n", "\n* x\ny", "\nx") do
+      withClue(text)(told(page, "one" -> text) shouldBe None)
   }
 
   /** MediaWiki ends it where it ends the one around it, with an empty row more. */

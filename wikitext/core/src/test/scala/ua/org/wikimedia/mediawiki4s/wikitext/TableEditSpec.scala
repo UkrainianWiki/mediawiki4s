@@ -283,6 +283,15 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     after(whole, first(whole), "x") shouldBe "{|\n| x\n|}"
   }
 
+  it should "replace a tag without wikitext in it, whatever it has" in {
+    after(
+      "{|\n| a<nowiki>b || c</nowiki>\n|}",
+      "a<nowiki>b || c</nowiki>",
+      "x"
+    ) shouldBe "{|\n| x\n|}"
+    after("{|\n| <pre>b\n| c</pre>\n|}", "<pre>b\n| c</pre>", "x") shouldBe "{|\n| x\n|}"
+  }
+
   /** `class=c|||` would be a cell with the text `class=c` and one that begins with a `|`. */
   it should "leave a blank in a cell with attributes that is emptied before a ||" in {
     after("{|\n| class=c|a||b\n|}", "a", "") shouldBe "{|\n| class=c| ||b\n|}"
