@@ -124,8 +124,8 @@ object Fields:
 
   /** One selected field: its label, gate, how it is read from the object holding it, the keys it
     * reads (none for a computed field), which [[Fields.decodeSlice]] looks for, and the kind of the
-    * value ([[ValueKind]]: an id type's name or `Namespace`; `None` for any other value, a flag and
-    * a computed field).
+    * value ([[ValueKind]]; `None` for a value of no kind, a flag and a computed field): that of the
+    * first key when it reads several (a user's `user`, then its flags).
     */
   private[mediawiki4s] final case class Spec(
       label: String,
@@ -233,6 +233,17 @@ object Fields:
       read: ujson.Obj => T
   ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
     single(label, gate, read, keys, None)
+
+  /** As the other, for a value of `kind` whose text is the first of `keys`: a user read from its
+    * name and the flags or the id beside it.
+    */
+  private[mediawiki4s] def keyed[T](
+      label: String & Singleton,
+      gate: Gate,
+      keys: Vector[String],
+      kind: ValueKind[?]
+  )(read: ujson.Obj => T): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
+    single(label, gate, read, keys, kind.name)
 
   /** The definition of a field of one kind: how a value of `A` read from a key becomes a cell of
     * `T`.

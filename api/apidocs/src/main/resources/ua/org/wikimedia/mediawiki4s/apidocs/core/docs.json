@@ -2848,6 +2848,10 @@
      "path": "fromtitle"
     },
     {
+     "kind": "Actor",
+     "path": "fromuser"
+    },
+    {
      "kind": "UserId",
      "path": "fromuserid"
     },
@@ -2874,6 +2878,10 @@
     {
      "kind": "PageTitle",
      "path": "totitle"
+    },
+    {
+     "kind": "Actor",
+     "path": "touser"
     },
     {
      "kind": "UserId",
@@ -25255,6 +25263,10 @@
   {
    "answerKeys": [
     {
+     "kind": "Actor",
+     "path": "revisions[].user"
+    },
+    {
      "kind": "PageTitle",
      "path": "title"
     }
@@ -27676,6 +27688,10 @@
     {
      "kind": "FileTitle",
      "path": "title"
+    },
+    {
+     "kind": "Actor",
+     "path": "user"
     }
    ],
    "className": "AllImagesParams",
@@ -31555,6 +31571,10 @@
   {
    "answerKeys": [
     {
+     "kind": "Actor",
+     "path": "revisions[].user"
+    },
+    {
      "kind": "PageTitle",
      "path": "title"
     }
@@ -33758,8 +33778,16 @@
   {
    "answerKeys": [
     {
+     "kind": "Actor",
+     "path": "blockedby"
+    },
+    {
      "kind": "BlockId",
      "path": "blockid"
+    },
+    {
+     "kind": "UserName",
+     "path": "name"
     }
    ],
    "className": "AllUsersParams",
@@ -36148,7 +36176,16 @@
    ]
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "Actor",
+     "path": "by"
+    },
+    {
+     "kind": "Actor",
+     "path": "user"
+    }
+   ],
    "className": "BlocksParams",
    "description": [
     {
@@ -46436,6 +46473,10 @@
     {
      "kind": "FileTitle",
      "path": "title"
+    },
+    {
+     "kind": "Actor",
+     "path": "user"
     }
    ],
    "className": "FileArchiveParams",
@@ -47647,6 +47688,10 @@
     {
      "kind": "FileTitle",
      "path": "canonicaltitle"
+    },
+    {
+     "kind": "Actor",
+     "path": "user"
     }
    ],
    "className": "ImageInfoParams",
@@ -53331,6 +53376,10 @@
     {
      "kind": "PageTitle",
      "path": "title"
+    },
+    {
+     "kind": "Actor",
+     "path": "user"
     }
    ],
    "className": "LogEventsParams",
@@ -55753,6 +55802,10 @@
     {
      "kind": "PageTitle",
      "path": "title"
+    },
+    {
+     "kind": "UserName",
+     "path": "user"
     }
    ],
    "className": "ProtectedTitlesParams",
@@ -57204,6 +57257,10 @@
     {
      "kind": "PageTitle",
      "path": "title"
+    },
+    {
+     "kind": "Actor",
+     "path": "user"
     }
    ],
    "className": "RecentChangesParams",
@@ -58732,7 +58789,12 @@
    "sums": []
   },
   {
-   "answerKeys": [],
+   "answerKeys": [
+    {
+     "kind": "Actor",
+     "path": "user"
+    }
+   ],
    "className": "RevisionsParams",
    "description": [
     {
@@ -64309,6 +64371,10 @@
     {
      "kind": "PageTitle",
      "path": "title"
+    },
+    {
+     "kind": "Actor",
+     "path": "user"
     }
    ],
    "className": "UserContribsParams",
@@ -65404,6 +65470,10 @@
     {
      "kind": "UserId",
      "path": "id"
+    },
+    {
+     "kind": "Actor",
+     "path": "name"
     }
    ],
    "className": "UserInfoParams",
@@ -65860,8 +65930,16 @@
   {
    "answerKeys": [
     {
+     "kind": "Actor",
+     "path": "blockedby"
+    },
+    {
      "kind": "BlockId",
      "path": "blockid"
+    },
+    {
+     "kind": "UserName",
+     "path": "name"
     }
    ],
    "className": "UsersParams",
@@ -66313,6 +66391,10 @@
     {
      "kind": "PageTitle",
      "path": "title"
+    },
+    {
+     "kind": "Actor",
+     "path": "user"
     }
    ],
    "className": "WatchlistParams",

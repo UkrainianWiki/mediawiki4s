@@ -10,8 +10,8 @@ import ua.org.wikimedia.mediawiki4s.api.ApiResponse
   * A binding object declares its keys as members of its own, `private[mediawiki4s]`, a model that
   * bindings read in its `keys`, and core's test `IdKeyCheck` holds each to `id-keys.tsv` by its
   * [[path]] and its [[kind]], as it holds the fields. A failure to read is a [[KeyFailure]], an
-  * `IllegalArgumentException` with the whole path and the row. A title or a name is read from a
-  * JSON string only.
+  * `IllegalArgumentException` with the whole path and the row. A title, a name or a user is read
+  * from a JSON string only.
   *
   * @param path
   *   the key's place in the answer object, as `id-keys.tsv` writes it: `[]` after a key for the
@@ -30,7 +30,7 @@ private[mediawiki4s] final class DeclaredKey[A] private (
     */
   val key: String = path.drop(path.lastIndexOf('.') + 1).stripSuffix(DeclaredKey.Elements)
 
-  private val isTitle = kind.exists(ValueKind.TitleNames)
+  private val isText = kind.exists(name => ValueKind.TitleNames(name) || ValueKind.UserNames(name))
 
   /** The value; an absent or `null` key fails. */
   def required(obj: ujson.Obj): A =
@@ -55,7 +55,7 @@ private[mediawiki4s] final class DeclaredKey[A] private (
   private def read(value: ujson.Value, row: ujson.Value): A =
     try
       // upickle's reader of a text takes a number and a boolean too
-      if isTitle && value.strOpt.isEmpty then
+      if isText && value.strOpt.isEmpty then
         throw IllegalArgumentException(s"not a string: ${ApiResponse.shown(value)}")
       reader.read(value)
     catch case NonFatal(cause) => throw KeyFailure.mistyped(path, cause, ApiResponse.shown(row))
