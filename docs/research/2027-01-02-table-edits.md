@@ -10,7 +10,7 @@ MediaWiki makes HTML of the page before and after the edit. Going down both page
 
 ## Made-up cases
 
-- **A table of layouts:** 34 small tables (marks of every kind, attributes, nested tables, HTML, lists, links and comments around the cell) times about 170 texts, each put in a cell with a text and in an empty one: 11,764 edits. 8,552 were made, none wrong. Of the 3,212 refused, MediaWiki changes more than the cell in 1,882, or the text is lost. The other 1,330 are refused though MediaWiki changes one cell only: most are texts that lose a part (`a | b` shows `b`) or leave a bracket, a comment or a tag open.
+- **A table of layouts:** 34 small tables (marks of every kind, attributes, nested tables, HTML, lists, links and comments around the cell) times about 170 texts, each put in a cell with a text and in an empty one: 11,764 edits. 8,564 were made, none wrong. Of the 3,200 refused, MediaWiki changes more than the cell in 1,882, or the text is lost. The other 1,318 are refused though MediaWiki changes one cell only: most are texts that lose a part (`a | b` shows `b`) or leave a bracket, a comment or a tag open.
 - **Pages by chance:** 120,000 made-up pages of tables, calls, tags and brackets that mostly do not match, one cell each. 71,060 edits were made. They were made with `Swallowed.Drop`. One differs elsewhere too: the cell had a `<ref>` that had taken the next cells, and with `Drop` they go.
 - **Tables with calls that give rows:** the 58 tables of the design, whose templates are there. 39 edits were made and are right; 19 were refused as `OtherCalls`. With `Swallowed.Drop` those 19 are made too, and in 13 the rows that the calls gave are gone, as the name says.
 
@@ -24,12 +24,12 @@ The first runs of both showed faults of ours that `TableGuard` by itself does no
 
 ### With the cell that was meant
 
-The comparison above does not see which cell changed. A reviewer wrote another, with made-up pages of its own: it knows the table, row and column that was set, and looks there for the new value as MediaWiki shows it, and in all other cells for what stood there. Its pages mix tables of marks with cells in HTML, put cells of HTML in one line, nest tables, and lack ends. Fifteen sets of them, by chance: 255,179 edits on 182,876 pages, several on a page. None changes another cell, but for the last one below. 215 pages were told as different and were looked at:
+The comparison above does not see which cell changed. A reviewer wrote another, with made-up pages of its own: it knows the table, row and column that was set, and looks there for the new value as MediaWiki shows it, and in all other cells for what stood there. Its pages mix tables of marks with cells in HTML, put cells of HTML in one line, nest tables, and lack ends. Seventeen sets of them, by chance: 288,023 edits on 206,788 pages, several on a page. None changes another cell, but for the last one below. 239 pages were told as different and were looked at:
 
-- 197 by the list of footnotes at the end, where a `<ref>` came or went;
+- 220 by the list of footnotes at the end, where a `<ref>` came or went;
 - 13 by a `==a==` put in at the beginning of a line, which is a heading there;
 - two more by that list, which a table without its end in a `<ref>` takes in;
-- two by a `'''` without its end, which shows a `'` in the cell that was set;
+- two by a `'''` without its end, which shows a `'` in the cell that was set, and one by a `[https://…` in a line that had a `]` for it before, which shows a link there;
 - one by `Swallowed.Drop`, which takes the cells that a call gave, as its name says.
 
 The same values in the articles of the trial: 1,237 edits on 837 pages, three told. Two are such headings, and one is a `<references/>` that was put in and holds the list now.
@@ -40,7 +40,7 @@ The first runs showed wrong edits, each now a test that failed first:
 - a call with the end of a line in a value, before a `||`; a value that begins with a call behind a `|` that begins a line;
 - a list whose line goes on behind its cell: after an indent left open, in a `<caption>` or `<blockquote>`, before a text between the rows; a cell that parts or joins the line of a list in a `<caption>`;
 - a table in HTML in the line of an item, when its cell gets a second line or a list;
-- the `]` of an inner link, a tag or a comment taken for the end of `[https://…`, and a line's end set between the two;
+- the `]` of an inner link, a tag or a comment taken for the end of `[https://…`, also in the text that goes; a line's end set between the two; the two put in by two edits of one call;
 - an `<i>` in the line behind a `''` without its end, or one that is open from a line before the table;
 - a list with `:` after an indent left open, when the cell before it in the table ends with a list too.
 
