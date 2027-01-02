@@ -80,6 +80,27 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
     html should not include "mw-redirect"
   }
 
+  "What scans call" should "be told until their texts are as long as a page may be" in {
+    val book = CallingBook(10)
+    val limits = Limits.Default.copy(includeBytes = 3 * CallingBook.Text.length)
+    val page = render(tag("from=1 to=10"), book, limits)
+    kinds(page) should contain(Kind.OverLimit("includeBytes"))
+    book.told.toVector shouldBe Vector(Vector.tabulate(4)(n => scan(n + 1)))
+  }
+
+  it should "be told once for several tags" in {
+    val book = CallingBook(5)
+    render(tag("from=1 to=3") + tag("from=2 to=5") + tag("from=1 to=5"), book): Unit
+    book.told.toVector shouldBe Vector(Vector(1, 2, 3), Vector(4, 5)).map(_.map(scan))
+  }
+
+  "The language of scans" should "be asked of each once for several tags, told or not" in {
+    val book = LanguageBook(5, there = Set(1, 2, 3))
+    val page = render(tag("from=1 to=3") + tag("from=3 to=5") + tag("from=1 to=5"), book)
+    "lang=\"fr\"".r.findAllIn(page.html).size shouldBe 3
+    book.languagesAsked.toVector shouldBe Vector(Vector(1, 2, 3), Vector(4, 5)).map(_.map(scan))
+  }
+
   "More than a thousand scans" should "be too many for a tag" in {
     val page = render(tag("from=1"), Book(1001))
     kinds(page) shouldBe empty
@@ -137,6 +158,40 @@ private object PagesTagSpec:
   def tag(asked: String): String = s"<pages index=\"Book.djvu\" $asked />"
 
   def scan(place: Int): PageTitle = PageTitle(s"Page:Book.djvu/$place")
+
+  /** A work whose scans call a template; it keeps of which scans it was told so. */
+  final class CallingBook(count: Int) extends PageSource:
+    val told: mutable.ArrayBuffer[Vector[PageTitle]] = mutable.ArrayBuffer.empty
+    private val book = Book(count)
+    export book.exist
+    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+      book
+        .pages(titles)
+        .map: (title, answer) =>
+          title -> (if title.value.startsWith("Page:") then PageAnswer.Found(CallingBook.Text, None)
+                    else answer)
+    override def scans(index: PageTitle): Option[ScansOf] = book.scans(index)
+    override def expectCalled(calls: Vector[(PageTitle, Vector[PageTitle])]): Unit =
+      told += calls.map((title, _) => title)
+
+  object CallingBook:
+    val Text: String = "{{T}}" + "x" * 1000
+
+  /** A work in French, of which only the scans at the places `there` are in the wiki; it keeps of
+    * which the language was asked.
+    */
+  final class LanguageBook(count: Int, there: Set[Int]) extends PageSource:
+    val languagesAsked: mutable.ArrayBuffer[Vector[PageTitle]] = mutable.ArrayBuffer.empty
+    private val book = Book(count)
+    private val missing =
+      (1 to count).filterNot(there).map(place => scan(place) -> PageAnswer.Missing).toMap
+    export book.exist
+    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+      book.pages(titles) ++ missing.view.filterKeys(titles.contains)
+    override def scans(index: PageTitle): Option[ScansOf] = book.scans(index)
+    override def scanLanguages(titles: Vector[PageTitle]): Map[PageTitle, String] =
+      languagesAsked += titles
+      there.map(scan).filter(titles.contains).map(_ -> "fr").toMap
 
   /** A work of `count` scans, which keeps what it was asked. */
   final class Book(count: Int) extends PageSource:
