@@ -238,7 +238,7 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     line(fact("pageid", "string")).tpe.isOpen shouldBe true
   }
 
-  it should "read a user beside its flags as an actor, whose flags have no line" in {
+  it should "read a user beside `anon` and `temp` as an actor, and give these no line" in {
     val file = merged(
       fact("user"),
       fact("anon", "boolean"),
@@ -246,9 +246,9 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
       fact("userhidden", "boolean"),
       others
     ).file
-    file.lines.map(_.key) shouldBe Vector("user", "z")
+    file.lines.map(_.key) shouldBe Vector("user", "userhidden", "z")
     file.lines.map(_.tpe).headOption shouldBe Some(Settled("actor"))
-    file.lines.map(_.note).headOption shouldBe Some("reads: anon, temp, userhidden")
+    file.lines.map(_.note).headOption shouldBe Some("reads: anon, temp")
     // In another object the flags are another user's.
     merged(fact("user"), fact("other.anon", "boolean")).file.lines.map(_.key) shouldBe
       Vector("other.anon", "user")
@@ -284,7 +284,9 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "suggest nothing by the match of numbers alone" in {
-    line(fact("width", "integer").copy(matches = Set("LogId"))).tpe shouldBe Settled("Long")
+    val width = line(fact("width", "integer").copy(matches = Set("LogId")))
+    width.tpe shouldBe Settled("Long")
+    width.note shouldBe "values match: LogId"
   }
 
   it should "suggest a name by the match of texts, which are seldom equal by chance" in {
@@ -473,6 +475,29 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     // A person has read that an empty text is one.
     val text = settled(id, "a")(_.copy(tpe = Settled("String")))
     again(text, zero.copy(types = Set("string"))).contradictions shouldBe empty
+  }
+
+  it should "escape what it quotes of the file's prop values" in {
+    val odd = settled(merged(fact("a"), others).file, "a")(
+      _.copy(prop = Settled("i\u202eds"), propBasis = Some(Basis.Source))
+    )
+    again(odd, fact("a"), others).contradictions.foreach(_ should not include "\u202e")
+    again(odd, fact("a"), others).contradictions should contain(
+      "a: i\\u202eds is no value of the module's prop"
+    )
+  }
+
+  it should "report 0 beside a settled `always` of an id" in {
+    val id = settled(merged(fact("a", "integer")).file, "a")(
+      _.copy(
+        tpe = Settled("PageId"),
+        typeBasis = Some(Basis.Source),
+        presence = Settled("always"),
+        presenceBasis = Some(Basis.Source)
+      )
+    )
+    val zero = fact("a", "integer").copy(zeroOrEmptySeen = true)
+    again(id, zero).contradictions shouldBe Vector("a: `always`, but seen 0 or empty")
   }
 
   it should "judge a presence by the type that the line has settled" in {

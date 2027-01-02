@@ -164,13 +164,17 @@ class RowMergeSpec extends AnyFlatSpec with Matchers:
       "elements in rows: object, string"
   }
 
-  it should "read a user by the flags beside it, which then get no line" in {
+  it should "read a user by `anon` and `temp` beside it, which then get no line" in {
     val user = key("user", "string").copy(kinds = Set("Actor"), missing = true)
-    val flags = Vector("anon", "temp", "userhidden").map(key(_, "boolean").copy(missing = true))
-    val file = merged((user +: flags)*).file
-    file.lines.map(_.key) shouldBe Vector("user")
-    file.lines.map(_.tpe) shouldBe Vector(Settled("actor"))
-    file.lines.map(_.presence) shouldBe Vector(Settled("optional"))
+    val flags = Vector("anon", "temp").map(key(_, "boolean").copy(missing = true))
+    // no reader of a user tells that it is hidden from others
+    val hidden = key("userhidden", "boolean")
+      .copy(missing = true, parts = Vector(Vector("details", "user")))
+    val file = merged((user +: flags :+ hidden)*).file
+    file.lines.map(_.key) shouldBe Vector("user", "userhidden")
+    file.lines.map(_.tpe) shouldBe Vector(Settled("actor"), Settled("Boolean"))
+    file.lines.map(_.presence) shouldBe Vector(Settled("optional"), Settled("flag"))
+    file.lines.map(_.prop.text) shouldBe Vector("details", "details|user")
     merged(user, key("userhidden", "boolean").copy(missing = true)).file.lines
       .map(l => l.key -> l.tpe) shouldBe
       Vector("user" -> Settled("Actor"), "userhidden" -> Settled("Boolean"))
@@ -336,6 +340,26 @@ class RowMergeSpec extends AnyFlatSpec with Matchers:
       Vector("a: presence `always` (source), but `optional` by the rows")
   }
 
+  it should "report a plain type where the columns are of several kinds, and none of them" in {
+    val kinds = key("a", "integer").copy(kinds = Set("PageId", "UserId"))
+    def problems(tpe: String, basis: Basis, note: String = "") =
+      val before = settled(merged(key("a", "integer")).file, "a")(
+        _.copy(tpe = Settled(tpe), typeBasis = Some(basis), note = note)
+      )
+      again(before, kinds).contradictions
+    val said = "but of the kinds PageId, UserId in the rows"
+    problems("Long", Basis.Recorded) shouldBe Vector(s"a: type `Long` (recorded), $said")
+    problems("Long", Basis.Source) shouldBe Vector(s"a: type `Long` (source), $said")
+    problems("Long", Basis.Source, "against the rows: type") shouldBe empty
+    problems("PageId", Basis.Source) shouldBe empty
+    val items = key("b[]", "integer").copy(kinds = Set("PageId", "UserId"))
+    val vector = settled(merged(key("b", "array"), key("b[]", "integer")).file, "b")(
+      _.copy(tpe = Settled("Vector[Long]"), typeBasis = Some(Basis.Recorded))
+    )
+    again(vector, key("b", "array"), items).contradictions shouldBe
+      Vector(s"b: type `Vector[Long]` (recorded), $said")
+  }
+
   it should "change nothing when the same facts are merged again" in {
     val first = RowMerge(example, asked, None)
     RowMerge(example, asked, Some(first.file)) shouldBe first
@@ -381,6 +405,17 @@ class RowMergeSpec extends AnyFlatSpec with Matchers:
     result.file.lines shouldBe rows.file.lines
     result.contradictions shouldBe
       Vector("a: `always` by the rows, but missing in a state for Sysop in the recording")
+  }
+
+  it should "contradict an `always` of an id that it saw as 0" in {
+    val id = key("a", "integer").copy(kinds = Set("PageId"))
+    val rows = merged(id, key("z", "string").copy(parts = Vector(Vector("ids"))))
+    val zero = recorded("a", "integer").copy(zeroOrEmptySeen = true)
+    BindingMerge(recording(zero), asked, Map.empty, Some(rows.file)).contradictions shouldBe
+      Vector("a: `always` by the rows, but seen 0 or empty in the recording")
+    // 0 is a number, and "" a text
+    val number = settled(rows.file, "a")(_.copy(tpe = Settled("Long")))
+    BindingMerge(recording(zero), asked, Map.empty, Some(number)).contradictions shouldBe empty
   }
 
   it should "stop the rows from settling an `always` that it had seen missing" in {

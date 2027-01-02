@@ -238,11 +238,52 @@ class BindingCodeSpec extends AnyFlatSpec with Matchers:
     ) should include(s"/** What it is. `enprop=title`. $none, and before MediaWiki 1.41. */")
   }
 
-  it should "list the parts of a key's prop values as a sentence does" in {
-    val made = rendered(id, line("a", "ids|title&comment&user", "Boolean", "flag", group = "seen"))
-    unwrapped(made) should include(
-      "What it is. `enprop=ids|title`, `enprop=comment` and `enprop=user`. */"
+  it should "tell alternatives from what has to be asked for together" in {
+    def brought(prop: String) =
+      unwrapped(rendered(id, line("a", prop, "Boolean", "flag", group = "seen")))
+        .split("What it is\\.").last.takeWhile(_ != '*').trim
+    brought("ids|title") shouldBe "`enprop=ids` or `enprop=title`."
+    brought("ids|title|user") shouldBe "`enprop=ids`, `enprop=title` or `enprop=user`."
+    brought("ids&comment") shouldBe "`enprop=ids` and `enprop=comment`."
+    brought("ids&comment&user") shouldBe "`enprop=ids`, `enprop=comment` and `enprop=user`."
+    brought("ids|title&user|userid") shouldBe
+      "`enprop=ids` or `enprop=title`, and `enprop=user` or `enprop=userid`."
+    brought("comment&ids|title") shouldBe
+      "`enprop=comment`, and `enprop=ids` or `enprop=title`."
+  }
+
+  it should "say of a flag that a later version added when it is none" in {
+    def made(presence: String) = unwrapped(
+      rendered(id, line("a", "title", "Boolean", presence).copy(since = Some("1.41")))
     )
+    made("flag") should include("None where it is not set, and before MediaWiki 1.41. */")
+    // it is sent as false, so a missing one is an older wiki's
+    made("always") should include("`enprop=title`. None before MediaWiki 1.41. */")
+  }
+
+  it should "refuse a key that needs a parameter which its doc does not name" in {
+    val one = line("a", "title", presence = "optional").copy(note = "why; needs: enactive, enall")
+    refused(id, one) shouldBe "bindings of query+entries: " +
+      "a: it needs the parameter enactive, which its `doc` does not name; " +
+      "a: it needs the parameter enall, which its `doc` does not name"
+    refused(id, one.copy(doc = "What it is, with `enactives` and `enall`.")) should include(
+      "the parameter enactive,"
+    )
+    rendered(id, one.copy(doc = "What it is, with enactive and enall.")) should include("val title")
+  }
+
+  it should "escape what it quotes of the file" in {
+    val odd = "a\u202eb"
+    val escaped = "a\\u202eb"
+    def both(message: String) =
+      message should include(escaped)
+      message should not include odd
+    both(refused(id, line(odd).copy(doc = "")))
+    both(refused(id, line(odd).copy(presence = Cell.Open(None))))
+    both(refused(id, line("a", odd)))
+    both((the[GenerationError] thrownBy render(reports, fixed.copy(lines = Vector(line(odd)))))
+      .getMessage)
+    both((the[GenerationError] thrownBy render(entries, file(id).copy(rows = odd))).getMessage)
   }
 
   /** The text with each comment on one line. */
