@@ -156,6 +156,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **Gap: the number of a leaf** (`12<sup>r</sup>`) is given to the wiki's template without the tag (`num=12r`), as MediaWiki does where the index counts by leaves. An index that writes `x<sup>r</sup>` itself keeps the tag there, which the API does not tell apart (`raised-6`). Any other `<sup>` stays.
 - **The style sheet of a work** (`Index:…/styles.css`) stands before the scans. When it is a redirect, the page to which it leads does, as in MediaWiki; that is followed no further (gap: a second redirect has another notice of error there, as the content model of a sheet is not asked). Any sheet whose text is written as a redirect counts for one, since a wiki does not save such a text as a style sheet.
 - **The categories** of pages with wrong attributes or an index that is not there are not told, like the other ones for the wiki's own work.
+- **Of 400 works by chance of four Wikisources** 393 are the same to the byte as MediaWiki's ([how, and what the others lack](../../docs/research/2027-01-02-wikisource-works.md)).
 - **Not there:** `<pagelist>`, `<pagequality>`, the library `mw.ext.proofreadPage` of modules, and the view that a page `Page:…` has by itself.
 
 ## Timelines (`<timeline>`)

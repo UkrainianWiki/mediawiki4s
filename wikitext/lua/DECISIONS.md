@@ -85,7 +85,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions`, `data` and, where the wiki has the tag, `TemplateStyles`, or a library that
   is still to come leaves its call as it is written, with the problem `NoLuaLibrary`, and no `pcall` hides that. For a wiki that does not have the library
   either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there. Two ways past this are open: `rawget(mw, 'wikibase')` is
-  `nil`, and `pairs(mw)` does not have the libraries that are missing.
+  `nil`, and `pairs(mw)` does not have the libraries that are missing. Gap: `mw.ext.proofreadPage`, which tells modules of index pages and how far scans are proofread, for 80 pages of the English Wikisource and 6 of the French by their templates, and in the tables of contents of some works.
 - **The blanks around the first argument of `frame:callParserFunction`** do not count for the functions of MediaWiki and its small extensions, and do for `#property` and `#statements`, which find no such
   property, as in MediaWiki.
 - `getmetatable(mw)` and `getmetatable(mw.ext)` give the tables that do this, where MediaWiki has none.

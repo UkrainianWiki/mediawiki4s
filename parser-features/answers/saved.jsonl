@@ -157,7 +157,7 @@
 {"from":"parts of Hebrew pages and their tags","kind":"tag","name":"קטע","same":3,"told":0,"silent":[],"problems":[]}
 {"from":"scans","kind":"call","name":"lst","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"scans","kind":"tag","name":"nowiki","same":1,"told":0,"silent":[],"problems":[]}
-{"from":"scans","kind":"tag","name":"pages","same":221,"told":0,"silent":[],"problems":[]}
+{"from":"scans","kind":"tag","name":"pages","same":223,"told":0,"silent":[],"problems":[]}
 {"from":"scans in English","kind":"tag","name":"pages","same":13,"told":0,"silent":["raised-6","chain-1"],"problems":[]}
 {"from":"scans in Persian","kind":"tag","name":"pages","same":8,"told":0,"silent":[],"problems":[]}
 {"from":"scans in Bengali","kind":"tag","name":"pages","same":8,"told":0,"silent":[],"problems":[]}
