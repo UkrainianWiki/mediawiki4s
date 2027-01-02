@@ -19,7 +19,8 @@ public final class TableRow extends Piece {
   }
 
   /**
-   * The place of what stands behind the {@code |-}.
+   * The place of what stands behind the {@code |-}. It may lie before {@link #span()}: a caption or
+   * a row in HTML may stand between the two.
    *
    * @return the place, an empty one when that is nothing
    */
