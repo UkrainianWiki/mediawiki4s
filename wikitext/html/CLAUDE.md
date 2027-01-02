@@ -4,7 +4,7 @@
 
 `HtmlRenderer(site, rules, source).render(title, text, at)` gives a `Rendered`; `viewed(page, view)` adds what a skin does (`PageView`). `PageRules` is what the wiki decides of links, footnotes, files, styles, maps and the mode of formulas; without `MapRules` maps are not supported.
 
-**Not supported, and shown as written:** calls that are left unexpanded, files of other kinds than drawings and photos, and the tags of extensions but `<ref>`, `<references>`, `<gallery>`, `<templatestyles>`, `<indicator>`, `<imagemap>`, `<timeline>`, `<poem>`, `<mapframe>`, `<maplink>`, `<math>`, `<chem>`, `<ce>`, `<syntaxhighlight>` and `<source>` (these two without colours).
+**Not supported, and shown as written:** calls that are left unexpanded, files of other kinds than drawings and photos, and the tags of extensions but `<ref>`, `<references>`, `<gallery>`, `<templatestyles>`, `<indicator>`, `<imagemap>`, `<timeline>`, `<poem>`, `<mapframe>`, `<maplink>`, `<math>`, `<chem>`, `<ce>`, `<section>`, `<syntaxhighlight>` and `<source>` (these two without colours).
 
 ## The steps, in MediaWiki's order
 
@@ -28,7 +28,7 @@ All are private.
 - `highlight`: the frame around a code, and its languages by `languages.tsv`.
 - `maps`: `<mapframe>` and `<maplink>` as Kartographer has them, a picture and a link; nothing is asked of the map server.
 - `text`: `Rendered.plainText(rules)`, the text of the article. `TextRules.Extract` gives it as TextExtracts does (`SavedExtractsSpec` compares with saved answers), `Reading` has no judge; `not-text.txt` has the boxes that are no text, counted on 13 wikis.
-- `tags`: the interface of the extensions, with poems, timelines, image maps, maps, formulas and code behind it.
+- `tags`: the interface of the extensions, with poems, timelines, image maps, maps, formulas, code and `<section>` behind it.
 - `Poem` keeps the lines of a `<poem>`; its text is a `Passage` as any other.
 - `Timelines` shows the picture that the wiki has drawn, as Wikimedia's wikis do and not 1.47.
 

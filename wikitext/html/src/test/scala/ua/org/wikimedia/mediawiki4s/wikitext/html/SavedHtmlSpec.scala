@@ -90,7 +90,10 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of poems with formulas" -> HtmlCases.poemsWithFormulas,
       " to pages of disambiguation" -> HtmlCases.disambiguation,
       " of extracts" -> HtmlCases.extracts,
-      " of highlighted code" -> HtmlCases.highlight
+      " of highlighted code" -> HtmlCases.highlight,
+      " of parts of pages" -> HtmlCases.sections,
+      " of parts of German pages" -> HtmlCases.germanSections,
+      " of parts of Hebrew pages" -> HtmlCases.hebrewSections
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
   do

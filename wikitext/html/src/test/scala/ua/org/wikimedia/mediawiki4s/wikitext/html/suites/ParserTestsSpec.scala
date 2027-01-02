@@ -12,8 +12,9 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem
 
 /** Runs MediaWiki's own tests of its parser and of its extensions Cite, Kartographer, ImageMap,
-  * Poem and SyntaxHighlight, all that show a page of an English wiki with the usual settings. Those
-  * that do not pass are in `suites/parser-tests.tsv` with the reason.
+  * Poem, SyntaxHighlight and LabeledSectionTransclusion, all that show a page of an English wiki
+  * with the usual settings. Those that do not pass are in `suites/parser-tests.tsv` with the
+  * reason.
   */
 class ParserTestsSpec extends AnyFlatSpec with Matchers:
   import ParserTestsSpec.*
@@ -50,8 +51,8 @@ class ParserTestsSpec extends AnyFlatSpec with Matchers:
 
 object ParserTestsSpec:
 
-  private val Cases = 2231
-  private val Viewed = 1803
+  private val Cases = 2280
+  private val Viewed = 1849
 
   /** `images`: a gallery is shown, or a file as `DECISIONS.md` tells. `tags`: a tag whose text only
     * its extension reads, or `<pre format="wikitext">`. `calls`: a call that needs the wiki.

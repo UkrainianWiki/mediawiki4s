@@ -9,6 +9,7 @@
 #   geocrumbs, insider, relatedarticles, wikidatapagebanner, pageassessments
 #               functions that a page calls and that write nothing in it, as {{#isin:}}
 #   disambiguator  a switch of an extension, __DISAMBIG__
+#   labeledsectiontransclusion  parts of pages: {{#lst:}}, {{#lstx:}}, {{#lsth:}} and <section>
 #   math        formulas: the table of commands and its tests (scripts/math-files.sh); the wiki that the
 #               tests are compared with has the extension of the image itself, the same but for
 #               translations
@@ -17,7 +18,8 @@
 #   wikibase    what pages take from Wikidata; it needs libraries too: scripts/wikibase-source.sh
 # The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has the
 # first three, Kartographer only for cases with maps, GeoData only for those with coordinates,
-# the six after it only for those with silent functions, and Wikibase for these and in its mode
+# the six after it only for those with silent functions, LabeledSectionTransclusion only for those
+# with sections, and Wikibase for these and in its mode
 # `wikidata`. To take another commit, change COMMIT and SHA256
 # (of Wikibase, its lock file too: scripts/wikibase-source.sh lock).
 # Exit status: 0 done, 1 a failure (nothing is kept), 2 a usage error.
@@ -80,6 +82,11 @@ case "$NAME" in
     COMMIT=b5b25b1611be34238906ff085206f17e2c97fd07
     SHA256=cdd4f861eb0a7b45b0652ce9674048adc3bc9c8d0a3111814f4d46ae7664ad1f
     ;;
+  labeledsectiontransclusion)
+    REPOSITORY=mediawiki-extensions-LabeledSectionTransclusion
+    COMMIT=4343d886b1d9c3cc80c894e9a4fafca379612b14
+    SHA256=7db0e9961fac9197d74c17885b0f4e5836420826940f052383402285e15e4629
+    ;;
   math)
     REPOSITORY=mediawiki-extensions-Math
     COMMIT=f2a0a12962950c1e1978239006b6690fbb8da1e7
@@ -98,7 +105,7 @@ case "$NAME" in
   *) NAME="" ;;
 esac
 if [ "$#" -ne 1 ] || [ -z "$NAME" ]; then
-  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|geodata|geocrumbs|insider|relatedarticles|wikidatapagebanner|pageassessments|disambiguator|math|templatestyles|wikibase" >&2
+  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|geodata|geocrumbs|insider|relatedarticles|wikidatapagebanner|pageassessments|disambiguator|labeledsectiontransclusion|math|templatestyles|wikibase" >&2
   exit 2
 fi
 SOURCE="https://github.com/wikimedia/$REPOSITORY"
