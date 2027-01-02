@@ -212,9 +212,11 @@ object BindingFile:
     )
     checks.flatMap(check => check()).headOption
 
-  private def propProblem(prop: Cell): Option[String] = prop match
-    case Cell.Open(_)        => None
-    case Cell.Settled(value) =>
+  private def propProblem(prop: Cell): Option[String] =
+    val named = prop match
+      case Cell.Settled(value)   => Some(value)
+      case Cell.Open(suggestion) => suggestion
+    named.flatMap { value =>
       val values = value.split('|').toVector
       if !Words.matches(value) then
         Some(s"prop is `$Always` or values joined by `|`: ${Shown.quoted(value)}")
@@ -222,6 +224,7 @@ object BindingFile:
       else if values.contains(Always) && values.size > 1 then
         Some(s"prop is `$Always` alone or values: ${Shown.quoted(value)}")
       else None
+    }
 
   private def wordProblem(group: Cell, field: Option[String]): Option[String] =
     val named = group match

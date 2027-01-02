@@ -1,0 +1,443 @@
+package ua.org.wikimedia.mediawiki4s.codegen
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class BindingMergeSpec extends AnyFlatSpec with Matchers:
+
+  import Cell.{Open, Settled}
+
+  private val asked = BindingMerge.Asked(Set("ids", "title", "user", "details"), generator = true)
+  private val everywhere = Map("pageid" -> "PageId", "ns" -> "Namespace")
+
+  private def fact(path: String, types: String*): KeyFact =
+    KeyFact(
+      path,
+      if types.isEmpty then Set("string") else types.toSet,
+      presentWith = Set("details"),
+      singleValued = true,
+      absentIn = Vector.empty,
+      examplesOnly = false,
+      zeroOrEmptySeen = false,
+      matches = Set.empty
+    )
+
+  private def recording(facts: KeyFact*): Recording =
+    Recording("query+examples", "query.examples[]", 3, Map.empty, facts.toVector)
+
+  private def merged(facts: KeyFact*): BindingMerge.Merged =
+    BindingMerge(recording(facts*), asked, everywhere, None)
+
+  private def again(before: BindingFile, facts: KeyFact*): BindingMerge.Merged =
+    BindingMerge(recording(facts*), asked, everywhere, Some(before))
+
+  private def line(facts: KeyFact*): BindingLine =
+    merged(facts*).file.lines match
+      case one +: _ => one
+      case _        => fail("no line")
+
+  /** A key that other prop values bring, so that no other key is with all that brought any. */
+  private val titled = fact("z").copy(presentWith = Set("title"))
+
+  private val Absent = Vector("a state" -> "Sysop", "other state" -> "Sysop")
+
+  /** The file with the line of `key` changed. */
+  private def settled(file: BindingFile, key: String)(
+      change: BindingLine => BindingLine
+  ): BindingFile =
+    file.copy(lines = file.lines.map(line => if line.key == key then change(line) else line))
+
+  "BindingMerge" should "take the head from the recording and the module" in {
+    val file = merged(fact("a")).file
+    file.path shouldBe "query+examples"
+    file.rows shouldBe "query.examples[]"
+    file.generator shouldBe true
+    file.default shouldBe None
+  }
+
+  it should "sort the keys" in {
+    merged(fact("b"), fact("a")).file.lines.map(_.key) shouldBe Vector("a", "b")
+  }
+
+  it should "settle the prop values that brought a key alone" in {
+    line(fact("a")).prop shouldBe Settled("details")
+    line(fact("a")).group shouldBe Settled("")
+    val two = line(fact("a").copy(presentWith = Set("user", "details")), titled)
+    two.prop shouldBe Settled("details|user")
+    two.group shouldBe Open(None)
+  }
+
+  it should "settle `always` for a key every prop value brought, or a module without them" in {
+    line(fact("a").copy(presentWith = asked.propValues)).prop shouldBe Settled("always")
+    BindingMerge(
+      recording(fact("a").copy(presentWith = Set(""))),
+      BindingMerge.Asked(Set.empty, generator = false),
+      everywhere,
+      None
+    ).file.lines.map(_.prop) shouldBe Vector(Settled("always"))
+  }
+
+  it should "only suggest `always` when a prop value brought no key at all" in {
+    val most = Set("ids", "title", "user")
+    line(fact("a").copy(presentWith = most)).prop shouldBe Open(Some("always"))
+  }
+
+  it should "leave the prop open for a key that came with several values together only" in {
+    val one = line(fact("a").copy(presentWith = Set("ids", "title"), singleValued = false))
+    one.prop shouldBe Open(None)
+  }
+
+  it should "record the plain types" in {
+    Vector(
+      "string" -> "String",
+      "integer" -> "Long",
+      "boolean" -> "Boolean",
+      "object" -> "Json"
+    ).foreach { (json, tpe) =>
+      val one = line(fact("a", json))
+      one.tpe shouldBe Settled(tpe)
+      one.typeBasis shouldBe Some(Basis.Recorded)
+    }
+    line(fact("a", "number")).tpe shouldBe Open(None)
+  }
+
+  it should "leave a key of two JSON types open, and name them" in {
+    val one = line(fact("a", "string", "integer"))
+    one.tpe shouldBe Open(None)
+    one.typeBasis shouldBe None
+    one.note shouldBe "recorded as: integer, string"
+  }
+
+  it should "take an array's type from its elements, which have no line of their own" in {
+    val file = merged(fact("a", "array"), fact("a[]", "string")).file
+    file.lines.map(_.key) shouldBe Vector("a")
+    file.lines.map(_.tpe) shouldBe Vector(Settled("Vector[String]"))
+    line(fact("a", "array"), fact("a[]", "object")).tpe shouldBe Settled("Vector[Json]")
+    line(fact("a", "array"), fact("a[]", "object", "string")).tpe shouldBe Open(None)
+    // Seen empty only.
+    line(fact("a", "array")).tpe shouldBe Open(None)
+  }
+
+  it should "give a nested key its path" in {
+    val file = merged(
+      fact("a", "array"),
+      fact("a[]", "object"),
+      fact("a[].b"),
+      fact("m", "object"),
+      fact("m{}", "object"),
+      fact("m{}.c")
+    ).file
+    file.lines.map(_.key) shouldBe Vector("a", "a[].b", "m", "m{}.c")
+  }
+
+  it should "settle a kind by a `*` line, for a key of the row itself and of its JSON type" in {
+    val one = line(fact("pageid", "integer").copy(matches = Set("UserId")))
+    one.tpe shouldBe Settled("PageId")
+    one.typeBasis shouldBe Some(Basis.Table)
+    // The lines are of the keys of the object a selection reads.
+    line(fact("a.pageid", "integer")).tpe shouldBe Open(Some("PageId"))
+    line(fact("pageid", "string")).tpe.isOpen shouldBe true
+  }
+
+  it should "read a user beside its flags as an actor, whose flags have no line" in {
+    val file = merged(
+      fact("user"),
+      fact("anon", "boolean"),
+      fact("temp", "boolean"),
+      fact("userhidden", "boolean")
+    ).file
+    file.lines.map(_.key) shouldBe Vector("user")
+    file.lines.map(_.tpe) shouldBe Vector(Settled("actor"))
+    file.lines.map(_.note) shouldBe Vector("reads: anon, temp, userhidden")
+    // In another object the flags are another user's.
+    merged(fact("user"), fact("other.anon", "boolean")).file.lines.map(_.key) shouldBe
+      Vector("other.anon", "user")
+  }
+
+  it should "keep `userhidden` as a flag beside a user without `anon` and `temp`" in {
+    val file = merged(
+      fact("user"),
+      fact("userhidden", "boolean").copy(absentIn = Absent)
+    ).file
+    file.lines.map(_.key) shouldBe Vector("user", "userhidden")
+    file.lines.map(_.presence) should contain(Settled("flag"))
+  }
+
+  it should "suggest the kind a name tells, and name the match that agrees" in {
+    val one = line(fact("old_revid", "integer").copy(matches = Set("RevisionId", "UserId")))
+    one.tpe shouldBe Open(Some("RevisionId"))
+    one.note shouldBe "values match: RevisionId"
+    line(fact("old_revid", "integer")).tpe shouldBe Open(Some("RevisionId"))
+    line(fact("old_revid", "integer")).note shouldBe ""
+    line(fact("fromtitle")).tpe shouldBe Open(Some("PageTitle"))
+    line(fact("blockuser")).tpe shouldBe Open(Some("Actor"))
+    line(fact("spaces", "array"), fact("spaces[]", "integer")).tpe shouldBe
+      Settled("Vector[Long]")
+    line(fact("namespaces", "array"), fact("namespaces[]", "integer")).tpe shouldBe
+      Open(Some("Vector[Namespace]"))
+  }
+
+  it should "take which id a bare `id` is from the one kind its values match" in {
+    line(fact("id", "integer").copy(matches = Set("BlockId"))).tpe shouldBe Open(Some("BlockId"))
+    line(fact("id", "integer").copy(matches = Set("BlockId", "UserId"))).tpe shouldBe Open(None)
+    line(fact("id", "integer")).tpe shouldBe Open(None)
+  }
+
+  it should "suggest nothing by the match of numbers alone" in {
+    line(fact("width", "integer").copy(matches = Set("LogId"))).tpe shouldBe Settled("Long")
+  }
+
+  it should "suggest a name by the match of texts, which are seldom equal by chance" in {
+    val one = line(fact("name").copy(matches = Set("FileName")))
+    one.tpe shouldBe Open(Some("FileName"))
+    one.note shouldBe "values match: FileName"
+    line(fact("names", "array"), fact("names[]").copy(matches = Set("UserName"))).tpe shouldBe
+      Open(Some("Vector[UserName]"))
+    line(fact("name").copy(matches = Set("FileName", "PageTitle"))).tpe shouldBe Open(None)
+    // A number written as a text is among the small ids by chance, as a number is.
+    line(fact("depth").copy(matches = Set("UserId"))).tpe shouldBe Settled("String")
+  }
+
+  it should "only suggest the types under a value of more than one JSON type" in {
+    val lines = merged(
+      fact("value", "array", "string"),
+      fact("value[]", "object"),
+      fact("value[].name"),
+      fact("value[].name.deep", "integer")
+    ).file.lines
+    lines.map(_.tpe) shouldBe Vector(Open(None), Open(Some("String")), Open(Some("Long")))
+    // PHP writes an object without keys as an empty array.
+    merged(fact("value", "array", "object"), fact("value.name")).file.lines.map(_.tpe) shouldBe
+      Vector(Open(None), Settled("String"))
+  }
+
+  it should "suggest a time by its name" in {
+    Vector("timestamp", "touchedtimestamp", "expiry", "blockexpiry").foreach { name =>
+      withClue(name)(line(fact(name)).tpe shouldBe Open(Some("Instant")))
+    }
+  }
+
+  it should "read a boolean that is absent somewhere as a flag" in {
+    val one = line(fact("a", "boolean").copy(absentIn = Absent))
+    one.presence shouldBe Settled("flag")
+    one.presenceBasis shouldBe Some(Basis.Recorded)
+    one.note shouldBe "missing in: a state, other state"
+    line(fact("a", "boolean")).presence shouldBe Open(Some("always"))
+  }
+
+  it should "only suggest `flag` in a nested object, whose other forms may not have the key" in {
+    val one = line(fact("a.b", "boolean").copy(absentIn = Absent))
+    one.presence shouldBe Open(Some("flag"))
+    again(
+      merged(fact("a.b", "boolean").copy(absentIn = Absent)).file,
+      fact("a.b", "boolean")
+    ).file.lines shouldBe Vector(one)
+  }
+
+  it should "only suggest the prop values of a flag that several bring" in {
+    def flag(values: String*) =
+      fact("a", "boolean").copy(presentWith = values.toSet, absentIn = Absent)
+    val first = merged(flag("ids", "title"), fact("z"))
+    first.file.lines.map(_.prop).headOption shouldBe Some(Open(Some("ids|title")))
+    // Another state's rows add values and take none away.
+    again(first.file, flag("title", "user"), fact("z")).file.lines.map(_.prop).headOption shouldBe
+      Some(Open(Some("ids|title|user")))
+    again(first.file, flag("title"), fact("z")).file shouldBe first.file
+    line(flag("ids"), fact("z")).prop shouldBe Settled("ids")
+  }
+
+  it should "suggest that an empty value means none, whether the key is absent too or not" in {
+    val one = line(fact("a").copy(zeroOrEmptySeen = true, absentIn = Absent))
+    one.presence shouldBe Open(Some("none-if-empty"))
+    one.note shouldBe "missing in: a state, other state; seen: 0 or empty"
+    // 0 is the main namespace.
+    line(fact("ns", "integer").copy(zeroOrEmptySeen = true)).presence shouldBe Open(Some("always"))
+  }
+
+  it should "not suggest that a plain number's 0 means none" in {
+    val zero = fact("size", "integer").copy(zeroOrEmptySeen = true)
+    line(zero).presence shouldBe Open(Some("always"))
+    line(zero.copy(absentIn = Absent)).presence shouldBe Settled("optional")
+  }
+
+  it should "settle a key absent in some state as optional, and name the states" in {
+    val one = line(fact("a").copy(absentIn = Absent))
+    one.presence shouldBe Settled("optional")
+    one.presenceBasis shouldBe Some(Basis.Recorded)
+    one.note shouldBe "missing in: a state, other state"
+  }
+
+  it should "only suggest `always` for a key never absent" in {
+    val one = line(fact("a"))
+    one.presence shouldBe Open(Some("always"))
+    one.presenceBasis shouldBe None
+  }
+
+  it should "name the readers that got no answer for a key's prop values" in {
+    val denied = recording(fact("a")).copy(notAnswered = Map("Anonymous" -> Set("details")))
+    BindingMerge(denied, asked, everywhere, None).file.lines.map(_.note) shouldBe
+      Vector("not answered to: Anonymous")
+  }
+
+  it should "leave every column open for a key of MediaWiki's examples only" in {
+    val one = line(fact("a").copy(examplesOnly = true, presentWith = Set("ids")))
+    one.open shouldBe Vector("group", "prop", "type", "presence")
+    one.note shouldBe "seen in: MediaWiki's examples only"
+  }
+
+  it should "change nothing when the same recording is merged again" in {
+    val facts = Vector(
+      fact("pageid", "integer"),
+      fact("user", "string", "integer").copy(absentIn = Absent),
+      fact("anon", "boolean"),
+      fact("id", "integer").copy(matches = Set("BlockId")),
+      fact("list", "array"),
+      fact("only").copy(examplesOnly = true)
+    )
+    val first = merged(facts*)
+    val second = again(first.file, facts*)
+    second.file shouldBe first.file
+    second.contradictions shouldBe empty
+    second.notSeen shouldBe empty
+  }
+
+  it should "add a new key, and keep one that was not seen and say so" in {
+    val result = again(merged(fact("a"), fact("b")).file, fact("b"), fact("c"))
+    result.file.lines.map(_.key) shouldBe Vector("a", "b", "c")
+    result.notSeen shouldBe Vector("a")
+    result.contradictions shouldBe empty
+  }
+
+  it should "fill in an open cell and keep a settled one, whatever was recorded" in {
+    val first = merged(fact("a"))
+    val person = settled(first.file, "a")(
+      _.copy(
+        group = Settled("own"),
+        field = Some("better"),
+        tpe = Settled("PageTitle"),
+        typeBasis = Some(Basis.Source),
+        note = "ApiQueryExamples::run"
+      )
+    )
+    val result = again(person, fact("a").copy(absentIn = Absent, presentWith = Set("details")))
+    result.contradictions shouldBe empty
+    result.file.lines shouldBe Vector(
+      BindingLine(
+        "a",
+        Settled("own"),
+        Some("better"),
+        Settled("details"),
+        Settled("PageTitle"),
+        Settled("optional"),
+        Some(Basis.Source),
+        Some(Basis.Recorded),
+        "ApiQueryExamples::run; missing in: a state, other state"
+      )
+    )
+  }
+
+  it should "not change the note of a line without an open cell" in {
+    val person = settled(merged(fact("a")).file, "a")(
+      _.copy(presence = Settled("optional"), presenceBasis = Some(Basis.Source), note = "Why.")
+    )
+    again(person, fact("a").copy(absentIn = Absent)).file shouldBe person
+  }
+
+  it should "keep a suggestion when the match or the evidence is gone" in {
+    val known = merged(fact("id", "integer").copy(matches = Set("BlockId"), zeroOrEmptySeen = true))
+    val result = again(known.file, fact("id", "integer").copy(absentIn = Absent))
+    result.contradictions shouldBe empty
+    result.file.lines.map(_.tpe) shouldBe Vector(Open(Some("BlockId")))
+    result.file.lines.map(_.presence) shouldBe Vector(Open(Some("none-if-empty")))
+    val other = again(known.file, fact("id", "integer").copy(matches = Set("UserId")))
+    other.contradictions shouldBe empty
+    other.file.lines.map(_.tpe) shouldBe Vector(Open(Some("BlockId")))
+  }
+
+  it should "not settle a type that an earlier recording saw two of" in {
+    val two = merged(fact("a", "string", "boolean"))
+    again(two.file, fact("a", "string")).file shouldBe two.file
+  }
+
+  it should "report an `always` that a state lacks, by key, state and reader" in {
+    val always = settled(merged(fact("a")).file, "a")(
+      _.copy(presence = Settled("always"), presenceBasis = Some(Basis.Source))
+    )
+    val result = again(always, fact("a").copy(absentIn = Vector("a state" -> "Sysop")))
+    result.file shouldBe always
+    result.contradictions shouldBe Vector("a: `always`, but missing in a state for Sysop")
+  }
+
+  it should "report a settled type that the recorded value is not" in {
+    val first = merged(fact("a", "integer"))
+    val result = again(first.file, fact("a", "string"))
+    result.file.lines.map(_.tpe) shouldBe Vector(Settled("Long"))
+    result.contradictions shouldBe Vector("a: Long, but recorded as string")
+    val list = merged(fact("a", "array"), fact("a[]", "string"))
+    again(list.file, fact("a", "array"), fact("a[]", "integer")).contradictions shouldBe
+      Vector("a: Vector[String], but its elements recorded as integer")
+    // An array seen empty says nothing of its elements.
+    again(list.file, fact("a", "array")).contradictions shouldBe empty
+  }
+
+  it should "not report a second JSON type that the line's note names" in {
+    val two = merged(fact("a", "string", "integer"))
+    val person = settled(two.file, "a")(
+      _.copy(tpe = Settled("UserName"), typeBasis = Some(Basis.Source))
+    )
+    again(person, fact("a", "string", "integer")).contradictions shouldBe empty
+  }
+
+  it should "report a settled prop value that did not bring the key, and one that did beside it" in {
+    val first = merged(fact("a").copy(presentWith = Set("ids", "title")), fact("z"))
+    val result = again(first.file, fact("a").copy(presentWith = Set("ids", "user")), fact("z"))
+    result.file.lines.map(_.prop).headOption shouldBe Some(Settled("ids|title"))
+    result.contradictions shouldBe Vector(
+      "a: brought by title, but not in this recording",
+      "a: brought by user too, which the line lacks"
+    )
+  }
+
+  it should "not report a flag's settled prop values that no seeded state shows" in {
+    val flag = fact("a", "boolean").copy(presentWith = Set("ids", "title"), absentIn = Absent)
+    val person =
+      settled(merged(flag, fact("z")).file, "a")(_.copy(prop = Settled("ids|title|user")))
+    again(person, flag, fact("z")).contradictions shouldBe empty
+    val more = flag.copy(presentWith = Set("details", "ids"))
+    again(person, more, fact("z")).contradictions shouldBe
+      Vector("a: brought by details too, which the line lacks")
+  }
+
+  it should "report other rows than the file's" in {
+    val before = merged(fact("a")).file.copy(rows = "query.others[]")
+    again(before, fact("a")).contradictions shouldBe
+      Vector("rows: query.others[], but recorded at query.examples[]")
+  }
+
+  it should "refuse a recording without a kept row" in {
+    val empty = recording(fact("a")).copy(keptRows = 0)
+    intercept[GenerationError](
+      BindingMerge(empty, asked, everywhere, None)
+    ).getMessage should include("no kept row")
+  }
+
+  "Recording.parse" should "take the keys under the rows, by their path there" in {
+    val read = Recording.parse(TestModules.resource("/recordings/query+samples.json"))
+    read.path shouldBe "query+samples"
+    read.rows shouldBe "query.samples[]"
+    read.keptRows shouldBe 4
+    read.notAnswered shouldBe Map("Anonymous" -> Set("title"))
+    // `baseline` is of the page and not of the module; `pages` is another module's.
+    read.keys.map(_.path) shouldBe Vector("pageid", "size")
+    read.keys.headOption.map(_.absentIn) shouldBe Some(Vector("example state" -> "Sysop"))
+  }
+
+  it should "refuse what is no recording, and one of a module whose answer is one row" in {
+    intercept[GenerationError](Recording.parse("{}"))
+    intercept[GenerationError](Recording.parse("not JSON"))
+    val single = ujson.read(TestModules.resource("/recordings/query+samples.json"))
+    single("rows") = ujson.Null
+    intercept[GenerationError](Recording.parse(ujson.write(single))).getMessage should include(
+      "one row"
+    )
+  }

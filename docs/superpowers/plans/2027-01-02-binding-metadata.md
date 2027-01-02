@@ -141,11 +141,11 @@ object BindingFile:
   val Presences: Set[String] = Set("always", "optional", "flag", "none-if-empty")
 ```
 
-The file begins with `# {head}: {value}` lines (`rows`, `generator`, `default`), then the header `key group field prop type presence basis note`, then the lines sorted by key. `prop` is `always`, or values joined by `|` (any of them brings the key). `basis` is `{type}/{presence}`, `-` for an open cell. An empty `group` is the prop value's name. `Types` holds `ValueKind.Names` without a copy (a spec in `core` or the loader of `NameFiles` compares, as for `id-keys.tsv`), and `String`, `Long`, `Boolean`, `Instant`, `Json`, `actor`, and each in `Vector[…]`.
+The file begins with `# {head}: {value}` lines (`rows`, `generator`, `default`), then the header `key group field prop type presence basis note`, then the lines sorted by key. `prop` is `always`, or values joined by `|` (any of them brings the key). `basis` is `{type}/{presence}`, `-` for an open cell. An empty column is written `-`, since an editor that trims lines would cut an empty last one; `-` as `group` is the prop value's name. `Types` holds `ValueKind.Names` without a copy (a spec in `core` or the loader of `NameFiles` compares, as for `id-keys.tsv`), and `String`, `Long`, `Boolean`, `Instant`, `Json`, `actor`, and each in `Vector[…]`.
 
-- [ ] **Step 1: Failing spec.** `parse(render(f)) == f` for a file with settled, open and suggested cells; `example.tsv` renders to itself; refused, each with its line number: an unknown type, presence or basis; a line with 7 columns; a key twice; an unsorted line; a settled type without a basis; an open cell with one; a note with `*/`; `flag` with a type other than `Boolean`; `none-if-empty` with a type that is neither an id nor a text.
-- [ ] **Step 2:** `sbt "codegen/testOnly *BindingFileSpec"` fails to compile. **Step 3:** implement. **Step 4:** it passes.
-- [ ] **Step 5:** commit `codegen: the metadata file of a module's answer`.
+- [x] **Step 1: Failing spec.** `parse(render(f)) == f` for a file with settled, open and suggested cells; `example.tsv` renders to itself; refused, each with its line number: an unknown type, presence or basis; a line with 7 columns; a key twice; an unsorted line; a settled type without a basis; an open cell with one; a note with `*/`; `flag` with a type other than `Boolean`; `none-if-empty` with a type that is neither an id nor a text.
+- [x] **Step 2:** `sbt "codegen/testOnly *BindingFileSpec"` fails to compile. **Step 3:** implement. **Step 4:** it passes.
+- [x] **Step 5:** commit `codegen: the metadata file of a module's answer`.
 
 ### Task 3: Recording into a file
 
@@ -166,8 +166,10 @@ object Recording:
   def parse(json: String): Recording
 
 object BindingMerge:
+  final case class Asked(propValues: Set[String], generator: Boolean)   // from the snapshot
   final case class Merged(file: BindingFile, contradictions: Vector[String], notSeen: Vector[String])
-  def apply(recording: Recording, everywhere: Map[String, String], before: Option[BindingFile]): Merged
+  def apply(recording: Recording, asked: Asked,
+      everywhere: Map[String, String], before: Option[BindingFile]): Merged
 ```
 
 Command: `record-binding {set} {path}`. It writes the file, prints what is open, and ends with status 1 when there are contradictions (the file keeps its settled cells).
@@ -176,21 +178,21 @@ Rules for a fact, the first that fits:
 
 | Column | Rule |
 |---|---|
-| `prop` | `singleValued` and not all values: settled; the key in every answer: `always`; else `?` |
-| `type` | two JSON types: `?`; `actor` when `user` comes with `anon` or `temp`; a `*` line: that kind, `table`; the name suggests a kind: `?{kind}`, with `matches` named in the note when it agrees; `matches` alone suggests nothing; name ends in `timestamp` or `expiry`: `?Instant`; else `String`, `Long`, `Boolean` or `Json`, `recorded` |
-| `presence` | boolean and absent somewhere: `flag`; 0 or `""` seen: `?none-if-empty`; absent in some state: `optional`, `recorded`, with the state in the note; never absent: `?always` |
+| `prop` | not `singleValued`: `?`; every prop value of the snapshot brought it: `always`; every value that brought any key: `?always`; a flag that several brought: `?{values}`; else those values, settled |
+| `type` | two JSON types: `?`; `actor` when `user` comes with `anon` or `temp`; a `*` line: that kind, `table`; the name suggests a kind: `?{kind}`, with `matches` named in the note when it agrees; a text that matches one kind of name: `?{kind}`; `matches` of a number alone suggests nothing; name ends in `timestamp` or `expiry`: `?Instant`; else `String`, `Long`, `Boolean` or `Json`, `recorded`, but only suggested under a value of two JSON types |
+| `presence` | boolean and absent somewhere: `flag`, in a nested object `?flag`; 0 or `""` seen and the type neither `Long` nor `Namespace`: `?none-if-empty`; absent in some state: `optional`, `recorded`, with the state in the note; never absent: `?always` |
 
 Four rules hold beside the table:
 
-- A `*` line of `id-keys.tsv` wins over everything recorded.
-- `matches` only supports a kind that the key's name suggests. On every fresh container the ids are small, so `ns` matches `BlockId` and `bitdepth` matches `UserId`.
+- A `*` line of `id-keys.tsv` wins over everything recorded, for a key of the row itself whose JSON type it fits; a nested key of that name gets a suggestion.
+- `matches` of a number only supports a kind that the key's name suggests. On every fresh container the ids are small, so `ns` matches `BlockId` and `bitdepth` matches `UserId`.
 - A missing or changed match is no evidence against a kind, and never a contradiction: which ids the seeding knows changes with it.
 - Only keys under `rows` are taken. The others (`query.pages[]` of MediaWiki's generator examples, `limits`) belong to other modules.
 
-- [ ] **Step 1: Failing spec,** one made-up recording for each rule above, and: a key seen only in MediaWiki's examples is open in every column; the keys of a folded user (`anon`, `temp`, `userhidden`) have no line of their own; a nested key gets its path; merging the same recording twice changes nothing; a settled cell survives any recording; `always` settled and a state without the key is a contradiction naming key, state and reader; a settled `Long` and a recorded text is one; a settled prop value that did not bring the key is one; a key not seen stays and is in `notSeen`; `keptRows` 0 throws `GenerationError`.
-- [ ] **Step 2:** `sbt "codegen/testOnly *BindingMergeSpec *MainSpec"` fails. **Step 3:** implement. **Step 4:** it passes.
-- [ ] **Step 5: On the real recordings.** `sbt "recordBinding core query+protectedtitles"`, and the other five; read each file against the PHP of the module for a rule that wrote something wrong. Fix the rule, with a made-up case in the spec. The six files are not committed.
-- [ ] **Step 6:** document the command and the format in `codegen/CONTRIBUTING.md`, in `codegen/CLAUDE.md` one sentence and a link (`DocumentsSpec` holds its size). Commit `codegen: recordBinding, a recording merged into the metadata`.
+- [x] **Step 1: Failing spec,** one made-up recording for each rule above, and: a key seen only in MediaWiki's examples is open in every column; the keys of a folded user (`anon`, `temp`, `userhidden`) have no line of their own; a nested key gets its path; merging the same recording twice changes nothing; a settled cell survives any recording; `always` settled and a state without the key is a contradiction naming key, state and reader; a settled `Long` and a recorded text is one; a settled prop value that did not bring the key is one, but for a flag that some state lacks; a key not seen stays and is in `notSeen`; `keptRows` 0 throws `GenerationError`.
+- [x] **Step 2:** `sbt "codegen/testOnly *BindingMergeSpec *MainSpec"` fails. **Step 3:** implement. **Step 4:** it passes.
+- [x] **Step 5: On the real recordings.** `sbt "recordBinding core query+protectedtitles"`, and the other five; read each file against the PHP of the module for a rule that wrote something wrong. Fix the rule, with a made-up case in the spec. The six files are not committed. Done: of 612 cells the rules as first written settled 432, 9 of them wrong by the PHP of 1.47 (`name` twice, `by`, two keys each under two `metadata[].value`, the prop values of `suppressed`, `logparams.cascade` as a flag). With the rules as they are in the tables now: 422 settled, none wrong, 190 open.
+- [x] **Step 6:** document the command and the format in `codegen/CONTRIBUTING.md`, in `codegen/CLAUDE.md` one sentence and a link (`DocumentsSpec` holds its size). Commit `codegen: recordBinding, a recording merged into the metadata`.
 
 ---
 

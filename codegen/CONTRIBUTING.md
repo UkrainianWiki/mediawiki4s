@@ -204,6 +204,42 @@ described under [The dump tables](#the-dump-tables); the others are:
   unless `ReadOutside` lists it as one of a module without a binding. A new id, namespace, title
   or user that a binding reads gets a line here.
 
+### The metadata of an answer
+
+`src/main/resources/bindings/{set}/{module path}.tsv` is to hold what a binding needs to know of a module's
+answer, a line a key. Nothing is generated from it yet
+([design](../docs/superpowers/specs/2027-01-02-binding-metadata-design.md)). A recording makes the
+file, and a person settles what is left open:
+
+1. `MEDIAWIKI4S_CONTAINER=1 sbt "core/testOnly *ResponseOracleSpec"` records the modules of the oracle
+   in `target/response-oracle/`, with the container of [docker/README.md](../docker/README.md). A
+   module without a binding has its entry in core's test `RecordedModules`.
+2. `sbt "recordBinding core query+blocks"` merges the recording into the file, or makes it, and prints
+   the open cells and the keys that the recording lacks. Repeating it changes nothing.
+3. Settle each cell that begins with `?` from MediaWiki's source: take the mark away, or write
+   another value, with the basis `source`.
+
+The file begins with `# rows: {path of the rows}`, `# generator: {true or false}` and, where the
+binding's `default` is not the prop parameter's own, `# default: {groups joined by |}`. Then come the
+names of the columns and the lines, sorted by key. An empty column is `-`; `?` is an open cell, and
+`?PageId` one with a suggestion.
+
+| Column | Holds |
+|---|---|
+| `key` | the path under the rows: `[]` for an array's elements, `{}` for the values of an object keyed by data (`restrictions.pages[].id`) |
+| `group` | the selection, where it is not the prop value's name; `-` for a nested key |
+| `field` | the name in Scala, where it is not the key |
+| `prop` | the prop values that bring it, joined by `\|`, or `always` |
+| `type` | a kind of `id-keys.tsv`, `String`, `Long`, `Boolean`, `Instant`, `Json`, `actor` (a `user` with its flags `anon`, `temp` and `userhidden`, which have no lines), or `Vector[…]` of one |
+| `presence` | `always`, `optional`, `flag` (missing is false; only a `Boolean`) or `none-if-empty` (0 or "" is none; only an id, a name, a text or a time) |
+| `basis` | of the type and of the presence, `{type}/{presence}`: `recorded`, `table` (a `*` line of `id-keys.tsv`) or `source`; `-` for an open one |
+| `note` | why; without a tab or a comment's marks, as it is for the scaladoc |
+
+A recording never changes a settled cell. Where it contradicts one, the command says so and ends with
+status 1: a mistake in the file is corrected by hand, and so is a line whose key is gone. The rules by
+which a recording fills in a cell are in `BindingMerge` and its spec. A wrong one is corrected there,
+with a made-up recording, and not in the file alone.
+
 ### MediaWiki added or changed a parameter
 
 1. When the container's version moved, set `mediawiki` in `snapshots/core/set.json` to it.

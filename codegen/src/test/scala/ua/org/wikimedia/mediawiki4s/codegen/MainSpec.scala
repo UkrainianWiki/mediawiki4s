@@ -1,0 +1,107 @@
+package ua.org.wikimedia.mediawiki4s.codegen
+
+import java.io.{ByteArrayOutputStream, PrintStream}
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path}
+
+import org.scalatest.BeforeAndAfterAll
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+/** The command `record-binding` on a root of its own. */
+class MainSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
+
+  private val temp = TempDirs()
+  override def afterAll(): Unit = temp.deleteAll()
+
+  private val Module = "query+samples"
+
+  private def write(file: Path, text: String): Unit =
+    Files.createDirectories(file.getParent)
+    Files.writeString(file, text): Unit
+
+  /** A root with the golden set `sample` and, unless empty, a recording of its `query+samples`. */
+  private def root(recorded: String): Path =
+    val root = temp.create("record-binding")
+    val modules = Path.of(getClass.getResource("/golden/snapshots/sample/modules").toURI)
+    write(
+      root.resolve(s"snapshots/sample/modules/$Module.json"),
+      Files.readString(modules.resolve(s"$Module.json"))
+    )
+    if recorded.nonEmpty then write(recordingOf(root), recorded)
+    root
+
+  private def recordingOf(root: Path): Path =
+    root.resolve("target/response-oracle").resolve(s"$Module.json")
+
+  private def fileOf(root: Path): Path =
+    root.resolve(s"codegen/src/main/resources/bindings/sample/$Module.tsv")
+
+  private def run(root: Path, args: String*): (Int, String) =
+    val err = ByteArrayOutputStream()
+    val status = Main.execute("record-binding" +: args.toList, root, PrintStream(err))
+    status -> err.toString(StandardCharsets.UTF_8)
+
+  private val recorded = TestModules.resource(s"/recordings/$Module.json")
+
+  "record-binding" should "write a new file and say what is open" in {
+    val r = root(recorded)
+    val (status, said) = run(r, "sample", Module)
+    status shouldBe 0
+    val file = BindingFile.parse(Module, Files.readString(fileOf(r)))
+    file.lines.map(_.key) shouldBe Vector("pageid", "size")
+    said should include(s"$Module: 2 keys")
+    file.lines
+      .filter(_.open.nonEmpty)
+      .foreach(line => said should include(s"${line.key}: ${line.open.mkString(", ")}"))
+  }
+
+  it should "leave the file as it is on the same recording, and give status 1 on a contradiction" in {
+    val r = root(recorded)
+    run(r, "sample", Module) match
+      case (status, _) => status shouldBe 0
+    val first = Files.readString(fileOf(r))
+    run(r, "sample", Module) match
+      case (status, _) => status shouldBe 0
+    Files.readString(fileOf(r)) shouldBe first
+
+    val settled = first.replace("\t?always\trecorded/-", "\talways\trecorded/source")
+    settled should not be first
+    Files.writeString(fileOf(r), settled)
+    val changed = ujson.read(recorded)
+    changed("keys").arr.foreach { key =>
+      if key("path").str.endsWith(".size") then
+        key("absentIn") = ujson.Arr(ujson.Obj("state" -> "other state", "reader" -> "Sysop"))
+    }
+    Files.writeString(recordingOf(r), ujson.write(changed))
+    val (status, said) = run(r, "sample", Module)
+    status shouldBe 1
+    said should include("size: `always`, but missing in other state for Sysop")
+    Files.readString(fileOf(r)) shouldBe settled
+  }
+
+  it should "write nothing without a kept row, a recording, or a module of the set" in {
+    val empty = ujson.read(recorded)
+    empty("keptRows") = 0
+    val cases = Vector(
+      root(ujson.write(empty)) -> Module,
+      root("") -> Module,
+      root(recorded) -> "query+others",
+      root(recorded) -> "../samples"
+    )
+    cases.foreach { (r, module) =>
+      val (status, said) = run(r, "sample", module)
+      status shouldBe 1
+      said should not be empty
+      Files.exists(r.resolve("codegen")) shouldBe false
+    }
+  }
+
+  it should "refuse a recording of another module" in {
+    val other = ujson.read(recorded)
+    other("module") = "query+others"
+    val r = root(ujson.write(other))
+    run(r, "sample", Module) match
+      case (status, _) => status shouldBe 1
+    Files.exists(fileOf(r)) shouldBe false
+  }

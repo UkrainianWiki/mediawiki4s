@@ -157,6 +157,8 @@ class BindingFileSpec extends AnyFlatSpec with Matchers:
     refusedLine(line(prop = "ids|ids")) should startWith(First)
     refusedLine(line(prop = "always|ids")) should startWith(First)
     refusedLine(line(prop = "two words")) should startWith(First)
+    // A suggestion is a value that a person can take as it stands.
+    refusedLine(line(prop = "?ids|ids")) should startWith(First)
   }
 
   it should "refuse a key that is no path of one" in {
