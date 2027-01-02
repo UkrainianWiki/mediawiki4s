@@ -313,9 +313,11 @@ private[wikitext] object TableGuard:
       val (was, is) = (OpenWebLinks(before), OpenWebLinks(after))
       meant.exists: one =>
         val isOtherEnd = was.isOpen(one.old.start) &&
-          before.text(one.old).contains(']') != after.text(one.now).contains(']')
+          was.hasEndIn(one.old) != is.hasEndIn(one.now)
         val goesOn = was.isOpen(one.old.end) != is.isOpen(one.now.end)
-        isOtherEnd || (goesOn && was.hasEndBehind(one.old.end))
+        // the end may come with another change
+        isOtherEnd ||
+        (goesOn && (was.hasEndBehind(one.old.end) || is.hasEndBehind(one.now.end)))
     }
 
   /** The text in no cell of a table in HTML, or its caption where that stands behind cells, that

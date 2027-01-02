@@ -208,6 +208,18 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
         ) shouldBe None
   }
 
+  it should "look for the end of a link to the web in the texts that go and come" in {
+    val open = "<table><td>[//example.org b</td><td>one</td></table>"
+    Vector("[[a]]", "<nowiki>]</nowiki>").foreach: hidden =>
+      withClue(hidden):
+        told(open.replace("one", hidden), hidden -> "x]") shouldBe Some("a link to the web")
+        told(open.replace("one", "one]"), "one]" -> hidden) shouldBe Some("a link to the web")
+        told(open, "one" -> hidden) shouldBe None
+    val page = "<table><td>one</td><td>two</td></table>"
+    told(page, "one" -> "[//example.org x", "two" -> "y]") shouldBe Some("a link to the web")
+    told(page, "one" -> "[//example.org x]", "two" -> "y]") shouldBe None
+  }
+
   it should "look for the beginning of one outside of links, tags and comments" in {
     val link = "[//example.org b"
     Vector(s"<!--$link-->", s"<nowiki>$link</nowiki>", s"[[a|$link]]", s"<ref>$link</ref>").foreach:

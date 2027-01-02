@@ -30,14 +30,18 @@ private final class OpenWebLinks(page: Document):
     val begin = lastBefore(begins, place)
     begin >= 0 && begin > lastBefore(ends, place) && begin > lastBefore(lines, place)
 
+  def hasEndIn(span: Span): Boolean = firstFrom(ends, span.start).exists(_ < span.end)
+
   /** Whether a `]` stands behind `place` in its line. */
   def hasEndBehind(place: Int): Boolean =
-    def next(places: Array[Int]): Option[Int] = places.lift(NodeRow.lastUpTo(places, place - 1) + 1)
-    next(ends).exists(end => next(lines).forall(end < _))
+    firstFrom(ends, place).exists(end => firstFrom(lines, place).forall(end < _))
 
 private object OpenWebLinks:
 
   private val Begin = "(?i)\\[(?:[a-z][a-z0-9+.-]*+:|//)".r
+
+  private def firstFrom(places: Array[Int], place: Int): Option[Int] =
+    places.lift(NodeRow.lastUpTo(places, place - 1) + 1)
 
   /** The last of `places` before `place`, -1 for none. */
   private def lastBefore(places: Array[Int], place: Int): Int =
