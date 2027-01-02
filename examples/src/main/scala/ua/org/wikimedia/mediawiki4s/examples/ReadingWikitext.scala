@@ -86,6 +86,17 @@ object ReadingWikitext:
     val names = mill.emphasis.filter(_.isBold).map(name => mill.text(name.content))
     println(names.headOption) // Some(Old mill)
 
+    val broken = Wikitext.parse(
+      """{{Row|name=A|photo=|photo=A.jpg}}
+        |{{Row|name=B|note=[[Old mill}}""".stripMargin,
+      syntax
+    )
+    for fault <- broken.faults do
+      println(s"${fault.kind} at ${fault.span.start}: ${broken.text(fault.span)}")
+    // DoubledParameter(photo,false) at 20: photo=A.jpg
+    // UnclosedCall at 34: {{
+    // UnclosedLink at 52: [[
+
   def fields(): Unit =
     import ua.org.wikimedia.mediawiki4s.title.TitleCodec
     import ua.org.wikimedia.mediawiki4s.wikitext.{FieldNames, FieldReader, WikiSyntax, Wikitext}

@@ -1199,7 +1199,9 @@ class Truth extends Maintenance {
         $this->makeFiles($case['files'] ?? []);
         $this->protect($case['protections'] ?? []);
         $this->count($case['numbers'] ?? null);
-        $this->haveCategories($case['categories'] ?? []);
+        // An answer that is asked again has a list here, of the categories of its page.
+        $sizes = $case['categories'] ?? [];
+        $this->haveCategories(array_is_list($sizes) ? [] : $sizes);
         $options = ParserOptions::newFromAnon();
         $options->setRemoveComments(true);
         $options->setTimestamp(self::TIME);

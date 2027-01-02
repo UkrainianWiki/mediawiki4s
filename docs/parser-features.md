@@ -79,7 +79,7 @@ No feature that decides of a table is "yes" or "partly" for these, so they have 
 - **ParseWiki** has: in part: links to the web (6 of 12), read a value of a template call (13 of 15), tree (2 of 15).
 - **wikrs** has: plain text, a dump; in part: bold and italic text (9 of 12), links to the web (7 of 12), items of lists (2 of 13), rows and cells of tables (5 of 13), tree (2 of 15).
 
-**Candidates**, not run yet: JAMWiki, libmwparser, mediawiki2latex, Mylyn WikiText, smc.mw, TomeRaider export, WikiTaxi. [The archive](parser-archive.md) says why these, and why 49 others are not compared.
+**Candidates**, not run yet: libmwparser, mediawiki2latex, Mylyn WikiText, smc.mw, TomeRaider export, WikiTaxi. [The archive](parser-archive.md) says why these, and why 50 others are not compared.
 
 ### The features and their counts
 

@@ -1,10 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
-import scala.util.matching.Regex
-
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 import Surroundings.*
+import TagMarks.*
 
 /** What a changed argument could do outside its call, though it reads well alone: end a tag or a
   * comment that began before it, or open more brackets than MediaWiki reads. It is made once for a
@@ -106,6 +105,24 @@ private[wikitext] final class Surroundings(page: Document):
     doubleBraces.isIn(span) &&
       Vector(calls, hiddenCalls).exists(_.get(template).exists(_.isIn(span)))
 
+  /** Each call that begins in `span`, one that a tag hides too, in the order of the text. */
+  def callsIn(span: Span): Vector[Called] =
+    if !doubleBraces.isIn(span) then Vector.empty
+    else
+      allCalls.slice(
+        NodeRow.lastUpTo(callStarts, span.start - 1) + 1,
+        NodeRow.lastUpTo(callStarts, span.end - 1) + 1
+      )
+
+  private lazy val allCalls: Vector[Called] =
+    Vector(calls, hiddenCalls)
+      .flatMap(_.toVector)
+      .flatMap((title, places) => places.starts.map(Called(title, _)))
+      .distinct
+      .sortBy(_.at)
+
+  private lazy val callStarts: Array[Int] = allCalls.map(_.at).toArray
+
   /** Whether an opening tag in `span` is read as text, which a text after it could make a tag. The
     * links of the page are only read when there is a `<`.
     */
@@ -153,13 +170,11 @@ private[wikitext] final class Surroundings(page: Document):
 
 private[wikitext] object Surroundings:
 
+  /** A call of `title` whose braces begin `at` there. */
+  final case class Called(title: PageTitle, at: Int)
+
   /** Why a change is refused where MediaWiki may read no further bracket or `|`. */
   val TooManyOpen: String = "too many brackets are open"
-
-  /** An opening or a closing tag, or a mark of a comment, from its first character to its last one,
-    * or to the end of the text when it has no `>`.
-    */
-  private final case class Tag(name: String, span: Span, closesItself: Boolean)
 
   /** Whether `text` has a mark that decides what is seen where a page is transcluded. */
   def mayBeMark(text: String): Boolean = InclusionMark.findFirstIn(text).isDefined
@@ -183,22 +198,6 @@ private[wikitext] object Surroundings:
       case Node.Ignored(span)                                       => page.text(span)
       case Node.Extension(span, _, _, children) if children.isEmpty => page.text(span)
 
-  /** The opening tags of `text`, wherever they stand, in order. */
-  private def openingsIn(text: String, syntax: WikiSyntax): Vector[Tag] =
-    TagStart
-      .findAllMatchIn(text)
-      .map(found => (Stretch.lowerCase(found.group(1)), found.start))
-      .filter((name, _) => TreeReader.isTag(name, syntax))
-      .foldLeft(Vector.empty[Tag]):
-        case (found, (name, start)) =>
-          // One `>` ends all tags before it, so it is looked for once.
-          val end = found.lastOption.map(_.span.end).filter(_ > start).getOrElse(endOf(text, start))
-          found :+ Tag(name, Span(start, end), text.charAt(end - 1) == '/')
-
-  private def endOf(text: String, tag: Int): Int =
-    val end = text.indexOf('>', tag)
-    if end < 0 then text.length else end
-
   private def placesByTitle(starts: Vector[(PageTitle, Int)]): Map[PageTitle, Places] =
     starts
       .groupMap((title, _) => title)((_, start) => start)
@@ -208,34 +207,6 @@ private[wikitext] object Surroundings:
 
   private def placesByName(tags: Vector[Tag]): Map[String, Places] =
     tags.groupMap(_.name)(_.span).view.mapValues(Places(_)).toMap
-
-  /** `<` and a name with a blank, a `>` or a `/>` after it, or the end of the text, which may be
-    * followed by one.
-    */
-  private val TagStart = """<([^\s<>]+?)(?=\s|/?>|\z)""".r
-
-  /** The closing tags of `text`, wherever they stand: the end of a tag is looked for in comments
-    * and in other tags too.
-    */
-  private def closingsIn(text: String): Vector[Tag] =
-    ClosingTag
-      .findAllMatchIn(text)
-      .map(found => tagOf(Stretch.lowerCase(found.group(1)), found))
-      .toVector
-
-  /** The places of one `mark` of a comment. Each is looked for alone: `<!-->` has both. */
-  private def marksIn(text: String, mark: String): Vector[Tag] =
-    Regex.quote(mark).r.findAllMatchIn(text).map(tagOf(mark, _)).toVector
-
-  private def tagOf(name: String, found: Regex.Match): Tag =
-    Tag(name, spanOf(found), closesItself = false)
-
-  private def spanOf(found: Regex.Match): Span = Span(found.start, found.end - 1)
-
-  private val ClosingTag = """</([^\s<>]+)\s*+>""".r
-
-  private val CommentStart = "<!--"
-  private val CommentEnd = "-->"
 
   /** How many brackets may open in `text`. */
   private def openBrackets(text: String): Int = Bracket.findAllMatchIn(text).size
@@ -262,7 +233,7 @@ private[wikitext] object Surroundings:
     */
   private final class Places(spans: Vector[Span]):
 
-    private val starts = spans.map(_.start).toArray
+    val starts: Array[Int] = spans.map(_.start).toArray
 
     def nonEmpty: Boolean = spans.nonEmpty
 

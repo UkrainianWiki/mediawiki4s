@@ -29,7 +29,7 @@ REASONS = {
             "could show only what else they do, which may be much."),
     UNMAINTAINED: ("No change for three years, and short of the bar",
                    "Neither the source was changed nor a release made for three years, and by the "
-                   "documentation or the source something is missing that a table of the "
+                   "documentation, the source or a run something is missing that a table of the "
                    "comparison asks for. Age alone archives nobody."),
     GONE: ("Not to be had",
            "Neither source nor program was found, at the address nor in web archives nor by name."),
@@ -126,8 +126,9 @@ def page(entries, revision):
         f"parsers](https://www.mediawiki.org/wiki/Alternative_parsers) ({revision}), and some that "
         "it does not have.",
         "\n".join([
-            "- We looked at each shortly, by its source or its documentation, and ran none. This "
-            "is no judgement of how well a parser does what it does.",
+            "- We looked at each shortly, by its source or its documentation, and ran none but "
+            "JAMWiki, whose line has what came out. This is no judgement of how well a parser does "
+            "what it does.",
             "- A licence, few users, or what the authors say of their aims is no reason. "
             "[The bar](parser-features.md#parsers-that-make-a-page) is that of the comparison.",
             "- A parser comes back when its reason no longer holds: each line has the day of our "
