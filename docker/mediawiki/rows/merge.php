@@ -62,7 +62,7 @@ if ( $what === 'facts' ) {
 	$left = array_map( static fn ( $key ) => "$key, $named[$key]", array_intersect( $unseen, array_keys( $named ) ) );
 	// Another reader may ask for what one may not.
 	$skipped = array_column( $runs, 'skipped' );
-	foreach ( array_intersect( ...$skipped, ...$skipped ) as $props ) {
+	foreach ( array_intersect( ...$skipped ) as $props ) {
 		$left[] = "a selection with $props, for which no reader may ask";
 	}
 	foreach ( $left as $one ) {
