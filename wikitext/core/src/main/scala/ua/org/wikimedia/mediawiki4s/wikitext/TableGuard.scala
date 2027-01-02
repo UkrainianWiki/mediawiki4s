@@ -315,9 +315,8 @@ private[wikitext] object TableGuard:
         val isOtherEnd = was.isOpen(one.old.start) &&
           was.hasEndIn(one.old) != is.hasEndIn(one.now)
         val goesOn = was.isOpen(one.old.end) != is.isOpen(one.now.end)
-        // the end may come with another change
-        isOtherEnd ||
-        (goesOn && (was.hasEndBehind(one.old.end) || is.hasEndBehind(one.now.end)))
+        // the end may come or go with another change
+        isOtherEnd || (goesOn && is.hasEndBehind(one.now.end))
     }
 
   /** The text in no cell of a table in HTML, or its caption where that stands behind cells, that

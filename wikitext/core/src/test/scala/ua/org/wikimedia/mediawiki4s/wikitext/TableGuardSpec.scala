@@ -218,6 +218,7 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     val page = "<table><td>one</td><td>two</td></table>"
     told(page, "one" -> "[//example.org x", "two" -> "y]") shouldBe Some("a link to the web")
     told(page, "one" -> "[//example.org x]", "two" -> "y]") shouldBe None
+    told(page.replace("two", "two]"), "one" -> "[//example.org x", "two]" -> "y") shouldBe None
   }
 
   it should "look for the beginning of one outside of links, tags and comments" in {
