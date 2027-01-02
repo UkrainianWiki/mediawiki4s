@@ -256,9 +256,11 @@ object BindingMerge:
 
   private[codegen] def nested(key: String): Boolean = key.contains('.')
 
-  /** The prop value's own name when there is one; a nested key belongs to its parent's. */
-  private[codegen] def groupOf(key: String, prop: Cell): Cell = prop match
-    case _ if nested(key)                                  => Settled("")
+  /** The prop value's own name when there is one; a nested key belongs to its parent's, and a
+    * module without prop values has no groups.
+    */
+  private[codegen] def groupOf(key: String, prop: Cell, asked: Asked): Cell = prop match
+    case _ if nested(key) || asked.propValues.isEmpty      => Settled("")
     case Settled(value) if Props.of(value).single.nonEmpty => Settled("")
     case _                                                 => Open(None)
 
@@ -453,7 +455,7 @@ object BindingMerge:
         val (presence, presenceBasis) = presenceOf(fact, typed.cell, Evidence.of(fact, ""))
         BindingLine(
           fact.path,
-          groupOf(fact.path, prop),
+          groupOf(fact.path, prop, asked),
           None,
           prop,
           typed.cell,
@@ -504,7 +506,7 @@ object BindingMerge:
         broughtBefore(line) ++ (if fact.singleValued then fact.presentWith else Set.empty)
       val prop = propFrom(line.prop, propOf(fact), brought)
       line.copy(
-        group = if line.group.isOpen then groupOf(line.key, prop) else line.group,
+        group = if line.group.isOpen then groupOf(line.key, prop, asked) else line.group,
         prop = prop,
         propBasis = if line.prop.isOpen then basisOf(prop) else line.propBasis,
         tpe = tpe.cell,

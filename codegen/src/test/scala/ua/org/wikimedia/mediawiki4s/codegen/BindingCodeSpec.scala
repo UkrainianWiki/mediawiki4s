@@ -239,7 +239,8 @@ class BindingCodeSpec extends AnyFlatSpec with Matchers:
   }
 
   /** The text with each comment on one line. */
-  private def unwrapped(text: String): String = text.replaceAll("""\n\s*\*(?!/) ?""", " ")
+  private def unwrapped(text: String): String =
+    text.replaceAll("""\n\s*(?:\* ?(?!/)|(?=\*/))""", " ")
 
   it should "refuse a field without a doc, a nested one too" in {
     refused(id, line("a", "title").copy(doc = "")) shouldBe

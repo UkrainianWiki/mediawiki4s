@@ -248,6 +248,13 @@ class RowMergeSpec extends AnyFlatSpec with Matchers:
     line(key("a", "string").copy(parts = Vector.empty)).presence shouldBe Open(Some("always"))
   }
 
+  it should "give no key of a module without prop values a group" in {
+    val one = facts(key("a", "string").copy(parts = Vector(Vector("always"))))
+    RowMerge(one, asked, None).file.lines.map(_.group) shouldBe Vector(Open(None))
+    RowMerge(one, BindingMerge.Asked(Set.empty, generator = false), None).file.lines
+      .map(line => (line.group, line.prop)) shouldBe Vector((Settled(""), Settled("always")))
+  }
+
   it should "tell what only impossible rows have, and not use it" in {
     val one = line(key("a", "string").copy(onlyImpossible = Vector("missing", "null")))
     one.presence shouldBe Settled("always")

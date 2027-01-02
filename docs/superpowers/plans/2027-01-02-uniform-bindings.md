@@ -173,10 +173,20 @@ Changed while it was built:
 
 A `Namespace` is never `none-if-empty`. A nested key's presence is that in its parent. A closed list is never guessed.
 
-- [ ] **Step 1: Failing spec,** a made-up file for each rule, and: a cell settled before by another basis that the rows contradict is reported and stays; the same facts twice change nothing; a recording afterwards in which an `always` key is missing is a contradiction that names both.
-- [ ] **Step 2:** `sbt "codegen/testOnly *RowMergeSpec *MainSpec"` fails. **Step 3:** implement. **Step 4:** it passes.
-- [ ] **Step 5: On the four modules,** into a folder under `target/`: compare with the trial's settled files. The differences must be those of the experiment (`logpage`, `centralids.local`, `sha1`) and those that the new rules explain (`title`, whose empty text means none); any other is a fault of the tool or of the merge. The figures go in the note.
-- [ ] **Step 6:** commit `codegen: facts from rows merged into the metadata`.
+- [x] **Step 1: Failing spec,** a made-up file for each rule, and: a cell settled before by another basis that the rows contradict is reported and stays; the same facts twice change nothing; a recording afterwards in which an `always` key is missing is a contradiction that names both.
+- [x] **Step 2:** `sbt "codegen/testOnly *RowMergeSpec *MainSpec"` fails. **Step 3:** implement. **Step 4:** it passes.
+- [x] **Step 5: On the four modules,** into a folder under `target/`: compare with the trial's settled files. The differences must be those of the experiment (`logpage`, `centralids.local`, `sha1`) and those that the new rules explain (`title`, whose empty text means none); any other is a fault of the tool or of the merge. The figures go in the note.
+- [x] **Step 6:** commit `codegen: facts from rows merged into the metadata`.
+
+Changed while it was built (the figures are in [the note](../../research/2027-01-02-binding-rows.md)):
+
+- **Null alone is read as missing,** so a key that is null in some row and never 0 or empty is `optional`, an id too.
+- **A number of which 0 was seen** has an open presence as long as its type is open: 0 means none for an id and nothing of the kind for a `Long`.
+- **A suggested type that the recording agrees with is settled,** as `recorded`.
+- **The rows are merged once more after the recording,** since a type that the recording settled may settle a presence.
+- **A cell that a person settled against the rows** has the basis `source` and `against the rows: presence` in the note; without the note it is reported each time.
+- **The keys inside a value settled as `Json`** by the rows or a person get no lines: the parameters of log entries have any shape.
+- **A key of a module without prop values** has no group, settled as `-`.
 
 ### Task 4: The generator
 
@@ -196,8 +206,8 @@ What changes against it:
 | rows at a nested path | the path of the head |
 | `checked` | refused when it is missing or is not the file's fingerprint; `Unchecked` needs a reason |
 
-- [ ] **Step 1: Failing spec.** Golden files for a module with a closed list, a shared type, a `since` and a part joined by `&`; one with a fixed row at a nested path; refusals: a field without `doc`, a stale and a missing `checked`, an unknown shared name. In `core`, `EntriesBindingSpec`: a selection of `suppressed` alone sends one value of each part; a selection that has `title` already sends no second alternative of `ids|title`; a missing boolean reads as false, one with a `since` as `None`.
-- [ ] **Step 2:** `sbt "codegen/testOnly *BindingCodeSpec *GeneratorSpec" "core/testOnly *EntriesBindingSpec *BindingSupportSpec"` fails. **Step 3:** implement. If `Gate` cannot hold parts, add the case to it in `query`, with its own spec; existing gates keep their meaning. **Step 4:** it passes, and `sbt generateModules coverageReport` leaves no change in git.
+- [x] **Step 1: Failing spec.** Golden files for a module with a closed list, a shared type, a `since` and a part joined by `&`; one with a fixed row at a nested path; refusals: a field without `doc`, a stale and a missing `checked`, an unknown shared name. In `core`, `EntriesBindingSpec`: a selection of `suppressed` alone sends one value of each part; a selection that has `title` already sends no second alternative of `ids|title`; a missing boolean reads as false, one with a `since` as `None`.
+- [x] **Step 2:** `sbt "codegen/testOnly *BindingCodeSpec *GeneratorSpec" "core/testOnly *EntriesBindingSpec *BindingSupportSpec"` fails. **Step 3:** implement. If `Gate` cannot hold parts, add the case to it in `query`, with its own spec; existing gates keep their meaning. **Step 4:** it passes, and `sbt generateModules coverageReport` leaves no change in git.
 - [ ] **Step 5:** `codegen/CONTRIBUTING.md`: the whole way, from `binding-rows.sh facts` to the generated file, and who settles what. Full checks of `codegen` and `core` side by side, lint, format, `sbt compatCheck`. Commit `codegen: bindings generated from rows, with descriptions and checked groups`.
 
 ---

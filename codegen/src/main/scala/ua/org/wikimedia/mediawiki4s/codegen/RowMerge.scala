@@ -18,7 +18,7 @@ object RowMerge:
   /** Merges `facts` into `before`, or into a new file. */
   def apply(facts: RowFacts, asked: Asked, before: Option[BindingFile]): Merged =
     val known = before.fold(Map.empty[String, BindingLine])(_.lines.map(l => l.key -> l).toMap)
-    val rows = Rows(facts, known.keySet)
+    val rows = Rows(facts, asked, known.keySet)
     val lines = rows.keys.map(key => rows.merged(known.getOrElse(key.path, blank(key.path)), key))
     val file = BindingFile(
       facts.path,
@@ -86,7 +86,7 @@ object RowMerge:
     val placed = parts.flatMap(labelOf).toSet
     (kept ++ fresh.filterNot(remark => placed(remark.label)).map(_.text)).mkString(RemarkEnd)
 
-  private final class Rows(facts: RowFacts, lined: Set[String]):
+  private final class Rows(facts: RowFacts, asked: BindingMerge.Asked, lined: Set[String]):
     private val byPath = facts.keys.map(key => key.path -> key).toMap
 
     private def parentOf(path: String): String = path.take(path.lastIndexOf('.') + 1)
@@ -118,7 +118,7 @@ object RowMerge:
       def basis(before: Cell, after: Cell, known: Option[Basis]): Option[Basis] =
         if before.isOpen && !after.isOpen then Some(Basis.Rows) else known
       val next = line.copy(
-        group = if line.group.isOpen then groupOf(line.key, filledProp) else line.group,
+        group = if line.group.isOpen then groupOf(line.key, filledProp, asked) else line.group,
         prop = filledProp,
         tpe = filledType,
         presence = filledPresence,

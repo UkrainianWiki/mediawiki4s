@@ -66,6 +66,28 @@ The last three changed no state of a key.
 
 **`check` on the trial's settled files** finds no difference in `allusers`, and ten in the other three that go back to three causes: `suppressed` of all three modules, and `actionhidden` and `params` of `logevents`, need prop values that the files do not name.
 
+**Merged into the metadata files.** `recordBinding` made the files of the four modules anew, without what the trial had settled, and the result was compared with the trial's files: the same 100 keys.
+
+| Column | Rows alone: settled | of them as the trial | open | Rows and a recording: settled | of them as the trial | open |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `prop` | 100 | 95 | 0 | 100 | 95 | 0 |
+| type | 93 | 92 | 7 | 93, and 6 by the recording | 98 | 1 |
+| presence | 94 | 90 | 6 | 98, and 2 by the recording | 96 | 0 |
+
+What is open in the rows alone are seven numbers and times without a kind (`newlen`, `oldlen`, `size`, `sizediff`, `editcount`, `centralids.local`, `blockexpiry`), and the presence of the six numbers: whether 0 means none hangs on the type. `blockexpiry` stays open, as it is a time or a text that says there is no end. The rows and the recording contradict each other nowhere. No key of the trial is missing, and `allusers` has 20 that the trial did not see (`recentactions`, `attachedwiki` and the parts of a block).
+
+Ten cells differ from the trial, and by the PHP the rows are right in nine:
+
+| Cell | By the rows | In the trial | Right |
+| --- | --- | --- | --- |
+| `logevents.actionhidden`, prop | <code>ids&#124;title</code> | <code>details&#124;ids&#124;title</code> | rows: `details` brings it only for some entries |
+| `logevents.params`, prop | <code>details&ids&#124;title</code> | `details` | rows |
+| `suppressed` of `logevents`, `recentchanges` and `usercontribs`, prop | parts | alternatives, and `always` | rows: a value brings only its share |
+| `logevents.logpage`, type | `PageId` | `Long` | rows |
+| `logevents.logpage`, presence | `none-if-empty` | `optional` | rows: 0 where there is no page |
+| `title` of `logevents` and `recentchanges`, presence | `none-if-empty` | `optional` | rows: an empty text means none |
+| `recentchanges.sha1`, presence | `optional` | `none-if-empty` | the trial, for old rows: no code of 1.47 writes an empty hash, so the rows count it as impossible |
+
 ## Five public wikis
 
 Counts from `commons.wikimedia.org`, `en.wikipedia.org`, `uk.wikipedia.org`, `crh.wikipedia.org` and `pl.wiktionary.org`, read on 2027-01-02 without an account, one request at a time. Only counts were kept. They settle nothing; they are a check of the trial's settled files.

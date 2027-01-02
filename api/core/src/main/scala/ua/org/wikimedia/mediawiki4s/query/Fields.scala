@@ -75,8 +75,8 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
   val labels: Vector[String] = specs.map(_.label)
 
   /** The prop values to send: each single-prop gate's value, every prop of an all-of gate, and for
-    * a gate with alternatives, as for each part of one with parts, its first prop unless one of them
-    * is already sent.
+    * a gate with alternatives, as for each part of one with parts, its first prop unless one of
+    * them is already sent.
     */
   def values: Set[String] =
     // what each gate needs one of

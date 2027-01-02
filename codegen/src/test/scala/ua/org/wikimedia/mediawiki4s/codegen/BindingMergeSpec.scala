@@ -122,6 +122,15 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     ).file.lines.map(_.prop) shouldBe Vector(Settled("always"))
   }
 
+  it should "give no key of a module without prop values a group" in {
+    BindingMerge(
+      recording(fact("a").copy(presentWith = Set(""))),
+      BindingMerge.Asked(Set.empty, generator = false),
+      everywhere,
+      None
+    ).file.lines.map(_.group) shouldBe Vector(Settled(""))
+  }
+
   it should "only suggest `always` when a prop value brought no key at all, or there is one value" in {
     val most = Set("ids", "title", "user")
     def alone(one: KeyFact) = merged(one).file.lines.map(_.prop)
