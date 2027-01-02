@@ -325,3 +325,114 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
         Instant.parse(revision("timestamp").str).isBefore(seeded.since) shouldBe false
       }
   }
+
+  /** What the lists give as the end of a block or a protection without one. */
+  private val NoEnd = "infinity"
+
+  /** The rows of a list, by what `key` holds. */
+  private def rowsBy(
+      wiki: Wiki[Identity],
+      list: String,
+      key: String,
+      params: (String, ParamValue)*
+  ): Map[String, collection.Map[String, ujson.Value]] =
+    query(wiki, (("list" -> Single(list)) +: params)*)(list).arr
+      .map(row => row(key).str -> row.obj)
+      .toMap
+
+  private def only(seeded: Seeded, state: StateId): String = seeded.targets(state) match
+    case Vector(target) => target
+    case other          => fail(s"not one target of $state: $other")
+
+  it should "block an account from a page and a namespace, and a range, until a date" taggedAs
+    Container in {
+      val seeded = OracleContainer.shared.seeded
+      val blocks = rowsBy(
+        ContainerWiki.wiki(),
+        "blocks",
+        "user",
+        "bkprop" -> Single("user|expiry|flags|range|restrictions"),
+        "bklimit" -> Single("max")
+      )
+      val partial = blocks(only(seeded, Catalogue.PartialBlock))
+      partial("partial") shouldBe ujson.True
+      partial("expiry").str should not be NoEnd
+      strings(partial("restrictions")("pages"), "title") shouldBe
+        Vector(only(seeded, Catalogue.OrdinaryPage))
+      partial("restrictions")("namespaces").arr.map(_.num.toInt).toVector shouldBe Vector(1)
+      val range = blocks(only(seeded, Catalogue.RangeBlock))
+      Vector("rangestart", "rangeend").map(range(_).str) shouldBe
+        Vector("198.51.100.0", "198.51.100.255")
+      range("partial") shouldBe ujson.False
+      range("expiry").str should not be NoEnd
+      blocks(only(seeded, Catalogue.EndlessBlock))("expiry").str shouldBe NoEnd
+    }
+
+  it should "watch a page, one until a date and one changed since" taggedAs Container in {
+    val seeded = OracleContainer.shared.seeded
+    val watched = rowsBy(
+      loggedIn(ContainerWiki.patroller),
+      "watchlist",
+      "title",
+      "wlprop" -> Single("title|expiry|notificationtimestamp"),
+      "wllimit" -> Single("max")
+    )
+    def expires(state: StateId): Boolean =
+      watched(only(seeded, state))("expiry") != ujson.False
+    def marked(state: StateId): Boolean =
+      watched(only(seeded, state))("notificationtimestamp").str.nonEmpty
+    val states = Vector(Catalogue.Watched, Catalogue.WatchedUntil, Catalogue.WatchedChanged)
+    states.map(expires) shouldBe Vector(false, true, false)
+    states.map(marked) shouldBe Vector(false, false, true)
+  }
+
+  it should "protect two titles against creation, one until a date" taggedAs Container in {
+    val seeded = OracleContainer.shared.seeded
+    val titles = rowsBy(
+      ContainerWiki.wiki(),
+      "protectedtitles",
+      "title",
+      "ptprop" -> Single("level|expiry"),
+      "ptlimit" -> Single("max")
+    )
+    val endless = titles(only(seeded, Catalogue.TitleProtected))
+    val until = titles(only(seeded, Catalogue.TitleProtectedUntil))
+    Vector(endless, until).map(_("level").str) shouldBe Vector("sysop", "sysop")
+    endless("expiry").str shouldBe NoEnd
+    until("expiry").str should not be NoEnd
+  }
+
+  it should "delete a file, and one whose old version has its parts hidden" taggedAs Container in {
+    val seeded = OracleContainer.shared.seeded
+    val versions = query(
+      loggedIn(ContainerWiki.account),
+      "list" -> Single("filearchive"),
+      "faprefix" -> Single(Seeder.fileNamePrefix(seeded.prefix)),
+      "faprop" -> Single("user|description"),
+      "falimit" -> Single("max")
+    )("filearchive").arr.toVector.map(_.obj).groupBy(_("title").str)
+    val flags = Vector("filehidden", "userhidden", "commenthidden")
+    def hidden(state: StateId): Vector[Vector[String]] =
+      versions(only(seeded, state)).map(row => flags.filter(row.contains))
+    hidden(Catalogue.DeletedFile) shouldBe Vector(Vector.empty)
+    hidden(Catalogue.DeletedFilePartsHidden) should contain theSameElementsAs
+      Vector(Vector.empty, flags)
+    hidden(Catalogue.DeletedFilePartsSuppressed) should contain theSameElementsAs
+      Vector(Vector.empty, flags)
+    versions(only(seeded, Catalogue.DeletedFilePartsSuppressed)).count(
+      _.contains("suppressed")
+    ) shouldBe 1
+  }
+
+  it should "suppress a watched change's user and comment for the watcher" taggedAs Container in {
+    val seeded = OracleContainer.shared.seeded
+    val row = rowsBy(
+      loggedIn(ContainerWiki.patroller),
+      "watchlist",
+      "title",
+      "wlprop" -> Single("title|user|comment"),
+      "wllimit" -> Single("max")
+    )(only(seeded, Catalogue.WatchedSuppressed))
+    Vector("userhidden", "commenthidden", "suppressed").filterNot(row.contains) shouldBe empty
+    Vector("user", "comment").filter(row.contains) shouldBe empty
+  }

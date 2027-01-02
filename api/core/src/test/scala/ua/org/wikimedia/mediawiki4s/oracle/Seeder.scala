@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
-import ua.org.wikimedia.mediawiki4s.title.{File, FileName, FileTitle, PageRef, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{File, FileName, FileTitle, Namespace, PageRef, PageTitle}
 import java.time.format.DateTimeFormatter
 import java.time.ZoneOffset
 import java.time.{Duration, Instant}
@@ -23,10 +23,11 @@ import ua.org.wikimedia.mediawiki4s.model.{
 }
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Items, Suppress}
-import ua.org.wikimedia.mediawiki4s.modules.generated.UnblockParams
+import ua.org.wikimedia.mediawiki4s.modules.generated.{UnblockParams, WatchParams}
 import ua.org.wikimedia.mediawiki4s.oracle.scan.SeedAttempts
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.{ApiError, ContainerWiki, Wiki}
-import ua.org.wikimedia.mediawiki4s.user.UserName
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Creates the states of [[Catalogue]] on the container's wiki through the typed writes, every
   * title under `Oracle {run}/`, and records which revisions, log entries, titles and accounts it
@@ -49,12 +50,17 @@ import ua.org.wikimedia.mediawiki4s.user.UserName
   *   `ExampleOracleBlocked`, blocked by the seeding
   * @param hidden
   *   `ExampleOracleHidden`, blocked by the seeding with the name hidden
+  * @param partial
+  *   `ExampleOraclePartial`, blocked by the seeding from a page and a namespace
+  * @param watcher
+  *   the account on whose watchlist the seeding puts pages, that of [[Reader.Sysop]]: a watchlist
+  *   is read by its own user only
   * @param attempts
   *   how a failed step is taken: strictly (the failure ends the seeding, the response oracle's
   *   mode), or skipped and recorded as a gap in [[Seeded.gaps]] (a version scan's). Each state's
   *   writes are one step, named after the state, and the reads of its titles' log entries another
   *   ([[Seeder.logsStep]], `{state} logs`); the shared steps ([[PurgeLinksStep]],
-  *   [[AwaitPurgeStep]], [[AwaitIndexStep]], [[ChangesStep]]) name no state.
+  *   [[AwaitPurgeStep]], [[AwaitIndexStep]], [[ChangesStep]], [[IdsStep]]) name no state.
   */
 final class Seeder(
     admin: Wiki[Identity],
@@ -62,6 +68,8 @@ final class Seeder(
     editor: Wiki[Identity],
     blocked: Wiki[Identity],
     hidden: Wiki[Identity],
+    partial: Wiki[Identity],
+    watcher: Wiki[Identity],
     attempts: SeedAttempts = SeedAttempts.strict()
 ):
   import Catalogue.*
@@ -69,6 +77,12 @@ final class Seeder(
 
   /** The waits of this seeder's runs, in order (one seeder seeds one run). */
   private val waited = ArrayBuffer.empty[Waited]
+
+  /** The ids of the pages this seeder's edits answered and of the files it deleted, which the rows
+    * of their logs keep after the deletion, and of its blocks.
+    */
+  private val editedPages = ArrayBuffer.empty[Long]
+  private val blocks = ArrayBuffer.empty[Long]
 
   /** Creates every state under "Oracle {run}/" and returns what it made. A container an earlier run
     * seeded is fine: the pages, revisions and log entries are made anew under the run's prefix, and
@@ -87,6 +101,9 @@ final class Seeder(
     val oldDeleted = s"${fileNamePrefix(prefix)}Old version deleted.png"
     val oldHidden = s"${fileNamePrefix(prefix)}Old version hidden.png"
     val oldSuppressed = s"${fileNamePrefix(prefix)}Old version suppressed.png"
+    val deletedFileName = s"${fileNamePrefix(prefix)}Deleted.png"
+    val deletedHidden = s"${fileNamePrefix(prefix)}Deleted parts hidden.png"
+    val deletedSuppressed = s"${fileNamePrefix(prefix)}Deleted parts suppressed.png"
     val inFull = s"[[$fullCategory]]"
 
     val pages = Vector(
@@ -214,7 +231,24 @@ final class Seeder(
           Seq(Hide.Content, Hide.Comment),
           Suppress.Yes
         )
-      )
+      ),
+      ofState(Watched)(watchedPage(Watched, page("Watched"), None)),
+      ofState(WatchedUntil)(watchedPage(WatchedUntil, page("Watched until"), Some(Until))),
+      ofState(WatchedChanged)(watchedAndChanged(page("Watched changed"))),
+      ofState(TitleProtected)(
+        titleProtected(TitleProtected, page("Title protected"), Infinite)
+      ),
+      ofState(TitleProtectedUntil)(
+        titleProtected(TitleProtectedUntil, page("Title protected until"), Until)
+      ),
+      ofState(DeletedFile)(deletedFile(deletedFileName)),
+      ofState(DeletedFilePartsHidden)(
+        deletedFileWithPartsHidden(DeletedFilePartsHidden, deletedHidden, Suppress.No)
+      ),
+      ofState(DeletedFilePartsSuppressed)(
+        deletedFileWithPartsHidden(DeletedFilePartsSuppressed, deletedSuppressed, Suppress.Yes)
+      ),
+      ofState(WatchedSuppressed)(watchedAndSuppressed(page("Watched suppressed")))
     )
     val accounts = Vector(
       attempts.attempt(Editor.name, Editor)(account(Editor, editor)),
@@ -229,7 +263,9 @@ final class Seeder(
           _.hidename(),
           run
         )
-      )
+      ),
+      attempts.attempt(PartialBlock.name, PartialBlock)(partialBlock(PageTitle(ordinary), run)),
+      attempts.attempt(RangeBlock.name, RangeBlock)(rangeBlock(run))
     ).flatten
     val written = joined(pages ++ accounts.map(_.made))
     val pageTitles = written.titles.keys.toVector
@@ -259,6 +295,7 @@ final class Seeder(
     val changes = attempts
       .attempt(ChangesStep)(changesOf(all.revisions, all.logs, started))
       .getOrElse(Map.empty)
+    val known = attempts.attempt(IdsStep)(knownIds(pageTitles)).getOrElse(Known.empty)
     Seeded(
       run,
       prefix,
@@ -270,7 +307,14 @@ final class Seeder(
       all.targets,
       started,
       waited.toVector,
-      attempts.gaps
+      attempts.gaps,
+      Map(
+        Seeded.PageIds -> (known.pages ++ editedPages),
+        Seeded.RevisionIds -> known.revisions,
+        Seeded.UserIds -> known.users,
+        Seeded.BlockIds -> blocks.toSet
+      ),
+      known.accounts
     )
 
   /** What `work` made for `state`, or nothing when [[attempts]] skipped it. */
@@ -280,7 +324,9 @@ final class Seeder(
   /** One saved edit's revision id. */
   private def save(wiki: Wiki[Identity], title: String, text: String): Long =
     wiki.pages.save(PageTitle(title), text, Summary) match
-      case EditResult.Saved(_, _, _, revId, _, _) => revId.value
+      case EditResult.Saved(pageId, _, _, revId, _, _) =>
+        editedPages += pageId.value
+        revId.value
       case other => throw IllegalStateException(s"$title was not saved: $other")
 
   private def created(state: StateId, title: String, text: String): Made =
@@ -334,6 +380,11 @@ final class Seeder(
     * so a row written after it would stay and be read or not depending on timing.
     */
   private def deleted(title: String, revisions: Vector[Long]): Long =
+    awaitChanges(title, revisions)
+    delete(title)
+
+  /** Waits until recentchanges holds a row of each of `revisions` of `title`. */
+  private def awaitChanges(title: String, revisions: Vector[Long]): Unit =
     val params = RecentChangesParams()
       .title(PageTitle(title))
       .`type`(RecentChangesParams.Type.Edit, RecentChangesParams.Type.New)
@@ -347,6 +398,8 @@ final class Seeder(
         unwritten
       )
     )
+
+  private def delete(title: String): Long =
     admin.call(Delete(PageTitle(title), Reason)) match
       case DeleteResult.Deleted(_, logId) => logId.value
       case other => throw IllegalStateException(s"$title was not deleted: $other")
@@ -472,6 +525,115 @@ final class Seeder(
       .reason(Reason)
     done(title, admin.call(RevisionDelete(params)))
     two
+
+  /** A file of one version, deleted. An upload writes a log entry and no edit, so there is no row
+    * of an edit to wait for.
+    */
+  private def deletedFile(fileName: String): Made =
+    upload(fileName, "A file that is deleted.")
+    val title = FilePrefix + fileName
+    made(DeletedFile, title, Vector.empty) ++ Made.log(deletedUpload(title), DeletedFile)
+
+  /** Deletes the file `title`, after reading the id of its page: an upload's answer has none. */
+  private def deletedUpload(title: String): Long =
+    val ids = pagesOf(Vector(title)).map(_.id)
+    if ids.isEmpty then throw IllegalStateException(s"$title has no page")
+    editedPages ++= ids
+    delete(title)
+
+  /** A file of two versions, deleted after its old version's parts were hidden
+    * ([[fileWithOldVersionHidden]]): the archive keeps the hidden bits.
+    */
+  private def deletedFileWithPartsHidden(
+      state: StateId,
+      fileName: String,
+      suppress: Suppress
+  ): Made =
+    val two = fileWithOldVersionHidden(state, fileName, suppress)
+    deletedUpload(FilePrefix + fileName)
+    two
+
+  /** A watched page whose only revision has its user and comment suppressed after it is watched:
+    * the watchlist shows a page's latest change, whose text alone cannot be hidden.
+    */
+  private def watchedAndSuppressed(title: String): Made =
+    val page = watchedPage(WatchedSuppressed, title, None)
+    val revisions = page.revisions.keys.toVector.map(RevisionId(_))
+    val params = RevisionDeleteParams(Items.Revisions(revisions, Some(PageTitle(title))))
+      .hide(Hide.User, Hide.Comment)
+      .suppress(Suppress.Yes)
+      .reason(Reason)
+    done(title, admin.call(RevisionDelete(params)))
+    page
+
+  /** A page the editor made, on the watcher's watchlist, until `expiry` when there is one. The page
+    * is watched once recentchanges holds its edit, so that the edit itself does not mark it as
+    * changed since the watcher's last visit.
+    */
+  private def watchedPage(state: StateId, title: String, expiry: Option[String]): Made =
+    val revision = save(editor, title, "A watched page.")
+    awaitChanges(title, Vector(revision))
+    watch(title, expiry)
+    made(state, title, Vector(revision))
+
+  /** A watched page that the editor changes afterwards, once the watchlist says so: the wiki marks
+    * the page in an update it defers until the edit's answer is sent.
+    */
+  private def watchedAndChanged(title: String): Made =
+    val first = watchedPage(WatchedChanged, title, None)
+    val second = save(editor, title, "A watched page, changed.")
+    def unmarked(): Vector[String] =
+      val rows = watcher
+        .request(
+          ApiRequest(
+            "query",
+            "list" -> ParamValue.Single("watchlist"),
+            "wlprop" -> ParamValue.Single("title|notificationtimestamp"),
+            "wllimit" -> ParamValue.Single("max")
+          )
+        )
+        .body("query")("watchlist")
+        .arr
+        .map(_.obj)
+      val marked = rows.exists(row =>
+        row.get("title").contains(ujson.Str(title)) &&
+          row.get("notificationtimestamp").exists(_.str.nonEmpty)
+      )
+      if marked then Vector.empty else Vector(title)
+    waited += Waited(
+      WatchedChanges,
+      awaitNone(
+        "changed pages the watchlist does not mark",
+        PurgeTimeout,
+        PurgeInterval,
+        Clock,
+        Sleep
+      )(
+        unmarked
+      )
+    )
+    first ++ Made(Map.empty, Map(second -> WatchedChanged), Map.empty, Map.empty)
+
+  /** Puts `title` on the watcher's watchlist. No typed binding of `watch` exists, so its generated
+    * params go through the raw tier. Its snapshot has no `expiry`, which a wiki has only with
+    * `$wgWatchlistExpiry`; an answer that does not repeat it means the wiki ignored it, and fails.
+    */
+  private def watch(title: String, expiry: Option[String]): Unit =
+    val params = WatchParams().pages(PageSelection.Titles(Seq(PageTitle(title))))
+    val request =
+      expiry.fold(params)(value => params.param("expiry", ParamValue.Single(value))).toRequest
+    val answered = watcher.request(request).body("watch")(0).obj
+    if !answered.get("watched").contains(ujson.True) then
+      throw IllegalStateException(s"$title was not watched")
+    if expiry.isDefined && !answered.contains("expiry") then
+      throw IllegalStateException(s"$title is watched without an end")
+
+  /** A title without a page that only sysops may create, until `expiry`. */
+  private def titleProtected(state: StateId, title: String, expiry: String): Made =
+    admin.call(Protect(PageTitle(title), CreationProtection, expiry, Reason)) match
+      case ProtectResult.Protected(_, protections) if protections.nonEmpty =>
+        made(state, title, Vector.empty)
+      case other => throw IllegalStateException(s"$title was not protected: $other")
 
   /** Waits until no row of recentchanges is left of an edit of the pages the seeding deleted (the
     * deletion removes them, `LinksDeletionUpdate`), so that every later read of recentchanges sees
@@ -631,16 +793,99 @@ final class Seeder(
       .collectFirst { case Some(saved) => saved }
       .getOrElse(throw IllegalStateException(s"$name stayed blocked: no edit of this run"))
     val edited = Made(Map(title -> state), Map(revision -> state), Map.empty, Map.empty)
-    val reblock = block(BlockParams(BlockParams.Target.Reblock(UserName(name))))
-      .expiry(Infinite)
-      .reason(s"$Reason $run")
-    try
-      admin.call(Block(reblock)) match
-        case BlockResult.Blocked(_, _, _, _) => ()
-        case other => throw IllegalStateException(s"$name was not blocked: $other")
-    catch case _: BlockError.AlreadyBlocked => ()
+    placeBlock(
+      name,
+      block(BlockParams(BlockParams.Target.Reblock(UserName(name)))).expiry(Infinite),
+      run
+    )
     val log = latestBlock(state, name)
     Account(state, name, Vector(edited, log, Made.target(state, name)).reduce(_ ++ _))
+
+  /** Places `block` on `name`, its reason naming the run; a block equal to it is left in place. */
+  private def placeBlock(name: String, block: BlockParams, run: String): Unit =
+    try
+      admin.call(Block(block.reason(s"$Reason $run"))) match
+        case BlockResult.Blocked(_, id, _, _) => blocks ++= id.map(_.value)
+        case other => throw IllegalStateException(s"$name was not blocked: $other")
+    catch case _: BlockError.AlreadyBlocked => ()
+
+  /** The account blocked from `from` and the talk pages, until a date; an earlier run's block, from
+    * that run's page, is replaced. A wiki before 1.33 has no partial blocks and ignores the
+    * parameters, so the block is read back.
+    */
+  private def partialBlock(from: PageTitle, run: String): Account =
+    val name = partial.session.userInfo.user.wire
+    val block = BlockParams(BlockParams.Target.Reblock(UserName(name)))
+      .partial()
+      .pagerestrictions(from)
+      .namespacerestrictions(Namespace.Talk)
+      // MediaWiki refuses a partial block that takes the account's own talk page from it, unless
+      // the user talk pages are among the namespaces.
+      .allowusertalk()
+      .expiry(Until)
+    placeBlock(name, block, run)
+    val placed = admin
+      .request(
+        ApiRequest(
+          "query",
+          "list" -> ParamValue.Single("blocks"),
+          "bkusers" -> ParamValue.Single(name),
+          "bkprop" -> ParamValue.Single("flags")
+        )
+      )
+      .body("query")("blocks")
+      .arr
+    if !placed.exists(_.obj.get("partial").contains(ujson.True)) then
+      throw IllegalStateException(s"$name is not blocked partially")
+    Account(PartialBlock, name, latestBlock(PartialBlock, name) ++ Made.target(PartialBlock, name))
+
+  /** A block of [[BlockedRange]] until a date, an earlier run's replaced. Its rows name the range
+    * as their user.
+    */
+  private def rangeBlock(run: String): Account =
+    val range = UserTarget.Range(BlockedRange)
+    placeBlock(
+      BlockedRange,
+      BlockParams(BlockParams.Target.Reblock(range)).expiry(Until),
+      run
+    )
+    Account(
+      RangeBlock,
+      BlockedRange,
+      latestBlock(RangeBlock, BlockedRange) ++ Made.target(RangeBlock, BlockedRange)
+    )
+
+  /** The ids of the pages of `titles` that are there and of their latest revisions, which a
+    * protection or a second upload wrote itself, and the ids and names of the accounts the seeding
+    * used.
+    */
+  private def knownIds(titles: Vector[String]): Known =
+    val wikis = Vector(admin, editor, blocked, hidden, partial, watcher)
+    val names = wikis.map(_.session.userInfo.user.wire).distinct
+    val users = admin.pager(Users.byNames(names.map(UserName(_)), Users.identity)).all.collect {
+      case UserLookup.Found(user) => user.userid.value
+    }
+    val pages = pagesOf(titles)
+    Known(pages.map(_.id).toSet, pages.map(_.latest).toSet, users.toSet, names.toSet)
+
+  /** The pages of `titles` that are there. */
+  private def pagesOf(titles: Vector[String]): Vector[PageIds] =
+    for
+      some <- titles.grouped(TitlesPerRequest).toVector
+      page <- admin
+        .request(
+          ApiRequest(
+            "query",
+            "prop" -> ParamValue.Single("info"),
+            "titles" -> ParamValue.Multi(some)
+          )
+        )
+        .body("query")("pages")
+        .arr
+        .map(_.obj)
+      id <- page.get("pageid")
+      latest <- page.get("lastrevid")
+    yield PageIds(id.num.toLong, latest.num.toLong)
 
   /** Lifts the block an earlier run left on `name`. No typed binding of `unblock` exists, so its
     * generated params go through the raw tier (`wiki.request`; the session fills the csrf token). A
@@ -681,6 +926,9 @@ object Seeder:
   val AwaitIndexStep = "await index"
   val ChangesStep = "changes"
 
+  /** The step that reads the ids no row is labelled by ([[Seeded.ids]]). */
+  val IdsStep = "ids"
+
   /** The step that reads a state's log entries by title, apart from the state's own writes, so that
     * a gap of either is told by its step.
     */
@@ -692,6 +940,17 @@ object Seeder:
 
   val Infinite = "infinite"
 
+  /** The end of the blocks, protections and watched pages that have one. */
+  val Until = "1 month"
+
+  /** The range of addresses the seeding blocks: TEST-NET-2, kept for documentation (RFC 5737), from
+    * which nothing edits.
+    */
+  val BlockedRange = "198.51.100.0/24"
+
+  /** How many titles one request names, for a reader without `apihighlimits` too. */
+  private val TitlesPerRequest = 50
+
   /** How far before the run's start the seeder reads recentchanges, for the wiki's clock. */
   val ClockMargin: Duration = Duration.ofMinutes(1)
 
@@ -702,10 +961,12 @@ object Seeder:
   val PurgeInterval: Duration = Duration.ofMillis(200)
 
   /** The kinds of [[Waited]]: recentchanges holding a page's edits before its deletion, no row left
-    * of the deleted pages' edits, the search index holding the run's pages.
+    * of the deleted pages' edits, the watchlist marking a changed page, the search index holding
+    * the run's pages.
     */
   val UnwrittenChanges = "recentchanges rows of a page before its deletion"
   val DeletedChanges = "recentchanges rows of the deleted pages gone"
+  val WatchedChanges = "watchlist marking a changed page"
   val SearchIndex = "search index holding the run's pages"
 
   /** How many times a reused account is unblocked for its edit before the seeding gives up. */
@@ -741,6 +1002,9 @@ object Seeder:
 
   /** Edits and moves for sysops only. */
   val Protections: Seq[(String, String)] = Seq("edit" -> "sysop", "move" -> "sysop")
+
+  /** Creation for sysops only. */
+  val CreationProtection: Seq[(String, String)] = Seq("create" -> "sysop")
 
   /** The language prefixes `setup.sh` adds to the interwiki table. */
   val LanguagePrefixes: Vector[String] = Vector("de", "fr")
@@ -779,7 +1043,10 @@ object Seeder:
     Catalogue.OldVersionSuppressed,
     Catalogue.ActionHidden,
     Catalogue.LogCommentHidden,
-    Catalogue.LogSuppressed
+    Catalogue.LogSuppressed,
+    Catalogue.DeletedFilePartsHidden,
+    Catalogue.DeletedFilePartsSuppressed,
+    Catalogue.WatchedSuppressed
   )
 
   /** The logs a block entry is written to: `block`, or `suppress` for a block that hides the name.
@@ -815,6 +1082,20 @@ object Seeder:
     title.startsWith(prefix) || name.startsWith(prefix) ||
     title.startsWith(SpecialPrefix) && subpage.startsWith(prefix) ||
     title.startsWith(FilePrefix) && name.startsWith(fileNamePrefix(prefix))
+
+  /** A page's id and that of its latest revision. */
+  private final case class PageIds(id: Long, latest: Long)
+
+  /** The pages' ids and latest revisions, and the ids and names of the accounts. */
+  private final case class Known(
+      pages: Set[Long],
+      revisions: Set[Long],
+      users: Set[Long],
+      accounts: Set[String]
+  )
+
+  private object Known:
+    val empty: Known = Known(Set.empty, Set.empty, Set.empty, Set.empty)
 
   /** Titles, revisions, log entries and targets made in their states. */
   private final case class Made(

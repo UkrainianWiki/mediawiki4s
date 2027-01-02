@@ -11,7 +11,11 @@ package ua.org.wikimedia.mediawiki4s.oracle
   * nor an example held the key, under the rows, in an element with a seeded state (the state an
   * absence would be recorded with), with the value 0 or "", the value an `optionalId` or a text
   * field reads as none; an example is never evidence of none. `singleValued`: `presentWith` came
-  * from single-value answers, not from the fallback (false also when it is empty).
+  * from single-value answers, not from the fallback (false also when it is empty). `matches`: the
+  * kinds ([[Seeded.kinds]]) whose seeded ids or names every value of the key was among, in the
+  * answers that are neither baselines nor examples; a 0 or "" stands for none and is passed over,
+  * and a key without another value has no kind. It only suggests a kind: the ids of a small wiki
+  * are small numbers, so one can be among another kind's by chance.
   */
 final case class KeyFacts(
     path: KeyPath,
@@ -21,10 +25,33 @@ final case class KeyFacts(
     absentInFound: Set[(StateId, Reader)],
     fromExamplesOnly: Boolean,
     zeroOrEmptySeen: Boolean,
-    singleValued: Boolean
+    singleValued: Boolean,
+    matches: Set[String] = Set.empty
 )
 
-final case class Observed(module: String, keys: Map[KeyPath, KeyFacts], own: Set[KeyPath])
+/** The facts of a module's answers.
+  *
+  * @param rows
+  *   where its rows sit; None for an answer that is one row
+  * @param keptByReader
+  *   how many rows the run seeded each reader's answers hold, every request's together, without the
+  *   examples and the baselines; 0 for an answer that is one row
+  * @param notAnswered
+  *   the prop values that no answer of a reader had although another reader's did, the examples and
+  *   the baselines left out: not asked of it (`OracleModule.restrictedValues`) or refused to it. A
+  *   key of such a value is not seen absent for that reader, whatever `absentIn` lacks; a module
+  *   without a prop parameter has the one value "" ([[Observer.FixedProps]])
+  */
+final case class Observed(
+    module: String,
+    keys: Map[KeyPath, KeyFacts],
+    own: Set[KeyPath],
+    rows: Option[KeyPath] = None,
+    keptByReader: Map[Reader, Int] = Map.empty,
+    notAnswered: Map[Reader, Set[String]] = Map.empty
+):
+  /** The rows kept for every reader together. */
+  def keptRows: Int = keptByReader.values.sum
 
 object Observed:
 
@@ -86,6 +113,7 @@ object Observed:
     val found =
       seen.map(s => s.copy(answer = s.answer.copy(body = Claims.foundPagesOnly(s.answer.body))))
     val all = seen.flatMap(_.paths).toSet
+    val kinds = seeded.kinds
     val keys = all.iterator.map { path =>
       val held = seen.filter(_.paths.contains(path))
       val presence = presentValues(held.filterNot(_.answer.isBaseline).map(_.answer.props))
@@ -97,7 +125,8 @@ object Observed:
         absences(path, presence.values, found, rowPath, seeded),
         held.forall(_.answer.isExample),
         zeroOrEmptySeen(path, held, rowPath, seeded),
-        presence.single
+        presence.single,
+        matches(path, counted(held), kinds)
       )
       path -> facts
     }.toMap
@@ -112,7 +141,22 @@ object Observed:
       .flatMap(_.paths)
       .toSet
       .filterNot(enveloped) -- baseline
-    Observed(module, keys, own)
+    val byReader = counted(seen).map(_.answer).groupBy(_.reader)
+    val answered = byReader.values.flatten.flatMap(_.props).toSet
+    val readers =
+      Reader.values.toVector.map(reader => reader -> byReader.getOrElse(reader, Seq.empty))
+    val kept = readers.map((reader, own) =>
+      reader -> rowPath.fold(0)(at => own.map(one => KeyPath.at(one.body, at).size).sum)
+    )
+    val missed = readers.map((reader, own) => reader -> (answered -- own.flatMap(_.props)))
+    Observed(
+      module,
+      keys,
+      own,
+      rows,
+      kept.toMap,
+      missed.filter((_, values) => values.nonEmpty).toMap
+    )
 
   /** The facts of answers without maps. */
   def apply(module: String, rows: Option[KeyPath], answers: Seq[Answer], seeded: Seeded): Observed =
@@ -122,6 +166,23 @@ object Observed:
     case ujson.Num(number) => number == 0
     case ujson.Str(text)   => text.isEmpty
     case _                 => false
+
+  /** The kinds every value at the path was of ([[KeyFacts.matches]]). */
+  private def matches(
+      path: KeyPath,
+      seen: Seq[Seen],
+      kinds: Map[String, Set[String]]
+  ): Set[String] =
+    val values =
+      seen.flatMap(s => KeyPath.at(s.answer.body, path)).filterNot(zeroOrEmpty).map(textOf).distinct
+    if values.isEmpty then Set.empty
+    else kinds.collect { case (kind, known) if values.forall(_.exists(known)) => kind }.toSet
+
+  /** The value as a seeded id or name would be written; None for one that is neither. */
+  private def textOf(value: ujson.Value): Option[String] = value match
+    case ujson.Num(number) if JsonType.of(value) == JsonType.Integer => Some(number.toLong.toString)
+    case ujson.Str(text)                                             => Some(text)
+    case _                                                           => None
 
   private def rowElements(rows: KeyPath): KeyPath =
     if rows.segments.lastOption.contains(KeyPath.Elements) then rows else rows.elements

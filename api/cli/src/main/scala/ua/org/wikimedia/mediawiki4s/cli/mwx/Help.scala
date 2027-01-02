@@ -263,10 +263,8 @@ private[mediawiki4s] object Help:
       )
 
   private def keyCell(key: AnswerKey): String =
-    val kind = key.kind match
-      case AnswerKind.Id(idType) => idType.toString
-      case other                 => other.toString
-    s"${key.path} ($kind)"
+    val name = StepTemplate.kindName(key.kind)
+    s"${key.path} (${if Conditions.isUser(key.kind) then s"a $name" else name})"
 
   /** A parameter a field feeds: its wire name, with its module's path when another module's, the
     * values its case sends beside it, the condition, and whether it holds on any wiki.
@@ -290,8 +288,26 @@ private[mediawiki4s] object Help:
       "when its namespace is File, without the prefix"
     case LinkCondition.CategoryNamespaceWithoutPrefix =>
       "when its namespace is Category, without the prefix"
-    case LinkCondition.WithoutPrefix => "without its namespace's prefix"
-    case LinkCondition.WithPrefix    => "with its namespace's prefix added"
+    case LinkCondition.WithoutPrefix         => "without its namespace's prefix"
+    case LinkCondition.WithPrefix            => "with its namespace's prefix added"
+    case LinkCondition.UserForms(takes)      => s"when it is ${formsOf(takes)}"
+    case LinkCondition.ValidUserForms(takes) => s"when it is ${formsOf(takes)}, a valid one"
+
+  private def formsOf(takes: Set[UserType]): String =
+    oneOf(UserForms.collect { case (form, name) if takes(form) => name })
+
+  /** The names as a list: `a`, `a or b`, `a, b or c`. */
+  private def oneOf(names: Vector[String]): String = names match
+    case first :+ last if first.nonEmpty => s"${first.mkString(", ")} or $last"
+    case _                               => names.mkString
+
+  /** The forms of whoever did something, as help names them. */
+  private val UserForms = Vector(
+    UserType.Name -> "a name",
+    UserType.Temp -> "a temporary account",
+    UserType.Ip -> "an IP address",
+    UserType.Interwiki -> "an imported author"
+  )
 
   /** The fields that feed a parameter, the keys of every answer first, by the condition they need:
     * those that need none first.

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
 import ua.org.wikimedia.mediawiki4s.modules.Compare
+import ua.org.wikimedia.mediawiki4s.modules.generated.WatchlistParams
 
 /** A request the server is expected to refuse: its module, reader, shape and the `ApiError` code,
   * with the reason. A unit's shape names its form ([[Shape.Unit]]), so an entry expects the refusal
@@ -94,6 +95,28 @@ object OracleRefusals:
   private def parsedVisibility(state: StateId): Vector[Shape] =
     OracleModules.ParsedVisibility.toVector.sorted
       .map(Shape.Unit(_, OracleModules.oldidForm(state)))
+
+  /** `list=watchlist` is a user's own (`ApiBase::getWatchlistUser`, `notloggedin`). */
+  private val OwnWatchlist = "an anonymous reader has no watchlist"
+
+  /** MediaWiki's example of another user's watchlist names an account the container lacks
+    * (`ApiBase::getWatchlistUser`, `bad_wlowner`).
+    */
+  private val OtherWatchlist = "the example's wlowner has no account"
+  private val OtherWatchlistExample = 6
+
+  /** The refusals of the modules without a binding ([[RecordedModules]]), apart from [[entries]]
+    * because a version scan does not observe them and would find these stale.
+    */
+  lazy val recorded: Vector[ExpectedRefusal] =
+    val watchlist = WatchlistParams.meta.path
+    val own = Shape.AllValues +:
+      (OracleModules.snapshotPropValues(watchlist).toVector.flatten.map(Shape.PropValue(_)) ++
+        (0 until OtherWatchlistExample).map(Shape.Example(_)))
+    each(watchlist, "notloggedin", OwnWatchlist)(Reader.Anonymous)(own*) ++
+      each(watchlist, "bad_wlowner", OtherWatchlist)(AllReaders*)(
+        Shape.Example(OtherWatchlistExample)
+      )
 
   val entries: Vector[ExpectedRefusal] = Vector(
     each("compare", MissingContent, HiddenText)(Reader.Anonymous, Reader.Sysop)(

@@ -58,3 +58,36 @@ class RowSourceSpec extends AnyFlatSpec with Matchers:
     RowSource.of(query("meta" -> "siteinfo"), RowMode.Responses, Facts.default) shouldBe
       RowSource.Unknown
   }
+
+  it should "know where each prop with an answer key holds it" in {
+    val props = Facts.default.docs.modules.filter(m => m.group == "prop" && m.answerKeys.nonEmpty)
+    def name(path: String) = path.stripPrefix("query+")
+    val inPage = Set("info", "pageimages", "proofread")
+    val inArray = Set(
+      "categories",
+      "globalusage",
+      "imageinfo",
+      "images",
+      "langlinks",
+      "links",
+      "redirects",
+      "revisions",
+      "templates"
+    )
+    withClue(
+      "a new prop is looked up in its source and added here, and to RowSource if in the page"
+    )(
+      props.map(m => name(m.path)).toSet shouldBe inPage ++ inArray
+    )
+    for prop <- props do
+      withClue(prop.path) {
+        val at = name(prop.path)
+        val keys = prop.answerKeys.map(_.path)
+        RowSource
+          .of(query("prop" -> at, "titles" -> "A"), RowMode.Pages, Facts.default)
+          .fields
+          .filter(_.field.source == AnswerSource.Module(prop.path))
+          .map(_.paths.map(_.toString)) shouldBe
+          keys.map(key => Vector(if inPage(at) then key else s"$at[].$key"))
+      }
+  }

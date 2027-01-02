@@ -28,7 +28,9 @@ object Placeholder:
     */
   val Started: Instant = Instant.parse("2020-01-01T00:00:00Z")
 
-  /** The oracle's accounts, which `setup.sh` creates, and two names without an account. */
+  /** The oracle's accounts the bound modules' requests name, which `setup.sh` creates, and two
+    * names without an account.
+    */
   val Users: Map[String, StateId] = Map(
     "ExampleOracle" -> Catalogue.Editor,
     "ExampleOracleBlocked" -> Catalogue.Blocked,

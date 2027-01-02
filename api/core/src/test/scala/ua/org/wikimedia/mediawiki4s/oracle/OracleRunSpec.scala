@@ -389,6 +389,67 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  private val recordedOnly: OracleModule =
+    module.copy(path = "query+recorded", units = _ => Vector.empty)
+
+  private val Lost = StateId("lost")
+  private val Shown = StateId("shown")
+
+  private def withRecorded(
+      observation: Observation,
+      expected: ExpectedRefusal*
+  ): OracleRun.Outcome =
+    OracleRun.withRecorded(
+      OracleRun.conclude(Seq.empty, seeded, Seq.empty, Seq.empty, Seq(Visible)),
+      Vector(recordedOnly -> observation),
+      seeded,
+      expected,
+      Map(Visible -> "query+recorded", Shown -> "query+recorded", Lost -> "query+other")
+    )
+
+  "OracleRun.withRecorded" should "keep a recorded module's facts, count its rows and judge nothing" in {
+    val outcome = withRecorded(Observation(Vector(anonymousAll), Vector.empty))
+    outcome.runs shouldBe empty
+    outcome.stale shouldBe empty
+    outcome.recorded.map(_.observed.module) shouldBe Vector("query+recorded")
+    outcome.recorded.flatMap(_.problems) shouldBe empty
+    outcome.recorded.map(_.observed.keptByReader) shouldBe
+      Vector(Map(Reader.Anonymous -> 1, Reader.Sysop -> 0, Reader.Suppressor -> 0))
+  }
+
+  it should "count a bound module's state in the bound modules only" in {
+    withRecorded(Observation(Vector(anonymousAll), Vector.empty)).states should contain(
+      Visible -> 0
+    )
+  }
+
+  it should "count a state in the module that must show it, and in no other" in {
+    val outcome = withRecorded(Observation(Vector(anonymousAll), Vector.empty))
+    val byModule = Map(Visible -> "query+recorded", Lost -> "query+other")
+    OracleRun.shown(outcome.recorded, seeded, byModule) shouldBe Vector(Lost -> 0, Visible -> 1)
+    // The row is there, but not in the module the state is made for.
+    OracleRun.shown(outcome.recorded, seeded, Map(Visible -> "query+other")) shouldBe
+      Vector(Visible -> 0)
+    outcome.states.map((state, _) => state) shouldBe Vector(Visible, Lost, Shown)
+  }
+
+  it should "report a module without a kept row" in {
+    val outcome = withRecorded(Observation(Vector.empty, Vector.empty))
+    outcome.recorded.flatMap(_.problems) shouldBe Vector("query+recorded: no kept row")
+  }
+
+  it should "report a refusal no entry expects, and an entry that no refusal used" in {
+    val refusal =
+      Refusal("query+recorded", Reader.Sysop, Shape.AllValues, allRequest, "permissiondenied")
+    val came =
+      ExpectedRefusal("query+recorded", Reader.Sysop, Shape.AllValues, "permissiondenied", "a")
+    val seen = Observation(Vector(anonymousAll), Vector(refusal))
+    withRecorded(seen).recorded.flatMap(_.problems) should have size 1
+    withRecorded(seen, came).recorded.flatMap(_.problems) shouldBe empty
+    val never = came.copy(reader = Reader.Suppressor)
+    withRecorded(seen, came, never).stale shouldBe Vector(Finding.StaleRefusal(never))
+  }
+
   "OracleRun.report" should "write the runs' facts, verdict, refusals and rows per state" in {
     val temp = Files.createTempDirectory("oracle-run")
     try

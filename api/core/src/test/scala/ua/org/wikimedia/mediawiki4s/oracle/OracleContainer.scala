@@ -69,6 +69,8 @@ object OracleContainer:
       loggedIn(backend, ContainerWiki.oracle),
       loggedIn(backend, ContainerWiki.oracleBlocked),
       loggedIn(backend, ContainerWiki.oracleHidden),
+      loggedIn(backend, ContainerWiki.oraclePartial),
+      loggedIn(backend, ContainerWiki.patroller),
       attempts
     )
 

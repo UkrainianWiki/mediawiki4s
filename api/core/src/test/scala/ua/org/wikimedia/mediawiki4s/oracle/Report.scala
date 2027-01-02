@@ -88,7 +88,9 @@ object Report:
         "presentWith" -> ujson.Arr.from(f.presentWith.toVector.sorted),
         "absentIn" -> ujson.Arr.from(absent),
         "fromExamplesOnly" -> f.fromExamplesOnly,
-        "zeroOrEmptySeen" -> f.zeroOrEmptySeen
+        "zeroOrEmptySeen" -> f.zeroOrEmptySeen,
+        "singleValued" -> f.singleValued,
+        "matches" -> ujson.Arr.from(f.matches.toVector.sorted)
       )
     }
     val units = probes.sortBy(_.unit.label).map { p =>
@@ -105,9 +107,20 @@ object Report:
     }
     ujson.Obj(
       "module" -> o.module,
+      "rows" -> o.rows.fold[ujson.Value](ujson.Null)(rows => ujson.Str(rows.show)),
+      "keptRows" -> o.keptRows,
+      "keptByReader" -> byReader(o.keptByReader)(count => ujson.Num(count)),
+      "notAnswered" -> byReader(o.notAnswered)(values => ujson.Arr.from(values.toVector.sorted)),
       "own" -> paths(o.own),
       "keys" -> ujson.Arr.from(keys),
       "probes" -> ujson.Arr.from(units)
+    )
+
+  private def byReader[A](facts: Map[Reader, A])(written: A => ujson.Value): ujson.Obj =
+    ujson.Obj.from(
+      Reader.values.toVector.flatMap(reader =>
+        facts.get(reader).map(fact => reader.toString -> written(fact))
+      )
     )
 
   private def gate(gate: Option[Gate]): ujson.Value = gate match
