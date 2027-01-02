@@ -4,6 +4,7 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.TagText
@@ -49,6 +50,9 @@ final private[html] class PageOfTags(
   private def expandedAlone(tag: Tag, text: String): TagPage.Expanded =
     val whole = TagText.of(tag, text)
     open.expanded(whole.text, whole.tagAt)
+
+  /** As [[TagPage.expandedOn]]. */
+  def expandedOn(title: Title, text: String): String = open.expandedOn(title, text)
 
   /** `text`, a message about `tag`, which MediaWiki parses apart from the page: its links are none
     * of the page's.
@@ -119,6 +123,9 @@ final private[html] class PageOfTags(
 
   /** As [[TagPage.scans]]. */
   def scans(index: Title): Option[ScansOf] = open.scans(index)
+
+  /** As [[TagPage.syntax]]. */
+  def syntax: WikiSyntax = open.syntax
 
   /** As [[TagPage.scanLevel]]. */
   def scanLevel(text: String): Option[Int] = open.scanLevel(text)

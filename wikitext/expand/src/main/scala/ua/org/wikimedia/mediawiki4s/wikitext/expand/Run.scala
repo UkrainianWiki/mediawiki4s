@@ -6,7 +6,7 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.TitleTags
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Span}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Siblings, Span, Wikitext}
 
 import Problem.Kind
 import Run.Facts
@@ -157,6 +157,36 @@ private[expand] final class Run(
       pages.files,
       SectionStarts.of(document)
     )
+
+  /** `text` of the page `title`, expanded apart from this page: with limits of its own, and told to
+    * nobody who reads tags. What it puts in counts for what this page holds.
+    */
+  def expandedOn(title: Title, text: String): String =
+    val other =
+      Run(
+        site,
+        title,
+        titles,
+        pages,
+        messages,
+        limits,
+        at,
+        Some(PageState.Unsaved),
+        scripting,
+        Purpose.Text(keepsComments = false),
+        text
+      )
+    val expanded = other.alone(Wikitext.parse(Siblings.readFrom(text), site.syntax))
+    readsTime ||= other.readsTime
+    clockOffset = clockOffset.orElse(other.clockOffset)
+    other.problems.foreach(problem => note(problem.kind))
+    holdBeside(expanded.length + other.templateBytes)
+    expanded
+
+  private def alone(document: Document): String =
+    messages.ask(Messages.namedIn(document))
+    val frame = Frame.root(this, document.source)
+    marks.writtenOut(frame.expand(document.nodesWithoutLinks.iterator))
 
   /** Whether `title` is a page, for `#ifexist`. */
   def isThere(title: Title): Boolean =

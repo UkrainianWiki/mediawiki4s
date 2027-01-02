@@ -184,6 +184,11 @@ class RevisionsOfCase extends RevisionStore {
     public function getRevisionByTitle($page, $revId = 0, $flags = 0) {
         return $this->ofCase[Title::newFromLinkTarget($page)->getPrefixedDBkey()] ?? null;
     }
+
+    // A text that the extension expands by itself has its templates from here.
+    public function getKnownLatestRevision($page, $revId = 0) {
+        return $this->ofCase[Title::newFromPageIdentity($page)->getPrefixedDBkey()] ?? false;
+    }
 }
 
 class Truth extends Maintenance {
@@ -337,6 +342,8 @@ class Truth extends Maintenance {
         'proofreadpage_pagesnotallowed', 'proofreadpage_index_expected', 'proofreadpage_nosuch_index',
         'proofreadpage_nosuch_file', 'proofreadpage_number_expected', 'proofreadpage_invalid_interval',
         'proofreadpage_interval_too_large',
+        'proofreadpage_index_attributes', 'proofreadpage_js_attributes', 'proofreadpage_default_header',
+        'proofreadpage_default_footer',
     ];
     private const OF_FORMULAS = [
         'math_failure', 'math_syntax_error', 'math_unknown_function', 'math_other_error',
@@ -1315,8 +1322,12 @@ class Truth extends Maintenance {
         if (!$store instanceof RevisionsOfCase) {
             $store = RevisionsOfCase::of($store);
             (function () use ($store) {
-                $this->services['RevisionStore'] = $store;
+                $this->services['RevisionStore'] = $this->services['RevisionLookup'] = $store;
             })->bindTo($services, ServiceContainer::class)();
+            // The options of a parser that the extension makes keep the store that was there before.
+            (function () {
+                self::$defaults = null;
+            })->bindTo(null, ParserOptions::class)();
         }
         $store->ofCase = $pages;
         // Some wikis have others.

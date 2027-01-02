@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 
+import scala.collection.immutable.VectorMap
+
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
@@ -7,20 +9,21 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, Attribute
 import ua.org.wikimedia.mediawiki4s.wikitext.html.LanguageTags
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Part, Passage}
 
-/** `<pages>` of ProofreadPage, which puts the scans of a work into a page, without the header that
-  * the work may have. `spaces` are the namespaces of scans and works, and `joins` is what stands
+/** `<pages>` of ProofreadPage, which puts the scans of a work into a page, and above them the
+  * header of the work. `spaces` are the namespaces of scans and works, and `joins` is what stands
   * between two scans.
   */
 final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, titles: Titles)
     extends TagExtension:
+  import IndexPage.Chapter
   import PagesTags.*
 
   def names: Set[String] = Set(Name)
 
   def onPage(page: PageOfTags): TagsOnPage = new TagsOnPage:
     private val isIn = page.cell(false)
-    private val isOfWork = titles
-      .parsed(page.facts.title)
+    private val ownTitle = titles.parsed(page.facts.title)
+    private val isOfWork = ownTitle
       .exists(title => title.ns == spaces.scans || title.ns == spaces.works)
 
     def read(tag: Tag, place: TagPlace): ReadTag =
@@ -42,16 +45,24 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
           val message = Escaping.htmlWithApostrophe(page.message(key))
           ReadTag(Vector(Part.Html(s"<strong class=\"error\">$message</strong>")), Print.Source)
         case Right(work) =>
-          page.expectPutIn(
-            work.scans.map(_.title) ++ ofNumbers,
-            Vector(titles.pageTitle(work.index), stylesOf(work.index))
-          )
-          val text = wikitext(work, Parts.of(attributes.get))
+          expect(work)
+          val head = work.header.fold("")(header(work, _, attributes))
+          val scans = if work.isNamed then wikitext(work, Parts.of(attributes.get)) else ""
+          val text = head + scans
           page.holdBeside(text.length.toLong)
           val inside = page.text(tag, text)
           page.holdBeside(inside.expanded.text.length.toLong)
           val made = PagesMade(inside, languageOf(work), joins)
           ReadTag(Vector(page.keep(made)), Print.Shown(made.around(""), inside))
+
+    /** Asks at once about all that `work` puts in. */
+    private def expect(work: Chosen): Unit =
+      val index = titles.pageTitle(work.index)
+      val ofWork = if work.header.isEmpty then Vector.empty else ofHeader.toVector :+ index
+      val scans = if work.isNamed then work.scans.map(_.title) ++ ofNumbers else Vector.empty
+      val beside =
+        if work.isNamed then Vector(index, stylesOf(work.index)) else work.first.toVector
+      page.expectPutIn(ofWork ++ scans, beside ++ work.header.flatMap(_ => named(Settings)))
 
     /** The language of all scans of `work`, `None` when they have several. */
     private def languageOf(work: Chosen): Option[String] =
@@ -81,24 +92,35 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
         _ <- Either.cond(!isOfWork, (), ScanMessages.NotAllowed)
         name <- attributes.get("index").filter(ScanRanges.isTrue).toRight(ScanMessages.NoIndex)
         index <- titles.inNamespace(spaces.works, name).toRight(ScanMessages.NoSuchIndex)
-        work = known(index)
-        _ <- Either.cond(work.scans.nonEmpty || isThere(index), (), ScanMessages.NoSuchIndex)
         isNamed = Choosing.exists(has)
+        work = known(index, isNamed)
+        _ <- Either.cond(work.scans.nonEmpty || isThere(index), (), ScanMessages.NoSuchIndex)
         scans <- if isNamed then ranges.chosen(attributes.get, work) else Right(Vector.empty)
       yield
-        if has("header") || !isNamed then
-          throw Unsupported(Kind.NoScansHeader(titles.pageTitle(index)))
-        Chosen(index, scans, work.isFile)
+        val header =
+          if isNamed then attributes.get("header").filter(ScanRanges.isTrue) else Some(Toc)
+        Chosen(index, scans, work.isFile, isNamed, header, work.scans.headOption.map(_.title))
 
-    private def known(index: Title): ScansOf =
-      page.scans(index).getOrElse(throw Unsupported(Kind.ScansNotKnown(titles.pageTitle(index))))
+    /** The scans of the work `index`; only a tag that names some needs to know them. */
+    private def known(index: Title, isNamed: Boolean): ScansOf =
+      page
+        .scans(index)
+        .getOrElse:
+          if isNamed then throw Unsupported(Kind.ScansNotKnown(titles.pageTitle(index)))
+          ScansOf(Vector.empty, isFile = false)
 
     private def isThere(index: Title): Boolean = page.source(index) match
       case Some(answer) => answer != PageAnswer.Missing
       case None         => throw Unsupported(Kind.PageNotKnown(titles.pageTitle(index)))
 
     /** What a wiki shows for the number of a scan, by its name there. */
-    private lazy val ofNumbers = titles.parsed(PageTitle(OfNumbers)).map(titles.pageTitle)
+    private lazy val ofNumbers = named(OfNumbers)
+
+    /** The header of a work, by its name there. */
+    private lazy val ofHeader = named(OfHeader)
+
+    private def named(page: String): Option[PageTitle] =
+      titles.parsed(PageTitle(page)).map(titles.pageTitle)
 
     private val ranges = ScanRanges(
       page.number,
@@ -106,7 +128,111 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
       page.holdBeside
     )
 
-    /** What the extension writes for `work`, and the page reads. */
+    /** What the extension writes above the scans of `work`: a call with `value`, the chapters, the
+      * first and the last number, and the fields of the index page, each of which the tag may give
+      * itself.
+      */
+    private def header(work: Chosen, value: String, attributes: Map[String, String]): String =
+      val own = Neighbours.map(name => name -> attributes.get(name))
+      // Reading the table of contents may take long.
+      val found =
+        if own.forall((_, text) => text.isDefined) then Map.empty
+        else neighbours(chaptersOf(work.index))
+      val places = own.flatMap((name, text) => text.orElse(found.get(name)).map(name -> _))
+      val numbers = work.scans.headOption.map("from" -> _.number) ++
+        work.scans.lastOption.map("to" -> _.number)
+      val fields = fieldsOfWiki
+        .ofHeader(fieldsOf(work.index))
+        .map((name, text) => name -> attributes.getOrElse(name, text))
+      val arguments = ("value" -> value) +: (places ++ numbers ++ fields)
+      arguments.map((name, text) => s"|$name=$text").mkString(s"{{:$OfHeader", "", "}}")
+
+    /** The chapter that the page is, and those before and after it, as links. */
+    private def neighbours(chapters: Vector[Chapter]): Map[String, String] =
+      val place = chapters.indexWhere(one => isPage(one.title))
+      if place < 0 then Map.empty
+      else
+        Map("current" -> place, "prev" -> (place - 1), "next" -> (place + 1))
+          .flatMap((name, at) => chapters.lift(at).map(name -> linkTo(_)))
+
+    private def isPage(title: Title): Boolean =
+      title.interwiki.isEmpty && ownTitle.map(titles.pageTitle).contains(titles.pageTitle(title))
+
+    private def linkTo(chapter: Chapter): String =
+      val section = chapter.title.fragment.fold("")(name => s"#$name")
+      s"[[${titles.format(chapter.title)}$section|${chapter.label}]]"
+
+    private val contents = page.cell(Map.empty[PageTitle, Vector[Chapter]])
+
+    /** The chapters of the work `index`, read once: the links in its table of contents, or without
+      * a field for that those in all fields but the first one, which is taken for the title.
+      */
+    private def chaptersOf(index: Title): Vector[Chapter] =
+      val name = titles.pageTitle(index)
+      contents.value.getOrElse(
+        name, {
+          val fields = fieldsOf(index)
+          def linksIn(text: String) = IndexPage.chapters(page.expandedOn(index, text), titles)
+          val found = fieldsOfWiki
+            .contents(fields)
+            .fold(fields.values.toVector.flatMap(linksIn).drop(1))(linksIn)
+          contents.set(contents.value.updated(name, found))
+          found
+        }
+      )
+
+    private val written = page.cell(Map.empty[PageTitle, VectorMap[String, String]])
+
+    /** The fields of the index page `index` as it is written, read once. */
+    private def fieldsOf(index: Title): VectorMap[String, String] =
+      val name = titles.pageTitle(index)
+      written.value.getOrElse(
+        name, {
+          val fields = textOf(index).fold(VectorMap.empty)(IndexPage.fields(_, page.syntax))
+          written.set(written.value.updated(name, fields))
+          fields
+        }
+      )
+
+    private val ofWiki = page.cell(Option.empty[IndexFields])
+
+    /** The fields that index pages have here, read once. */
+    private def fieldsOfWiki: IndexFields =
+      val fields = ofWiki.value.getOrElse(readFields())
+      ofWiki.set(Some(fields))
+      fields
+
+    private def readFields(): IndexFields =
+      val (above, below) = (page.message(ScanMessages.Above), page.message(ScanMessages.Below))
+      // MediaWiki looks for the older page only when there is no newer one.
+      val settings =
+        settingsIn(Settings).orElse(settingsIn(OlderSettings).filter(ScanRanges.isTrue))
+      settings.filter(ScanRanges.isTrue) match
+        case Some(json) => IndexFields.ofJson(json, above, below)
+        case None       =>
+          IndexFields.ofMessages(
+            filledIn(ScanMessages.Fields),
+            filledIn(ScanMessages.FieldsOfHeader),
+            above,
+            below
+          )
+
+    private def settingsIn(name: String): Option[String] =
+      titles.parsed(PageTitle(name)).flatMap(textOf)
+
+    /** The message `key` with its calls expanded. */
+    private def filledIn(key: String): String =
+      val text = page.message(key)
+      if !text.contains("{{") then text
+      else ownTitle.fold(text)(page.expandedOn(_, text))
+
+    /** The text of the page `title`, `None` when it is missing. */
+    private def textOf(title: Title): Option[String] = page.source(title) match
+      case Some(PageAnswer.Found(text, _)) => Some(text)
+      case Some(PageAnswer.Missing)        => None
+      case None => throw Unsupported(Kind.PageNotKnown(titles.pageTitle(title)))
+
+    /** What the extension writes for the scans of `work`, and the page reads. */
     private def wikitext(work: Chosen, parts: Parts): String =
       val (first, last) = (work.scans.headOption, work.scans.lastOption)
       val scans = work.scans.map: scan =>
@@ -163,6 +289,18 @@ private[html] object PagesTags:
 
   private val OfNumbers = "MediaWiki:Proofreadpage_pagenum_template"
 
+  private val OfHeader = "MediaWiki:Proofreadpage_header_template"
+
+  /** What the header gets for a tag that names no scans. */
+  private val Toc = "toc"
+
+  /** The attributes for the chapter that the page is, and for those beside it. */
+  private val Neighbours = Vector("current", "prev", "next")
+
+  /** Where a wiki says in JSON which fields its index pages have, and where it did before. */
+  private val Settings = "MediaWiki:Proofreadpage index data config.json"
+  private val OlderSettings = "MediaWiki:Proofreadpage index data config"
+
   private val Sheet = "/styles.css"
 
   /** The side of a leaf, at the end of its number. */
@@ -175,7 +313,21 @@ private[html] object PagesTags:
   /** Stands between two scans until the page's text is read. */
   private val Separator = "__PAGESEPARATOR__"
 
-  final private case class Chosen(index: Title, scans: Vector[Scan], isFile: Boolean)
+  /** @param isNamed
+    *   whether the tag names scans at all
+    * @param header
+    *   what the tag asks the header for, `None` without one
+    * @param first
+    *   the first scan of the work
+    */
+  final private case class Chosen(
+      index: Title,
+      scans: Vector[Scan],
+      isFile: Boolean,
+      isNamed: Boolean,
+      header: Option[String],
+      first: Option[PageTitle]
+  )
 
   /** The parts of scans that a tag asks for, by their names. */
   final private case class Parts(from: Option[String], to: Option[String], only: Option[String]):

@@ -30,17 +30,47 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
     page.used.notKnown should contain(Index)
   }
 
-  "A tag that asks for the header" should "stay as it is written" in {
-    for asked <- Vector("", "from=1 to=2 header=1", "header=toc", "from=0") do
-      val page = render(tag(asked), Book(2))
-      withClue(asked)(kinds(page) shouldBe Vector(Kind.NoScansHeader(Index)))
-      page.html should include("&lt;pages")
+  "A tag that names no scans" should "not need to know them" in {
+    val page = render(tag(""), PageSource.of(HeadedBook.Pages))
+    kinds(page) shouldBe empty
+    page.html should include("toc;one")
   }
 
-  it should "be told what is wrong with it all the same" in {
-    val page = render(tag("from=x header=1"), Book(2))
+  "A header" should "be written as the tag is when its work's table of contents is not known" in {
+    val source = HeadedBook("{{Nobody knows}} [[Example]]")
+    val page = render(tag("from=1 to=2 header=1"), source)
+    kinds(page) shouldBe Vector(Kind.PageNotKnown(PageTitle("Template:Nobody knows")))
+    page.html should include("&lt;pages")
+  }
+
+  it should "not need the table of contents when the tag names the chapters" in {
+    val source = HeadedBook("{{Nobody knows}} [[Example]]")
+    val page = render(tag("from=1 to=2 header=1 prev=a current=b next=c"), source)
     kinds(page) shouldBe empty
-    page.html should include("<strong class=\"error\">")
+    page.html should include("1;b;")
+  }
+
+  it should "be made with one question for the pages that it needs, for all tags" in {
+    val source = HeadedBook("[[A]] [[Example|this]] [[B]]")
+    val page = render(tag("from=1 to=1 header=1") + tag("from=2 to=2 header=1"), source)
+    kinds(page) shouldBe empty
+    "1;<a class=\"mw-selflink selflink\">this</a>;".r.findAllIn(page.html).size shouldBe 2
+    source.asked.toVector.map(_.size) shouldBe Vector(6, 1)
+  }
+
+  it should "count what the table of contents puts in" in {
+    val source = HeadedBook("{{Long}}" * 15)
+    val limits = Limits.Default.copy(includeBytes = 20_000)
+    val page = render(tag("header=1") + tag("header=1"), source, limits)
+    kinds(page) shouldBe empty
+    val many = HeadedBook("{{Long}}{{#tag:x|{{Long}}}}" * 9)
+    val tags = (1 to 50).map(n => tag("header=1").replace("Book", s"Book$n")).mkString
+    kinds(render(tags, many, limits)) should contain(Unsupported.TooLong.kind)
+  }
+
+  it should "read a table of contents of brackets alone at once" in {
+    val source = HeadedBook("[[" * 500_000 + "\n" + "[[a|" * 200_000)
+    kinds(render(tag("header=1"), source)) shouldBe empty
   }
 
   "The scans of a work" should "be asked for with one question, and their texts with another" in {
@@ -182,6 +212,39 @@ private object PagesTagSpec:
 
   object CallingBook:
     val Text: String = "{{T}}" + "x" * 1000
+
+  /** A work of two scans with the table of contents `contents`, and others like it, whose names
+    * have a number behind `Book`; it keeps which pages it was asked for.
+    */
+  final class HeadedBook(contents: String) extends PageSource:
+    val asked: mutable.ArrayBuffer[Vector[PageTitle]] = mutable.ArrayBuffer.empty
+    private val known = HeadedBook.Pages.updated(Index, s"{{X|Title=one|Contents=$contents}}")
+    export known.{contains => has}
+    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+      asked += titles
+      titles
+        .filterNot(_.value.contains("Nobody"))
+        .map: title =>
+          val one = PageTitle(title.value.replaceFirst("Book\\d+", "Book"))
+          title -> known.get(one).fold(PageAnswer.Missing)(PageAnswer.Found(_, None))
+        .toMap
+    def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
+      titles.map(title => title -> has(title)).toMap
+    override def scans(index: PageTitle): Option[ScansOf] =
+      Some(ScansOf(Vector(1, 2).map(n => Scan(scan(n), n.toString)), isFile = true))
+
+  object HeadedBook:
+    val Pages: Map[PageTitle, String] = Map(
+      Index -> "{{X|Title=one}}",
+      PageTitle("MediaWiki:Proofreadpage index data config.json") ->
+        """{"Title": {"header": true}, "Contents": {"data": "toc"}}""",
+      PageTitle("MediaWiki:Proofreadpage header template") ->
+        "{{{value}}};{{#if:{{{current|}}}|{{{current}}};}}{{{title}}}",
+      PageTitle("MediaWiki:Proofreadpage pagenum template") -> "",
+      PageTitle("Template:Long") -> "x" * 1000,
+      scan(1) -> "first",
+      scan(2) -> "second"
+    )
 
   /** A work in French, of which only the scans at the places `there` are in the wiki; it keeps of
     * which the language was asked.

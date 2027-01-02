@@ -60,17 +60,6 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     "call-22" -> HtmlCases.highlight,
     // A code in a known language has no colours here, nor what Pygments puts around them.
     "block-20" -> HtmlCases.extracts,
-    // A tag that asks for the header of a work is left as it is written.
-    "range-10" -> HtmlCases.scans,
-    "range-11" -> HtmlCases.scans,
-    "include-7" -> HtmlCases.scans,
-    "include-14" -> HtmlCases.scans,
-    "exclude-4" -> HtmlCases.scans,
-    "titles-17" -> HtmlCases.scans,
-    "en-7" -> HtmlCases.englishScans,
-    "fa-7" -> HtmlCases.persianScans,
-    "bn-7" -> HtmlCases.bengaliScans,
-    "sr-7" -> HtmlCases.serbianScans,
     // An index that writes the side of a leaf by itself, which the API tells as one of its own.
     "raised-6" -> HtmlCases.englishScans,
     // A page put in again over more redirects than MediaWiki follows goes on where it ended.

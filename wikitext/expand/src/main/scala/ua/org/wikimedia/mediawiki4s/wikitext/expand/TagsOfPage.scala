@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, WikiSyntax, Wikitext}
 
 /** What is told of each tag of a page at the moment at which MediaWiki would run its extension, so
   * that references are numbered in its order.
@@ -63,6 +63,12 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
     */
   def expanded(text: String, tagAt: Int => Option[Tag]): Expanded =
     TagPage.expanded(run, text, tagAt)(document => Frame.root(run, document.source))
+
+  /** `text` of the page `title`, as `action=expandtemplates` gives it there, with limits of its own
+    * (`Parser::preprocess`). When something that it needs is not here, this throws [[Unsupported]],
+    * which leaves the outermost call as it is written.
+    */
+  def expandedOn(title: Title, text: String): String = run.expandedOn(title, text)
 
   /** The message `key` as wikitext, in English when the wiki's own is not known. */
   def message(key: String, values: String*): String = run.message(key, values*)
@@ -146,6 +152,9 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
     * `None` when the source does not know them.
     */
   def scans(index: Title): Option[ScansOf] = run.pages.scans(index)
+
+  /** The markup of the wiki. */
+  def syntax: WikiSyntax = run.site.syntax
 
   /** How far the scan with `text` is proofread, `None` for one that only leads to another page. */
   def scanLevel(text: String): Option[Int] = ScanText.levelOf(text, run.site.syntax)
