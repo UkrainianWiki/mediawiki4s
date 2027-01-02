@@ -295,6 +295,24 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
           told(s"<table><td>$text</td><td>one</td></table>", "one" -> "x]") shouldBe None
   }
 
+  it should "tell of a new row that reads otherwise than it was made, or in another table" in {
+    val before = parse("{|\n| a\n|}")
+    val at = before.source.indexOf("|}")
+    val change = Edit.Change(Span(at, at), "|-\n| x\n")
+    val after = parse(Edit.put(Vector(change), before.source))
+    val row = RowShape.of(after.tables.head.rows.last, at)
+    def told(table: Int, row: RowShape): Option[String] = TableGuard.damageBy(
+      before,
+      Vector(Edit.Made(change, Edit.Part.NewRow("the row", table, row))),
+      after
+    )
+    told(0, row) shouldBe None
+    told(1, row) shouldBe Some("the row")
+    told(0, row.copy(cells = row.cells.map((_, covered) => (true, covered)))) shouldBe
+      Some("the row")
+    told(0, row.moved(1)) shouldBe Some("the row")
+  }
+
   /** What MediaWiki links behind the end of a link in the label depends on that. */
   it should "tell of a link in the label of one that goes on over the cell" in {
     val row = "<table><tr><td>[//e.org a</td><td>@</td><td>[//e.org b] c</td></tr></table>"
