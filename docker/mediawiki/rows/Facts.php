@@ -40,8 +40,34 @@ class Facts {
 		return $out;
 	}
 
-	/** @param array{statements:string[],outcomes:string[]} $points every counter of the module's row code */
-	public function of( string $name, array $points, Schema $schema ): array {
+	/** What of the row code ran. A line that no row can reach has its reason in the module's file, and is
+	 * counted neither as run nor as not run.
+	 * @param array{statements:string[],outcomes:string[]} $points every counter
+	 * @param array{statements:array<string,int>,outcomes:array<string,int>} $ran
+	 * @param array<string,string> $unreachable reasons by `{file}:{line}` or `{file}:{line} {true|false}`
+	 * @return array{array,string[]} the member `coverage`, and the faults */
+	public static function coverage( array $points, array $ran, array $unreachable ): array {
+		$coverage = $never = $faults = [];
+		foreach ( [ 'statements', 'outcomes' ] as $what ) {
+			$all = array_diff( array_unique( $points[$what] ), array_keys( $unreachable ) );
+			$missed = array_values( array_filter( $all, static fn ( $at ) => !isset( $ran[$what][$at] ) ) );
+			$coverage[$what] = [ count( $all ) - count( $missed ), count( $all ) ];
+			$never = array_merge( $never, $missed );
+		}
+		natsort( $never );
+		foreach ( array_keys( $unreachable ) as $at ) {
+			if ( !in_array( $at, array_merge( $points['statements'], $points['outcomes'] ), true ) ) {
+				$faults[] = "$at: the file of the module names it, and it is no statement or outcome that is counted";
+			} elseif ( isset( $ran['statements'][$at] ) || isset( $ran['outcomes'][$at] ) ) {
+				$faults[] = "$at: it ran, though the file of the module says that no row reaches it";
+			}
+		}
+		return [ $coverage + [ 'never' => array_values( $never ), 'unreachable' => $unreachable ], $faults ];
+	}
+
+	/** @param array{statements:string[],outcomes:string[]} $points every counter of the module's row code
+	 * @param array<string,string> $unreachable the lines that no row can reach, with the reasons */
+	public function of( string $name, array $points, array $unreachable, Schema $schema ): array {
 		$tally = self::merged( array_column( $this->runs, 'tally' ) );
 		$origins = self::merged( array_column( $this->runs, 'origins' ) );
 		$classes = self::merged( array_map( static fn ( $seen ) => $seen['parts']['classes'], $this->runs ) );
@@ -52,20 +78,16 @@ class Facts {
 		}
 		$ran = self::merged( array_map(
 			static fn ( $seen ) => [ 'statements' => $seen['statements'], 'outcomes' => $seen['outcomes'] ], $this->runs ) );
-		$coverage = $never = [];
-		foreach ( [ 'statements', 'outcomes' ] as $what ) {
-			$all = array_unique( $points[$what] );
-			$missed = array_values( array_filter( $all, static fn ( $at ) => !isset( $ran[$what][$at] ) ) );
-			$coverage[$what] = [ count( $all ) - count( $missed ), count( $all ) ];
-			$never = array_merge( $never, $missed );
-		}
-		natsort( $never );
+		[ $coverage, $faults ] = self::coverage( $points, $ran, $unreachable );
+		array_push( $this->faults, ...$faults );
 		$paths = array_filter( array_map( 'strval', array_keys( $tally['states'] ) ), 'strlen' );
 		sort( $paths );
-		$keys = [];
+		$keys = $onlyImpossible = [];
 		foreach ( $paths as $path ) {
 			if ( isset( $tally['states'][$path]['possible'] ) ) {
 				$keys[] = $this->key( $path, $tally, $classes, $origins, $schema );
+			} else {
+				$onlyImpossible[] = $path;
 			}
 		}
 		$readers = array_unique( array_map( static fn ( $run ) => explode( ' ', $run )[1], array_keys( $this->runs ) ) );
@@ -74,10 +96,29 @@ class Facts {
 			'rows' => "query.{$name}[]",
 			'mediawiki' => array_values( $this->runs )[0]['version'],
 			'counts' => $tally['rows'],
-			'coverage' => $coverage + [ 'never' => array_values( $never ) ],
+			'coverage' => array_replace( $coverage, [ 'unreachable' => (object)$unreachable ] ),
 			'readers' => array_values( $readers ),
+			'onlyImpossible' => $onlyImpossible,
 			'keys' => $keys,
 		];
+	}
+
+	/** The parameters of the request, beside the prop values, without which no row had the path. */
+	private function with( string $path ): array {
+		$sets = [];
+		foreach ( $this->runs as $run => $seen ) {
+			if ( isset( $seen['with'] ) ) {
+				$sets += $seen['with'][$path] ?? [];
+			} elseif ( isset( $seen['tally']['states'][$path]['possible'] ) ) {
+				return []; // rows given to the method
+			}
+		}
+		$sets = array_map( static fn ( $set ) => json_decode( $set, true ), array_keys( $sets ) );
+		$with = array_values( array_intersect( ...$sets ) );
+		if ( $with === [] && !in_array( [], $sets, true ) ) {
+			$this->faults[] = "$path comes with one parameter or with another, which the facts can't say";
+		}
+		return $with;
 	}
 
 	private function key( string $path, array $tally, array $classes, array $origins, Schema $schema ): array {
@@ -115,6 +156,7 @@ class Facts {
 				static fn ( $there, $state ) => $there && !$possible[$state], ARRAY_FILTER_USE_BOTH ) ),
 			'parts' => $parts,
 			'partly' => (object)Parts::partly( $byRun, array_map( static fn ( $seen ) => $seen['props'], $this->runs ) ),
+			'with' => $this->with( $path ),
 			'kinds' => $kinds,
 			'columns' => $columns,
 		];
@@ -124,9 +166,12 @@ class Facts {
 	 * of. A value of an answer that got into them is found here, whatever member it is in.
 	 * @param array $facts read back from their JSON
 	 * @param string[] $reasons of the impossible rows
+	 * @param string[] $unreachable the reasons of the lines that no row can reach
 	 * @param string[] $props
+	 * @param string[] $with the parameters that the scenarios name
 	 * @return string[] */
-	public static function strange( array $facts, array $reasons, array $props, Schema $schema ): array {
+	public static function strange( array $facts, array $reasons, array $unreachable, array $props, array $with,
+		Schema $schema ): array {
 		$strange = [];
 		$expect = static function ( bool $right, string $where, mixed $value ) use ( &$strange ) {
 			if ( !$right ) {
@@ -148,7 +193,7 @@ class Facts {
 		$pair = static function ( mixed $pair, string $where ) use ( $expect ) {
 			$expect( is_array( $pair ) && count( $pair ) === 2 && array_filter( $pair, 'is_int' ) === $pair, $where, $pair );
 		};
-		$members( $facts, [ 'path', 'rows', 'mediawiki', 'counts', 'coverage', 'readers', 'keys' ], 'facts' );
+		$members( $facts, [ 'path', 'rows', 'mediawiki', 'counts', 'coverage', 'readers', 'onlyImpossible', 'keys' ], 'facts' );
 		$expect( preg_match( '/^query\+[a-z]+$/D', $facts['path'] ) === 1, 'path', $facts['path'] );
 		$expect( preg_match( '/^query\.[a-z]+(\.[a-z]+)*\[\]$/D', $facts['rows'] ) === 1, 'rows', $facts['rows'] );
 		$expect( preg_match( '/^1\.\d+\.\d+\S*$/D', $facts['mediawiki'] ) === 1, 'mediawiki', $facts['mediawiki'] );
@@ -157,17 +202,21 @@ class Facts {
 		foreach ( $facts['counts']['impossible'] as $reason => $times ) {
 			$expect( in_array( $reason, $reasons, true ) && is_int( $times ), 'counts.impossible', $reason );
 		}
-		$members( $facts['coverage'], [ 'statements', 'outcomes', 'never' ], 'coverage' );
+		$members( $facts['coverage'], [ 'statements', 'outcomes', 'never', 'unreachable' ], 'coverage' );
 		$pair( $facts['coverage']['statements'], 'coverage.statements' );
 		$pair( $facts['coverage']['outcomes'], 'coverage.outcomes' );
-		$names( $facts['coverage']['never'],
-			static fn ( $at ) => preg_match( '/^\w+\.php:\d+( true| false)?$/D', $at ) === 1, 'coverage.never' );
+		$isPoint = static fn ( $at ) => preg_match( '/^\w+\.php:\d+( true| false)?$/D', $at ) === 1;
+		$names( $facts['coverage']['never'], $isPoint, 'coverage.never' );
+		$names( array_keys( $facts['coverage']['unreachable'] ), $isPoint, 'coverage.unreachable' );
+		$names( array_values( $facts['coverage']['unreachable'] ), $oneOf( $unreachable ), 'coverage.unreachable' );
 		$names( $facts['readers'], $oneOf( [ 'anonymous', 'sysop', 'suppressor' ] ), 'readers' );
+		$isPath = static fn ( $path ) => preg_match( '/^[a-z_][\w-]*(\[\]|\.[a-z_][\w-]*)*$/Di', $path ) === 1;
+		$names( $facts['onlyImpossible'], $isPath, 'onlyImpossible' );
 		$flags = [ 'missing', 'zero', 'empty', 'null', 'falseSeen' ];
 		foreach ( $facts['keys'] as $i => $key ) {
 			$where = "keys[$i]";
-			$members( $key, [ 'path', 'types', ...$flags, 'onlyImpossible', 'parts', 'partly', 'kinds', 'columns' ], $where );
-			$expect( preg_match( '/^[a-z_][\w-]*(\[\]|\.[a-z_][\w-]*)*$/Di', $key['path'] ) === 1, "$where.path", $key['path'] );
+			$members( $key, [ 'path', 'types', ...$flags, 'onlyImpossible', 'parts', 'partly', 'with', 'kinds', 'columns' ], $where );
+			$expect( $isPath( $key['path'] ), "$where.path", $key['path'] );
 			foreach ( $flags as $flag ) {
 				$expect( is_bool( $key[$flag] ), "$where.$flag", $key[$flag] );
 			}
@@ -180,6 +229,7 @@ class Facts {
 				$expect( in_array( $prop, $props, true ), "$where.partly", $prop );
 				$pair( $counts, "$where.partly" );
 			}
+			$names( $key['with'], $oneOf( $with ), "$where.with" );
 			$names( $key['kinds'], static fn ( $kind ) => in_array( $kind, $schema->kinds(), true ), "$where.kinds" );
 			$names( $key['columns'], $schema->has( ... ), "$where.columns" );
 		}

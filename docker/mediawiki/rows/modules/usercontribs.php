@@ -31,7 +31,7 @@ return [
 		'rc_patrolled' => [ 'from' => 'recentchanges.rc_patrolled', 'joined' => true ],
 	] + MadeUp::commentColumns( 'rev_comment' ) + MadeUp::tagsColumn(),
 	'never' => MadeUp::never() + [
-		'the query leaves out an edit whose performer the reader may not see' => static fn ( $r, $reader ) => match ( $reader ) {
+		'ApiQueryUserContribs::prepareQuery leaves out an edit whose performer the reader may not see' => static fn ( $r, $reader ) => match ( $reader ) {
 			'anonymous' => ( $r->rev_deleted & 4 ) !== 0,
 			'sysop' => ( $r->rev_deleted & 12 ) === 12,
 			default => false

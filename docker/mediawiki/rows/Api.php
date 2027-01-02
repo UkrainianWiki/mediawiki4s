@@ -77,6 +77,8 @@ class ListModule {
 	public readonly array $props;
 	/** @var string[] */
 	public readonly array $defaults;
+	/** @var string[] the prop values that this reader may not ask for */
+	public readonly array $refused;
 
 	/** @param array<string,string[]> $refused the prop values that a reader may not ask for, by reader */
 	public function __construct(
@@ -85,9 +87,8 @@ class ListModule {
 		$module = $api->list( $name );
 		$this->prefix = $module->getModulePrefix();
 		$prop = $module->getAllowedParams()['prop'] ?? [];
-		$this->props = array_values( array_diff(
-			$prop[ParamValidator::PARAM_TYPE] ?? [], $refused[$reader] ?? []
-		) );
+		$this->refused = $refused[$reader] ?? [];
+		$this->props = array_values( array_diff( $prop[ParamValidator::PARAM_TYPE] ?? [], $this->refused ) );
 		$this->defaults = array_filter( explode( '|', $prop[ParamValidator::PARAM_DEFAULT] ?? '' ) );
 	}
 

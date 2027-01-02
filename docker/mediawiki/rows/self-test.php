@@ -30,6 +30,30 @@ function ofParts(): void {
 	same( [ 'ids', 'user' ], Selections::asked( [ [ 'title', 'ids' ], [ 'user' ], [ 'ids' ] ] ),
 		'an alternative that is asked for anyway' );
 
+	// A file is refused before anything is asked for, or reports what no row had.
+	$head = "key\tgroup\tfield\tprop\ttype\tpresence\n";
+	$lines = "user\t-\t-\tuser\tactor\toptional\nsize\tsizes\t-\tsizes\tInt\talways\n"
+		. "checked\tsizes\t-\tpatrolled\tBoolean\tflag\n";
+	$file = static fn ( string $text ) => new Selections( $text, [ 'user' ] );
+	same( [], $file( "# default: user|sizes\n$head$lines" )->faults, 'a right file' );
+	same( [ 'the head `default` names `size`, which is no group' ], $file( "# default: user|size\n$head$lines" )->faults,
+		'a default that is no group' );
+	same( [ 'inner.id: there is no line of inner' ], $file( "$head{$lines}inner.id\t-\t-\tuser\tUserId\talways\n" )->faults,
+		'a nested key without the line of its parent' );
+	$nested = $file( "$head{$lines}inner\t-\t-\tuser\tJson\talways\ninner{}.ids[].id\t-\t-\tuser\tUserId\talways\n"
+		. "inner.idd\t-\t-\tuser\tUserId\talways\nusr\t-\t-\tuser\tJson\talways\n" );
+	same( [], $nested->faults, 'a nested key' );
+	same( [ 'inner.idd', 'usr' ], $nested->notIn( [ 'user', 'size', 'checked', 'inner', 'inner.one.ids[].id' ], [] ),
+		'keys that are in no row' );
+	same( [ 'usr' ], $nested->notIn( [ 'user', 'size', 'checked', 'inner' ], [ 'inner' ] ), 'keys inside one that is not opened' );
+
+	// The reader may ask for `user` and `sizes`. A selection with `patrolled` would be an error.
+	$row = static fn ( ?array $props ) => new Answer( (object)array_intersect_key( [ 'user' => 'ExampleUser', 'size' => 5 ],
+		array_flip( array_map( static fn ( $p ) => $p === 'sizes' ? 'size' : $p, $props ?? [ 'user', 'sizes' ] ) ) ), [] );
+	$checked = $file( "# default: user|sizes\n$head$lines" )->check( [ $row ], [ 'patrolled' ] );
+	same( [], $checked['differences'], 'a selection that the reader may not ask for' );
+	same( 3, $checked['skipped'], 'the selections that are left out: the field, its group and the default' );
+
 	$code = "<?php\nclass A {\n\tfunction row( \$x ) {\n\t\tif ( \$x ) {\n\t\t\treturn \"{\$x}\";\n\t\t}\n"
 		. "\t\t\$f = match ( \$x ) { 0 => static function () { return 1; }, default => null };\n"
 		. "\t\t\$g = static function () {\n\t\t\treturn [ 'a' => 2 ];\n\t\t};\n"
@@ -45,17 +69,38 @@ function ofParts(): void {
 	$schema = new Schema( [] );
 	$facts = [ 'path' => 'query+examples', 'rows' => 'query.examples[]', 'mediawiki' => '1.47.1',
 		'counts' => [ 'possible' => 1, 'impossible' => [ 'a reason' => 1 ] ],
-		'coverage' => [ 'statements' => [ 1, 1 ], 'outcomes' => [ 2, 2 ], 'never' => [] ], 'readers' => [ 'sysop' ],
+		'coverage' => [ 'statements' => [ 1, 1 ], 'outcomes' => [ 2, 2 ], 'never' => [], 'unreachable' => [ 'A.php:9' => 'a line' ] ],
+		'readers' => [ 'sysop' ], 'onlyImpossible' => [ 'example' ],
 		'keys' => [ [ 'path' => 'user', 'types' => [ 'string' ], 'missing' => false, 'zero' => false, 'empty' => false, 'null' => false,
-			'falseSeen' => false, 'onlyImpossible' => [], 'parts' => [ [ 'user' ] ], 'partly' => [], 'kinds' => [ 'Actor' ],
+			'falseSeen' => false, 'onlyImpossible' => [], 'parts' => [ [ 'user' ] ], 'partly' => [], 'with' => [ 'example' ], 'kinds' => [ 'Actor' ],
 			'columns' => [ 'actor.actor_name' ] ] ] ];
-	$strange = static fn ( array $f ) => count( Facts::strange( $f, [ 'a reason' ], [ 'user' ], $schema ) );
+	$strange = static fn ( array $f ) => count( Facts::strange( $f, [ 'a reason' ], [ 'a line' ], [ 'user' ], [ 'example' ], $schema ) );
 	same( 0, $strange( $facts ), 'facts of names only' );
-	foreach ( [ 'types', 'onlyImpossible', 'kinds', 'columns' ] as $member ) {
+	foreach ( [ 'types', 'onlyImpossible', 'with', 'kinds', 'columns' ] as $member ) {
 		same( 1, $strange( array_replace_recursive( $facts, [ 'keys' => [ [ $member => [ 'ExampleUser' ] ] ] ] ) ), "a value in $member" );
 	}
 	same( 1, $strange( array_replace_recursive( $facts, [ 'keys' => [ [ 'example' => 'ExampleUser' ] ] ] ) ), 'a member that is not known' );
 	same( 1, $strange( [ 'path' => 'ExampleUser' ] + $facts ), 'a value as the path' );
+	same( 1, $strange( array_replace_recursive( $facts, [ 'coverage' => [ 'unreachable' => [ 'A.php:9' => 'ExampleUser' ] ] ] ) ),
+		'a value as the reason of a line' );
+
+	$points = [ 'statements' => [ 'A.php:1', 'A.php:2', 'A.php:3' ], 'outcomes' => [ 'A.php:1 true', 'A.php:1 false' ] ];
+	$ran = [ 'statements' => [ 'A.php:1' => 1 ], 'outcomes' => [ 'A.php:1 true' => 1 ] ];
+	$reasons = [ 'A.php:2' => 'a line', 'A.php:1 false' => 'a line' ];
+	same( [ 'statements' => [ 1, 2 ], 'outcomes' => [ 1, 1 ], 'never' => [ 'A.php:3' ], 'unreachable' => $reasons ],
+		Facts::coverage( $points, $ran, $reasons )[0], 'a line that no row can reach' );
+	same( [ 'A.php:1: it ran, though the file of the module says that no row reaches it',
+		'A.php:7: the file of the module names it, and it is no statement or outcome that is counted' ],
+		Facts::coverage( $points, $ran, [ 'A.php:1' => 'a line', 'A.php:7' => 'a line' ] )[1], 'lines that are named wrongly' );
+
+	$origins = static fn ( array $more ) => [ [ 'shows' => [ 'id' => [ 'revision.rev_id' => true ] ], 'holds' => [], 'value' => [],
+		'presence' => [], 'loses' => [] ] , $more ];
+	$kinds = static fn ( array $more ) =>
+		Origins::of( array_replace( ...$origins( $more ) ), 'id', [ 'integer' ], $schema )[1];
+	same( [], $kinds( [] ), 'the kind of a value that no change altered' );
+	same( [ 'RevisionId' ], $kinds( [ 'value' => [ 'id' => [ 'revision.rev_id' => true ] ] ] ), 'the kind of a value that a change altered' );
+	same( [ 'RevisionId' ], $kinds( [ 'value' => [ 'id' => [ 'logging.log_params' => true ] ],
+		'holds' => [ 'id' => [ 'logging.log_params' => true ] ] ] ), 'the kind of a value inside a text that altered it' );
 
 	$run = [ 'requests sysop' => [ 'faults' => [ 'no row in the scenario `one`' ], 'errors' => [ 'An error, and its text' => 2 ] ] ];
 	same( 2, count( ( new Facts( $run, [] ) )->faults ), 'a scenario without a row and an error without a reason' );
@@ -86,6 +131,20 @@ function ofFacts(): void {
 	same( [ 92, 92 ], $facts['recentchanges']['coverage']['statements'], 'recentchanges, statements' );
 	same( [ 66, 66 ], $facts['recentchanges']['coverage']['outcomes'], 'recentchanges, outcomes' );
 	same( [ 52, 52 ], $facts['usercontribs']['coverage']['statements'], 'usercontribs, statements' );
+	same( [ 77, 77 ], $facts['allusers']['coverage']['statements'], 'allusers, statements' );
+	same( [ 42, 42 ], $facts['allusers']['coverage']['outcomes'], 'allusers, outcomes' );
+	same( [], $facts['allusers']['coverage']['never'], 'allusers, never' );
+	same( [ 'ApiBlockInfoHelper.php:74 false', 'ApiBlockInfoHelper.php:98 true', 'ApiBlockInfoHelper.php:99' ],
+		array_keys( $facts['allusers']['coverage']['unreachable'] ), 'allusers, unreachable' );
+	same( [ 'activeusers' ], $key( 'allusers', 'recentactions' )['with'], 'allusers.recentactions, with' );
+	same( [ 'attachedwiki' ], $key( 'allusers', 'attachedwiki.local' )['with'], 'allusers.attachedwiki.local, with' );
+	same( [], $key( 'allusers', 'name' )['with'], 'allusers.name, with' );
+	// An import writes what the XML has, and a rebuild copies it.
+	same( true, $key( 'logevents', 'type' )['empty'], 'logevents.type, empty' );
+	same( true, $key( 'logevents', 'action' )['empty'], 'logevents.action, empty' );
+	same( true, $key( 'recentchanges', 'logaction' )['empty'], 'recentchanges.logaction, empty' );
+	same( true, $key( 'recentchanges', 'logtype' )['empty'], 'recentchanges.logtype, empty' );
+	same( [ 'null' ], $key( 'recentchanges', 'logtype' )['onlyImpossible'], 'recentchanges.logtype, only in impossible rows' );
 	same( [ 36, 36 ], $facts['usercontribs']['coverage']['outcomes'], 'usercontribs, outcomes' );
 	same( [ [ 'always' ], [ 'comment', 'parsedcomment' ] ], $key( 'usercontribs', 'suppressed' )['parts'],
 		'usercontribs.suppressed, parts' );

@@ -142,24 +142,26 @@ class MadeUp {
 		];
 	}
 
-	/** The rules about impossible rows that hold in every module: reason => whether the row is one. */
+	/** Ends the reason of a rule that MediaWiki 1.47 keeps to, but of whose older versions nothing is
+	 * known: an old wiki may have such rows. */
+	public const OPEN = ' (not known of older versions)';
+
+	/** The rules about impossible rows that hold in every module: reason => whether the row is one. A
+	 * rule has to hold for imports and maintenance scripts too, which write what the rest never does. */
 	public static function never(): array {
 		return [
-			'ActorStore refuses an empty name' => static fn ( $r ) => $r->actor_name === '',
-			'ActorStore writes null, not 0, for an actor without an account' => static fn ( $r ) => $r->actor_user === 0,
-			'TempUserCreator gives a temporary account an id' =>
-				static fn ( $r ) => $r->actor_user === null && str_starts_with( $r->actor_name, '~' ),
-			'ActorStore gives no id to an address or to a name with a wiki' =>
+			'ActorStore::validateActorForInsertion refuses an empty name' . self::OPEN => static fn ( $r ) => $r->actor_name === '',
+			'ActorStore::validateActorForInsertion writes null, not 0, for an actor without an account' . self::OPEN =>
+				static fn ( $r ) => $r->actor_user === 0,
+			'UserNameUtils::isValid refuses an address, and a name with a wiki, for an account' . self::OPEN =>
 				static fn ( $r ) => $r->actor_user !== null && preg_match( '/^[\d.]+$|>/', $r->actor_name ) === 1,
-			'UserNameUtils refuses an empty name of an account' => static fn ( $r ) => $r->user_name === '',
-			'PageStore refuses an empty title' => static fn ( $r ) => $r->page_title === '',
-			'WikiPage sets the latest revision when it saves the page' => static fn ( $r ) => $r->page_latest === 0,
-			'SlotRecord::getSha1 computes the hash before it is written' => static fn ( $r ) => $r->content_sha1 === '',
-			'ChangeTagsStore gives null, not an empty text, for no tags' => static fn ( $r ) => $r->ts_tags === '',
-			'ManualLogEntry gives every entry a type and an action' =>
-				static fn ( $r ) => $r->log_type === '' || $r->log_action === '',
-			'ManualLogEntry writes the revision of an entry only when there is one' =>
-				static fn ( $r ) => $r->log_params === MadeUp::params( 0 ),
+			'UserNameUtils::isValid refuses an empty name for an account' . self::OPEN => static fn ( $r ) => $r->user_name === '',
+			'WikiPage::insertOn writes the title of a page that can exist, which is not empty' . self::OPEN =>
+				static fn ( $r ) => $r->page_title === '',
+			'RevisionStore::insertContentRowOn writes the hash that SlotRecord::getSha1 computes' . self::OPEN =>
+				static fn ( $r ) => $r->content_sha1 === '',
+			'ChangeTagsStore::makeTagSummarySubquery joins the names of tags, which gives null for none' =>
+				static fn ( $r ) => $r->ts_tags === '',
 		];
 	}
 

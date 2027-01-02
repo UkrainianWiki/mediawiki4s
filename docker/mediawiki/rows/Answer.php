@@ -47,7 +47,7 @@ class Answer {
 
 	/** The key that a path is under. */
 	public static function keyOf( string $path ): string {
-		return preg_replace( '/(\.|\[\]).*$/s', '', $path );
+		return preg_replace( '/(\.|\[\]|\{\}).*$/s', '', $path );
 	}
 
 	/** The path that holds this one: '' for a key of the row. */

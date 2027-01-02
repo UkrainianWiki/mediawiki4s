@@ -96,7 +96,8 @@ class Origins {
 		}
 	}
 
-	/** The columns of a path, and the kinds that fit its values.
+	/** The columns of a path, and the kinds that fit its values. A kind needs a column whose change alone
+	 * altered the value or, for an id that joins two tables, took the row away: an equal value proves nothing.
 	 * @param array $origins the maps of all runs
 	 * @param string[] $types the path's JSON types
 	 * @return array{string[],string[]} */
@@ -108,8 +109,8 @@ class Origins {
 		// A boolean has no value to find: it is the column's if it hangs on that one alone.
 		$alone = $types === [ 'boolean' ]
 			? array_values( array_unique( array_merge( $get( 'value' ), $get( 'presence' ) ) ) ) : [];
-		// No change alters an id that joins tables: the row goes. A text with the value inside is where it
-		// comes from, but has no kind.
+		// The text with the value inside has no kind; the column with the same value has.
+		// No change alters an id that joins tables: the row goes.
 		$joins = array_values( array_intersect( $same, array_keys( $origins['loses'] ?? [] ) ) );
 		$columns = match ( true ) {
 			$from !== [] => $from,
@@ -120,8 +121,9 @@ class Origins {
 		};
 		$of = match ( true ) {
 			$from !== [] => $from,
+			$inside !== [] => $same,
 			$joins !== [] => $joins,
-			default => $same
+			default => []
 		};
 		$kinds = array_unique( array_filter( array_map( $schema->kind( ... ), $of ) ) );
 		sort( $columns );

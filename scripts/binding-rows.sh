@@ -4,8 +4,9 @@
 #                                       bring each key, its types, when it is missing, its columns
 #   check [--files {folder}] {module}…  ask for each field and group of query+{module}.tsv with its own
 #                                       prop values only, and print what it then reads otherwise than
-#                                       from a request for everything, as {group}.{key}: {state} as {state}
-#   self-test                           both, with known answers, for the four modules of the first trial
+#                                       from a request for everything, as {group}.{key}: {state} as {state};
+#                                       a key of the file that is in no row is a failure
+#   self-test                           both, with known answers; takes about seven minutes
 # The modules are those of docker/mediawiki/rows/modules/. Each call has a container of its own: no
 # network, no port, six CPUs; it is removed at the end, and ends by itself when this script is killed.
 # No value of an answer is written or printed: key names, types, states, counts and column names only.
@@ -20,7 +21,7 @@ OUT=target/binding-rows
 FILES=codegen/src/main/resources/bindings/core
 READERS=(anonymous sysop suppressor)
 LONGEST_SECONDS=7200
-NAME="mediawiki4s-binding-rows-$$"
+NAME="mediawiki4s-binding-rows-$$-$RANDOM$RANDOM"
 
 usage() {
   echo "usage: $SELF facts {module}… | check [--files {folder}] {module}… | self-test" >&2
@@ -43,15 +44,21 @@ known() {
   done
 }
 
-remove() { docker rm -f "$NAME" > /dev/null 2>&1 || true; }
+# Docker writes the container's id to a file once it has made it. So a signal at any time finds it, and a
+# container of this name that another run made is never removed.
+remove() {
+  if [ -s "$MADE/id" ]; then docker rm -f "$(cat "$MADE/id")" > /dev/null 2>&1 || true; fi
+  rm -rf "$MADE"
+}
 
 inside() { docker exec "$NAME" "$@"; }
 
 start() {
+  MADE="$(mktemp -d)"
   trap remove EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  docker run -d --rm --name "$NAME" --network none --cpus 6 --memory 8g --shm-size 1g \
+  docker run -d --rm --name "$NAME" --cidfile "$MADE/id" --network none --cpus 6 --memory 8g --shm-size 1g \
     -v "$PWD/$TOOL:/rows:ro" --entrypoint sleep "$IMAGE" "$LONGEST_SECONDS" > /dev/null
   local before=$SECONDS
   inside bash /rows/install.sh
@@ -60,11 +67,11 @@ start() {
 
 # run_all {facts|check} {module}: both ways and all readers side by side.
 run_all() {
-  local way reader failed=0 pids=() pid ways=(requests)
-  if inside php -r 'require "/rows/load.php"; exit( givenFor( $argv[1] )["rowMethod"] === null ? 1 : 0 );' "$2"; then
-    ways=(method requests)
-  fi
-  for way in "${ways[@]}"; do
+  local way reader failed=0 pids=() pid ways
+  ways="$(inside php -r 'require "/rows/load.php";
+    echo givenFor( $argv[1] )["rowMethod"] === null ? "requests" : "method requests";' "$2")" ||
+    fail "the file of the module $2 can't be read"
+  for way in $ways; do
     for reader in "${READERS[@]}"; do
       # The requests change a database, so each run has a copy of its own, in memory.
       # shellcheck disable=SC2016
@@ -109,6 +116,7 @@ check() {
     echo "query+$module"
     inside mkdir -p /tmp/files
     docker cp -q "$folder/query+$module.tsv" "$NAME:/tmp/files/query+$module.tsv"
+    inside php /rows/read.php "$module" || { status=1; continue; }
     run_all check "$module"
     inside php /rows/merge.php check "$module" || status=1
     echo "  $((SECONDS - before)) s"
@@ -117,17 +125,28 @@ check() {
 }
 
 self_test() {
-  local modules=(logevents recentchanges usercontribs allusers) printed
+  local modules=(logevents recentchanges usercontribs allusers) printed folder expected
   inside php /rows/self-test.php parts
   facts "${modules[@]}"
   inside php /rows/self-test.php facts
-  check "$TOOL/self-test/right" logevents || fail "the check finds a difference in a right file"
+  # The second has `patrolled`, for which an anonymous reader may not ask.
+  check "$TOOL/self-test/right" logevents usercontribs || fail "the check finds a fault in a right file"
   if printed="$(check "$TOOL/self-test/misleading" logevents)"; then
     fail "the check finds nothing in a file whose group misleads"
   fi
   echo "$printed"
   grep -qx 'hidden.userhidden: true as absent' <<< "$printed" ||
     fail "the check does not report hidden.userhidden"
+  while IFS='|' read -r folder expected; do
+    if printed="$(check "$TOOL/self-test/$folder" logevents 2>&1)"; then
+      fail "the check finds nothing in the file of $folder"
+    fi
+    grep -qF "query+logevents$expected" <<< "$printed" || fail "the check of $folder prints: $printed"
+  done <<'FILES'
+misspelt|: titel is in no row, so it is not checked
+no-group|.tsv: the head `default` names `titel`, which is no group
+no-parent|.tsv: params.example: there is no line of params
+FILES
   echo "self-test passed"
 }
 

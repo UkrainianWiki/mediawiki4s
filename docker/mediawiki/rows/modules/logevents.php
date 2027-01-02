@@ -30,7 +30,7 @@ return [
 		'actor_user' => 'actor.actor_user',
 	] + MadeUp::commentColumns( 'log_comment' ) + MadeUp::tagsColumn(),
 	'never' => MadeUp::never() + [
-		'the query leaves out the suppression log for who may not see it' =>
+		'LogEventsList::getExcludeClause leaves out the suppression log for who may not see it' =>
 			static fn ( $r, $reader ) => $r->log_type === 'suppress' && $reader !== 'suppressor',
 	],
 	'errors' => [

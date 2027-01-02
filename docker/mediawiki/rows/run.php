@@ -34,17 +34,19 @@ class RunRows extends Maintenance {
 		if ( $what === 'facts' ) {
 			$rows->explore();
 			$parts = new Parts;
-			foreach ( $rows->sample() as $ask ) {
+			foreach ( $rows->sample( Rows::FACTS ) as $ask ) {
 				$parts->add( $module->props, $ask );
 			}
 			$seen = [
 				'props' => $module->props, 'tally' => $rows->tally, 'origins' => $rows->origins, 'parts' => $parts,
 				'statements' => Counters::$statements, 'outcomes' => Counters::$outcomes, 'version' => MW_VERSION,
-			];
+			] + ( $rows instanceof Requests ? [ 'with' => $rows->with ] : [] );
 		} else {
-			$file = "/tmp/files/query+$name.tsv";
-			$selections = new Selections( basename( $file ), file_get_contents( $file ), $module->defaults );
-			$seen = [ 'keys' => $selections->keys() ] + $selections->check( $rows->sample() );
+			$selections = new Selections( file_get_contents( "/tmp/files/query+$name.tsv" ), $module->defaults );
+			foreach ( array_diff( $selections->props(), $module->props, $module->refused ) as $prop ) {
+				$rows->faults["the module has no prop value $prop"] = true;
+			}
+			$seen = $selections->check( $rows->sample( Rows::CHECK ), $module->refused );
 		}
 		writeJson( SEEN . "/$name/$what-$way-$reader.json",
 			$seen + [ 'errors' => $rows->errors, 'faults' => array_keys( $rows->faults ) ] );

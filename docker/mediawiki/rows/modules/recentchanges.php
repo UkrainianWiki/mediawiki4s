@@ -42,34 +42,48 @@ return [
 		'rev_deleted' => [ 'from' => 'revision.rev_deleted', 'joined' => true ],
 		'rev_slot_pairs' => [ 'values' => [ null, '', 'main:', 'main:' . MadeUp::SHA1, 'main:' . MadeUp::SHA1 . ',other:' . MadeUp::SHA1_2 ] ],
 	] + MadeUp::commentColumns( 'rc_comment' ) + MadeUp::tagsColumn(),
+	// RecentChangeStore writes these rows, and the script rebuildrecentchanges, which copies revisions and
+	// log entries as they are. Neither keeps what an older version wrote: the rows go after some months.
 	'never' => MadeUp::never() + [
-		'RecentChangeLookup has no other source, unless an extension adds one' => static fn ( $r ) => in_array( $r->rc_source, [ 'example', '' ], true ),
-		'RecentChangeStore gives a log type to a log entry, and only to one' =>
-			static fn ( $r ) => $isLog( $r ) !== ( ( $r->rc_log_type ?? '' ) !== '' ),
-		'RecentChangeStore gives a log action to a log entry, and only to one' =>
-			static fn ( $r ) => $isLog( $r ) !== ( ( $r->rc_log_action ?? '' ) !== '' ),
-		'RecentChangeStore gives a log id to a log entry, and only to one' =>
+		'RecentChangeStore and rebuildrecentchanges write four sources, unless an extension adds one' =>
+			static fn ( $r ) => in_array( $r->rc_source, [ 'example', '' ], true ),
+		// An import writes an entry without a type or an action, and rebuildrecentchanges copies it.
+		'RecentChangeStore::createLogRecentChange takes the type of a log entry as a text, and logging.log_type is never null' =>
+			static fn ( $r ) => $isLog( $r ) && $r->rc_log_type === null,
+		'RecentChangeStore gives a log type only to a log entry, as rebuildrecentchanges does' =>
+			static fn ( $r ) => !$isLog( $r ) && ( $r->rc_log_type ?? '' ) !== '',
+		'RecentChangeStore gives a log action only to a log entry, as rebuildrecentchanges does' =>
+			static fn ( $r ) => !$isLog( $r ) && ( $r->rc_log_action ?? '' ) !== '',
+		'RecentChangeStore::createLogRecentChange takes the action of a log entry as a text, and logging.log_action is never null' =>
+			static fn ( $r ) => $isLog( $r ) && $r->rc_log_action === null,
+		'RecentChangeStore gives a log id to a log entry, and only to one, as rebuildrecentchanges does' =>
 			static fn ( $r ) => $isLog( $r ) !== ( $r->rc_logid !== 0 ),
-		'RecentChangeStore gives a log entry its parameters, if empty ones' =>
+		'RecentChangeStore::createLogRecentChange takes the parameters as a text, and logging.log_params is never null' =>
 			static fn ( $r ) => $isLog( $r ) && $r->rc_params === null,
-		'RecentChangeStore gives an edit no parameters' => static fn ( $r ) => $isPage( $r ) && ( $r->rc_params ?? '' ) !== '',
-		'RecentChangeStore takes the revision of a change that is no log entry' => static fn ( $r ) => !$isLog( $r ) && $r->rc_this_oldid === 0,
-		'RecentChangeStore takes the page of a change that is no log entry' => static fn ( $r ) => !$isLog( $r ) && $r->rc_cur_id === 0,
-		'RecentChangeStore gives a log entry and a new page no earlier revision' =>
+		'RecentChangeStore gives an edit no parameters, as rebuildrecentchanges does' =>
+			static fn ( $r ) => $isPage( $r ) && ( $r->rc_params ?? '' ) !== '',
+		'RecentChangeStore takes the revision of a change that is no log entry, as rebuildrecentchanges does' =>
+			static fn ( $r ) => !$isLog( $r ) && $r->rc_this_oldid === 0,
+		'RecentChangeStore takes the page of a change that is no log entry, as rebuildrecentchanges does' =>
+			static fn ( $r ) => !$isLog( $r ) && $r->rc_cur_id === 0,
+		'RecentChangeStore gives a log entry and a new page no earlier revision, as rebuildrecentchanges does' =>
 			static fn ( $r ) => in_array( $r->rc_source, [ 'mw.log', 'mw.new' ], true ) && $r->rc_last_oldid !== 0,
-		'RecentChangeStore gives sizes to edits only' =>
+		'RecentChangeStore gives sizes to edits only, as rebuildrecentchanges does' =>
 			static fn ( $r ) => !$isPage( $r ) && ( $r->rc_old_len !== null || $r->rc_new_len !== null ),
-		'RecentChangeStore writes 0 as the old size of a new page' => static fn ( $r ) => $r->rc_source === 'mw.new' && ( $r->rc_old_len ?? 0 ) !== 0,
-		'RecentChangeStore marks no log entry as minor' => static fn ( $r ) => !$isPage( $r ) && $r->rc_minor === 1,
-		'a change that is no log entry is of a page, which has a title' => static fn ( $r ) => !$isLog( $r ) && $r->rc_title === '',
-		'a change that is no log entry is of a page, and none is in Special' => static fn ( $r ) => !$isLog( $r ) && $r->rc_namespace === NS_SPECIAL,
-		'the slots and the visibility come from one left join' =>
+		'RecentChangeStore::createNewPageRecentChange writes 0 as the old size, as rebuildrecentchanges does' =>
+			static fn ( $r ) => $r->rc_source === 'mw.new' && ( $r->rc_old_len ?? 0 ) !== 0,
+		'RecentChangeStore marks edits only as minor, as rebuildrecentchanges does' => static fn ( $r ) => !$isPage( $r ) && $r->rc_minor === 1,
+		'WikiPage::insertOn: a change that is no log entry is of a page, which has a title' =>
+			static fn ( $r ) => !$isLog( $r ) && $r->rc_title === '',
+		'WikiPage::insertOn: a change that is no log entry is of a page, and none is in Special' =>
+			static fn ( $r ) => !$isLog( $r ) && $r->rc_namespace === NS_SPECIAL,
+		'ChangesListQuery::applySha1Fields: the slots and the visibility come from one left join' =>
 			static fn ( $r ) => ( $r->rev_slot_pairs === null ) !== ( $r->rev_deleted === null ),
-		'the query gives a role for each slot' => static fn ( $r ) => $r->rev_slot_pairs === '',
-		'SlotRecord::getSha1 computes the hash of each slot' => static fn ( $r ) => $r->rev_slot_pairs === 'main:',
-		'no revision has the id 0' => static fn ( $r ) => $r->rev_slot_pairs !== null && $r->rc_this_oldid === 0,
-		'the query leaves out the suppression log for who may not see it' =>
-			static fn ( $r, $reader ) => $r->rc_log_type === 'suppress' && $reader !== 'suppressor',
+		'ChangesListQuery::applySha1Fields gives a role for each slot' => static fn ( $r ) => $r->rev_slot_pairs === '',
+		'RevisionStore::insertContentRowOn writes the hash of each slot' . MadeUp::OPEN => static fn ( $r ) => $r->rev_slot_pairs === 'main:',
+		'revision.rev_id begins with 1, so nothing is joined to 0' => static fn ( $r ) => $r->rev_slot_pairs !== null && $r->rc_this_oldid === 0,
+		'ManualLogEntry::publish and LogPage::addEntry write no change for a restricted log, as rebuildrecentchanges' =>
+			static fn ( $r ) => $r->rc_log_type === 'suppress',
 	],
 	'errors' => [
 		'Bad value for parameter $title: should not be empty unless namespace is main' =>

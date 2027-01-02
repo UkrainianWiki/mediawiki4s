@@ -8,37 +8,53 @@ class Selections {
 	private array $lines = [];
 	/** @var string[] the groups of the head `default`, or the prop parameter's own */
 	private array $default;
+	/** @var string[] the paths of the keys inside others */
+	private array $nested = [];
+	/** @var string[] what is wrong with the file: it would be checked only in part */
+	public readonly array $faults;
 
 	/** @param string[] $defaults the prop values that the module sends when it is asked for none */
-	public function __construct( string $file, string $text, array $defaults ) {
+	public function __construct( string $text, array $defaults ) {
 		$this->default = $defaults;
 		$columns = null;
+		$named = [];
 		foreach ( explode( "\n", rtrim( $text ) ) as $number => $line ) {
 			if ( str_starts_with( $line, '# default: ' ) ) {
-				$this->default = explode( '|', substr( $line, strlen( '# default: ' ) ) );
+				$this->default = $named = explode( '|', substr( $line, strlen( '# default: ' ) ) );
 			} elseif ( $line !== '' && $line[0] !== '#' ) {
 				$cells = explode( "\t", $line );
 				if ( $columns === null ) {
 					$columns = $cells;
 				} elseif ( count( $cells ) !== count( $columns ) ) {
-					throw new RuntimeException( "$file: line " . ( $number + 1 ) . ': not a cell for each column' );
+					throw new RuntimeException( 'line ' . ( $number + 1 ) . ': not a cell for each column' );
 				} else {
-					$this->add( $file, array_combine( $columns, $cells ) );
+					$this->add( array_combine( $columns, $cells ) );
 				}
 			}
 		}
 		if ( $this->lines === [] ) {
-			throw new RuntimeException( "$file has no line of a key" );
+			throw new RuntimeException( 'there is no line of a key' );
 		}
+		$faults = [];
+		foreach ( array_diff( $named, array_column( $this->lines, 'group' ) ) as $name ) {
+			$faults[] = "the head `default` names `$name`, which is no group";
+		}
+		foreach ( $this->nested as $path ) {
+			if ( !isset( $this->lines[Answer::keyOf( $path )] ) ) {
+				$faults[] = "$path: there is no line of " . Answer::keyOf( $path );
+			}
+		}
+		$this->faults = $faults;
 	}
 
-	private function add( string $file, array $line ): void {
+	private function add( array $line ): void {
 		$key = $line['key'];
 		if ( Answer::keyOf( $key ) !== $key ) {
+			$this->nested[] = $key;
 			return; // it comes with the key that it is under, whose whole value is compared
 		}
 		if ( $line['group'][0] === '?' || $line['prop'][0] === '?' ) {
-			throw new RuntimeException( "$file: $key: its group or its prop is open" );
+			throw new RuntimeException( "$key: its group or its prop is open" );
 		}
 		$parts = array_map( static fn ( $part ) => explode( '|', $part ), explode( '&', $line['prop'] ) );
 		$this->lines[$key] = [
@@ -48,9 +64,25 @@ class Selections {
 		];
 	}
 
-	/** @return string[] */
-	public function keys(): array {
-		return array_map( 'strval', array_keys( $this->lines ) );
+	/** The keys, nested ones too, that are in none of these paths.
+	 * @param string[] $paths of all the answers that were compared
+	 * @param string[] $opaque keys that are not opened, so nothing is known of what is inside
+	 * @return string[] */
+	public function notIn( array $paths, array $opaque ): array {
+		$in = static function ( string $key ) use ( $paths ): bool {
+			$pattern = str_replace( '\{\}', '\.[^.\[]+', preg_quote( $key, '/' ) ); // `{}` is a key that is data
+			return preg_grep( "/^$pattern$/D", $paths ) !== [];
+		};
+		$keys = [ ...array_map( 'strval', array_keys( $this->lines ) ),
+			...array_filter( $this->nested, static fn ( $path ) => !in_array( Answer::keyOf( $path ), $opaque, true ) ) ];
+		$out = array_values( array_filter( $keys, static fn ( $key ) => !$in( $key ) ) );
+		sort( $out );
+		return $out;
+	}
+
+	/** @return string[] every prop value of the file */
+	public function props(): array {
+		return array_values( array_unique( array_merge( ...array_merge( ...array_column( $this->lines, 'parts' ) ) ) ) );
 	}
 
 	/** What the generated code asks for: one value of each part, and of a part with alternatives one that
@@ -101,11 +133,18 @@ class Selections {
 
 	/** What each selection reads otherwise than the request for everything, in all these rows.
 	 * @param iterable<callable(?array):?Answer> $sample
-	 * @return array{differences:array<string,int>,seen:array<string,true>,rows:int} */
-	public function check( iterable $sample ): array {
+	 * @param string[] $refused the prop values that this reader may not ask for. MediaWiki answers a
+	 *  selection with one of them with an error, which misleads nobody, so it is left out.
+	 * @return array{differences:array<string,int>,seen:array<string,true>,rows:int,skipped:int} */
+	public function check( iterable $sample, array $refused ): array {
 		$selections = [];
+		$skipped = 0;
 		foreach ( $this->all() as $selection ) {
-			$selections[json_encode( $selection['props'] )][] = $selection;
+			if ( array_intersect( $selection['props'], $refused ) !== [] ) {
+				$skipped++;
+			} else {
+				$selections[json_encode( $selection['props'] )][] = $selection;
+			}
 		}
 		$differences = $seen = [];
 		$rows = 0;
@@ -115,7 +154,7 @@ class Selections {
 				continue;
 			}
 			$rows++;
-			$seen += array_fill_keys( $whole->keys(), true );
+			$seen += array_fill_keys( $whole->paths(), true );
 			foreach ( $selections as $props => $same ) {
 				$answer = $ask( json_decode( $props, true ) );
 				foreach ( $same as [ 'name' => $name, 'reads' => $reads ] ) {
@@ -129,6 +168,6 @@ class Selections {
 				}
 			}
 		}
-		return [ 'differences' => $differences, 'seen' => $seen, 'rows' => $rows ];
+		return [ 'differences' => $differences, 'seen' => $seen, 'rows' => $rows, 'skipped' => $skipped ];
 	}
 }

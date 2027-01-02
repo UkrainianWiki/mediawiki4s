@@ -19,6 +19,7 @@ block_target.bt_user_text	UserName
 bot_passwords.bp_user	UserId
 category.cat_title	CategoryName
 categorylinks.cl_from	PageId
+categorylinks.cl_timestamp	Instant
 change_tag.ct_log_id	LogId
 change_tag.ct_rc_id	RecentChangeId
 change_tag.ct_rev_id	RevisionId

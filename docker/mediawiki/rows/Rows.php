@@ -1,6 +1,11 @@
 <?php
 /** One way to put made-up rows through a module, for one reader. */
 abstract class Rows {
+	/** Where the random numbers begin, so that two runs give the same: for the facts, and for a check,
+	 * which then tries them on other rows. */
+	public const FACTS = 20270102;
+	public const CHECK = 20270103;
+
 	public readonly Tally $tally;
 	public readonly Origins $origins;
 	/** @var array<string,int> what MediaWiki answered with an error on possible rows */
@@ -29,7 +34,7 @@ abstract class Rows {
 	/** Possible rows one after another, each as a function from prop values (null: all) to the answer.
 	 * It holds only until the next one is asked for.
 	 * @return iterable<callable(?array):?Answer> */
-	abstract public function sample(): iterable;
+	abstract public function sample( int $seed ): iterable;
 
 	/** What was run, for the person who started it. */
 	abstract public function done(): string;
@@ -42,8 +47,6 @@ class GivenRows extends Rows {
 	/** Base rows on which every pair of values is tried. */
 	private const PAIRED = 12;
 	private const SAMPLE = 600;
-	/** So that two runs give the same. */
-	private const SEED = 20270102;
 	private const TRIES = 20000;
 
 	/** @var array<string,list<mixed>> every value of each column of the row */
@@ -146,7 +149,7 @@ class GivenRows extends Rows {
 	}
 
 	public function explore(): void {
-		mt_srand( self::SEED );
+		mt_srand( self::FACTS );
 		$bases = [];
 		for ( $n = 0; $n < self::RANDOM; $n++ ) {
 			$row = $n % 2 === 0 ? $this->possible() : $this->random();
@@ -192,8 +195,8 @@ class GivenRows extends Rows {
 		}
 	}
 
-	public function sample(): iterable {
-		mt_srand( self::SEED );
+	public function sample( int $seed ): iterable {
+		mt_srand( $seed );
 		for ( $n = 0; $n < self::SAMPLE; $n++ ) {
 			$row = $this->possible();
 			yield fn ( ?array $props ): ?Answer => $this->ask( $row, $props );

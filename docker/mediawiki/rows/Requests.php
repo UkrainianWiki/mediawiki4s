@@ -104,6 +104,8 @@ class Requests extends Rows {
 	/** Of the sixteen combinations of hidden parts, those that pairs are made with. */
 	private const PAIRED_BITS = [ 1, 2, 4, 7, 15 ];
 
+	/** @var array<string,array<string,true>> path => the parameters, as JSON, of the scenarios that have it */
+	public array $with = [];
 	private int $requests = 0;
 	private int $alone = 0;
 	private int $pairs = 0;
@@ -156,6 +158,16 @@ class Requests extends Rows {
 		return $row === null ? null : $this->answer( $row );
 	}
 
+	/** @param ?string $why the reason why the row is impossible */
+	private function count( array $scenario, Answer $answer, ?string $why ): void {
+		$this->tally->add( $answer, $why );
+		if ( $why === null ) {
+			foreach ( $answer->paths() as $path ) {
+				$this->with[$path][json_encode( $scenario['with'] ?? [] )] = true;
+			}
+		}
+	}
+
 	/** @return list<Change> every column of every row with every other value */
 	private function changes( array $rows ): array {
 		$changes = [];
@@ -188,7 +200,7 @@ class Requests extends Rows {
 			if ( $why !== null ) {
 				$this->faults["the rows of the scenario `$name` are impossible: $why"] = true;
 			}
-			$this->tally->add( $base, null );
+			$this->count( $scenario, $base, null );
 			$this->origins->compare( $base, $rows );
 			$shown = [];
 			foreach ( $this->changes( $rows ) as $change ) {
@@ -196,7 +208,7 @@ class Requests extends Rows {
 					$this->alone++;
 					$answer = $this->ask( $scenario, [ $change ] );
 					if ( $answer !== null ) {
-						$this->tally->add( $answer, $this->why( $rows, [ $change ] ) );
+						$this->count( $scenario, $answer, $this->why( $rows, [ $change ] ) );
 						$this->origins->differ( $change->name(), $base, $answer );
 					} else {
 						$this->origins->loses[$change->name()] = true;
@@ -215,7 +227,7 @@ class Requests extends Rows {
 					$this->pairs++;
 					$answer = $this->ask( $scenario, $pair );
 					if ( $answer !== null ) {
-						$this->tally->add( $answer, $this->why( $rows, $pair ) );
+						$this->count( $scenario, $answer, $this->why( $rows, $pair ) );
 					}
 				}
 				$database->restore( $pair );
@@ -228,7 +240,8 @@ class Requests extends Rows {
 			. ( $this->alone > 0 ? ", with $this->alone changes alone and $this->pairs in pairs" : '' );
 	}
 
-	public function sample(): iterable {
+	/** Its rows are not drawn, so the seed changes nothing. */
+	public function sample( int $seed ): iterable {
 		foreach ( $this->given['scenarios'] as $scenario ) {
 			$database = new Database( $scenario['rows'], $this->schema );
 			$base = $this->ask( $scenario, [] );
