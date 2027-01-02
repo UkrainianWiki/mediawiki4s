@@ -221,13 +221,15 @@ rows that go through MediaWiki's own code settle most of it, a recording more, a
 3. `sbt "recordBinding core query+blocks"` merges the rows and then the recording into the file, or
    makes it. One of the two may be missing, and it says so. It prints how many cells each settled, the
    open ones, the keys that were in no row or not in the recording, and the module's keys beside the
-   rows, which the file does not hold. Repeating it changes nothing.
+   rows, which the file does not hold, and each key without a line, with the reason. Repeating it
+   changes nothing.
 4. Settle each cell that begins with `?` from MediaWiki's source: take the mark away, or write another
    value, with the basis `source`. Give each key its `doc`, a `field` and a `group` where they need one,
    and `since` from the release branches, and put the lines in the order that the fields shall have.
 5. `scripts/binding-rows.sh check blocks` asks for each field, each group and the default with their own
    prop values only. Where they give what a request for everything gives, it writes `# checked` into the
-   file; else it prints what differs. After a change of a key, a group, a `prop`, a type or the default
+   file; else it prints what differs. It opens no log parameters, so these are one line of `Json` and
+   nothing inside them has a line. After a change of a key, a group, a `prop`, a type or the default
    it has to run again.
 6. `sbt generateModules` stops at an open cell, a key without a `doc` and a file that was not checked as
    it is now.
@@ -242,7 +244,7 @@ The file begins with its heads, `# {name}: {value}`:
 | `default` | the groups of the binding's `default`, joined by `\|`, where they are not the prop parameter's own |
 | `unanswered` | written by the recording: the readers that got no answer with any of the keys, so nothing is known of what they see |
 | `one-of {Name}` | a closed list and its values, joined by `, `; the source has to show that there are no others |
-| `checked` | the fingerprint that `check` wrote, or `no, {reason}` where the groups can't be checked |
+| `checked` | the fingerprint that `check` wrote, or `no, {reason}` where the groups can't be checked; such a module is listed with its reason in `UncheckedModulesSpec` too |
 
 Then come the names of the columns and the lines. A merge keeps their order and puts new keys at the
 end. An empty column is `-`; `?` is an open cell, and `?PageId` one with a suggestion.
@@ -253,12 +255,12 @@ end. An empty column is `-`; `?` is an open cell, and `?PageId` one with a sugge
 | `group` | the selection, where it is not the prop value's name; `-` for a nested key and in a module without a parameter `prop` |
 | `field` | the name in Scala, where it is not the key |
 | `prop` | what brings it: `always`, or prop values joined by `\|`, any of which does; parts joined by `&` each bring a share of it, and it is whole with one value of each (`ids\|title&user\|userid`) |
-| `type` | a kind of `id-keys.tsv`, `String`, `Long`, `Boolean`, `Instant`, `Json`, `Object` (JSON that is an object), `actor` (a `user` with its flags `anon`, `temp` and `userhidden`, which have no lines), `one-of:{Name}`, a name of `bindings/shared.tsv`, or `Vector[…]` of one |
+| `type` | a kind of `id-keys.tsv`, `String`, `Long`, `Boolean`, `Instant`, `Json`, `Object` (JSON that is an object), `actor` (a `user` with its flags `anon` and `temp`, which have no lines; `userhidden` has one of its own, for no reader of a user tells it), `one-of:{Name}`, a name of `bindings/shared.tsv`, or `Vector[…]` of one |
 | `presence` | `always`, `optional`, `flag` (missing is false; only a `Boolean`) or `none-if-empty` (0 or "" is none; only an id, a name, a text or a time) |
 | `since` | the version that first sent it (`1.41`), where that is later than the oldest we support: an older wiki's answer reads as none, a `Boolean` too |
 | `column` | the columns of the database that it comes from, joined by `\|`; written by the rows |
 | `basis` | of the prop, the type and the presence, `{prop}/{type}/{presence}`: `rows`, `recorded`, `table` (a `*` line of `id-keys.tsv`, for a type) or `source`; `-` for an open one |
-| `doc` | what the value means, as a sentence for the library's user, which becomes the scaladoc; no name of PHP code |
+| `doc` | what the value means, as a sentence for the library's user, which becomes the scaladoc; no name of PHP code; for a key that comes only with a parameter beside `prop` (`needs` in the note), it names that parameter |
 | `note` | why, for the next person who reads the file: what was seen, the place in the source; never in the scaladoc |
 
 **Who settles what.**
@@ -268,7 +270,8 @@ end. An empty column is `-`; `?` is an open cell, and `?PageId` one with a sugge
   reach, the key needs no parameter of the request beside `prop`, and every possible row had it for
   every reader who may ask. A number without a kind is a suggestion, `?Long`, which a recording may confirm.
 - **A recording** settles what the rows left open and agrees with, and contradicts the rest. By itself
-  it cannot show an `always`, a `none-if-empty` or a kind.
+  it cannot show an `always`, a `none-if-empty` or a kind. `values match: PageId` beside a `Long` says
+  that all its values were ids of pages of the small wiki: by chance, or because it is one.
 - **A person** settles the rest with the basis `source`, a closed list and a shared type among it: no
   row shows that a list is complete.
 

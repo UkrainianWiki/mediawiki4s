@@ -414,7 +414,9 @@ class RowMergeSpec extends AnyFlatSpec with Matchers:
     BindingMerge(recording(zero), asked, Map.empty, Some(rows.file)).contradictions shouldBe
       Vector("a: `always` by the rows, but seen 0 or empty in the recording")
     // 0 is a number, and "" a text
-    val number = settled(rows.file, "a")(_.copy(tpe = Settled("Long")))
+    val number = settled(rows.file, "a")(
+      _.copy(tpe = Settled("Long"), typeBasis = Some(Basis.Source))
+    )
     BindingMerge(recording(zero), asked, Map.empty, Some(number)).contradictions shouldBe empty
   }
 

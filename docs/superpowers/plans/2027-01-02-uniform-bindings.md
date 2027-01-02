@@ -187,6 +187,8 @@ Changed while it was built (the figures are in [the note](../../research/2027-01
 - **A cell that a person settled against the rows** has the basis `source` and `against the rows: presence` in the note; without the note it is reported each time.
 - **The keys inside a value settled as `Json`** by the rows or a person get no lines: the parameters of log entries have any shape.
 - **A key of a module without prop values** has no group, settled as `-`.
+- **Only `anon` and `temp` are read with a user.** `userhidden` has a line of its own; no reader of a user tells it.
+- **`recordBinding` names each key that gets no line,** with the reason.
 
 ### Task 4: The generator
 
@@ -216,7 +218,10 @@ Changed while it was built:
 - **Several fields in a group** have a line each in the scaladoc, with what brings each where that differs. With a `since`, it says which version first sent the value.
 - **A closed list fails at a value that is not in it** and names the value.
 - **`checked` is asked for of a module without `prop` too.** Whether `check` can ask for its one selection is for Task 5 to see, with `querypage`.
-- **A failed `check` takes an old fingerprint out of the file,** and keeps a `no, {reason}`. It writes nothing into a file that was edited while it ran.
+- **A failed `check` takes an old fingerprint out of the file,** and keeps a `no, {reason}`. With a difference that goes too. It writes nothing into a file that was edited while it ran.
+- **A line inside a key that `check` does not open** (log parameters) is refused.
+- **Alternatives in the scaladoc** are written one by one (`` `leprop=ids` or `leprop=title` ``), since `leprop=ids|title` asks for both.
+- **A key that needs a parameter** is refused when its `doc` does not name it.
 - **The type `Object`** (JSON that is an object) came with the trial's generator.
 
 ---
