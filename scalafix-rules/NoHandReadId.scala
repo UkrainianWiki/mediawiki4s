@@ -3,7 +3,7 @@ package fix
 import scalafix.v1._
 import scala.meta._
 
-/** Flags an id, a namespace or a title made from a JSON value by hand
+/** Flags an id, a namespace, a title or a user made from a JSON value by hand
   * (`PageId(row("pageid").num.toLong)`), which core's test `IdKeyCheck` cannot see: a key of an
   * answer is read through a field of a selection or a `DeclaredKey`, whose key and type that test
   * compares with `id-keys.tsv`. Refused are, for a type of [[Kinds]]:
@@ -17,6 +17,10 @@ import scala.meta._
   *   - a `DeclaredKey[…](…)` that is not the value of a `val` of an object, by itself, at a place
   *     (`.at`) or in a `Vector`: the test finds the keys that an object holds, not one made in a
   *     method.
+  *
+  * For whoever did something (`UserTarget.Actor`), the constructors are the forms made of a text
+  * (`UserTarget.Ip(…)`; the others hold a `UserName`) and the parses (`UserTarget.parse(…)`,
+  * `UserTarget.Ip.parse(…)`).
   *
   * The constructor is seen as `PageId(…)`, `id.PageId(…)`, `PageId.apply(…)` and as the function of
   * a `map` (`.map(PageId.apply)`). A reader given to a field or a key is none of these: what stands
@@ -45,8 +49,16 @@ class NoHandReadId extends SyntacticRule("NoHandReadId") {
     "CategoryTitle",
     "FileName",
     "CategoryName",
-    "TitleText"
+    "TitleText",
+    "UserName"
   )
+
+  /** The types of a generic read: [[Kinds]] and the actor, which has no constructor of its name. */
+  private val ReadTypes = Kinds + "Actor"
+
+  private val Users = "UserTarget"
+  private val ActorForms = Set("Ip", "Interwiki")
+  private val ActorParsers = ActorForms ++ Set(Users, "Actor")
 
   private val JsonReads = Set("num", "numOpt", "str", "strOpt")
   private val KeyReads = Set("requiredKey", "optionalKey", "wholeNumber", "wholeInt")
@@ -62,7 +74,7 @@ class NoHandReadId extends SyntacticRule("NoHandReadId") {
       "or in a Vector"
 
   private val Message =
-    "an id, namespace or title read by hand: declare it with DeclaredKey, so that IdKeyCheck sees it"
+    "an id, namespace, title or user read by hand: declare it with DeclaredKey, so that IdKeyCheck sees it"
 
   /** Whether the tree reads a JSON value or a key of one. */
   private def reads(tree: Tree): Boolean = tree.collect {
@@ -111,10 +123,15 @@ class NoHandReadId extends SyntacticRule("NoHandReadId") {
     case _ => None
   }
 
-  /** The type of [[Kinds]] whose constructor the tree is: `PageId`, `id.PageId`, `PageId.apply`. */
+  /** The type whose constructor the tree is: one of [[Kinds]] (`PageId`, `id.PageId`,
+    * `PageId.apply`), or an actor's form or parse (`UserTarget.Ip`, `UserTarget.parse`).
+    */
   private def constructorOf(fun: Tree): Option[String] = fun match {
     case Term.Name(kind) if Kinds(kind) => Some(kind)
     case Term.Select(made, Term.Name("apply")) => constructorOf(made)
+    case Term.Select(of, Term.Name("parse")) => nameOf(of).filter(ActorParsers)
+    case Term.Select(of: Term, Term.Name(form)) if ActorForms(form) =>
+      nameOf(of).filter(_ == Users)
     case Term.Select(_, Term.Name(kind)) if Kinds(kind) => Some(kind)
     case _ => None
   }
@@ -169,7 +186,7 @@ class NoHandReadId extends SyntacticRule("NoHandReadId") {
         Patch.lint(Diagnostic("", KeyMessage, call.pos))
       case call: Term.ApplyType
           if nameOf(call.fun).exists(GenericReads) && !inUsing(call) &&
-            call.argClause.collect { case Type.Name(kind) if Kinds(kind) => () }.nonEmpty =>
+            call.argClause.collect { case Type.Name(kind) if ReadTypes(kind) => () }.nonEmpty =>
         flag(call)
       case call: Term.ApplyType if withCodecs && nameOf(call.fun).exists(Derived) => flag(call)
     }.asPatch
