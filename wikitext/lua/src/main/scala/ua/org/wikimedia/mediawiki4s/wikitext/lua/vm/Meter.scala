@@ -60,7 +60,7 @@ private[mediawiki4s] final class Meter(mostWork: Long, mostBytes: Long):
   def check(): Unit = stopped.foreach(stop)
 
   /** The steps so far. */
-  private[vm] def count: Long = done
+  def count: Long = done
 
   /** The work in seconds of LuaSandbox. */
   def seconds: Double = done.toDouble / StepsOfSecond

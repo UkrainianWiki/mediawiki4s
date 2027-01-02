@@ -1,7 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 
+import java.lang.management.ManagementFactory
+
 import scala.collection.mutable
 
+import com.sun.management.ThreadMXBean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -9,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
 
 /** What is not seen in the pages that `SavedHtmlSpec` compares with MediaWiki's. */
 class PagesTagSpec extends AnyFlatSpec with Matchers:
@@ -16,9 +20,22 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
 
   private val wiki = HtmlCases.englishScans.wiki
 
-  private def render(text: String, source: PageSource, limits: Limits = Limits.Default): Rendered =
+  private def render(
+      text: String,
+      source: PageSource,
+      limits: Limits = Limits.Default,
+      modules: Scripting = Scripting.None
+  ): Rendered =
     val rules = PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default)
-    HtmlRenderer(wiki.site, rules, source, limits).render(PageTitle("Example"), text, wiki.at)
+    HtmlRenderer(wiki.site, rules, source, limits, modules)
+      .render(PageTitle("Example"), text, wiki.at)
+
+  /** The bytes that this thread takes to make the page of `text`. */
+  private def taken(text: String, source: PageSource, problems: Set[Kind] = Set.empty): Long =
+    val threads = ManagementFactory.getPlatformMXBean(classOf[ThreadMXBean])
+    val before = threads.getCurrentThreadAllocatedBytes
+    kinds(render(text, source)).toSet shouldBe problems
+    threads.getCurrentThreadAllocatedBytes - before
 
   private def kinds(page: Rendered): Vector[Kind] = page.problems.map(_.kind)
 
@@ -34,6 +51,14 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
     val page = render(tag(""), PageSource.of(HeadedBook.Pages))
     kinds(page) shouldBe empty
     page.html should include("toc;one")
+  }
+
+  it should "count the first scan among what the page is made of, and ask for all at once" in {
+    val source = HeadedBook("[[A]]")
+    val page = render(tag(""), source)
+    page.used.pages.keySet should contain(scan(1))
+    page.used.pages.keySet should not contain scan(2)
+    source.asked.toVector.map(_.size) shouldBe Vector(4)
   }
 
   "A header" should "have the chapters that are known, and tell of what is not" in {
@@ -74,6 +99,77 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
     val tags = (1 to 20).map(n => tag("header=1").replace("Book", s"Book$n")).mkString
     kinds(render(tags, source)).distinct shouldBe Vector(Kind.OverLimit("expensive"))
     source.soughtAfter shouldBe Limits.Default.expensive
+  }
+
+  it should "share the texts that are expanded between the contents of many works" in {
+    val source = HeadedBook("{{#if:1|[[A]]}}" * 100)
+    val limits = Limits.Default.copy(nodes = 1_000)
+    kinds(render(headersOf(2), source, limits)) shouldBe empty
+    kinds(render(headersOf(20), source, limits)).distinct shouldBe Vector(Kind.OverLimit("nodes"))
+  }
+
+  it should "count what the contents put in and do not show" in {
+    val source = HeadedBook("{{#if:{{Long}}|}}" * 15)
+    val limits = Limits.Default.copy(includeBytes = 20_000)
+    kinds(render(headersOf(2), source, limits)) shouldBe empty
+    kinds(render(headersOf(50), source, limits)) should contain(Unsupported.TooLong.kind)
+  }
+
+  it should "share the work of modules between the contents of many works" in {
+    val source = HeadedBook("{{#invoke:Count|f}}")
+    def rendered(works: Int) =
+      render(
+        headersOf(works),
+        source,
+        modules = LuaModules(LuaLimits.Default.copy(work = 10_000_000))
+      )
+    kinds(rendered(2)) shouldBe empty
+    kinds(rendered(20)).distinct shouldBe Vector(Kind.OverLimit("luaWork"))
+  }
+
+  it should "depend on the time when the contents do" in {
+    def used(contents: String) = render(tag("header=1"), HeadedBook(contents)).used
+    used("[[A]]").readsTime shouldBe false
+    used("[[A]]").clockOffset shouldBe None
+    used("[[{{CURRENTYEAR}}]]").readsTime shouldBe true
+    used("[[{{REVISIONYEAR}}]]").clockOffset shouldBe defined
+  }
+
+  it should "read the index page once, however many tags there are" in {
+    val many = 1 to 5_000
+    val fields = many.map(n => s"|F$n=a").mkString
+    val settings = many.map(n => s""""F$n": {"header": false}""").mkString("{", ",", ",")
+    val call = PageTitle("Template:Given up")
+    val source = HeadedBook(
+      many.map(n => s"[[A$n]]").mkString + fields,
+      Map(
+        HeadedBook.Settings -> HeadedBook.Pages(HeadedBook.Settings).replaceFirst("\\{", settings),
+        call -> (tag("header=1") + "{{PAGEID}}")
+      )
+    )
+    taken(tag("header=1"), source): Unit
+    taken(tag("header=1") * 200, source) should be < 3 * taken(tag("header=1"), source)
+    def givenUp(times: Int) =
+      taken("{{Given up}}" * times, source, Set(Kind.NoVariable("pageid")))
+    givenUp(200) should be < 3 * givenUp(1)
+  }
+
+  it should "read the settings of the wiki once, however many works there are" in {
+    val settings =
+      (1 to 20_000).map(n => s""""F$n": {"header": false}""").mkString("{", ",", ",")
+    val page = HeadedBook.Pages(HeadedBook.Settings).replaceFirst("\\{", settings)
+    val source = HeadedBook("[[A]]", Map(HeadedBook.Settings -> page))
+    taken(headersOf(1), source): Unit
+    taken(headersOf(20), source) should be < 3 * taken(headersOf(1), source)
+  }
+
+  it should "tell of its contents again after a call that was given up" in {
+    val call = PageTitle("Template:Given up")
+    val source =
+      HeadedBook("{{Nobody knows}}", Map(call -> (tag("header=1") + "{{PAGEID}}")))
+    val page = render("{{Given up}}" + tag("header=1") * 2, source)
+    kinds(page) shouldBe
+      Vector(Kind.NoVariable("pageid"), Kind.PageNotKnown(PageTitle("Template:Nobody knows")))
   }
 
   it should "read a table of contents of brackets alone at once" in {
@@ -201,6 +297,10 @@ private object PagesTagSpec:
 
   def tag(asked: String): String = s"<pages index=\"Book.djvu\" $asked />"
 
+  /** The headers of `count` works. */
+  def headersOf(count: Int): String =
+    (1 to count).map(n => tag("header=1").replace("Book", s"Book$n")).mkString
+
   def scan(place: Int): PageTitle = PageTitle(s"Page:Book.djvu/$place")
 
   /** A work whose scans call a template; it keeps of which scans it was told so. */
@@ -222,11 +322,14 @@ private object PagesTagSpec:
     val Text: String = "{{T}}" + "x" * 1000
 
   /** A work of two scans with the table of contents `contents`, and others like it, whose names
-    * have a number behind `Book`; it keeps which pages it was asked for.
+    * have a number behind `Book`, in a wiki with the pages `more`; it keeps which pages it was
+    * asked for.
     */
-  final class HeadedBook(contents: String) extends PageSource:
+  final class HeadedBook(contents: String, more: Map[PageTitle, String] = Map.empty)
+      extends PageSource:
     val asked: mutable.ArrayBuffer[Vector[PageTitle]] = mutable.ArrayBuffer.empty
-    private val known = HeadedBook.Pages.updated(Index, s"{{X|Title=one|Contents=$contents}}")
+    private val known =
+      HeadedBook.Pages.updated(Index, s"{{X|Title=one|Contents=$contents}}") ++ more
     export known.{contains => has}
     def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
       asked += titles
@@ -244,14 +347,17 @@ private object PagesTagSpec:
       Some(ScansOf(Vector(1, 2).map(n => Scan(scan(n), n.toString)), isFile = true))
 
   object HeadedBook:
+    val Settings: PageTitle = PageTitle("MediaWiki:Proofreadpage index data config.json")
     val Pages: Map[PageTitle, String] = Map(
       Index -> "{{X|Title=one}}",
-      PageTitle("MediaWiki:Proofreadpage index data config.json") ->
+      Settings ->
         """{"Title": {"header": true}, "Contents": {"data": "toc"}}""",
       PageTitle("MediaWiki:Proofreadpage header template") ->
         "{{{value}}};{{#if:{{{current|}}}|{{{current}}};}}{{{title}}}",
       PageTitle("MediaWiki:Proofreadpage pagenum template") -> "",
       PageTitle("Template:Long") -> "x" * 1000,
+      PageTitle("Module:Count") ->
+        "return {f = function() for n = 1, 1000000 do end return '[[A]]' end}",
       scan(1) -> "first",
       scan(2) -> "second"
     )

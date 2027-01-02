@@ -66,9 +66,9 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
 
   /** `text` of the page `title`, as `action=expandtemplates` gives it there, with limits of its own
     * (`Parser::preprocess`). A call that needs what is not here stays as it is written, with a
-    * problem at the call that gave the tag.
+    * problem that is told to the caller alone.
     */
-  def expandedOn(title: Title, text: String): String = run.expandedOn(title, text)
+  def expandedOn(title: Title, text: String): TagPage.Apart = run.expandedOn(title, text)
 
   /** The message `key` as wikitext, in English when the wiki's own is not known. */
   def message(key: String, values: String*): String = run.message(key, values*)
@@ -187,6 +187,11 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
   def source(tag: Tag): String = run.marks.source(tag)
 
 private[mediawiki4s] object TagPage:
+
+  /** A text that is expanded apart from the page, and what was not known for it, which is for the
+    * caller to tell.
+    */
+  final case class Apart(text: String, problems: Vector[Problem.Kind])
 
   /** An expanded text, and its parts in their order, each with the call of the page that gave the
     * tag in which it is written. One that is not expanded stands there as it is written.

@@ -24,6 +24,13 @@ class IndexPageSpec extends AnyFlatSpec with Matchers:
     fields("{{Any|A=1|B=2|A=3}}") shouldBe Vector("A" -> "3", "B" -> "2")
   }
 
+  they should "be found in a line that only looks like a heading" in {
+    fields("<!-- a -->== {{Any|Title=a}} ==\n{{Any|B=1}}") shouldBe Vector(
+      "Title" -> "a",
+      "B" -> "1"
+    )
+  }
+
   they should "be those of a page in JSON" in {
     fields("""{"fields": {"Title": "a", "Year": "1900"}, "pages": []}""") shouldBe
       Vector("Title" -> "a", "Year" -> "1900")

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 
 import scala.collection.immutable.VectorMap
+import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.Wikitext
@@ -47,6 +48,8 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
           ReadTag(Vector(Part.Html(s"<strong class=\"error\">$message</strong>")), Print.Source)
         case Right(work) =>
           expect(work)
+          // MediaWiki counts it among the templates of the page.
+          if !work.isNamed then work.first.flatMap(titles.parsed).foreach(page.source)
           val head = work.header.fold("")(header(work, _, attributes))
           val scans = if work.isNamed then wikitext(work, Parts.of(attributes.get)) else ""
           val text = head + scans
@@ -138,12 +141,11 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
       // Reading the table of contents may take long.
       val found =
         if own.forall((_, text) => text.isDefined) then Map.empty
-        else neighbours(chaptersOf(work.index))
+        else neighboursOf(work.index)
       val places = own.flatMap((name, text) => text.orElse(found.get(name)).map(name -> _))
       val numbers = work.scans.headOption.map("from" -> _.number) ++
         work.scans.lastOption.map("to" -> _.number)
-      val fields = fieldsOfWiki
-        .ofHeader(fieldsOf(work.index))
+      val fields = headerOf(work.index)
         .map((name, text) => name -> attributes.getOrElse(name, text))
       val arguments = ("value" -> value) +: (places ++ numbers ++ fields)
       arguments.map((name, text) => s"|$name=$text").mkString(s"{{:$OfHeader", "", "}}")
@@ -157,75 +159,83 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
           .flatMap((name, at) => chapters.lift(at).map(name -> linkTo(_)))
 
     private def isPage(title: Title): Boolean =
-      title.interwiki.isEmpty && ownTitle.map(titles.pageTitle).contains(titles.pageTitle(title))
+      ownTitle.map(titles.pageTitle).contains(titles.pageTitle(title))
 
     private def linkTo(chapter: Chapter): String =
       val section = chapter.title.fragment.fold("")(name => s"#$name")
       s"[[${titles.format(chapter.title)}$section|${chapter.label}]]"
 
-    private val contents = page.cell(Map.empty[PageTitle, Vector[Chapter]])
-
-    /** The chapters of the work `index`, read once: the links in its table of contents, or without
-      * a field for that those in all fields but the first one, which is taken for the title.
+    /** What `read` gives for the index page of a work, read once for all tags of the page, since
+      * the time grows with the length of that page. It stays when the call with the tag is given
+      * up, and only its problems are told again.
       */
-    private def chaptersOf(index: Title): Vector[Chapter] =
-      val name = titles.pageTitle(index)
-      contents.value.getOrElse(
-        name, {
-          val fields = fieldsOf(index)
-          def linksIn(text: String) = IndexPage.chapters(page.expandedOn(index, text), titles)
-          val found = fieldsOfWiki
-            .contents(fields)
-            .fold(fields.values.toVector.flatMap(linksIn).drop(1))(linksIn)
-          contents.set(contents.value.updated(name, found))
-          found
-        }
+    final private class OfWork[A](read: Title => Known[A]):
+      private val known = mutable.HashMap.empty[PageTitle, Known[A]]
+      private val told = page.cell(Set.empty[PageTitle])
+
+      def apply(index: Title): A =
+        val name = titles.pageTitle(index)
+        val found = known.getOrElseUpdate(name, read(index))
+        if !told.value(name) then
+          found.problems.foreach(page.tell)
+          told.set(told.value + name)
+        found.value
+
+    /** The fields of an index page as it is written. */
+    private val fieldsOf = OfWork: index =>
+      val text = textOf(index)
+      Known(text.fold(VectorMap.empty)(IndexPage.fields(_, page.syntax)), Vector.empty)
+
+    /** The fields that the header of a work gets. */
+    private val headerOf = OfWork: index =>
+      Known(fieldsOfWiki.value.ofHeader(fieldsOf(index)), fieldsOfWiki.problems)
+
+    /** The chapter that the page is in a work, and those beside it. */
+    private val neighboursOf = OfWork: index =>
+      val chapters = chaptersOf(index)
+      Known(neighbours(chapters.value), chapters.problems)
+
+    /** The chapters of the work `index`: the links in its table of contents, or without a field for
+      * that those in all fields but the first one, which is taken for the title.
+      */
+    private def chaptersOf(index: Title): Known[Vector[Chapter]] =
+      val fields = fieldsOf(index)
+      val contents = fieldsOfWiki.value.contents(fields)
+      val texts =
+        contents.fold(fields.values.toVector)(Vector(_)).map(page.expandedOn(index, _))
+      val links = texts.flatMap(one => IndexPage.chapters(one.text, titles))
+      Known(
+        if contents.isEmpty then links.drop(1) else links,
+        fieldsOfWiki.problems ++ texts.flatMap(_.problems)
       )
-
-    private val written = page.cell(Map.empty[PageTitle, VectorMap[String, String]])
-
-    /** The fields of the index page `index` as it is written, read once. */
-    private def fieldsOf(index: Title): VectorMap[String, String] =
-      val name = titles.pageTitle(index)
-      written.value.getOrElse(
-        name, {
-          val fields = textOf(index).fold(VectorMap.empty)(IndexPage.fields(_, page.syntax))
-          written.set(written.value.updated(name, fields))
-          fields
-        }
-      )
-
-    private val ofWiki = page.cell(Option.empty[IndexFields])
 
     /** The fields that index pages have here, read once. */
-    private def fieldsOfWiki: IndexFields =
-      val fields = ofWiki.value.getOrElse(readFields())
-      ofWiki.set(Some(fields))
-      fields
+    private lazy val fieldsOfWiki: Known[IndexFields] = readFields()
 
-    private def readFields(): IndexFields =
+    private def readFields(): Known[IndexFields] =
       val (above, below) = (page.message(ScanMessages.Above), page.message(ScanMessages.Below))
       // MediaWiki looks for the older page only when there is no newer one.
       val settings =
         settingsIn(Settings).orElse(settingsIn(OlderSettings).filter(ScanRanges.isTrue))
       settings.filter(ScanRanges.isTrue) match
-        case Some(json) => IndexFields.ofJson(json, above, below)
+        case Some(json) => Known(IndexFields.ofJson(json, above, below), Vector.empty)
         case None       =>
-          IndexFields.ofMessages(
-            filledIn(ScanMessages.Fields),
-            filledIn(ScanMessages.FieldsOfHeader),
-            above,
-            below
+          val (fields, ofHeader) =
+            (filledIn(ScanMessages.Fields), filledIn(ScanMessages.FieldsOfHeader))
+          Known(
+            IndexFields.ofMessages(fields.text, ofHeader.text, above, below),
+            fields.problems ++ ofHeader.problems
           )
 
     private def settingsIn(name: String): Option[String] =
       titles.parsed(PageTitle(name)).flatMap(textOf)
 
     /** The message `key` with its calls expanded. */
-    private def filledIn(key: String): String =
+    private def filledIn(key: String): TagPage.Apart =
       val text = page.message(key)
-      if !text.contains("{{") then text
-      else ownTitle.fold(text)(page.expandedOn(_, text))
+      ownTitle
+        .filter(_ => text.contains("{{"))
+        .fold(TagPage.Apart(text, Vector.empty))(page.expandedOn(_, text))
 
     /** The text of the page `title`, `None` when it is missing. */
     private def textOf(title: Title): Option[String] = page.source(title) match
@@ -316,6 +326,9 @@ private[html] object PagesTags:
 
   /** Stands between two scans until the page's text is read. */
   private val Separator = "__PAGESEPARATOR__"
+
+  /** What was read, with what was not known for it. */
+  final private case class Known[A](value: A, problems: Vector[Kind])
 
   /** @param isNamed
     *   whether the tag names scans at all

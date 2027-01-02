@@ -52,7 +52,7 @@ final private[html] class PageOfTags(
     open.expanded(whole.text, whole.tagAt)
 
   /** As [[TagPage.expandedOn]]. */
-  def expandedOn(title: Title, text: String): String = open.expandedOn(title, text)
+  def expandedOn(title: Title, text: String): TagPage.Apart = open.expandedOn(title, text)
 
   /** `text`, a message about `tag`, which MediaWiki parses apart from the page: its links are none
     * of the page's.

@@ -83,7 +83,7 @@ private[expand] final class Run(
   /** What runs the modules that the page calls. */
   def scripts: Scripts =
     begun.getOrElse:
-      val made = scripting.begin(ScriptPage(this))
+      val made = scripting.begin(ScriptPage(this), workBefore)
       begun = Some(made)
       made
 
@@ -117,6 +117,10 @@ private[expand] final class Run(
 
   /** What is left for all texts that are expanded apart from the page. */
   private var leftApart = limits
+
+  /** The work of the modules of those texts so far, and of those before this one when it is one. */
+  private var workApart = 0L
+  private var workBefore = 0L
   private var readsTime = false
   private var clockOffset: Option[ZoneOffset] = None
   private var isInCall = false
@@ -163,9 +167,9 @@ private[expand] final class Run(
 
   /** `text` of the page `title`, expanded apart from this page: with limits of its own, which all
     * such texts share, and told to nobody who reads tags. What it puts in counts for what this page
-    * holds.
+    * holds; its problems are the caller's to tell.
     */
-  def expandedOn(title: Title, text: String): String =
+  def expandedOn(title: Title, text: String): TagPage.Apart =
     val other =
       Run(
         site,
@@ -180,16 +184,17 @@ private[expand] final class Run(
         Purpose.Text(keepsComments = false),
         text
       )
+    other.workBefore = workApart
     val expanded = other.alone(Wikitext.parse(Siblings.readFrom(text), site.syntax))
     leftApart = leftApart.copy(
       nodes = (leftApart.nodes - other.nodes).max(0),
       expensive = (leftApart.expensive - other.expensive).max(0)
     )
+    workApart += other.begun.fold(0L)(_.work)
     readsTime ||= other.readsTime
     clockOffset = clockOffset.orElse(other.clockOffset)
-    other.problems.foreach(problem => note(problem.kind))
     holdBeside(expanded.length + other.templateBytes)
-    expanded
+    TagPage.Apart(expanded, other.problems.map(_.kind).distinct.toVector)
 
   private def alone(document: Document): String =
     messages.ask(Messages.namedIn(document))
