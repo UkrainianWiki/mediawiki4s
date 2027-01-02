@@ -17,6 +17,7 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
 
   private val Times = 100_000
   private val NestedTimes = 20_000
+  private val DeepList = "*" * (NestedTimes * 2)
 
   /** Nearly as many as MediaWiki reads, with room for those of a value. */
   private val DeepTimes = 4_900
@@ -474,6 +475,90 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
   }
 
+  private val cells = "a [[b]] {{c|d}}"
+
+  private val guarded = Vector(
+    "a row of two cells" -> s"{|\n${s"|-\n| $cells || @\n" * NestedTimes}|}",
+    "cells of one line in HTML" ->
+      s"<table>${s"<tr><td>$cells</td><td>@</td></tr>" * NestedTimes}</table>",
+    "tables in one another" -> ("{|\n| @\n" * NestedTimes + "|}\n" * NestedTimes),
+    "tables in HTML in one another" ->
+      ("<table><caption>a</caption>b<tr><td>@" * NestedTimes + "</td></tr></table>" * NestedTimes)
+  )
+
+  behavior of "TableGuard"
+
+  guarded.foreach: (what, text) =>
+    it should s"compare $NestedTimes changes, each in $what, in a time that grows with them" in {
+      val pieces = text.split('@').toVector
+      val places = pieces.init.scanLeft(-1)((at, piece) => at + piece.length + 1).tail
+      val changes = places.map(at => Edit.Change(Span(at, at + 1), "[//example.org e] ''f''<br>"))
+      val after = pieces.mkString("[//example.org e] ''f''<br>")
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        val pages = Vector(text, after).map(Wikitext.parse(_, syntax))
+        TableGuard.damage(pages.head, changes, pages.last) shouldBe None
+        threads.getCurrentThreadCpuTime - before
+      info(s"${nanos / 1_000_000} ms")
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
+  Vector(
+    "one after another" -> "{|\n| a\n| b\n|}\n" * (NestedTimes * 4),
+    "in one another" -> "{|\n| a\n" * (NestedTimes * 4)
+  ).foreach: (what, tables) =>
+    it should s"compare the end of a line in a page of tables $what in a time that grows with them" in {
+      val (before, after) = (s"$tables{|\n| @\n|}", s"$tables{|\n| x\ny\n|}")
+      val at = before.indexOf('@')
+      val nanos = SmallStack:
+        val pages = Vector(before, after).map(Wikitext.parse(_, syntax))
+        val threads = ManagementFactory.getThreadMXBean
+        val start = threads.getCurrentThreadCpuTime
+        TableGuard.damage(
+          pages.head,
+          Vector(Edit.Change(Span(at, at + 1), "x\ny")),
+          pages.last
+        ) shouldBe None
+        threads.getCurrentThreadCpuTime - start
+      info(s"${nanos / 1_000_000} ms")
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
+  private val deepLists = Vector(
+    "a list in the old text with a long line behind it" ->
+      ("<table><tr><td>\n@</td></tr></table>" + "y" * (NestedTimes * 20), s"$DeepList q", "x"),
+    "a list in the new text with a long line behind it" ->
+      ("<table><tr><td>\n@</td></tr></table>" + "y" * (NestedTimes * 20), "x", s"$DeepList q"),
+    "a list in many tables" -> (
+      "<table><tr><td>a" * NestedTimes + "<table><tr><td>\n@</td></tr></table>" +
+        "</td></tr></table>" * NestedTimes,
+      "x",
+      s"${"*" * (NestedTimes / 4)} q"
+    )
+  )
+
+  deepLists.foreach: (what, texts) =>
+    it should s"compare $what in a time that grows with it" in {
+      val (page, old, text) = texts
+      val at = page.indexOf('@')
+      val nanos = SmallStack:
+        val pages = Vector(old, text).map(one => Wikitext.parse(page.replace("@", one), syntax))
+        pages.foreach(_.lists)
+        val threads = ManagementFactory.getThreadMXBean
+        val start = threads.getCurrentThreadCpuTime
+        TableGuard.damage(
+          pages.head,
+          Vector(Edit.Change(Span(at, at + old.length), text)),
+          pages.last
+        ) shouldBe None
+        threads.getCurrentThreadCpuTime - start
+      info(s"${nanos / 1_000_000} ms")
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
+  behavior of "Document.tables"
+
   it should "look at a page without a table once" in {
     val text = times("{{a|b={ c }}} {{{d}}} [[e]]\n" * 4)
     val threads = ManagementFactory.getThreadMXBean
@@ -688,3 +773,36 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
         withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
           nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
       }
+
+  /** What may stand behind a table in the page when a cell gets the end of a link. */
+  private val besideLinks = Vector(
+    "tags in a row" -> times("<ref>[//a b</ref>"),
+    "tags in tags" -> (times("<ref>[//a ") + times("</ref>")),
+    "tags of two names in one another" -> (times("<poem><ref>[//a ") + times("</ref></poem>")),
+    "tags in links" -> (times("[[a|<ref>[//a ") + times("</ref>]]")),
+    "files in files" -> (times("[[File:a|[//a ") + times("]]")),
+    "parts of a file" -> ("[[File:a" + times("|[//a b") + "]]"),
+    "comments in beginnings" -> times("[<!--a-->//a "),
+    "comments in tags" -> ("<ref>" + times("<!--a-->[//a ]") + "</ref>"),
+    "tables in tags" ->
+      "<ref><table><td>[//a b</td><td>c]</td></table></ref>" * (Times / 2),
+    "marks written as calls" -> ("\n{|" + times("\n| a {{ ! }}<!--b-->{{!}} c]") + "\n|}")
+  )
+
+  behavior of "Document.edited with a link to the web in a cell"
+
+  besideLinks.foreach: (what, text) =>
+    it should s"look at $what without looking at the rest again and again" in {
+      val page = SmallStack:
+        Wikitext.parse(s"<table><td>one</td><td>two]</td></table>\n$text", syntax)
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        val cell = page.tables.flatMap(_.rows).flatMap(_.cells).find(_.text == "one").get
+        an[EditRefusedException] should be thrownBy
+          page.edited(Vector(cell.set("[<!--c-->//example.org x")))
+        threads.getCurrentThreadCpuTime - before
+      info(s"${nanos / 1_000_000} ms")
+      withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }

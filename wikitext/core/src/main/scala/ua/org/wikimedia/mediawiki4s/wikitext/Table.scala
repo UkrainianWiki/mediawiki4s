@@ -130,6 +130,51 @@ final class TableCell private[wikitext] (
     */
   def text: String = source.text(content)
 
+  /** Sets the [[text]] of the cell or caption; [[Document.edited]] puts the change in the page. Its
+    * mark or tag and its attributes stay, and so do the blanks, the ends of lines and the comments
+    * around the text, while what stands in it goes, tables too. An empty cell gets blanks as the
+    * one beside it has them, and a text that would make another mark of a `|` right before it, such
+    * as `-1`, gets one, and so does one that begins with a call, which may give such a text. An
+    * empty text leaves an empty cell, with a blank where a `||` would stand right behind the `|` of
+    * its attributes.
+    *
+    * The page read again has this text in this cell, and every other cell, row, table, call and
+    * link as before. Where that cannot be promised the change is refused with an
+    * [[EditRefusedException]], here or by [[Document.edited]], whose message tells the table, the
+    * row and the column and never the text. They count from 1, and the column counts the cells of
+    * the row as they are written, not the columns of the [[Table.grid]]. Of several edits it names
+    * the one with which the page is first read otherwise:
+    *   - a text that would be more than one cell: with a `|`, a `||` or a `{{!}}` outside links and
+    *     calls, a `!!` in a line of headers, a line that begins with a mark of a table, or a tag
+    *     such as `</td>`. Nothing is escaped: write a `|` as `<nowiki>|</nowiki>`. Where the text
+    *     cannot be parted it is allowed, as a `|` in most cells in HTML;
+    *   - a text of several lines where another cell follows in the same line, `| a || b`, and one
+    *     with a call that has the end of a line in a value, `{{t|a⏎}}`. At the ends of a named
+    *     value it is allowed, and so is one before a `|`, as in a call with a line for each
+    *     parameter;
+    *   - a bracket, a tag of an extension or a comment in it that is not closed;
+    *   - a `<noinclude>`, `<onlyinclude>` or `<includeonly>` in it or in the old text;
+    *   - a cell that a link or the like reaches out of, `[[a||b]]`;
+    *   - an old text with a line that begins with a call: that may stand for rows or cells, as
+    *     [[Table.loose]] tells. The form with [[Swallowed]] may drop it;
+    *   - an old text with a `<ref>` or the like that has other cells in it, as one without its end
+    *     has. That form may drop these too.
+    *
+    * What a template of the new text gives is not known here: one that gives a `|` or several lines
+    * by itself may still make more cells.
+    *
+    * A list or a table in the new text has to begin a line: `"\n* a"`. A cell of a page read with
+    * [[Wikitext.parseTranscluded]] is a mistake of the program, for which there is a plain
+    * `IllegalArgumentException`.
+    */
+  def set(text: String): Edit = set(text, Swallowed.Refuse)
+
+  /** The same, told what to do with lines of the old text that begin with a call, and with cells
+    * that a tag has in it: [[Swallowed.Drop]] takes them away with it. All else that is refused is
+    * refused then too.
+    */
+  def set(text: String, swallowed: Swallowed): Edit = source.edit(this, text, swallowed)
+
   /** What a reader sees of it, in one line: the label of a link, or its target without one, and
     * characters for their codes. Left out are files, footnotes, categories, the tags of HTML, the
     * marks of bold and italic text, headings and lists, and the [[tables]] in it. A call stays as

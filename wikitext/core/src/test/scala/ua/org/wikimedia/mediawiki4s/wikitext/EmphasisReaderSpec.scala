@@ -130,6 +130,14 @@ class EmphasisReaderSpec extends AnyFlatSpec with Matchers:
       Vector("a</td><td>b")
   }
 
+  it should "go over cells in HTML of a table with marks too, and end at its marks" in {
+    def contents(text: String) = found(text).map((_, _, content) => content)
+    contents("{|\n|-\n<td>''a</td><td>b''</td>\n|}") shouldBe Vector("a</td><td>b")
+    contents("{|\n|-\n<tr class=x><td>''a</td></tr><tr class=y><td>b''</td></tr>\n|}") shouldBe
+      Vector("a</td></tr><tr class=y><td>b")
+    contents("{|\n| ''a <td>b''</td>\n| ''c\n|}") shouldBe Vector("a <td>b", "c")
+  }
+
   it should "not end at the ends of lines in a call or a footnote" in {
     found("''a {{b|\n}} c'' <ref>\n</ref> '''d<ref>e\n</ref>'''")
       .map((_, _, content) => content)

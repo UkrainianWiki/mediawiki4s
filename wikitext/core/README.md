@@ -66,6 +66,19 @@ println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
 
 A template may make rows, and only the wiki knows them: a call where a row is expected is in the table's `loose`, and so is each line of a `{| … |}` that begins with a call. **Look at `loose` before you count the rows:** where it is not empty, `column` and `records` may lack some of them. For those rows, and for the tables that a template makes as a whole, expand the page with [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates) and read the tables of that text in the same way: `Wikitext.parse(expanded, syntax).tables`. Most tables in HTML are made by templates, infoboxes and navigation boxes among them, so the expanded text has far more of them than the page: `filterNot(_.isHtml)` leaves them out. A page's first table (`tables.head`) may be one of them.
 
+`TableCell.set` makes an edit that gives a cell another text, and `Document.edited` puts it in, with edits of other cells and of calls:
+
+```scala
+val recounted =
+  for
+    record <- table.records.toVector.flatten
+    if record("Name").words == "Another"
+  yield record("Photos").set("13")
+println(results.edited(recounted).linesIterator.toVector(6)) // | Another || 13
+```
+
+Nothing else of the page changes, the attributes of the cell and the blanks around its text included. A text that MediaWiki would not read as that of one cell, such as `a || b`, and one that would change something elsewhere in the page, is refused with an `EditRefusedException`; for a `|` in a text write `<nowiki>|</nowiki>`. What a template in the new text gives is not known here: one that gives a `|` or the end of a line by itself may still make more cells of it ([the decisions and gaps of cells](DECISIONS.md#cells-of-tables-tablecellset)). Nor is it told that the numbers of footnotes in other cells change, or that an old `<nowiki>` or `<math>` had taken cells, which go with it. A line of the cell that begins with a call may stand for rows or cells, as in `loose`, and would go with the old text: such a cell is refused too, unless `set` is given `Swallowed.Drop`. To hold all this `edited` reads the finished page once more when a cell is among the edits.
+
 `lists` gives the lists that lines with `*`, `#`, `:` and `;` make, and those written as `<ul>`, `<ol>` and `<dl>` (`isHtml`), as MediaWiki makes them. An item has the `lists` under it, and its `words` leave them and the tables in it out. The categories at the end of a page belong to no item made by a mark, so an edit at `span.end` stands before them. `; term : text` makes two items, and the first `isTerm`:
 
 ```scala
