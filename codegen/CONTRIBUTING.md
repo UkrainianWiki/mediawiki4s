@@ -220,6 +220,13 @@ file, and a person settles what is left open:
 3. Settle each cell that begins with `?` from MediaWiki's source: take the mark away, or write
    another value, with the basis `source`. The note says what was seen and why a cell was left open.
 
+`scripts/binding-rows.sh facts {module}` finds more than a recording does, from made-up rows that go
+through MediaWiki's own code: which prop values have to be asked for together, whether a key can be
+missing, and its column in the database. It writes `target/binding-rows/query+{module}.json`, which
+`recordBinding` does not read yet. `check {module}` asks for each field and group of the file with its
+own prop values only and prints what it then misses. The commands, and what a new module needs:
+[docker/README.md](../docker/README.md#made-up-rows-through-mediawikis-code).
+
 The file begins with `# rows: {path of the rows}`, `# generator: {true or false}` and, where the
 binding's `default` is not the prop parameter's own, `# default: {groups joined by |}`. The recording
 writes `# unanswered: {readers joined by |}`: those readers got no answer with any of the keys, so

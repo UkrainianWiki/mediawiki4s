@@ -1,0 +1,11 @@
+# rows: query.usercontribs[]
+# generator: false
+# default: ids|title|state
+key	group	field	prop	type	presence	basis	note
+autopatrolled	state	-	patrolled	Boolean	always	source/source	-
+minor	state	-	flags	Boolean	always	source/source	-
+pageid	ids	-	ids	PageId	always	source/source	-
+patrolled	-	-	patrolled	Boolean	always	source/source	-
+revid	ids	-	ids	RevisionId	always	source/source	-
+title	-	-	title	PageTitle	optional	source/source	-
+user	-	-	always	UserName	optional	source/source	-
