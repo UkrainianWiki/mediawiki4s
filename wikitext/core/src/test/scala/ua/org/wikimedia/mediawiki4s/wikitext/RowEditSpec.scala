@@ -445,6 +445,26 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
       "a row below row 1 of table 1 cannot be added: the table is not closed"
   }
 
+  /** MediaWiki puts its end behind the cell, where it ends the `<i>` too. */
+  it should "refuse a row with a mark without its end where a tag for the same is open" in {
+    val inner = "<table><tr><td>c</td></tr></table>"
+    val page = s"<i>o\n<table>\n<tr><td>a</td></tr>\n<tr><td>''b$inner</td></tr>\n</table>"
+    refused(without(page, s"''b$inner")).getMessage should include("a bold or italic text")
+    without(page, "a") should not include "a</td>"
+    without(page.replace("<i>", ""), s"''b$inner") should not include "''b"
+  }
+
+  it should "refuse a row in a link that one cell begins and another one ends" in {
+    val page = "<table><tr><td>[[a|b</td></tr><tr><td>c]]</td></tr><tr><td>d</td></tr></table>"
+    refused(withRow(page, "[[a|b", "x")).getMessage should include("first a link")
+    withRow(page, "c]]", "x") should include("<td>x</td>")
+  }
+
+  it should "not count the empty lines in a cell, and add a row to a table in a link" in {
+    without("{|\n| a\n\n\nb\n|-\n| c\n|}", "a\n\n\nb") shouldBe "{|\n|-\n| c\n|}"
+    withRow("[[a|b\n{|\n| c\n|}\n]]", "c", "x") shouldBe "[[a|b\n{|\n| c\n|-\n| x\n|}\n]]"
+  }
+
   it should "refuse a row of another table and of another page" in {
     val page = parse("{|\n| a\n|}\n{|\n| b\n|}")
     an[IllegalArgumentException] should be thrownBy

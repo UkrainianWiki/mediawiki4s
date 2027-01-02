@@ -66,6 +66,9 @@ private[wikitext] final class TablePlaces(page: Document):
     val n = NodeRow.lastUpTo(lineEnds, place - 1)
     if n < 0 then 0 else lineEnds(n) + 1
 
+  /** Where the line of `place` ends. */
+  def lineEndOf(place: Int): Int = firstFrom(lineEnds, place).getOrElse(page.source.length)
+
   /** Whether a line ends in `span`. */
   def hasLineEnd(span: Span): Boolean = firstFrom(lineEnds, span.start).exists(_ < span.end)
 

@@ -295,6 +295,18 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
           told(s"<table><td>$text</td><td>one</td></table>", "one" -> "x]") shouldBe None
   }
 
+  /** The template gives it, and MediaWiki pairs the marks of each line. */
+  it should "tell of marks in a line that a value of a call in another cell parts" in {
+    val page = "<table><tr><td>@</td><td>'''b</td><td>''c</td></tr></table>"
+    val lines = "{{t|\nx}}"
+    told(page, "@" -> lines) shouldBe Some("a bold or italic text")
+    told(page.replace("@", lines), lines -> "x") shouldBe Some("a bold or italic text")
+    told(page, "@" -> "{{t|a=\nx\n}}") shouldBe None
+    told(page, "@" -> "{{t|a=x\ny}}") shouldBe Some("a bold or italic text")
+    told(page.replace("'", ""), "@" -> lines) shouldBe None
+    told(page.replace("<td>'", "\n<td>'"), "@" -> lines) shouldBe None
+  }
+
   it should "tell of a new row that reads otherwise than it was made, or in another table" in {
     val before = parse("{|\n| a\n|}")
     val at = before.source.indexOf("|}")

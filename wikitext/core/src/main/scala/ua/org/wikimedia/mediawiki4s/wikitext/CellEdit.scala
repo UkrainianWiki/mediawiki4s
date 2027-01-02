@@ -145,19 +145,15 @@ private[wikitext] final class CellEdit(
       val apart = Places:
         TableReader.apart(nodes.collect { case tag: Node.Extension => tag.span })
       val hasLines = nodes.exists:
-        case call: Node.Template => call.arguments.exists(hasLine) && !apart.hold(call.span)
-        case one: Node.Parameter => one.defaults.exists(hasLine) && !apart.hold(one.span)
+        case call: Node.Template =>
+          call.arguments.exists(hasLine(alone, _)) && !apart.hold(call.span)
+        case one: Node.Parameter => one.defaults.exists(hasLine(alone, _)) && !apart.hold(one.span)
         case _                   => false
       if hasLines then
         refuse(
           EditRefusal.Value,
           "a call in the new text has the end of a line in a value, and a cell follows in its line"
         )
-
-  /** Whether the value of `argument` has the end of a line, but for those in calls and tags. */
-  private def hasLine(argument: Argument): Boolean =
-    val written = Siblings(text, argument.value.nodes).text
-    (if argument.name.isEmpty then written else Blanks.trimmed(written)).contains('\n')
 
   /** Whether `written` in a cell as this one makes more cells of it or ends its table. A tag is one
     * thing for its line, so the next cell stands on another one.
@@ -235,6 +231,14 @@ private[wikitext] object CellEdit:
       page
         .calledBy(call) == CalledName.Impossible && page.text(call.span).exists("|!\n".contains(_))
     case _ => false
+
+  /** Whether the value of `argument` has the end of a line, but for those in calls and tags: the
+    * template gives it then, and MediaWiki sees two lines. It takes them from the ends of a named
+    * value.
+    */
+  def hasLine(page: Document, argument: Argument): Boolean =
+    val written = Siblings(page.source, argument.value.nodes).text
+    (if argument.name.isEmpty then written else Blanks.trimmed(written)).contains('\n')
 
   private def isWhole(comment: String): Boolean =
     comment.endsWith(TagMarks.CommentEnd) &&

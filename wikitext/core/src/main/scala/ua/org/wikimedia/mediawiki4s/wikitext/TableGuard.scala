@@ -18,6 +18,7 @@ private[wikitext] object TableGuard:
   def damageBy(before: Document, made: Vector[Edit.Made], after: Document): Option[String] =
     val changes = made.map(_.change)
     val places = ChangedPlaces(changes, newRows(made).map(_.change.span.start).toSet)
+    val rowPlaces = ChangedPlaces(made.filter(one => Edit.Part.isRow(one.part)).map(_.change))
     val isOfHtmlRow = isInHtmlRows(made, before)
     val isInLine = isOfHtmlRow || isInHtml(places, before)
     val readings =
@@ -29,7 +30,9 @@ private[wikitext] object TableGuard:
         val changed = places.replaced.zip(places.written).map(Changed(before, _, after, _))
         val rest = Vector(
           Option.when(isOfHtmlRow && isBehindIndent(before, after, places))("an indent left open"),
-          Option.when(isInLine && markGoesOn(changed))(EmphasisName),
+          Option.when(isInLine && (markGoesOn(changed) || callPartsMarks(changed)))(EmphasisName),
+          Option.when(isOfHtmlRow && markEndsTag(before, after, rowPlaces))(EmphasisName),
+          Option.when(linkHolds(before, newRows(made)))(LinkName),
           Option.when(isInLine && webLinkGoesOn(before, after, changed))(WebLinkName),
           Option.when(hasNoEnd(changed))("a table without its end"),
           Option.when(endsInLine(before, changed))("a table that ends in HTML"),
@@ -64,6 +67,21 @@ private[wikitext] object TableGuard:
       .map(_.part)
       .zip(places.written)
       .collectFirst { case (row: Edit.Part.NewRow, now) if !isThere(row, now) => row.name }
+
+  /** Whether one of the new `rows` stands in a link that began in its table: one cell has its
+    * beginning and another one its end.
+    */
+  private def linkHolds(page: Document, rows: Vector[Edit.Made]): Boolean =
+    rows.nonEmpty && {
+      val links = page.all.collect { case link: Node.Link => link.span }.toVector.sortBy(_.start)
+      val starts = links.map(_.start).toArray
+      rows.exists:
+        case Edit.Made(change, Edit.Part.NewRow(_, table, _)) =>
+          links
+            .lift(NodeRow.lastUpTo(starts, change.span.start - 1))
+            .exists(link => link.start > table && link.end > change.span.start)
+        case _ => false
+    }
 
   /** Whether a row that comes or goes is in a table with a tag of HTML for a row or a cell: such
     * rows may share a line, and even where they do not MediaWiki begins paragraphs by them.
@@ -192,7 +210,7 @@ private[wikitext] object TableGuard:
 
   private def nodes(page: Document): Iterator[Seen] = page.all.collect:
     case call: (Node.Template | Node.Parameter) => part(Sort.Call, call.span, "a call")
-    case link: Node.Link                        => part(Sort.Link, link.span, "a link")
+    case link: Node.Link                        => part(Sort.Link, link.span, LinkName)
     case tag: Node.Extension                    => part(Sort.Tag, tag.span, "a tag", tag.tag)
     case one: Node.Heading => part(Sort.Heading, one.span, "a heading", one.level)
 
@@ -351,6 +369,44 @@ private[wikitext] object TableGuard:
     changed.headOption.exists: one =>
       goesOn(one.before, changed.map(_.old)) || goesOn(one.after, changed.map(_.now))
 
+  /** Whether a mark of bold or italic text comes or goes with a row where a tag for the same is
+    * open. MediaWiki may put the end of that text behind its cell, and it then ends the tag.
+    */
+  private def markEndsTag(before: Document, after: Document, rows: ChangedPlaces): Boolean =
+    def isMeant(page: Document, spans: Vector[Span]): Boolean =
+      val inRows = Places(spans)
+      val (italic, bold) = (StyleTags(page, "i"), StyleTags(page, "b"))
+      spans.nonEmpty && page.emphasis.exists: one =>
+        inRows.hold(firstOf(one.span)) &&
+          ((one.isItalic && italic.isOpen(one.span.start)) ||
+            (one.isBold && bold.isOpen(one.span.start)))
+    isMeant(before, rows.replaced.filter(span => span.start < span.end)) ||
+    isMeant(after, rows.written)
+
+  /** Whether a call in a changed text has the end of a line in a value, and its line has marks of
+    * bold or italic text outside of that: MediaWiki parts the line there and pairs the marks of
+    * each.
+    */
+  private def callPartsMarks(changed: Vector[Changed]): Boolean =
+    def isMeant(page: Document, spans: Vector[Span]): Boolean =
+      val meant = spans.filter(span => hasLineEnd(page, span) && hasMarksBeside(page, span))
+      meant.nonEmpty && {
+        val places = Places(meant)
+        page.allWithoutLinks.exists:
+          case call: Node.Template =>
+            places.hold(call.span) && call.arguments.exists(CellEdit.hasLine(page, _))
+          case one: Node.Parameter =>
+            places.hold(one.span) && one.defaults.exists(CellEdit.hasLine(page, _))
+          case _ => false
+      }
+    changed.headOption.exists: one =>
+      isMeant(one.before, changed.map(_.old)) || isMeant(one.after, changed.map(_.now))
+
+  private def hasMarksBeside(page: Document, span: Span): Boolean =
+    val places = page.tablePlaces
+    page.marks.in(places.lineOf(span.start), span.start).nonEmpty ||
+    page.marks.in(span.end, places.lineEndOf(span.end)).nonEmpty
+
   /** The tags `name` of a page. */
   private final class StyleTags(page: Document, name: String):
     private val tags = page.tags.filter(_.name == name)
@@ -502,6 +558,7 @@ private[wikitext] object TableGuard:
     def openAt(place: Int): Vector[Boolean] = readings.map: (tags, starts) =>
       tags.lift(NodeRow.lastUpTo(starts, place - 1)).exists(!_.isEnd)
 
+  private val LinkName = "a link"
   private val EmphasisName = "a bold or italic text"
   private val ListName = "a list"
 
