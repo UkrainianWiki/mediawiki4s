@@ -246,6 +246,19 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     observed.keys(path("query.pages[].title")).zeroOrEmptySeen shouldBe false
   }
 
+  it should "see a false in any answer and any row, as it sees the types" in {
+    val row = revisionsBody("""{"revid":5,"minor":false,"hidden":true,"size":0,"comment":""}""")
+    val unseeded = answer(revisionsBody("""{"revid":99,"other":false}"""))
+    val baseline =
+      answer(revisionsBody("""{"revid":5,"base":false}"""), Shape.Baseline, props = Set.empty)
+    val example = answer(revisionsBody("""{"revid":5,"example":false}"""), Shape.Example(0))
+    val observed = revisionFacts(answer(row), unseeded, baseline, example)
+    val seen = observed.keys.values.filter(_.falseSeen).map(_.path).toSet
+    seen shouldBe Set("minor", "other", "base", "example").map(key =>
+      path(s"query.pages[].revisions[].$key")
+    )
+  }
+
   it should "see no zero in a row the run did not seed" in {
     val unseeded = answer(revisionsBody("""{"revid":99,"parentid":0}"""))
     revisionFacts(unseeded)

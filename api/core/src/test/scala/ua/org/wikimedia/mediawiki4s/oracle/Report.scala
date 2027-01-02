@@ -89,8 +89,12 @@ object Report:
         "absentIn" -> ujson.Arr.from(absent),
         "fromExamplesOnly" -> f.fromExamplesOnly,
         "zeroOrEmptySeen" -> f.zeroOrEmptySeen,
+        "falseSeen" -> f.falseSeen,
+        "timesSeen" -> f.timesSeen,
+        "timesOnly" -> f.timesOnly,
         "singleValued" -> f.singleValued,
-        "matches" -> ujson.Arr.from(f.matches.toVector.sorted)
+        "matches" -> ujson.Arr.from(f.matches.toVector.sorted),
+        "someMatches" -> ujson.Arr.from(f.someMatches.toVector.sorted)
       )
     }
     val units = probes.sortBy(_.unit.label).map { p =>

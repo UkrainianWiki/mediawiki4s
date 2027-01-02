@@ -1,0 +1,15 @@
+# rows: query.examples[]
+# generator: true
+# default: ids|title|flags
+key	group	field	prop	type	presence	basis	note
+bot	flags	-	flags	Boolean	flag	recorded/recorded	missing in: example state
+expiry	-	-	expiry	?Instant	?always	-/-	-
+extra{}.value	-	-	extra	String	optional	recorded/source	ApiQueryExamples::run leaves it out of an entry without one
+id	ids	-	ids	PageId	always	source/source	ApiQueryExamples::run
+new	flags	newpage	flags	Boolean	flag	recorded/recorded	missing in: example state
+ns	title	-	always	Namespace	always	table/source	-
+restrictions	-	-	restrictions	?	optional	-/recorded	recorded as: array, object
+restrictions.pages	-	-	restrictions	Vector[Json]	?always	recorded/-	-
+restrictions.pages[].id	-	-	restrictions	PageId	always	source/source	-
+user	?	-	user|userid	actor	optional	recorded/source	reads: anon, temp
+value	?	-	?	String	none-if-empty	recorded/source	-

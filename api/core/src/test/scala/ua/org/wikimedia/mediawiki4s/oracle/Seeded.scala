@@ -25,6 +25,9 @@ object Seeded:
   val FileNames = "FileName"
   val UserNames = "UserName"
 
+  /** The kinds whose values are names and not numbers. */
+  val NameKinds: Set[String] = Set(Titles, FileNames, UserNames)
+
   /** The key under which the observer writes a row's state when the row cannot tell it itself (its
     * identity came from a shadow request); never a key of the server's.
     */

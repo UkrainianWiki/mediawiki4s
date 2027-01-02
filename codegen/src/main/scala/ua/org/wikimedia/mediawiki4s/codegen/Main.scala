@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
 import java.io.PrintStream
-import java.nio.charset.StandardCharsets
+import java.nio.charset.{CharacterCodingException, StandardCharsets}
 import java.nio.file.{Files, InvalidPathException, Path}
 import java.time.LocalDate
 
@@ -12,7 +12,7 @@ import sttp.client4.{DefaultSyncBackend, SyncBackend}
 import sttp.model.Uri
 
 /** The generator's commands: `snapshot {set} [{endpoint}]`, `snapshot-groups {set} [{endpoint}]`,
-  * `snapshot-tables`, `generate`, `coverage` and the version scan's
+  * `snapshot-tables`, `record-binding {set} {path}`, `generate`, `coverage` and the version scan's
   * `scan-crawl {version} [{endpoint}]`, `scan-diff {version}`, `scan-report [{date}]` and
   * `scan-shapes`.
   */
@@ -20,7 +20,7 @@ object Main:
 
   private val Usage =
     "usage: snapshot {set} [{endpoint}] | snapshot-groups {set} [{endpoint}] | snapshot-tables" +
-      " | generate | coverage" +
+      " | record-binding {set} {path} | generate | coverage" +
       " | scan-crawl {version} [{endpoint}] | scan-diff {version} | scan-report [{date}]" +
       " | scan-shapes"
 
@@ -84,6 +84,15 @@ object Main:
             err.println(s"warning: ${oneLine(w)}") // scalafix:ok DisableSyntax.println
           }
         )
+      case List("record-binding", set, path) =>
+        failing {
+          val recorded = recordBinding(root, set, path)
+          recorded.lines.foreach(line => err.println(line)) // scalafix:ok DisableSyntax.println
+          if recorded.contradictions.nonEmpty then
+            throw GenerationError(
+              s"the recording contradicts the file: ${recorded.contradictions.mkString("; ")}"
+            )
+        }
       case List("coverage") =>
         failing(Coverage.write(root, ModuleNames.load()))
       case List("scan-crawl", version)           => scan(version, None)
@@ -120,6 +129,64 @@ object Main:
     */
   val ProjectAgent: String =
     "mediawiki4s-codegen/0.1 (https://github.com/UkrainianWiki/mediawiki4s; snapshot crawler)"
+
+  /** What `record-binding` says of the file it wrote: a line for the file, one for each key with an
+    * open cell and one for each key the recording does not have; and apart from them where the
+    * recording contradicts a settled cell.
+    */
+  final case class RecordedBinding(lines: Vector[String], contradictions: Vector[String])
+
+  /** Merges the response oracle's recording of the module `path` (`target/response-oracle/`, in
+    * core's tests) into `bindings/{set}/{path}.tsv` ([[BindingMerge]]), which it makes when there
+    * is none. The file is written although the recording contradicts it: its settled cells stay.
+    */
+  def recordBinding(root: Path, set: String, path: String): RecordedBinding =
+    if !SetName.matches(set) then throw GenerationError(s"not a set name: ${Shown(set)}")
+    val module = root.resolve("snapshots").resolve(set).resolve("modules").resolve(s"$path.json")
+    if !Snapshot.PathPattern.matches(path) || !Files.isRegularFile(module) then
+      throw GenerationError(s"snapshots/$set has no module ${Shown(path)}")
+    val recorded = root.resolve("target").resolve("response-oracle").resolve(s"$path.json")
+    if !Files.isRegularFile(recorded) then
+      throw GenerationError(
+        s"no target/response-oracle/$path.json: run core's ResponseOracleSpec with the container"
+      )
+    val recording =
+      Recording.parse(readText(recorded, s"target/response-oracle/$path.json"))
+    if recording.path != path then
+      throw GenerationError(s"target/response-oracle/$path.json is of ${Shown(recording.path)}")
+    val name = s"bindings/$set/$path.tsv"
+    val file = root.resolve(ResourceFolder).resolve(name)
+    val before = Option.when(Files.exists(file))(
+      BindingFile.parse(path, readText(file, name))
+    )
+    val everywhere = IdKeys.load().rules.collect {
+      case rule if rule.module == IdKeys.AnyModule => rule.path -> rule.kind
+    }
+    val merged = BindingMerge(
+      recording,
+      BindingMerge.Asked.of(Snapshot.readModuleFile(module)),
+      everywhere.toMap,
+      before
+    )
+    val text = merged.file.render
+    Files.createDirectories(file.getParent)
+    Snapshot.writeIfChanged(file, text): Unit
+    val open = merged.file.lines.filter(_.open.nonEmpty)
+    RecordedBinding(
+      s"$path: ${merged.file.lines.size} keys, ${merged.file.open.size} open cells in $name" +:
+        (open.map(line => s"  ${Shown(line.key)}: ${line.open.mkString(", ")}") ++
+          merged.notSeen.map(key => s"  ${Shown(key)}: not in this recording") ++
+          recording.outside.map(key => s"  ${Shown(key)}: outside the rows, not in the file")),
+      merged.contradictions
+    )
+
+  /** The text of a file, or a [[GenerationError]] with its name when it is not UTF-8. */
+  private def readText(file: Path, name: String): String =
+    try Files.readString(file, StandardCharsets.UTF_8)
+    catch case _: CharacterCodingException => throw GenerationError(s"$name is not UTF-8")
+
+  /** Where the files kept by hand are. */
+  private val ResourceFolder = "codegen/src/main/resources"
 
   /** Crawls the set's source and writes `snapshots/{set}/`; true when a file changed. */
   def snapshot(

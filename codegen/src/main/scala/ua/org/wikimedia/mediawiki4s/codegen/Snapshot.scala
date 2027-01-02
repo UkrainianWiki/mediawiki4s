@@ -374,7 +374,7 @@ object Snapshot:
       Files.write(file, content)
       true
 
-  private val PathPattern = "[A-Za-z0-9_-]+(\\+[A-Za-z0-9_-]+)*".r
+  private[codegen] val PathPattern = "[A-Za-z0-9_-]+(\\+[A-Za-z0-9_-]+)*".r
 
   private def printable(text: String): String = Shown(text)
 

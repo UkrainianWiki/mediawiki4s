@@ -568,6 +568,10 @@ addCommandAlias("snapshotTables", "codegen/run snapshot-tables")
 // tables of snapshots/tables to dumps, then the sets' examples as code (apidocsGen), then formats.
 addCommandAlias("generateModules", "codegen/run generate; apidocsGen/run; scalafmtAll")
 
+// sbt "recordBinding core query+blocks" merges what the response oracle recorded of a module
+// (target/response-oracle) into its metadata file, codegen/src/main/resources/bindings.
+addCommandAlias("recordBinding", "codegen/run record-binding")
+
 // sbt coverageReport writes docs/coverage.md: modules reachable, with generated parameters, typed.
 addCommandAlias("coverageReport", "codegen/run coverage")
 
