@@ -298,6 +298,9 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told(next, "one" -> ": x") shouldBe Some("a list")
     told(next.replace("one", ": one"), ": one" -> "x") shouldBe Some("a list")
     told(next, "one" -> "* x") shouldBe None
+    // no list, and one whose line ends with the text
+    told(page, "one" -> ": x") shouldBe None
+    told(page.replace("one", "one\n"), "one" -> "\n: x") shouldBe None
     told(page.replace(open, ":{|\n| a\n|}\n"), "one" -> "\n: x") shouldBe None
     told(page.replace(open, "::{|\n| a\n:{|\n| b\n|}\n|}\n"), "one" -> "\n: x") shouldBe
       Some("a list")
