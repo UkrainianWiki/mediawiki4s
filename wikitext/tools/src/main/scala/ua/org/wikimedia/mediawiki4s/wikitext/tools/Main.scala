@@ -25,6 +25,11 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
   * ([[MarkupCount]]), from the folder `{wiki}/{date}` of a run, whose `dumpstatus.json` tells the
   * files of its pages, and the wiki's answer in `parser-features/siteinfo`. With a fourth argument
   * the pages are all files of that folder, those of another export of the same time.
+  *
+  * `faults {siteinfo} {out} {sample} {every} {drawn} {seed} {file of pages}…`: writes what is
+  * broken in the articles whose ids `every` divides ([[CountFaults]]), and to `sample`, as JSON
+  * lines, up to `drawn` faults of each kind with the text around them. Keep that file out of the
+  * repository.
   */
 object Main:
 
@@ -49,11 +54,21 @@ object Main:
     case Vector("count", dumps, siteInfo, out, pages) =>
       val files = filesIn(Path.of(pages))
       Files.write(Path.of(out), counted(Path.of(dumps), Path.of(siteInfo), files).asJava): Unit
+    case Vector("faults", siteInfo, out, sample, every, drawn, seed, pages*) =>
+      val wiki = CountedWiki.read(ujson.read(Files.readString(Path.of(siteInfo))))
+      val found = CountFaults(wiki, processors, every.toInt, drawn.toInt, seed.toInt)
+        .of(pages.toVector.map(file => PageFile(Path.of(file))))
+      val name = Path.of(siteInfo).getFileName.toString.stripSuffix(".json")
+      Files.write(Path.of(out), found.lines(name).asJava)
+      Files.write(Path.of(sample), found.sample.map(one => ujson.write(one.toJson)).asJava): Unit
     case _ =>
       System.err.println(
-        "usage: answers {folder} | official {asked} {out} | count {folder of dumps} {siteinfo} {out} [{folder of pages}]"
+        "usage: answers {folder} | official {asked} {out} | count {folder of dumps} {siteinfo} {out} [{folder of pages}]" +
+          " | faults {siteinfo} {out} {sample} {every} {drawn} {seed} {file of pages}…"
       ) // scalafix:ok DisableSyntax.println
       sys.exit(Usage)
+
+  private def processors: Int = Runtime.getRuntime.availableProcessors
 
   /** Our answers to the official tests in `asked`. */
   def official(asked: Path, patience: FiniteDuration = OfficialAnswers.Patience): Vector[String] =
@@ -75,7 +90,7 @@ object Main:
     def table(name: String) = TableFile(folder.resolve(s"$wiki-$date-$name.sql.gz"))
     MarkupCount(
       CountedWiki.read(ujson.read(Files.readString(siteInfo))),
-      Runtime.getRuntime.availableProcessors
+      processors
     ).of(files.map(PageFile(_)), table("templatelinks"), table("linktarget")).lines(wiki, date)
 
   /** Each file of ours and its lines. */

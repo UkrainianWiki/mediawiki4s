@@ -163,7 +163,9 @@ class Truth extends Maintenance {
         'rss', 'score', 'section', 'source', 'syntaxhighlight', 'templatedata', 'templatestyles',
         'timeline',
     ];
-    // Those of them whose content is wikitext.
+    // The names that `section` has in some languages more, where a wiki in one has the extension.
+    private const TAGS_OF_LANGUAGES = ['קטע', 'trecho'];
+    // Those of TAGS whose content is wikitext.
     private const WIKITEXT_TAGS = ['abschnitt', 'indicator', 'poem', 'ref', 'references', 'section'];
     // How many tables JsonConfig keeps.
     private const TABLES = 10;
@@ -390,7 +392,7 @@ class Truth extends Maintenance {
             }
         }
         foreach ($this->parser->getTags() as $tag) {
-            if (!in_array($tag, self::TAGS)) {
+            if (!in_array($tag, self::TAGS) && !in_array($tag, self::TAGS_OF_LANGUAGES)) {
                 throw new Exception("a tag of the wiki that the list lacks: $tag");
             }
         }
@@ -1197,7 +1199,9 @@ class Truth extends Maintenance {
         $this->makeFiles($case['files'] ?? []);
         $this->protect($case['protections'] ?? []);
         $this->count($case['numbers'] ?? null);
-        $this->haveCategories($case['categories'] ?? []);
+        // An answer that is asked again has a list here, of the categories of its page.
+        $sizes = $case['categories'] ?? [];
+        $this->haveCategories(array_is_list($sizes) ? [] : $sizes);
         $options = ParserOptions::newFromAnon();
         $options->setRemoveComments(true);
         $options->setTimestamp(self::TIME);
@@ -1396,7 +1400,12 @@ class Truth extends Maintenance {
             ['query'],
             ['Types' => ['AssocAsObject' => true], 'Strip' => 'all']
         );
-        $query->extensiontags = array_map(fn($tag) => "<$tag>", self::TAGS);
+        $ofLanguage = array_intersect(
+            MediaWikiServices::getInstance()->getParser()->getTags(), self::TAGS_OF_LANGUAGES
+        );
+        $query->extensiontags = array_map(
+            fn($tag) => "<$tag>", array_merge(self::TAGS, array_values($ofLanguage))
+        );
         $messages = [];
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
             $this->hasMaps() ? self::OF_MAPS : [],

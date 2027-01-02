@@ -94,6 +94,10 @@ object SavedCases:
   /** The library of Lua that reads the items of Wikidata. */
   private val ItemLibrary = "mw.wikibase"
 
+  /** The functions that put in the parts that a tag names, and the names of that tag. */
+  private val OfParts = Set("lst", "lstx")
+  private val NamesOfParts = LabeledSections.languages.flatMap(LabeledSections.tags)
+
   /** A page that was compared, `ownText` ours where its characters are others. */
   final private case class Seen(
       id: String,
@@ -117,6 +121,7 @@ object SavedCases:
       of("last revisions", Answers.savedRevisions),
       of("numbers of the wiki", Answers.savedNumbers),
       of("sizes of categories", Answers.savedCategories),
+      of("parts of pages", Answers.savedSections),
       withModules("modules", SavedModules.answers),
       withModules("messages of modules", Answers.savedIn("/modules/messages.jsonl")),
       withModules("pages of data", Answers.savedIn("/modules/json.jsonl")),
@@ -138,7 +143,10 @@ object SavedCases:
       "maps in groups" -> HtmlCases.groupedMaps,
       "maps without groups" -> HtmlCases.ungroupedMaps,
       "indicators" -> HtmlCases.indicators,
-      "silent functions and switches" -> HtmlCases.silent
+      "silent functions and switches" -> HtmlCases.silent,
+      "parts of pages and their tags" -> HtmlCases.sections,
+      "parts of German pages and their tags" -> HtmlCases.germanSections,
+      "parts of Hebrew pages and their tags" -> HtmlCases.hebrewSections
     ).map(of(_, _))
 
   /** Those among the pages of `wiki`, which the name `from` stands for. */
@@ -207,7 +215,9 @@ object SavedCases:
       )
     byName(from, seen)
 
-  /** What the text of `page` uses, and the templates that were put into it. */
+  /** What the text of `page` uses, and the templates that were put into it. Of a page that puts in
+    * a part of another, the tags that name parts are left out: they belong to that function.
+    */
   private def usesOf(page: PageCase, used: Used, syntax: WikiSyntax): MarkupUse =
     // MediaWiki's own have no other form, in Ukrainian and in English.
     val switches = syntax.words.others
@@ -218,7 +228,9 @@ object SavedCases:
     val templates = used.pages.keys.toVector
       .flatMap(pages.get)
       .map(text => Wikitext.parseTranscluded(text, syntax).markupUsed(switches))
-    templates.foldLeft(Wikitext.parse(page.text, syntax).markupUsed(switches))(_ ++ _)
+    val uses = templates.foldLeft(Wikitext.parse(page.text, syntax).markupUsed(switches))(_ ++ _)
+    if uses.functions.exists(OfParts) then uses.copy(tags = uses.tags.filterNot(NamesOfParts))
+    else uses
 
   private def byName(from: String, seen: Vector[Seen]): Saved =
     val (others, alone) = seen.partitionMap: one =>

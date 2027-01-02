@@ -92,6 +92,8 @@ private[expand] final class Run(
 
   /** What `{{PAGESINCATEGORY:…}}` was told of categories, `None` past the limit. */
   private val categories = mutable.HashMap.empty[PageTitle, Option[Option[CategorySize]]]
+  private val headingsOf = mutable.HashMap.empty[PageTitle, HeadingLines]
+  private val partTagsOf = mutable.HashMap.empty[PageTitle, PartTags]
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
 
@@ -110,6 +112,7 @@ private[expand] final class Run(
   private var depth = 0
   private var templateBytes = 0L
   private var argumentBytes = 0L
+  private var gone = 0L
   private var expensive = 0
   private var readsTime = false
   private var clockOffset: Option[ZoneOffset] = None
@@ -372,6 +375,27 @@ private[expand] final class Run(
     if held + messages.held > limits.mostText then throw Unsupported.TooLong
     facts = facts.copy(besidePage = held)
 
+  /** The headings of `page`, which has `text`. */
+  def headings(page: PageTitle, text: String): HeadingLines =
+    headingsOf.getOrElseUpdate(page, HeadingLines(text, goesThrough))
+
+  /** The tags of `page`, which has the text `document`, that name its parts. */
+  def partTags(page: PageTitle, document: Document): PartTags =
+    partTagsOf.getOrElseUpdate(page, PartTags(document, LabeledSections.tags(site.general.lang)))
+
+  /** Whether the page has passed the limit of nodes, so that the notice of this stands for each
+    * text from here on.
+    */
+  def isPastNodes: Boolean = nodes > limits.nodes
+
+  /** Tells that a call goes through `length` characters of a page, or to the next of its lines,
+    * which takes as long as [[Run.Step]] of them. This MediaWiki bounds by the time alone: each of
+    * many calls may look for another part of one long page.
+    */
+  def goesThrough(length: Long): Unit =
+    gone += length
+    if gone > limits.mostText then throw Unsupported.TooLong
+
   /** Whether what is read now stands in a call, which can be left as it is written. */
   def standsInCall: Boolean = isInCall
 
@@ -417,6 +441,9 @@ private[expand] final class Run(
           bytes
 
 private[expand] object Run:
+
+  /** See `goesThrough`. */
+  val Step: Long = 10
 
   /** Texts from this length are worth keeping the number of their bytes, for so many of them. */
   private val LongText = 10_000

@@ -250,6 +250,101 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     heapFor(soon("{{X|{{X|{{X|aaaaaaaaaa}}}}}}", "X" -> "{{{1}}}" * 1000)) should be < 256L
   }
 
+  /** No page is longer with what is put into it. */
+  private val Most = Limits.Default.includeBytes.toInt
+
+  /** The page in a wiki with parts of pages, where `П` has `text`. */
+  private def withParts(page: String, text: String): Expansion =
+    warm
+    val parts = Expander(Answers.savedSections.site, templates("П" -> text))
+    Soon.within(5.seconds)(parts.expand(Page, page, Now))
+
+  private def calls(function: String, count: Int): String =
+    (0 until count).map(n => s"{{$function:Шаблон:П|n$n}}").mkString
+
+  "A page with very many parts" should "be gone through once for each" in {
+    def parts(count: Int) =
+      (0 until count).map(n => s"<section begin=n$n/>$n <section end=n$n/>").mkString
+    withParts("{{#lst:Шаблон:П|n9999}}", parts(10_000)).text shouldBe "9999 "
+    withParts("{{#lst:Шаблон:П|n0|}}", parts(50_000)).problems shouldBe empty
+    limitsOf(withParts(calls("#lst", 5_000), parts(5_000))) should not be empty
+    limitsOf(withParts(calls("#lstx", 5_000), parts(5_000))) should not be empty
+  }
+
+  "Long markup in a page that many calls take a part of" should "end at a limit" in {
+    val attributes = s"<section${" begin='" * 130_000}/>"
+    val blanks = s"<section begin${" " * 1_000_000}/><section begin=${" " * 1_000_000}x/>"
+    val comments = "a<!---->" * 120_000
+    val inside = s"<section>${"{{a" * 300_000}</section>"
+    withParts(calls("#lst", 20_000), comments).problems shouldBe empty
+    limitsOf(withParts(calls("#lstx", 20_000), comments)) should contain("nodes")
+    for text <- Vector(attributes, blanks) do
+      withClue(text.take(20)):
+        limitsOf(withParts(calls("#lst", 20_000), text)) should contain("includeBytes")
+        withParts(calls("#lstx", 20_000), text).problems should not be empty
+    limitsOf(withParts(calls("#lstx", 20_000), inside)) should contain("includeBytes")
+  }
+
+  "A long tag that many calls pass over" should "not be read again for each" in {
+    for tag <- Vector(s"<ref name='${"a" * 2_000_000}'/>", s"<ref>${"a" * 2_000_000}</ref>") do
+      withClue(tag.take(10)):
+        withParts("{{#lst:Шаблон:П|n}}" * 20_000, tag).problems shouldBe empty
+        limitsOf(withParts("{{#lstx:Шаблон:П|n}}" * 20_000, tag)) should contain("includeBytes")
+  }
+
+  "A long text that many calls put in" should "end at a limit" in {
+    val text = "a" * 2_000_000
+    for call <- Vector("{{#lst:Шаблон:П|n}}", "{{#lstx:Шаблон:П|m}}") do
+      withClue(call):
+        val page = withParts(call * 20_000, s"<section begin=n/>$text")
+        limitsOf(page) should contain("includeBytes")
+  }
+
+  "Very many tags that many calls pass over" should "end at the limit of nodes" in {
+    for tag <- Vector("<ref/>", "<section/>", "<section begin=m/>") do
+      withClue(tag):
+        val page = tag * (2_000_000 / tag.length)
+        limitsOf(withParts("{{#lst:Шаблон:П|n}}" * 20_000, page)) should contain("nodes")
+        limitsOf(withParts("{{#lstx:Шаблон:П|n}}" * 20_000, page)) should contain("nodes")
+  }
+
+  "A long page with very many headings" should "be gone through once for each" in {
+    def headings(line: String) = (line + "x" * (98 - line.length) + "\n") * 20_000
+    for line <- Vector("=", "======", "== a ", "= = = = ", "=======") do
+      withClue(line):
+        val page = headings(line)
+        withParts("{{#lsth:Шаблон:П|a}}", page).text shouldBe ""
+        withParts("{{#lsth:Шаблон:П||=}}", page).text.length should be <= Most
+        withParts(calls("#lsth", 20_000), page).text.length should be <= Most
+    val signs = "=\n" * 1_000_000
+    withParts(s"{{#lsth:Шаблон:П|${"=\n" * 5_000}a}}", signs).text.length should be <= Most
+    withParts(calls("#lsth", 20_000), signs).problems should not be empty
+    withParts(calls("#lsth", 20_000), "=" * 2_000_000).problems shouldBe empty
+  }
+
+  "Blanks in a heading" should "be read once" in {
+    val blanks = " \n" * 1_000_000
+    for text <- Vector(
+        s"=$blanks",
+        s"= a$blanks",
+        s"= n1 =${blanks}x",
+        s"= n1$blanks=$blanks",
+        s"= n1${blanks}x"
+      )
+    do
+      withClue(text.take(8)):
+        withParts(calls("#lsth", 20_000), text).text.length should be <= Most
+        withParts("{{#lsth:Шаблон:П|n1}}" * 20_000, text).text.length should be <= Most
+  }
+
+  "A long part under a heading" should "not be read again and again" in {
+    val comment = s"= n =\n<!--${"a" * 1_000_000}-->"
+    val many = withParts("{{#lsth:Шаблон:П|n}}" * 20_000, comment)
+    limitsOf(many) should contain("includeBytes")
+    val twice = withParts("{{#lsth:Шаблон:П|n}}", "= n =\n" + "{{#lsth:Шаблон:П|n}}" * 2)
+    limitsOf(twice) should not be empty
+  }
+
   "A title of its own" should "not take long with many tags, closed badly or not at all" in {
     val formats = (1 to 5_000).map(n => s"<b id=$n>").mkString
     for title <- Vector(

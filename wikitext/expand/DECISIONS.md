@@ -201,6 +201,24 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **Whether a function is called with a `#`** no wiki tells. The library knows it of those of Wikimedia's wikis; of another both `{{#name:}}` and `{{name:}}` are taken for its call, and
   stay as they are written with the problem `NoFunction`. So on such a wiki a template of that name with a colon in it is told as a function.
 
+## Parts of pages (`{{#lst:}}`, `{{#lstx:}}`, `{{#lsth:}}`)
+
+- They are those of the extension LabeledSectionTransclusion as MediaWiki 1.47 has it. All 151 saved expansions of Ukrainian, German, Hebrew, Portuguese and English wikis are its own, with the tag's and the attributes' names in the wiki's language
+  (`<Abschnitt Anfang=a/>`, `<קטע התחלה=a/>`, `<trecho começo=a/>`).
+- **Only tags that the page itself has are seen**, not those that its templates give or that stand in a heading. One in a line that begins with a comment or a mark of transclusion is seen, though the page shows a heading there: the preprocessor sees none. A part that is not there is an empty text without a problem. A begin without an end goes to the end of the page.
+- **A tag that begins a part gives what it holds** (`<section begin=a>text</section>`) with `{{#lst:}}`, and not with `{{#lstx:}}`.
+- **A page that puts itself in by `{{#lst:}}`** or `{{#lstx:}}` gives the notice of a loop. `{{#lsth:}}` looks for no loop, as in MediaWiki, and neither do the others find one that goes over a redirect: these end by the depth of the expansion.
+- **`{{#lsth:}}` reads its text twice**, as MediaWiki does: first by itself, then as what a template gives, where `{{{1}}}` is the heading that was asked for. Its headings are counted from `T-1` within what it gives.
+- **The name of a heading** is compared without regard to case in Latin letters alone: `{{#lsth:a|один}}` does not find `== Один ==`.
+- **The heading that ends a part at the very start of the page** makes MediaWiki give the page without its last byte. Here the last character goes, where MediaWiki leaves half of a letter that has two bytes.
+- **MediaWiki's limit of 1,000,000 nodes is what stops real pages**, here as there: each call counts 2 to 4 for every tag that it passes until it has its part, whatever the tag is, and 1 for every node that it puts in. A page with a call for each of
+  300 parts that have 50 templates each comes out whole, and one of 500 parts with a template each has passed it.
+- **A bound of our own** comes after it: in one expansion these functions put in and compare at most 20 times `includeBytes` of characters, 42 million with MediaWiki's limits; each line that `{{#lsth:}}` looks at counts as 10, and so does each node past the
+  limit of nodes. A call after that stays as it is written, with the problem `OverLimit(includeBytes)`. MediaWiki has only its limit of time there.
+- **Gap: a whole page put in many times is not bounded** when it gives little: 2,000 calls of `{{#lst:a}}` without a part, or of `{{:a|x}}`, for a page with 280,000 comments take 6 seconds, and 5,000 take 32. Nothing counts there but the time.
+- **Gap: a page that puts itself in by `{{#lsth:}}` to the last depth**, with headings in it, differs there: a heading or two more than MediaWiki gives, or one where it gives only the notice of the depth. 5 of 7,962 pages by chance do, no other differs by these functions.
+- **The category of pages that ask for a part which is not there** is not in `Expansion.categories`, as none is that only finds pages with something in them.
+
 ## Limits, files and redirects
 
 - A template's text that is longer than `includeBytes` is left out, as in MediaWiki, and is not held while it grows. Any other text, such as an argument, may

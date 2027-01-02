@@ -33,3 +33,5 @@ tag	mapframe	An error in the data of a map stands without the list of what is wr
 tag	indicator	MediaWiki leaves marks of its own around a heading in an indicator, and in the place of a contents box, which nobody sees. mediawiki4s finishes the heading and leaves no mark.
 tag	maplink	An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told. In `counter-29` MediaWiki puts the last link of the page in the place of one in a title, which mediawiki4s does not.
 library	mw.wikibase	A statement whose own datatype is not that of its property: mediawiki4s believes the statement, Wikibase asks the property.
+tag	syntaxhighlight	The code stands in the same frame without its colours, its numbered and its marked lines, when the wiki knows its language; that is told.
+tag	source	The code stands in the same frame without its colours, when the wiki knows its language; that is told.

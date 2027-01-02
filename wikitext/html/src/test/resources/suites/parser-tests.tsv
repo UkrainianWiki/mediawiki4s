@@ -115,3 +115,9 @@ tables	Multi-line extension tags should not interrupt table-cell parsing in the 
 wikiLinks	Link syntax containing HTML entitles	anchors
 wikiLinks	Link syntax containing numeric character entities	anchors
 wikiLinks	Nonexistent special page link with fragment	special pages
+syntaxhighlight	Default behaviour (inner is pre)	colours
+syntaxhighlight	Custom attributes	colours
+syntaxhighlight	Inline attribute (inline code)	colours
+syntaxhighlight	Enclose none (inline code)	colours
+syntaxhighlight	tabs plus tidy (T32930, T59826)	colours
+syntaxhighlight	T398967: Nowiki escaping content to parser function	colours

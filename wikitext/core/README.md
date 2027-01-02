@@ -134,6 +134,23 @@ println(names.headOption) // Some(Old mill)
 
 A text that is both is one, `'''''a'''''`, and the italic one in a bold one is not `isBold` itself. Each line is read by itself, and a mark without an end goes to the end of its line, often with an empty `content`. `<b>` and `<i>` are among the `tags`, and what a call gives is in the expanded text only.
 
+`faults` tells what is broken in the calls, links, tags of extensions and comments of a page, each `Fault` with its kind and its place, in the order of the text:
+
+```scala
+val broken = Wikitext.parse(
+  """{{Row|name=A|photo=|photo=A.jpg}}
+    |{{Row|name=B|note=[[Old mill}}""".stripMargin,
+  syntax
+)
+for fault <- broken.faults do
+  println(s"${fault.kind} at ${fault.span.start}: ${broken.text(fault.span)}")
+// DoubledParameter(photo,false) at 20: photo=A.jpg
+// UnclosedCall at 34: {{
+// UnclosedLink at 52: [[
+```
+
+Two signs may come from one mistake, as the last two do: the `[[` keeps the call open. A `DoubledParameter` whose `isSame` is true loses nothing. `SwallowedCalls` are calls that a tag without an end has made a part of a value: `set` and `remove` refuse to take them away. A `StrayEnd` says what it would end, such as `PairedMark.Link`. **A fault is a sign and not a repair:** a few are meant so, as the bracket of an interval in a label, and [the list of decisions](DECISIONS.md#pages-that-are-broken-already) has what is not told.
+
 Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). Among the nodes links to the web, tags of HTML and marks of bold and italic are text: only `webLinks`, `tags` and `emphasis` give them. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
 
 ## Parameters and rows as values of your own

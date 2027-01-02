@@ -22,7 +22,7 @@
 #   passes {in.jsonl} {out.jsonl} from lines {"id","pass","text"} to the same with "given", what one step
 #                                 of the parser makes of the text: tables, rules, switches, quotes,
 #                                 headings or blocks
-#   html {in.jsonl} {out.jsonl} [en]  from lines {"id","title","text","pages"} to the same with "html",
+#   html {in.jsonl} {out.jsonl} [{language}]  from lines {"id","title","text","pages"} to the same with "html",
 #                                 the page as it is viewed, without contents box and edit links, its
 #                                 headings, the links, languages, categories and addresses that
 #                                 it has, and the files that it shows ("shown"); "files" of a line
@@ -48,13 +48,15 @@
 #                                 has the image's own ImageMap
 #                                 With "poem":true in every line, which html and wikidata take, it has
 #                                 the image's own Poem
+#                                 With "lst":true in every line, which expand and boxes take too, it
+#                                 has LabeledSectionTransclusion: {{#lst:}}, {{#lstx:}}, {{#lsth:}} and <section>
 #                                 With "extracts":true in every line it has the image's own TextExtracts
 #                                 with what Wikimedia's wikis add to its settings, and each line gets the
 #                                 page's text: "extract" with headings as in wikitext, "plain" with
 #                                 plain ones, and "intro", what stands before the first heading
 #   extracts {in.jsonl} {out.jsonl}  from lines {"id","html"} to the same with these three, of HTML
 #                                 as the mode html gives it
-#   boxes {in.jsonl} {out.jsonl} [en] from the same lines to the same with "sections", as action=parse
+#   boxes {in.jsonl} {out.jsonl} [{language}] from the same lines to the same with "sections", as action=parse
 #                                 tells them, and "views": the page's HTML with its contents box
 #                                 ("box"), with only the box's place ("place") and with neither
 #                                 ("none"), each also with its links for editing ("box-links");
@@ -108,12 +110,12 @@
 #   save-transcluded {seed} {out.jsonl} [{more.jsonl}]
 #                                 the same for transcluded texts: 1,000 of Generated's texts full of
 #                                 <noinclude> and its kin, as many as fit in 1 MB
-#   expand {in.jsonl} {out.jsonl} [en]
+#   expand {in.jsonl} {out.jsonl} [{language}]
 #                                 from lines {"id","title","text","pages"}, a page and the texts of
 #                                 the wiki's other pages by their titles, to the same lines with
 #                                 "expanded", "defaultSort" and "displayTitle": the page with its
 #                                 templates expanded, in an Ukrainian wiki with ParserFunctions and
-#                                 Scribunto, or with `en` in an English one; the first line tells what the wiki
+#                                 Scribunto, or in one of the language given; the first line tells what the wiki
 #                                 tells of itself
 #   languages {in.jsonl} {out.jsonl}
 #                                 from lines {"id","calls","pages"} to the same after a line of what the
@@ -166,7 +168,8 @@ NOT_STARTED=3
 
 usage() {
   echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css|extracts {in.jsonl} {out.jsonl}" >&2
-  echo "       scripts/wikitext-truth.sh expand|elements|html|boxes|api|wikidata {in.jsonl} {out.jsonl} [en]" >&2
+  echo "       scripts/wikitext-truth.sh expand|html|boxes {in.jsonl} {out.jsonl} [{language}]" >&2
+  echo "       scripts/wikitext-truth.sh elements|api|wikidata {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh languages|formulas {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
   echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} [{language}]" >&2
@@ -199,19 +202,19 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT="" IMAGE_MAPS="" POEMS="" EXTRACTS="" FORMULAS=""
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT="" IMAGE_MAPS="" POEMS="" EXTRACTS="" FORMULAS="" SECTIONS=""
 # The wiki of the mode names, where each page is shown by both parsers.
 if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
 fi
 case "$COMMAND" in
-  expand | elements | html | boxes | api | wikidata | save-expansions)
+  elements | api | wikidata | save-expansions)
     if [ "$#" -eq 4 ] && [ "$4" = en ]; then
       WIKI=en
       set -- "$1" "$2" "$3"
     fi
     ;;
-  names)
+  names | expand | html | boxes)
     if [ "$#" -eq 4 ]; then
       if ! [[ "$4" =~ ^[a-z]{2,3}(-[a-z]+)*$ ]]; then usage; fi
       WIKI="$4"
@@ -285,13 +288,14 @@ fi
 all_with() {
   local setting="\"$1\"[[:space:]]*:[[:space:]]*\(true\|{\"modules\"\|\[\)"
   if ! grep -q "$setting" "$IN"; then return 1; fi
-  if grep -v '^{"query":{\|^{"entities":\|^{"saved":' "$IN" | grep '[^[:space:]]' | grep -qv "$setting"; then
+  # Not `grep -q`, which ends at the first find: the commands before it would fail by the closed pipe.
+  if grep -v '^{"query":{\|^{"entities":\|^{"saved":' "$IN" | grep '[^[:space:]]' | grep -v "$setting" > /dev/null; then
     fail "some lines of $IN have \"$1\":true and others do not" "$NOT_STARTED"
   fi
 }
 if [ "$COMMAND" = formulas ]; then WIKI=en FORMULAS=1; fi
-# Cases with maps, coordinates, image maps, poems, formulas, silent functions or extracts have a wiki of their own, so that the
-# answers to all others stay as they are.
+# Cases with maps, coordinates, image maps, poems, formulas, silent functions, sections or extracts
+# have a wiki of their own, so that the answers to all others stay as they are.
 case "$COMMAND" in
   html | wikidata)
     if all_with maps; then MAPS=1; fi
@@ -310,6 +314,9 @@ case "$COMMAND" in
 esac
 case "$COMMAND" in
   html | expand) if all_with silent; then SILENT=1; fi ;;
+esac
+case "$COMMAND" in
+  html | expand | boxes) if all_with lst; then SECTIONS=1; fi ;;
 esac
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
 if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_STARTED"; fi
@@ -354,6 +361,11 @@ start() {
   if [ -n "$COORDINATES" ]; then
     GEODATA="$(scripts/extension-source.sh geodata)" || fail "GeoData could not be had"
     mounts+=(-v "$GEODATA:/var/www/html/extensions/GeoData:ro")
+  fi
+  if [ -n "$SECTIONS" ]; then
+    LABELED="$(scripts/extension-source.sh labeledsectiontransclusion)" ||
+      fail "LabeledSectionTransclusion could not be had"
+    mounts+=(-v "$LABELED:/var/www/html/extensions/LabeledSectionTransclusion:ro")
   fi
   if [ -n "$SILENT" ]; then
     local one source
@@ -402,6 +414,10 @@ start() {
   fi
   if [ -n "$POEMS" ]; then
     docker exec "$NAME" sh -c "echo \"wfLoadExtension('Poem');\" >> LocalSettings.php" ||
+      fail "the wiki could not be set up"
+  fi
+  if [ -n "$SECTIONS" ]; then
+    docker exec "$NAME" sh -c "echo \"wfLoadExtension('LabeledSectionTransclusion');\" >> LocalSettings.php" ||
       fail "the wiki could not be set up"
   fi
   if [ -n "$EXTRACTS" ]; then with_extracts; fi

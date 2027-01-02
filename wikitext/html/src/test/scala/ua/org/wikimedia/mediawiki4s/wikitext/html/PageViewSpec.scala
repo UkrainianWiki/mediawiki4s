@@ -8,9 +8,12 @@ import org.scalatest.matchers.should.Matchers
   */
 class PageViewSpec extends AnyFlatSpec with Matchers:
 
-  for one <- ViewCases.saved.pages do
-    s"The page ${one.page.id}" should "have the sections, the box and the links of MediaWiki" in {
-      ViewCases.saved
+  for
+    (of, cases) <- Vector("" -> ViewCases.saved, " with parts of others" -> ViewCases.sections)
+    one <- cases.pages
+  do
+    s"The page ${one.page.id}$of" should "have the sections, the box and the links of MediaWiki" in {
+      cases
         .differences(one)
         .foreach: (what, theirs, ours) =>
           withClue(s"$what: ")(ours shouldBe theirs)
