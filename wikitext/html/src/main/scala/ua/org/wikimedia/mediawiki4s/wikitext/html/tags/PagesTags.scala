@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 import scala.collection.immutable.VectorMap
 
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.Wikitext
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, Attributes, HtmlAttributes}
@@ -256,13 +257,16 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
       s"<span>{{:$OfNumbers|page=${scan.title.value}|num=$plain" +
         s"|formatted=${scan.number}|quality=${level.fold("")(_.toString)}}}</span>"
 
-    /** The style sheet of the work `index`, which lies beside it. */
+    /** The style sheet of the work `index`, which lies beside it, or the page to which that leads:
+      * `<templatestyles>` itself follows none.
+      */
     private def styles(index: Title): String =
       val sheet = stylesOf(index)
       titles.parsed(sheet).flatMap(page.source) match
-        case Some(PageAnswer.Found(_, _)) =>
+        case Some(PageAnswer.Found(text, _)) =>
+          val target = Wikitext.redirect(text, page.syntax).getOrElse(sheet)
           val attributes = Vector(
-            Attribute("src", sheet.value),
+            Attribute("src", target.value),
             Attribute("wrapper", s".$Class")
           )
           s"<templatestyles${HtmlAttributes.written(attributes)}></templatestyles>"

@@ -1292,6 +1292,11 @@ class Truth extends Maintenance {
         }
         $insert = static fn($table, $row) => $db->newInsertQueryBuilder()
             ->insertInto($table)->row($row)->caller(__METHOD__)->execute();
+        // It keeps where a page leads, which another case may have under the same name.
+        $redirects = MediaWikiServices::getInstance()->getRedirectStore();
+        (function () {
+            $this->procCache->clear();
+        })->bindTo($redirects, \MediaWiki\Page\RedirectStore::class)();
         $ofName = array_map(static fn($name) => Title::newFromTextThrow($name)->getPrefixedDBkey(),
             $disambiguations);
         foreach ($pages as $name => $record) {
@@ -1303,7 +1308,8 @@ class Truth extends Maintenance {
             $target = $content->getRedirectTarget();
             if ($target) {
                 $insert('redirect', ['rd_from' => $id, 'rd_namespace' => $target->getNamespace(),
-                    'rd_title' => $target->getDBkey(), 'rd_interwiki' => $target->getInterwiki()]);
+                    'rd_title' => $target->getDBkey(), 'rd_interwiki' => $target->getInterwiki(),
+                    'rd_fragment' => $target->getFragment()]);
             }
             if (in_array((string)$name, $ofName, true)) {
                 $insert('page_props', ['pp_page' => $id, 'pp_propname' => 'disambiguation',
