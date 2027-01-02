@@ -238,7 +238,14 @@ private[wikitext] object TableGuard:
     def linesOf(page: Document, span: Span): (Boolean, Vector[String]) =
       val marks = page.text(span).split('\n').drop(1).map(_.takeWhile(ListMarks.contains(_)))
       (hasLineEnd(page, span), marks.filter(_.nonEmpty).toVector)
-    val meant = changed.filter(one => linesOf(one.before, one.old) != linesOf(one.after, one.now))
+    def withBlanks(page: Document, span: Span): Span =
+      val behind = page.source.lastIndexWhere(!_.isWhitespace, span.start - 1) + 1
+      span.copy(start = behind)
+    val meant = changed
+      .filter: one =>
+        linesOf(one.before, withBlanks(one.before, one.old)) !=
+          linesOf(one.after, withBlanks(one.after, one.now))
+      .map(one => withBlanks(one.before, one.old).start)
     meant.nonEmpty && {
       val ends = before.source.indices.filter(before.source.charAt(_) == '\n').toArray
       def firstLine(item: Span): Span =
@@ -246,7 +253,7 @@ private[wikitext] object TableGuard:
         Span(item.start, end.fold(item.end)(math.min(_, item.end)))
       val items = allLists(before).filterNot(_.isHtml).flatMap(_.items)
       val lines = Places(TableReader.apart(items.map(item => firstLine(item.span)).toVector))
-      meant.exists(one => lines.hold(Span(one.old.start - 1, one.old.start)))
+      meant.exists(at => lines.hold(Span(at - 1, at)))
     }
 
   private def hasLineEnd(page: Document, span: Span): Boolean = page.text(span).contains('\n')

@@ -159,6 +159,10 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
         told(text, "one" -> "x\ny") shouldBe Some("a list")
         told(text.replace("one", "one\n# b"), "one\n# b" -> "x") shouldBe Some("a list")
         told(text, "one" -> "x") shouldBe None
+        // the line's end before the text stays
+        told(text.replace("one", "\n* one"), "* one" -> "x") shouldBe Some("a list")
+        told(text.replace("one", "\none"), "one" -> "* x") shouldBe Some("a list")
+        told(text.replace("one", "\n* one"), "* one" -> "* x") shouldBe None
     val two = page.replace("one", "one\n# b\nc")
     told(two, "one\n# b\nc" -> "x\n# y\nz\nz") shouldBe None
     told("<table><td>\n* a</td><td>one</td></table>", "one" -> "x\n# y") shouldBe None
