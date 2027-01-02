@@ -74,7 +74,7 @@ The last three changed no state of a key.
 | type | 93 | 92 | 7 | 93, and 6 by the recording | 98 | 1 |
 | presence | 94 | 90 | 6 | 98, and 2 by the recording | 96 | 0 |
 
-What is open in the rows alone are seven numbers and times without a kind (`newlen`, `oldlen`, `size`, `sizediff`, `editcount`, `centralids.local`, `blockexpiry`), and the presence of the six numbers: whether 0 means none hangs on the type. `blockexpiry` stays open, as it is a time or a text that says there is no end. The rows and the recording contradict each other nowhere. No key of the trial is missing, and `allusers` has 20 that the trial did not see (`recentactions`, `attachedwiki` and the parts of a block).
+What is open in the rows alone are seven numbers and times without a kind (`newlen`, `oldlen`, `size`, `sizediff`, `editcount`, `centralids.local`, `blockexpiry`), and the presence of the six numbers: whether 0 means none hangs on the type. `blockexpiry` stays open, as it is a time or a text that says there is no end. The rows and the recording contradict each other nowhere. No key of the trial is missing, and 22 are new: 20 in `allusers` (`recentactions`, `attachedwiki` and the parts of a block), and `userhidden` of `logevents` and `recentchanges`. The trial had taken that flag as read with the user, as the merge did at first, but the reader of a user looks at `anon` and `temp` only, so that a hidden user would have looked like any other. `recordBinding` now names each key that gets no line: `anon` and `temp`, the elements of arrays, and what is inside the log parameters.
 
 Ten cells differ from the trial, and by the PHP the rows are right in nine:
 
