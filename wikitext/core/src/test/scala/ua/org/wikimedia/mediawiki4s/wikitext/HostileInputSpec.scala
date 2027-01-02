@@ -503,6 +503,27 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
     }
 
+  Vector(
+    "one after another" -> "{|\n| a\n| b\n|}\n" * (NestedTimes * 4),
+    "in one another" -> "{|\n| a\n" * (NestedTimes * 4)
+  ).foreach: (what, tables) =>
+    it should s"compare the end of a line in a page of tables $what in a time that grows with them" in {
+      val (before, after) = (s"$tables{|\n| @\n|}", s"$tables{|\n| x\ny\n|}")
+      val at = before.indexOf('@')
+      val nanos = SmallStack:
+        val pages = Vector(before, after).map(Wikitext.parse(_, syntax))
+        val threads = ManagementFactory.getThreadMXBean
+        val start = threads.getCurrentThreadCpuTime
+        TableGuard.damage(
+          pages.head,
+          Vector(Edit.Change(Span(at, at + 1), "x\ny")),
+          pages.last
+        ) shouldBe None
+        threads.getCurrentThreadCpuTime - start
+      info(s"${nanos / 1_000_000} ms")
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
   behavior of "Document.tables"
 
   it should "look at a page without a table once" in {

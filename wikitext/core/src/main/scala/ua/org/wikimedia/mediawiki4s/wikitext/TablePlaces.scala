@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
+import TablePlaces.EndTag
+
 /** What an edit of a cell asks about the tables of `page`. It is found once for a page. */
 private[wikitext] final class TablePlaces(page: Document):
 
@@ -33,7 +35,7 @@ private[wikitext] final class TablePlaces(page: Document):
 
   /** Whether a line begins in `span` with a call, in a table in it too. */
   def hasCallLine(span: Span): Boolean =
-    callLines.lift(NodeRow.lastUpTo(callLines, span.start - 1) + 1).exists(_ < span.end)
+    firstFrom(callLines, span.start).exists(_ < span.end)
 
   /** Where the cells begin that are not the first of their line, by their marks. */
   private lazy val seconds: Array[Int] =
@@ -50,8 +52,21 @@ private[wikitext] final class TablePlaces(page: Document):
 
   /** Whether the line of `place` has the mark of a cell behind it. */
   def isBeforeCell(place: Int): Boolean =
-    def next(places: Array[Int]): Option[Int] = places.lift(NodeRow.lastUpTo(places, place - 1) + 1)
-    next(seconds).exists(at => next(lineEnds).forall(at < _))
+    firstFrom(seconds, place).exists(at => !hasLineEnd(Span(place, at)))
+
+  /** Whether a line ends in `span`. */
+  def hasLineEnd(span: Span): Boolean = firstFrom(lineEnds, span.start).exists(_ < span.end)
+
+  /** Whether `span` ends with a `</table>`. */
+  def endsWithTag(span: Span): Boolean = tagEnds(span.end)
+
+  /** All of the page are found at once: to look for the beginning of the tag back from the end of
+    * each table would read the page once for each.
+    */
+  private lazy val tagEnds: Set[Int] = EndTag.findAllMatchIn(page.source).map(_.end).toSet
+
+  private def firstFrom(places: Array[Int], place: Int): Option[Int] =
+    places.lift(NodeRow.lastUpTo(places, place - 1) + 1)
 
   /** Another cell in the row of `cell`, the one before it if there is one. */
   def besides(cell: TableCell): Option[TableCell] =
@@ -76,6 +91,8 @@ private[wikitext] final class TablePlaces(page: Document):
       cell -> Place(TablePlaces.cell(place, c, table), row.cells.lift(other))
 
 private[wikitext] object TablePlaces:
+
+  private val EndTag = "(?i)</table[^<>]*>".r
 
   /** The names of parts by their numbers, which count from 0 here and from 1 in the names. */
   def table(n: Int): String = s"table ${n + 1}"

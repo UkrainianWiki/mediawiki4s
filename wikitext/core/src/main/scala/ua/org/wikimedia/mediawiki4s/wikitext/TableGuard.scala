@@ -236,16 +236,12 @@ private[wikitext] object TableGuard:
     val meant = changed.filter(_.has(_.contains('\n'))).map(_.old.end)
     val starts = meant.toArray
     meant.nonEmpty && before.tables.exists: table =>
-      !table.isHtml && endsWithTag(before, table.span) &&
+      !table.isHtml && before.tablePlaces.endsWithTag(table.span) &&
         meant
           .lift(NodeRow.lastUpTo(starts, table.span.end))
           .exists: from =>
-            val line = before.source.indexOf('\n', from)
-            from > table.span.start && (line < 0 || line >= table.span.end)
-
-  private def endsWithTag(page: Document, table: Span): Boolean =
-    val tag = page.source.lastIndexOf('<', table.end - 1)
-    tag >= table.start && EndTag.matches(page.text(Span(tag, table.end)))
+            from > table.span.start &&
+              !before.tablePlaces.hasLineEnd(Span(from, table.span.end))
 
   // What holds for the rest of the page
 
@@ -273,7 +269,7 @@ private[wikitext] object TableGuard:
     changed.exists(one => was.at(one.old.end) != is.at(one.now.end))
 
   private def hasEnd(page: Document, table: Table): Boolean =
-    if table.isHtml then endsWithTag(page, table.span)
+    if table.isHtml then page.tablePlaces.endsWithTag(table.span)
     else page.source.charAt(table.span.end - 1) == '}'
 
   private final class Indents(page: Document):
@@ -308,5 +304,4 @@ private[wikitext] object TableGuard:
 
   private val EmphasisName = "a bold or italic text"
   private val WebLinkName = "a link to the web"
-  private val EndTag = "(?i)</table[^<>]*>".r
   private val Quotation = "(?i)</?blockquote".r
