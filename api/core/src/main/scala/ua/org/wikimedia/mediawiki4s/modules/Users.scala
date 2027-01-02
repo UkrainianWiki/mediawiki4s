@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, requ
 import ua.org.wikimedia.mediawiki4s.query.{DeclaredKey, Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.session.UserInfo.HighMultiValueLimit
-import ua.org.wikimedia.mediawiki4s.user.UserName
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import BindingSupport.{objectOf, propParameter, wireName}
 
@@ -38,7 +38,14 @@ export generated.UsersParams
 object Users:
 
   private[mediawiki4s] val UserIdKey: DeclaredKey[UserId] = DeclaredKey[UserId]("userid")
+  private[mediawiki4s] val NameKey: DeclaredKey[UserName] = DeclaredKey[UserName]("name")
   private[mediawiki4s] val BlockIdKey: DeclaredKey[BlockId] = DeclaredKey[BlockId]("blockid")
+
+  /** Who blocked the user: not always an account here, since CentralAuth's suppression blocks by a
+    * user of another wiki (`CentralAuthUser::doLocalSuppression`), written `{prefix}>{name}`.
+    */
+  private[mediawiki4s] val BlockedByKey: DeclaredKey[UserTarget.Actor] =
+    DeclaredKey[UserTarget.Actor]("blockedby")(using BindingSupport.actorText)
 
   /** Always sent for a found user: the id and the name. */
   val identity: Fields["userid" *: "name" *: EmptyTuple, UserId *: UserName *: EmptyTuple] =
@@ -155,8 +162,8 @@ object Users:
     val obj = objectOf(item, "users")
     if present(obj, "invalid") then UserLookup.Invalid(key(obj, "name").str)
     else if present(obj, "missing") then
-      obj.value.get("name") match
-        case Some(name) => UserLookup.MissingName(UserName(name.str))
+      NameKey.optional(obj) match
+        case Some(name) => UserLookup.MissingName(name)
         case None       => UserLookup.MissingId(UserIdKey.required(obj))
     else UserLookup.Found(fields.decode(obj))
 
@@ -181,7 +188,7 @@ object Users:
     obj.value.get("blockexpiry").filter(_ != ujson.Null).map { expiry =>
       UserBlock(
         BlockIdKey.optional(obj),
-        obj.value.get("blockedby").collect { case ujson.Str(by) if by.nonEmpty => UserName(by) },
+        BlockedByKey.optional(obj).map(_.wire).filter(_.nonEmpty).map(UserName(_)),
         obj("blockreason").str,
         Instant.parse(obj("blockedtimestamp").str),
         expiry.str,

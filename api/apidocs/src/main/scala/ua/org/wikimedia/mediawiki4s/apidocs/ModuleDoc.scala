@@ -76,11 +76,27 @@ enum AnswerKind:
   case Namespace
   case PageTitle, FileTitle, CategoryTitle, FileName, CategoryName, TitleText
 
+  /** An account's name. */
+  case UserName
+
+  /** Whoever did something: an account, or none (an IP address, an author of imported edits). */
+  case Actor
+
 object AnswerKind:
 
   /** The kinds that are no id, by the name the docs resource writes. */
   private val Named: Map[String, AnswerKind] =
-    Vector(Namespace, PageTitle, FileTitle, CategoryTitle, FileName, CategoryName, TitleText)
+    Vector(
+      Namespace,
+      PageTitle,
+      FileTitle,
+      CategoryTitle,
+      FileName,
+      CategoryName,
+      TitleText,
+      UserName,
+      Actor
+    )
       .map(kind => kind.toString -> kind)
       .toMap
 

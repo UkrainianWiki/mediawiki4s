@@ -231,6 +231,13 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "take the user kinds" in {
+    IdKeys
+      .parse("query+recentchanges\tuser\tActor\nquery+users\tname\tUserName\n")
+      .rules
+      .map(_.kind) shouldBe Vector("Actor", "UserName")
+  }
+
   it should "refuse an unknown kind, a pattern, a short line and an overlap, naming the line" in {
     def refused(text: String): String =
       (the[IllegalArgumentException] thrownBy IdKeys.parse(text)).getMessage

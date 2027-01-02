@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.id.{BlockId, PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 class DeclaredKeySpec extends AnyFlatSpec with Matchers:
 
@@ -36,6 +37,25 @@ class DeclaredKeySpec extends AnyFlatSpec with Matchers:
     DeclaredKey[PageTitle]("title").required(ujson.Obj("title" -> "2026")) shouldBe
       PageTitle("2026")
     DeclaredKey[String]("title").required(ujson.Obj("title" -> 7)) shouldBe "7"
+  }
+
+  it should "read a user from a text only" in {
+    val name = DeclaredKey[UserName]("name")
+    val by = DeclaredKey[UserTarget.Actor]("by")(using BindingSupport.actorText)
+    (name.kind, by.kind) shouldBe (Some("UserName"), Some("Actor"))
+    for value <- Vector(ujson.Num(7), ujson.True) do
+      withClue(value) {
+        failure(name.optional(ujson.Obj("name" -> value))) should include("not a string")
+        failure(by.required(ujson.Obj("by" -> value))) should include("not a string")
+      }
+    name.required(ujson.Obj("name" -> "Example_User")) shouldBe UserName("Example User")
+    Vector("ExampleUser", "192.0.2.1", "en>Example").map(text =>
+      by.required(ujson.Obj("by" -> text))
+    ) shouldBe Vector(
+      UserTarget.Name(UserName("ExampleUser")),
+      UserTarget.Ip("192.0.2.1"),
+      UserTarget.Interwiki("en>Example")
+    )
   }
 
   it should "read an optional value, none for an absent or null one" in {
