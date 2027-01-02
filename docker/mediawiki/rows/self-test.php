@@ -36,6 +36,10 @@ function ofParts(): void {
 		. "checked\tsizes\t-\tpatrolled\tBoolean\tflag\n";
 	$file = static fn ( string $text ) => new Selections( $text, [ 'user' ] );
 	same( [], $file( "# default: user|sizes\n$head$lines" )->faults, 'a right file' );
+	same( [], $file( "\u{FEFF}" . str_replace( "\n", "\r\n", "# default: user|sizes\n$head$lines" ) )->faults,
+		'a mark of the byte order and CRLF' );
+	same( [ 'the key inner.id twice' ], $file( "$head{$lines}inner\t-\t-\tuser\tJson\talways\n"
+		. str_repeat( "inner.id\t-\t-\tuser\tUserId\talways\n", 2 ) )->faults, 'a nested key twice' );
 	same( [ 'the head `default` names `size`, which is no group' ], $file( "# default: user|size\n$head$lines" )->faults,
 		'a default that is no group' );
 	same( [ 'inner.id: there is no line of inner' ], $file( "$head{$lines}inner.id\t-\t-\tuser\tUserId\talways\n" )->faults,

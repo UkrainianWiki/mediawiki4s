@@ -134,7 +134,7 @@ final case class BindingLine(
 
 final case class BindingFile(…, model: Option[String], lists: Vector[ClosedList],
     checked: Option[Checked], lines: Vector[BindingLine]):
-  def fingerprint: String                   // of every line's key, group, prop and of `default`
+  def fingerprint: String                   // of every line's key, group, prop and type, and of `default`
 
 final case class ClosedList(name: String, values: Vector[String])
 enum Checked: case By(fingerprint: String); case Unchecked(reason: String)
@@ -144,7 +144,7 @@ Columns, in order: `key group field prop type presence since column basis doc no
 
 One fingerprint for the file does what the design asks for each group: any change of a group changes it.
 
-- [ ] **Step 1: Failing spec.** The round trip with every new column and head; lines keep the file's order, and an unsorted file is no error any more; refused with the line number: a `doc` with `::`, `()`, `*/` or a tab; `since` that is not `1.{number}`; a `column` that is not `table.column`; `always` as an alternative beside another; an unknown `one-of`; a closed list nobody uses or named twice; a `basis` of two parts. The fingerprint changes with a key's group, its `prop` and `default`, and not with `doc`, `note` or the order.
+- [ ] **Step 1: Failing spec.** The round trip with every new column and head; lines keep the file's order, and an unsorted file is no error any more; refused with the line number: a `doc` with `::`, `()`, `*/` or a tab; `since` that is not `1.{number}`; a `column` that is not `table.column`; `always` as an alternative beside another; an unknown `one-of`; a closed list nobody uses or named twice; a `basis` of two parts. The fingerprint changes with a key's group, its `prop`, its type (an `actor` is read with its flags) and `default`, and not with `doc`, `note` or the order.
 - [ ] **Step 2:** `sbt "codegen/testOnly *BindingFileSpec *BindingMergeSpec"` fails. **Step 3:** implement; `BindingMerge` adds new keys after the file's own, those among themselves by name. **Step 4:** it passes.
 - [ ] **Step 5:** commit `codegen: descriptions, versions, columns and closed lists in the metadata file`.
 
@@ -158,7 +158,7 @@ One fingerprint for the file does what the design asks for each group: any chang
 |---|---|
 | `prop` | the parts, settled |
 | type | one JSON type: with one kind that kind, with none `String`, `Boolean`, `Json` settled and a number `?Long`; more kinds or types: open, named in the note |
-| presence, boolean | never missing: `always`; missing and never false: `flag`; else `optional` |
+| presence, boolean | null in some row: `optional`; never missing: `always`; missing and never false: `flag`; else `optional` |
 | presence, others | id, time, user or title seen as 0, empty or null: `none-if-empty`; missing or null: `optional`; else `always` |
 | `always` | settled only when every statement and outcome of the row code ran, those in `coverage.unreachable` left aside; else `?always` |
 | `with` | the key needs a parameter of the request beside its prop values: never `always`, and the parameter is named in the note |
@@ -174,7 +174,7 @@ A `Namespace` is never `none-if-empty`. A nested key's presence is that in its p
 
 ### Task 4: The generator
 
-**Files:** `BindingCode.scala`, `BindingCodeSpec.scala`, the golden files and `BindingSupport` readers of commit `1231a74fe`, with the changes that `binding-trial` made to `codegen/src/main/scala`; modify `api/core/…/modules/BindingSupport.scala` and its spec.
+**Files:** `BindingCode.scala`, `BindingCodeSpec.scala`, the golden files and `BindingSupport` readers of commit `1231a74fe`, with the changes that `binding-trial` made to `codegen/src/main/scala` (both branches are local, not pushed; without them the generator is built from Task 5 of [the earlier plan](2027-01-02-binding-metadata.md) and the table below); modify `api/core/…/modules/BindingSupport.scala` and its spec.
 
 What changes against it:
 
