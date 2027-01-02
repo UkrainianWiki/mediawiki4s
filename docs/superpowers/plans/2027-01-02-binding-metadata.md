@@ -10,6 +10,8 @@
 
 **Spec:** [the design](../specs/2027-01-02-binding-metadata-design.md). Pull requests 4 to 6 of its order get a plan after the decision.
 
+**What came of it:** pull requests 1 and 2 are in the repository. The generator and the trial of pull request 3 were built and measured, and only the trial's [note](../../research/2027-01-02-binding-metadata-trial.md) was kept: no generator, no golden files, no metadata of the four modules and no spec of them is in the repository. What tasks 4 to 6 name was made for the trial. [The next plan](2027-01-02-uniform-bindings.md) brings a generator.
+
 ## Corrections to the design
 
 Found while reading the code; the design holds them already.
@@ -37,7 +39,7 @@ Found while building pull request 1:
 - An open cell begins with `?`. The generator refuses a file that has one.
 - `recordBinding` never changes a settled cell.
 - "Always" is never filled in from a recording, only suggested (`?always`).
-- No binding of `main` changes, and no metadata file is under `codegen/src/main/resources/bindings/` when pull request 3 ends: the trial's files are test resources.
+- No binding of `main` changes, and no metadata file is under `codegen/src/main/resources/bindings/` when pull request 3 ends.
 - Code style of `CONTRIBUTING.md`; `sbt scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check"` passes before each pull request.
 - Pushing and opening a pull request are for the session that dispatched the work; merging needs the owner's approval of that pull request.
 
@@ -58,9 +60,9 @@ Found while building pull request 1:
 | `codegen/src/main/…/codegen/BindingFile.scala` (new) | the format: read, check, write |
 | `codegen/src/main/…/codegen/Recording.scala` (new) | the oracle's JSON as facts |
 | `codegen/src/main/…/codegen/BindingMerge.scala` (new) | facts into a file |
-| `codegen/src/main/…/codegen/BindingCode.scala` (new) | a file as Scala |
-| `codegen/src/main/…/codegen/{Main,Generator}.scala` | the command, the call |
-| `codegen/src/test/resources/bindings/` (new) | made-up files, then the trial's |
+| `codegen/src/main/…/codegen/BindingCode.scala` (for the trial, not kept) | a file as Scala |
+| `codegen/src/main/…/codegen/Main.scala` | the command |
+| `codegen/src/test/resources/bindings/` (new) | made-up files |
 
 ---
 
@@ -205,19 +207,21 @@ These rules hold beside the table:
 
 ---
 
-# Pull request 3: the generator and the trial (branch `binding-generator`)
+# Pull request 3: the generator and the trial (built and measured, not kept but for the note)
+
+The ticked steps were done; their files are not in the repository.
 
 ### Task 4: The blind recordings
 
 Done **before** Task 5, so that the generator cannot shape them.
 
 - [x] **Step 1:** a folder `{date}-binding-trial` under `$XDG_CACHE_HOME/mediawiki4s/perf/` (else `~/.cache/mediawiki4s/perf/`) with a README and a script that runs the trial again.
-- [x] **Step 2:** with the own lines of `query+allusers`, `query+recentchanges`, `query+logevents` and `query+usercontribs` left out of the table (the `*` lines stay), record the four into `codegen/src/test/resources/bindings/trial/recorded/`. Commit them as they are: this is what is measured.
-- [x] **Step 3: Settling.** A fresh agent copies them to `trial/settled/` and settles each open cell from MediaWiki 1.47's source, the place in the note. It is told not to open the four binding files, their specs and fixtures, `id-keys.tsv`, `docs.json` or the oracle's tables, and to report if it did.
+- [x] **Step 2:** with the own lines of `query+allusers`, `query+recentchanges`, `query+logevents` and `query+usercontribs` left out of the table (the `*` lines stay), record the four into the trial's folder and keep them as they are: this is what is measured.
+- [x] **Step 3: Settling.** A fresh agent settles each open cell of a copy from MediaWiki 1.47's source, the place in the note. It is told not to open the four binding files, their specs and fixtures, `id-keys.tsv`, `docs.json` or the oracle's tables, and to report if it did.
 
 ### Task 5: The generator
 
-**Files:** create `BindingCode.scala`, `BindingCodeSpec.scala`, golden files in `codegen/src/test/resources/bindings/golden/`; modify `Generator.scala`, `GeneratorSpec.scala`, `Main.scala`.
+**Files** (none of them kept): create `BindingCode.scala`, `BindingCodeSpec.scala`, golden files; modify `Generator.scala`, `GeneratorSpec.scala`, `Main.scala`.
 
 **Interfaces — produces:**
 
@@ -250,20 +254,20 @@ Changed while it was built:
 
 - **Nested keys are read by `Fields` too,** not by `requiredKey` and `optionalKey`: each presence then has one form of code, and null means none in both places.
 - **Three small readers in `BindingSupport`:** `requiredActorByFlags`, `optionalFilled` and `mapOf`. Without them a user that is always there would be an `Option`, and an empty title or time could not be read as none.
-- **The golden files are in core's tests** (`modules/example`), not in `codegen`: there they compile, and `EntriesBindingSpec` reads made-up answers with them. `BindingCodeSpec` compares its text with them, but for white space. `example.tsv` has open cells, so it is the case of the refusal; `golden/query+entries.tsv` is the whole one.
+- **The golden files were in core's tests,** not in `codegen`: there they compile, and a spec read made-up answers with them. `example.tsv` has open cells, so it was the case of the refusal, and another made-up file the whole one.
 - **The classes are in the binding's object.** `{Module}{Key}` gets `Value` after it where it would be `{Module}Params`, as an enumeration's name does.
 - **Only lists.** A `prop` module needs a name for the query engine and a continuation; none of the modules planned is one.
 - **Without required arguments only** are there `apply()` and `apply(fields)`.
 
 ### Task 6: The trial
 
-- [x] **Step 1: Cells.** A spec `TrialCellsSpec` in `core`'s tests reads `trial/recorded/` and compares `prop`, `type` and `presence` of each line with the existing binding's `Fields` (gate, kind, decoding with and without the key), and prints for each module: settled and right, settled and wrong, open, in the binding and not in the file. It is kept only if it stays useful after the decision; else it goes in the trial's folder.
-- [x] **Step 2: Code.** On a branch `binding-trial`, never pushed: the four files of `trial/settled/` are put where the generator reads them, and each public object becomes an export of the generated one plus what cannot be generated. The existing specs are not changed. Run `core/test`, `extWikimedia/test`, `apidocs/test`, `examples/test` and the bots' `compile`, then the response oracle with the container.
+- [x] **Step 1: Cells.** A spec in `core`'s tests reads the recorded files and compares `prop`, `type` and `presence` of each line with the existing binding's `Fields` (gate, kind, decoding with and without the key), and prints for each module: settled and right, settled and wrong, open, in the binding and not in the file. It is kept only if it stays useful after the decision.
+- [x] **Step 2: Code.** On a branch of its own, never pushed: the four settled files are put where the generator reads them, and each public object becomes an export of the generated one plus what cannot be generated. The existing specs are not changed. Run `core/test`, `extWikimedia/test`, `apidocs/test`, `examples/test` and the bots' `compile`, then the response oracle with the container.
 - [x] **Step 3: Figures,** in `docs/research/2027-01-{day}-binding-metadata-trial.md` with versions and conditions: for each module the cells of step 1, the lines written by hand before and after, which specs failed and why, each rule that was written to fit one of the four, and whether the settling agent read something it was told not to.
 - [x] **Step 4: The limits,** as the design has them: no settled cell wrong; at least three quarters of the cells not open; the existing specs pass with only the irregular parts by hand. A limit missed is reported as missed. No rule is added after the first count without a second count beside the first.
-- [x] **Step 5:** commit the note, the trial's files and the specs. The owner decides what follows.
+- [x] **Step 5:** commit the note. The owner decides what follows.
 
-Done: the figures are in [the note](../../research/2027-01-02-binding-metadata-trial.md). `TrialCellsSpec` holds only for these files, so it is in the trial's folder; its result is `trial/judged.tsv`. The files as the last state of the code had them are in `trial/corrected/`.
+Done: the figures are in [the note](../../research/2027-01-02-binding-metadata-trial.md). The spec of step 1 held only for the trial's files, so it was not kept.
 
 ---
 

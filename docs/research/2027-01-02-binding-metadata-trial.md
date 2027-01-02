@@ -2,6 +2,8 @@
 
 Measured 2027-01-02 for [the metadata of a module's answer](../superpowers/specs/2027-01-02-binding-metadata-design.md#5-the-trial-and-the-decision), after the plan's [task 6](../superpowers/plans/2027-01-02-binding-metadata.md#task-6-the-trial). The note gives the figures and the limits that the design had set. It recommends nothing.
 
+The trial's files (the recordings, the settled and the corrected metadata, the table of judged cells), the generator and the bindings made with it are not in the repository: they are an older format, and [the next design](../superpowers/specs/2027-01-02-uniform-bindings-design.md) makes new ones. This note keeps their figures.
+
 ## In short
 
 | Limit of the design | Result | Met |
@@ -15,14 +17,14 @@ Code written by hand went from 418 lines to 169. 117 lines of metadata came in i
 ## Conditions
 
 - `allusers`, `recentchanges`, `logevents` and `usercontribs`, with their own lines of `id-keys.tsv` hidden. MediaWiki 1.47 in the test container, fresh; readers anonymous, `sysop` and `suppressor`. The PHP read is that of 1.47.1. Scala 3.9.0, sbt 1.13.1, Java 21.
-- The recordings (`recorded/`) were committed before anything was compared, and no rule of the merge was changed after them. An agent without the repository settled the open cells from the PHP; its files (`settled/`) were committed unchanged before the first comparison. All are in `codegen/src/test/resources/bindings/trial/`.
+- The recordings were fixed before anything was compared, and no rule of the merge was changed after them. An agent without the repository settled the open cells from the PHP; its files were kept unchanged from before the first comparison.
 - **The settling agent** reports that it opened nothing outside its folder. That is its own word; nothing else was measured. All 253 open cells were settled.
 - **Who judged the cells.** One agent, which had also written the generator, compared each cell with the binding of `main` and read the PHP. It knew both answers, so this half is not blind, and "right" means that a second reading of the same PHP agrees. No cell of a state that was not seeded was tried against a wiki.
 - **What was seen of the four before the recording:** names of some of their keys and the kinds of their page ids, and that `usercontribs` reads its user in its own way. One rule of the generator may fit the trial: a class gets the suffix `Value` where it would have the name of the parameters' class, which also covers a key `params`, known from the log. In the end nothing used it.
 
 ## The cells
 
-A cell is a line's `group`, `prop`, `type` or `presence`. A group is a choice of names and the PHP has no answer, so a group is neither right nor wrong. `judged.tsv` has every cell with both comparisons.
+A cell is a line's `group`, `prop`, `type` or `presence`. A group is a choice of names and the PHP has no answer, so a group is neither right nor wrong. Both comparisons were made for every cell.
 
 ### Against the PHP
 
@@ -95,7 +97,7 @@ The specs that failed on the way:
 - `IdKeyCheckSpec`: `centralids` looks like an id.
 - `TypedBindingsSpec`: selections that the table of `apidocs` does not list; the table got lines for them, which were taken back when the selections were left out.
 - `ResponseOracleSpec`: 8 findings because `recentchanges` required what the answer to an anonymous reader lacks or what its table has as false by value, and 11 because the generated bindings read keys that its tables have as unread.
-- `BindingCodeSpec`, a spec of the generator: a fault in one of the corrections, put right since. The generator's 841 specs pass in the last state, and so does the lint.
+- The generator's own spec: a fault in one of the corrections, put right since. The generator's 841 specs pass in the last state, and so does the lint.
 
 **Every correction, by what it is:**
 
@@ -111,8 +113,6 @@ The specs that failed on the way:
 | Irregular, by hand | below |
 
 The 66 lines taken out held 132 of the 253 cells that the agent had to settle.
-
-The corrected files are in `corrected/`. The changed generator and bindings are not in the repository.
 
 ### What stays by hand, and why
 
@@ -162,4 +162,4 @@ None was changed here, and none gives a wrong value for what it documents.
 
 ## Run it again
 
-`recordBinding` writes the recordings ([codegen/CONTRIBUTING.md](../../codegen/CONTRIBUTING.md)). The comparison is not a spec of the repository, since it holds only for these files. To repeat the code's part, put the files of `settled/` or `corrected/` in `codegen/src/main/resources/bindings/core/` and run `sbt generateModules`; `corrected/` needs the changes of the generator named above.
+The trial can't be repeated from the repository. Its first step can: `recordBinding` writes the recordings of a module ([codegen/CONTRIBUTING.md](../../codegen/CONTRIBUTING.md#the-metadata-of-an-answer)). The comparison held only for these files and their format.
