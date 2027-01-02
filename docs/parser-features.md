@@ -834,7 +834,7 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
 
 ### The pages of our tests
 
-The tests of mediawiki4s have 9246 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 5791 do. The 3455 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
+The tests of mediawiki4s have 9253 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 5791 do. The 3462 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
