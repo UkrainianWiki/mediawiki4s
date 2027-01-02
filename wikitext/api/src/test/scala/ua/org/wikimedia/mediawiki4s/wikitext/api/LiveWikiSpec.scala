@@ -526,6 +526,85 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     asked.live.source.categorySizes(titles) shouldBe titles.map(_ -> CategorySize.Empty).toMap
     asked.isWhole()
 
+  private val work = PageTitle("Index:Example.djvu")
+
+  private def scansOf(answer: String) =
+    Step.api(
+      "action" -> "query",
+      "list" -> "proofreadpagesinindex",
+      "prppiititle" -> work.value,
+      "prppiiprop" -> "formattedpagenumber|title"
+    )(Reply.json(answer))
+
+  private def scan(at: Int, title: String, number: String) =
+    s"""{"pageoffset":$at,"title":"$title","formattedPageNumber":"$number"}"""
+
+  it should "tell the scans of a work once, and whether they are the pages of a file" in:
+    val asked = Asked(
+      scansOf(
+        s"""{"batchcomplete":true,"query":{"proofreadpagesinindex":[
+           |${scan(1, "Page:Example.djvu/1", "Cover")},
+           |${scan(2, "Page:Example.djvu/2", "1<sup>r</sup>")}]}}""".stripMargin
+      )
+    )
+    val scans = ScansOf(
+      Vector(
+        Scan(PageTitle("Page:Example.djvu/1"), "Cover"),
+        Scan(PageTitle("Page:Example.djvu/2"), "1<sup>r</sup>")
+      ),
+      isFile = true
+    )
+    asked.live.source.scans(work) shouldBe Some(scans)
+    asked.live.source.scans(work) shouldBe Some(scans)
+    asked.isWhole()
+
+  it should "tell that a work has no scans, as the wiki does of one that is not there" in:
+    val asked = Asked(scansOf("""{"batchcomplete":true,"query":{"proofreadpagesinindex":[]}}"""))
+    asked.live.source.scans(work) shouldBe Some(ScansOf(Vector.empty, isFile = false))
+    asked.isWhole()
+
+  it should "not know the scans on a wiki without the extension" in:
+    val asked = Asked(
+      scansOf(
+        """{"batchcomplete":true,"warnings":[{"code":"unrecognizedvalues","text":"x",
+          |"data":{"values":["proofreadpagesinindex"]},"module":"query"}]}""".stripMargin
+      )
+    )
+    asked.live.source.scans(work) shouldBe None
+    asked.live.source.scans(work) shouldBe None
+    asked.isWhole()
+
+  it should "not know the scans of a work that are too many for one answer" in:
+    val cut =
+      s"""{"continue":{"prppiicontinue":2,"continue":"-||"},"query":{"proofreadpagesinindex":[
+      |${scan(1, "Page:Example.djvu/1", "1")}]}}""".stripMargin
+    val again = Step.api(
+      "action" -> "query",
+      "list" -> "proofreadpagesinindex",
+      "prppiititle" -> work.value,
+      "prppiiprop" -> "formattedpagenumber|title",
+      "prppiicontinue" -> "2",
+      "continue" -> "-||"
+    )(Reply.json(cut))
+    val asked = Asked(scansOf(cut), again)
+    asked.live.source.scans(work) shouldBe None
+    asked.isWhole()
+
+  it should "tell how far linked scans are proofread, for no request more" in:
+    val names = Vector("A", "B", "C").map(PageTitle(_))
+    val asked = Asked(
+      askedOne("A|B|C")(
+        pages(
+          known(101, "A", "\"linkclasses\":[\"prp-pagequality-3\"]"),
+          known(102, "B", "\"linkclasses\":[\"mw-redirect\"]"),
+          known(103, "C", "\"ns\":0")
+        )
+      )
+    )
+    asked.live.source.linked(names).size shouldBe names.size
+    asked.live.source.scanLevels(names) shouldBe Map(names(0) -> Some(3), names(1) -> None)
+    asked.isWhole()
+
 private object LiveWikiSpec:
 
   def categoryOf(name: String): PageTitle = PageTitle(s"Категорія:$name")

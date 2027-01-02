@@ -66,6 +66,9 @@ final case class Tag(
   *   MediaWiki counts the others among its templates
   * @param categories
   *   the categories that the page asked the size of, whether it was told or not
+  * @param works
+  *   the index pages of which the page asked for the scans, which change with the index page and
+  *   with the file of the work
   * @param clockOffset
   *   how far the wiki's clocks were from UTC, when the page tells the time at which a page was
   *   saved: that is written by the clocks as they are set at the expansion, so it changes with
@@ -86,6 +89,7 @@ final case class Used(
     readsNumbers: Boolean,
     disambiguations: Set[PageTitle],
     categories: Set[PageTitle],
+    works: Set[PageTitle],
     clockOffset: Option[ZoneOffset]
 )
 

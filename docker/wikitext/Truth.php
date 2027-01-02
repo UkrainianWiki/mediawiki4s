@@ -45,6 +45,8 @@
 //            "saved":true makes the page the revision that "pages" has by its title.
 //            "disambiguations" names the pages, there or not, that have the switch of Disambiguator, in
 //            a wiki that has the extension ("silent" of every line)
+//            "works" of the answer, on a wiki with ProofreadPage, has what its API tells of each index page
+//            of the case, {"Index:…": {"isFile", "scans": [[title, number], …]}}
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
 //            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
@@ -110,16 +112,21 @@ use MediaWiki\Request\FauxRequest;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\RevisionRecord;
+use MediaWiki\Revision\RevisionStore;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\SiteStats\SiteStats;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 use MediaWiki\User\UserIdentityValue;
+use ProofreadPage\Context as ProofreadContext;
+use ProofreadPage\Page\PageContent;
+use ProofreadPage\Pagination\FilePagination;
 use Wikimedia\HtmlArmor\HtmlArmor;
 use Wikimedia\Message\MessageParam;
 use Wikimedia\ObjectCache\HashBagOStuff;
 use Wikimedia\ObjectCache\MapCacheLRU;
 use Wikimedia\ObjectCache\WANObjectCache;
+use Wikimedia\Services\ServiceContainer;
 
 require_once '/var/www/html/maintenance/Maintenance.php';
 
@@ -137,12 +144,43 @@ class TablesOfCase extends MapCacheLRU {
     }
 }
 
-// A sound or a video, whose length the wiki has no extension to read.
-class TimedFile extends LocalFile {
+// A sound or a video with its length, or a book with its pages, which the wiki has no extension to read.
+class ToldFile extends LocalFile {
     public $length = 0;
+    public $pages = null;
 
     public function getLength() {
         return $this->length;
+    }
+
+    public function isMultipage() {
+        return $this->pages !== null;
+    }
+
+    public function pageCount() {
+        return $this->pages ?? false;
+    }
+}
+
+// The store of revisions, which has those of the case for who does not ask the parser.
+class RevisionsOfCase extends RevisionStore {
+    public $ofCase = [];
+
+    public static function of(RevisionStore $store) {
+        $made = (new ReflectionClass(self::class))->newInstanceWithoutConstructor();
+        (function () use ($made) {
+            $fields = get_object_vars($this);
+            (function () use ($fields) {
+                foreach ($fields as $name => $value) {
+                    $this->$name = $value;
+                }
+            })->bindTo($made, RevisionStore::class)();
+        })->bindTo($store, RevisionStore::class)();
+        return $made;
+    }
+
+    public function getRevisionByTitle($page, $revId = 0, $flags = 0) {
+        return $this->ofCase[Title::newFromLinkTarget($page)->getPrefixedDBkey()] ?? null;
     }
 }
 
@@ -292,6 +330,11 @@ class Truth extends Maintenance {
         'imagemap_no_image', 'imagemap_invalid_image', 'imagemap_no_link', 'imagemap_invalid_title',
         'imagemap_missing_coord', 'imagemap_unrecognised_shape', 'imagemap_invalid_coord',
         'imagemap_invalid_desc', 'imagemap_desc_types', 'imagemap_poly_odd',
+    ];
+    private const OF_SCANS = [
+        'proofreadpage_pagesnotallowed', 'proofreadpage_index_expected', 'proofreadpage_nosuch_index',
+        'proofreadpage_nosuch_file', 'proofreadpage_number_expected', 'proofreadpage_invalid_interval',
+        'proofreadpage_interval_too_large',
     ];
     private const OF_FORMULAS = [
         'math_failure', 'math_syntax_error', 'math_unknown_function', 'math_other_error',
@@ -842,7 +885,8 @@ class Truth extends Maintenance {
             + ($hasItems ? ['usage' => $this->usage($output)] : [])
             + ['indicators' => $this->indicators($viewed)]
             + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : [])
-            + $this->coordinates($output) + $extracts;
+            + $this->coordinates($output) + $extracts
+            + ($this->hasScans() ? $this->works($case) : []);
     }
 
     // A formula by the hooks of the extension Math, without a page around it.
@@ -1195,8 +1239,9 @@ class Truth extends Maintenance {
             $title->resetArticleID(count($pages));
             $links->addGoodLinkObjFromRow($title, $this->row($content, count($pages)));
         }
-        $this->saveForDisambiguator($pages, $case['disambiguations'] ?? []);
+        $this->saveForExtensions($pages, $case['disambiguations'] ?? []);
         $this->makeFiles($case['files'] ?? []);
+        $this->haveScans($pages);
         $this->protect($case['protections'] ?? []);
         $this->count($case['numbers'] ?? null);
         // An answer that is asked again has a list here, of the categories of its page.
@@ -1216,10 +1261,10 @@ class Truth extends Maintenance {
         return [Title::newFromTextThrow($case['title']), $options];
     }
 
-    // Disambiguator asks the database, which has none of a case's pages. The tables are of this process
-    // alone, as others answer other cases at the same time, and hide the wiki's own.
-    private function saveForDisambiguator($pages, $disambiguations) {
-        if (!ExtensionRegistry::getInstance()->isLoaded('Disambiguator')) {
+    // Disambiguator and ProofreadPage ask the database, which has none of a case's pages. The tables are of
+    // this process alone, as others answer other cases at the same time, and hide the wiki's own.
+    private function saveForExtensions($pages, $disambiguations) {
+        if (!ExtensionRegistry::getInstance()->isLoaded('Disambiguator') && !$this->hasScans()) {
             return;
         }
         $db = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
@@ -1246,7 +1291,55 @@ class Truth extends Maintenance {
                 $insert('page_props', ['pp_page' => $id, 'pp_propname' => 'disambiguation',
                     'pp_value' => '']);
             }
+            // The extension tells no level of a page that only leads to another.
+            if ($content instanceof PageContent && !$content->isRedirect()) {
+                $insert('page_props', ['pp_page' => $id, 'pp_propname' => 'proofread_page_quality_level',
+                    'pp_value' => $content->getLevel()->getLevel()]);
+            }
         }
+    }
+
+    private function hasScans() {
+        return ExtensionRegistry::getInstance()->isLoaded('ProofreadPage');
+    }
+
+    // ProofreadPage reads an index page from the store of revisions and keeps what it read.
+    private function haveScans($pages) {
+        if (!$this->hasScans()) {
+            return;
+        }
+        $services = MediaWikiServices::getInstance();
+        $store = $services->getRevisionStore();
+        if (!$store instanceof RevisionsOfCase) {
+            $store = RevisionsOfCase::of($store);
+            (function () use ($store) {
+                $this->services['RevisionStore'] = $store;
+            })->bindTo($services, ServiceContainer::class)();
+        }
+        $store->ofCase = $pages;
+        ProofreadContext::getDefaultContext(true);
+    }
+
+    // What ApiQueryPagesInIndex tells of the index pages of the case, with whether a work is one file.
+    private function works($case) {
+        $context = ProofreadContext::getDefaultContext(true);
+        $language = MediaWikiServices::getInstance()->getContentLanguage();
+        $works = [];
+        foreach ($case['pages'] as $name => $_) {
+            $index = Title::newFromTextThrow($name);
+            if ($index->getNamespace() !== $context->getIndexNamespaceId()) {
+                continue;
+            }
+            $all = $context->getPaginationFactory()->getPaginationForIndexTitle($index);
+            $scans = [];
+            foreach ($all as $scan) {
+                $number = $all->getDisplayedPageNumber($all->getPageNumber($scan));
+                $scans[] = [$scan->getFullText(), $number->getFormattedPageNumber($language)];
+            }
+            $works[$index->getPrefixedText()] =
+                ['isFile' => $all instanceof FilePagination, 'scans' => $scans];
+        }
+        return ['works' => (object)$works];
     }
 
     // Makes the protections of the case those of the wiki, where the store of them looks first.
@@ -1295,7 +1388,7 @@ class Truth extends Maintenance {
     }
 
     // Makes the sizes of the case those of the wiki, in a table of this process alone, as
-    // saveForDisambiguator does. Its index is for MediaWiki's own recount of a category with a page.
+    // saveForExtensions does. Its index is for MediaWiki's own recount of a category with a page.
     private function haveCategories($categories) {
         if (!$categories && !$this->categories) {
             return;
@@ -1338,11 +1431,12 @@ class Truth extends Maintenance {
         foreach ($files as $name => $one) {
             $target = Title::makeTitle(NS_FILE, $one['name'] ?? $name);
             $row = $this->fileRow($target, $one);
-            $file = isset($one['length'])
-                ? TimedFile::newFromRow($row, $this->repository($one))
+            $file = isset($one['length']) || isset($one['pages'])
+                ? ToldFile::newFromRow($row, $this->repository($one))
                 : LocalFile::newFromRow($row, $this->repository($one));
-            if ($file instanceof TimedFile) {
-                $file->length = $one['length'];
+            if ($file instanceof ToldFile) {
+                $file->length = $one['length'] ?? 0;
+                $file->pages = $one['pages'] ?? null;
             }
             $key = Title::makeTitle(NS_FILE, $name)->getDBkey();
             if ($key !== $target->getDBkey()) {
@@ -1411,7 +1505,8 @@ class Truth extends Maintenance {
             $this->hasMaps() ? self::OF_MAPS : [],
             $this->hasCoordinates() ? self::OF_COORDINATES : [],
             $this->hasImageMaps() ? self::OF_IMAGE_MAPS : [],
-            $this->hasFormulas() ? self::OF_FORMULAS : [], $more);
+            $this->hasFormulas() ? self::OF_FORMULAS : [],
+            $this->hasScans() ? self::OF_SCANS : [], $more);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

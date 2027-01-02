@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
-import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Wikitext}
 
 /** What is told of each tag of a page at the moment at which MediaWiki would run its extension, so
@@ -141,6 +141,22 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
     * source does not know about it.
     */
   def source(title: Title): Option[PageAnswer] = run.pages.answer(title)
+
+  /** The scans of the work whose index page is `index`, which count for what the page was made of;
+    * `None` when the source does not know them.
+    */
+  def scans(index: Title): Option[ScansOf] = run.pages.scans(index)
+
+  /** How far the scan with `text` is proofread, `None` for one that only leads to another page. */
+  def scanLevel(text: String): Option[Int] = ScanText.levelOf(text, run.site.syntax)
+
+  /** Asks at once about the pages `titles`, which the page is to need. */
+  def expectPages(titles: Vector[PageTitle]): Unit = run.pages.expectPages(titles)
+
+  /** `text` with the numbers that the wiki's language writes as digits that PHP reads
+    * (`Language::parseFormattedNumber`).
+    */
+  def number(text: String): String = run.numbers.read(text)
 
   /** Where those of `asked`, signs of a formula, lead by the item `item` of Wikidata; `None` when
     * nothing is known here of items at all. What is not known of this one is an [[Unsupported]].

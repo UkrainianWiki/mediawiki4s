@@ -109,6 +109,19 @@ trait PageSource:
     */
   def categorySizes(@unused titles: Vector[PageTitle]): Map[PageTitle, CategorySize] = Map.empty
 
+  /** The scans of the work whose index page is `index`, for `<pages>` of the extension
+    * ProofreadPage: none of a work without scans, and of a page that is not there. `None`, when the
+    * source does not know them, unless a source says otherwise: then the tag stays as it is
+    * written.
+    */
+  def scans(@unused index: PageTitle): Option[ScansOf] = None
+
+  /** How far each of `titles`, scans that are there, is proofread, for the class that links to them
+    * have: from 0, one without text, to 4, `None` for a redirect. One that the source leaves out is
+    * read from its text ([[pages]]), and so is every one unless a source says otherwise.
+    */
+  def scanLevels(@unused titles: Vector[PageTitle]): Map[PageTitle, Option[Int]] = Map.empty
+
   /** What each of `titles`, the pages that a page has links to, is. One the source does not know
     * about is left out, and so is every one unless a source says otherwise.
     */
@@ -174,6 +187,45 @@ object CategorySize:
 
   /** That of a category with nothing in it. */
   val Empty: CategorySize = CategorySize(0, 0, 0)
+
+/** A scanned page of a work, and its number as the work's list of pages shows it, a piece of HTML
+  * in the language of the wiki: `12`, `xii`, `Cover`, `12<sup>r</sup>`.
+  */
+final case class Scan(title: PageTitle, number: String)
+
+/** The scans of a work in their order.
+  *
+  * @param isFile
+  *   whether they are the pages of one file, so that `<pages>` names them by their places and not
+  *   by their titles
+  */
+final case class ScansOf(scans: Vector[Scan], isFile: Boolean)
+
+object ScansOf:
+
+  /** `scans` of the work whose index page is `index`. They are the pages of one file when they are
+    * called as that and by their places, in the digits of any language: `Page:Example.djvu/1`.
+    */
+  def of(index: PageTitle, scans: Vector[Scan]): ScansOf =
+    val work = afterPrefix(index)
+    val isFile = scans.nonEmpty && scans.zipWithIndex.forall: (scan, n) =>
+      val name = afterPrefix(scan.title)
+      val at = name.lastIndexOf('/')
+      at == work.length && name.startsWith(work) &&
+      placeOf(name.substring(at + 1)).contains(n + 1)
+    ScansOf(scans, isFile)
+
+  private def afterPrefix(title: PageTitle): String =
+    title.value.substring(title.value.indexOf(':') + 1)
+
+  private def placeOf(digits: String): Option[Int] =
+    digits.codePoints.toArray.toVector
+      .map(Character.digit(_, Decimal))
+      .foldLeft(Option.when(digits.nonEmpty)("")): (read, digit) =>
+        read.filter(_ => digit >= 0).map(_ + digit.toString)
+      .flatMap(_.toIntOption)
+
+  private val Decimal = 10
 
 /** What a [[PageSource]] knows about a message. */
 enum MessageAnswer:

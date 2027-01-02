@@ -20,7 +20,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, St
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{Wikidata, WikidataSettings}
-import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki, WikiError}
+import ua.org.wikimedia.mediawiki4s.wikisource.ProofreadPagesInIndex
+import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, Wiki, WikiError}
 
 /** A wiki that is asked through its API while pages are rendered, with the settings of Wikimedia's
   * wikis for footnotes, styles and maps.
@@ -122,6 +123,10 @@ final class LiveWiki private (
   private val guarded = Kept[PageTitle, Vector[OwnProtection]](clock)(protectionsOf)
   private val categories = Kept[PageTitle, CategorySize](clock)(categorySizesOf)
 
+  private val works =
+    Kept[PageTitle, ScansOf](clock, MostScans, _.scans.size + 1L): indexes =>
+      indexes.flatMap(index => scansOf(index).map(index -> _)).toMap
+
   /** What the wiki counts, on a shelf for one. */
   private val counted =
     val shelf = Kept.Shelf[SiteInfo.Numbers](1, _ => NumbersKeptFor)
@@ -134,7 +139,7 @@ final class LiveWiki private (
       val told = texts.here(titles).view.mapValues(_.isDefined).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.id.isDefined)
     override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
-      states(titles).collect { case (title, State(_, Some(id), _, _)) => title -> id }
+      states(titles).collect { case (title, State(_, Some(id), _, _, _)) => title -> id }
     override def models(titles: Vector[PageTitle]): Map[PageTitle, String] =
       texts(titles).collect { case (title, Some(page)) => title -> page.model }
     override def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
@@ -149,6 +154,12 @@ final class LiveWiki private (
       for
         (title, state) <- states(titles)
         told <- state.isDisambiguation
+      yield title -> told
+    override def scans(index: PageTitle): Option[ScansOf] = works(Vector(index)).get(index)
+    override def scanLevels(titles: Vector[PageTitle]): Map[PageTitle, Option[Int]] =
+      for
+        (title, state) <- states(titles)
+        told <- state.scanLevel
       yield title -> told
     override def revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision] =
       for
@@ -255,6 +266,16 @@ final class LiveWiki private (
       state <- known.get(batch.titles.resolve(title))
     yield title -> state
     found.toMap
+
+  /** `None` on a wiki without ProofreadPage, and for a work with too many scans for one answer, of
+    * which the wiki gives no second one.
+    */
+  private def scansOf(index: PageTitle): Option[ScansOf] =
+    val fields = ProofreadPagesInIndex.title ++ ProofreadPagesInIndex.pageNumber
+    try
+      val rows = wiki.pager(ProofreadPagesInIndex(index, fields)).all
+      Some(ScansOf.of(index, rows.map(row => Scan(row.title, row.formattedPageNumber))))
+    catch case _: ModuleUnavailable | _: DecodeError => None
 
   /** With what the pages are. Of a page that is not there the query tells nothing more, so whether
     * it is protected from being made is asked by itself.
@@ -400,20 +421,25 @@ object LiveWiki:
   private val TextFields =
     Revisions.ids ++ Revisions.slots ++ Revisions.timestamp ++ Revisions.user
 
-  /** What a page is to a link, its number when it is there, the bytes of its text, and whether it
-    * is of disambiguation, `None` when the wiki does not tell.
+  /** How many scans of works are kept, those of a hundred long ones. */
+  private val MostScans = 100_000
+
+  /** What a page is to a link, its number when it is there, the bytes of its text, whether it is of
+    * disambiguation, and how far it is proofread if it is a scan: `None` when the wiki does not
+    * tell.
     */
   final private case class State(
       shown: LinkedPage,
       id: Option[PageId],
       size: Long,
-      isDisambiguation: Option[Boolean]
+      isDisambiguation: Option[Boolean],
+      scanLevel: Option[Option[Int]]
   )
 
-  private val NotThere = State(LinkedPage.Missing, None, 0L, Some(false))
+  private val NotThere = State(LinkedPage.Missing, None, 0L, Some(false), Some(None))
 
   /** A file of another repository, which has no page here. */
-  private val Elsewhere = State(LinkedPage.Page, None, 0L, Some(false))
+  private val Elsewhere = State(LinkedPage.Page, None, 0L, Some(false), Some(None))
 
   /** What is asked of each page for its [[State]]. */
   private val OfState = Info.default ++ Info.linkclasses
@@ -424,7 +450,16 @@ object LiveWiki:
       length: Int,
       classes: Option[Vector[String]]
   ): State =
-    State(shown(isRedirect), Some(id), length.toLong, classes.map(_.contains(OfDisambiguation)))
+    State(
+      shown(isRedirect),
+      Some(id),
+      length.toLong,
+      classes.map(_.contains(OfDisambiguation)),
+      classes.map(_.collectFirst { case OfScan(level) => level.toInt })
+    )
+
+  /** The class of links to scans, by how far they are proofread. */
+  private val OfScan = "prp-pagequality-([0-4])".r
 
   /** The class of links to pages of disambiguation, and to redirects to them. */
   private val OfDisambiguation = "mw-disambig"

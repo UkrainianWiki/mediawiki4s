@@ -48,6 +48,7 @@ private[expand] final class Templates(
   private val guarded = mutable.Map.empty[PageTitle, Vector[OwnProtection]]
   private val disambiguations = mutable.Map.empty[PageTitle, Boolean]
   private val categories = mutable.Map.empty[PageTitle, Option[CategorySize]]
+  private val works = mutable.Map.empty[PageTitle, Option[ScansOf]]
   private val ids = mutable.Map.empty[PageTitle, PageId]
   private val models = mutable.Map.empty[PageTitle, String]
   private val told = mutable.LinkedHashMap.empty[FileName, FileAnswer]
@@ -74,6 +75,9 @@ private[expand] final class Templates(
   /** The files that the page asks about by itself, until the first of them is needed. */
   private var expected = Vector.empty[FileName]
   private var ahead = Map.empty[FileName, FileAnswer]
+
+  /** What was asked about before it is needed: [[answers]] has it once it is. */
+  private var pagesAhead = Map.empty[PageTitle, Option[PageAnswer]]
   // scalafix:on DisableSyntax.var
 
   def used(readsTime: Boolean, clockOffset: Option[ZoneOffset]): Used =
@@ -92,6 +96,7 @@ private[expand] final class Templates(
       counted.isDefined,
       disambiguations.keySet.toSet,
       categories.keySet.toSet,
+      works.keySet.toSet,
       clockOffset
     )
 
@@ -267,6 +272,26 @@ private[expand] final class Templates(
     if size.isEmpty then notKnown += name
     size
 
+  /** The scans of the work whose index page is `index`; asked for once. */
+  def scans(index: Title): Option[ScansOf] =
+    val name = titles.pageTitle(index)
+    val scans = works.getOrElseUpdate(name, source.scans(name))
+    if scans.isEmpty then notKnown += name
+    scans
+
+  /** Asks at once about all of `all` that are not known, which the page is to need. */
+  def expectPages(all: Vector[PageTitle]): Unit =
+    val left = all.distinct.filterNot(name => answers.contains(name) || pagesAhead.contains(name))
+    if left.nonEmpty then
+      val found = source.pages(left)
+      pagesAhead = pagesAhead ++ left.map(name => name -> found.get(name))
+
+  private def answerTo(name: PageTitle): Option[PageAnswer] =
+    answers.getOrElseUpdate(
+      name,
+      pagesAhead.getOrElse(name, source.pages(Vector(name)).get(name))
+    )
+
   /** What the wiki counts; asked for once. */
   def numbers: Option[SiteInfo.Numbers] =
     val told = counted.getOrElse(source.numbers)
@@ -286,7 +311,7 @@ private[expand] final class Templates(
   /** `from` is the page before `title`, for which it stays when `title` is not there. */
   @tailrec private def follow(title: Title, from: PageTitle, redirects: Int): Reached =
     val name = titles.pageTitle(title)
-    textOf(title, name).orElse(message(title)) match
+    putIn(title, name).orElse(message(title)) match
       case None       => Reached(from, None)
       case Some(text) =>
         redirect(text).filter(_ => redirects > 0) match
@@ -297,7 +322,7 @@ private[expand] final class Templates(
   /** What the source knows of the page `title`, `None` when it does not know about it. */
   def answer(title: Title): Option[PageAnswer] =
     val name = titles.pageTitle(title)
-    val known = answers.getOrElseUpdate(name, source.pages(Vector(name)).get(name))
+    val known = answerTo(name)
     known match
       case Some(PageAnswer.Found(_, revision)) => pages(name) = revision
       case Some(PageAnswer.Missing)            => missing += name
@@ -312,7 +337,7 @@ private[expand] final class Templates(
     */
   def ownSource(name: PageTitle): Option[String] =
     readsItself = true
-    answers.getOrElseUpdate(name, source.pages(Vector(name)).get(name)) match
+    answerTo(name) match
       case Some(PageAnswer.Found(text, _)) => Some(text)
       case Some(PageAnswer.Missing)        => None
       case None                            => notKnownTo(name)
@@ -324,10 +349,15 @@ private[expand] final class Templates(
       .map((target, _) => target.copy(fragment = None))
       .filterNot(Templates.isUnsafe)
 
+  /** What `title` puts in: of a scan only its text, not what stands above and below it. */
+  private def putIn(title: Title, name: PageTitle): Option[String] =
+    val text = textOf(title, name)
+    if site.scanSpaces.exists(_.scans == title.ns) then text.map(ScanText.of(_).body) else text
+
   private def textOf(title: Title, name: PageTitle): Option[String] =
     if title.ns.value < Namespace.Main.value then None
     else
-      answers.getOrElseUpdate(name, source.pages(Vector(name)).get(name)) match
+      answerTo(name) match
         case Some(PageAnswer.Found(text, revision)) =>
           pages(name) = revision
           Some(text)
