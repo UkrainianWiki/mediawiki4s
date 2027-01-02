@@ -22,6 +22,27 @@ The first runs of both showed faults of ours that `TableGuard` by itself does no
 - a comment in the new text that one of the page would close, and a call whose name no page can have;
 - a `<ref>` without its end that has taken other cells into the text.
 
+### With the cell that was meant
+
+The comparison above does not see which cell changed. A reviewer wrote another, with made-up pages of its own: it knows the table, row and column that was set, and looks there for the new value as MediaWiki shows it, and in all other cells for what stood there. Its pages mix tables of marks with cells in HTML, put cells of HTML in one line, nest tables, and lack ends. Fifteen sets of them, by chance: 255,179 edits on 182,876 pages, several on a page. None changes another cell. 231 pages were told as different and were looked at:
+
+- 212 by the list of footnotes at the end, where a `<ref>` came or went;
+- 14 by a `==a==` put in at the beginning of a line, which is a heading there;
+- two more by that list, which a table without its end in a `<ref>` takes in;
+- two by a `'''` without its end, which shows a `'` in the cell that was set;
+- one by `Swallowed.Drop`, which takes the cells that a call gave, as its name says.
+
+The same values in the articles of the trial: 1,237 edits on 837 pages, three told. Two are such headings, and one is a `<references/>` that was put in and holds the list now.
+
+The first runs showed wrong edits, each now a test that failed first:
+
+- a cell in HTML of a table that begins with `{|`, whose `''` MediaWiki reads over the line, as between the cells of a table in HTML;
+- a call with the end of a line in a value, before a `||`; a value that begins with a call behind a `|` that begins a line;
+- a list whose line goes on behind its cell: after an indent left open, in a `<caption>` or `<blockquote>`, before a text between the rows; a cell that parts or joins the line of a list in a `<caption>`;
+- a table in HTML in the line of an item, when its cell gets a second line or a list;
+- the `]` of an inner link, a tag or a comment taken for the end of `[https://…`, and a line's end set between the two;
+- an `<i>` in the line behind a `''` without its end.
+
 `TableEditPropertySpec` holds the same for 5,000 pages by chance, with a comparison of its own.
 
 ## Real pages
@@ -41,7 +62,7 @@ Nearly all refusals are of cells with a line that begins with a call, which `Swa
 
 The pages showed no wrong edit, but 371 cells that were refused without need when they were emptied: in `| class=c|a||b` nothing would be left between the `|` and the `||`, and MediaWiki would show `class=c`. Such a cell now gets a blank. The comparison itself first told of some edits that were right, and was mended: footnotes of a list written by hand, numbers in the ids of equal headings, and functions of extensions that the judge's wiki lacks, whose `|` it took for marks (they write an `f` there now).
 
-Only 541 of the tables are in HTML, so the rules for those rest on the made-up cases. That the cell which changed is the one that was meant, and not another, this comparison does not see; the next part does.
+Only 541 of the tables are in HTML, so the rules for those rest on the made-up cases. That the cell which changed is the one that was meant, and not another, this comparison does not see: the reviewer's does.
 
 To see that the comparison finds what is wrong, 300 pages were spoiled after the edit, with a word, a cell or a row more in some cell, or a text behind the page. All 547 edits in them were told as wrong.
 
@@ -57,4 +78,4 @@ Processor time a page, the median of 15 rounds after 15, over 996 of these artic
 | The same without the guard | 0.018 ms |
 | `edited` with a parameter of a call | 0.014 ms |
 
-So the guard costs about as much as reading the page with its tables and links once more, and the comparison. An edit of calls alone does not pay for it. Setting 60,000 cells of one page takes 2.9 s and putting them in 0.8 s: the time grows with their number. That was not so for a text with the end of a line in a page of many tables: the end of each was looked for back to the last `<` of the page. One such edit behind 20,000, 40,000 and 80,000 small tables took 1.2, 3.9 and 13.6 s, and takes 0.7, 0.3 and 0.5 s since all ends are found at once (`HostileInputSpec`). A refusal of several edits costs a few readings more, to find the one at fault.
+So the guard costs about as much as reading the page with its tables and links once more, and the comparison. An edit of calls alone does not pay for it. Setting 60,000 cells of one page takes 2.9 s and putting them in 0.8 s: the time grows with their number. That was not so for a text with the end of a line in a page of many tables: the end of each was looked for back to the last `<` of the page. One such edit behind 20,000, 40,000 and 80,000 small tables took 1.2, 3.9 and 13.6 s, and takes less than 0.7 s each since all ends are found at once (`HostileInputSpec`). A refusal of several edits costs a few readings more, to find the one at fault.
