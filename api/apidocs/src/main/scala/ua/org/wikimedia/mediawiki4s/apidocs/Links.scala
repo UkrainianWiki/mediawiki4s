@@ -46,6 +46,17 @@ enum LinkCondition:
   /** A file's or a category's name fills its title sent with the namespace's prefix added. */
   case WithPrefix
 
+  /** Whoever did something fills a parameter that takes only these forms of user when it is one of
+    * them: an account's name, a temporary account, an IP address or an imported author.
+    */
+  case UserForms(takes: Set[UserType])
+
+  /** As [[UserForms]], for a parameter that the wiki ignores, and so answers for every user, when
+    * the text is no valid name and no address: an old address (`192.0.2.xxx`) or an account's name
+    * that is no longer valid (`Old/name`) does not fill it.
+    */
+  case ValidUserForms(takes: Set[UserType])
+
 /** One answer field that can fill one parameter: of the same kind, on the answer's wiki but when
   * `acrossWikis` (a global user id, the same on every wiki of the farm).
   */
@@ -57,8 +68,10 @@ final case class Link(
 )
 
 /** Which answer fields feed which request parameters, joined by their kinds: the answer keys of
-  * `id-keys.tsv` with the parameters' id types, namespaces and title forms and a sum case's kinds.
-  * An answer's users, timestamps and strings are no kind and make no link.
+  * `id-keys.tsv` with the parameters' id types, namespaces, title forms and user types and a sum
+  * case's kinds. An account's name fills every parameter that takes a user, whoever did something
+  * (an IP address too) those forms of it that the parameter takes. An answer's timestamps, tags and
+  * other strings are no kind and make no link.
   */
 final class Links(modules: Vector[ModuleDoc], shared: Vector[AnswerKey]):
 
@@ -131,7 +144,7 @@ final class Links(modules: Vector[ModuleDoc], shared: Vector[AnswerKey]):
       kind: AnswerKind
   ): Vector[(LinkTarget, Option[LinkCondition])] =
     module.parameters.flatMap { param =>
-      Links.fills(kind, param).map(LinkTarget(module.path, param.wireName, None) -> _)
+      Links.fills(kind, module.path, param).map(LinkTarget(module.path, param.wireName, None) -> _)
     }
 
 object Links:
@@ -151,24 +164,79 @@ object Links:
     "query+langlinks" -> "title" // a page of the wiki of the other language
   )
 
-  /** Whether a value of `kind` fills `param`, with the condition it needs: `None` when it does not,
-    * `Some(None)` when it always does. A file's or a category's name fills only the forms of its
-    * namespace, since as a page's title it would name a page of the main namespace.
+  /** The forms of user that whoever did something (`user.UserTarget.Actor`) can have. */
+  private val ActorForms: Set[UserType] =
+    Set(UserType.Name, UserType.Temp, UserType.Ip, UserType.Interwiki)
+
+  /** The `string` parameters that take a user, by module path and wire name, with the forms they
+    * take: paraminfo does not give them, so they are read from the source (MediaWiki, CentralAuth
+    * and AbuseFilter, REL1_43 and master).
     */
-  private def fills(kind: AnswerKind, param: ParamDoc): Option[Option[LinkCondition]] =
+  private[apidocs] val UserStrings: Map[(String, String), Set[UserType]] =
+    import UserType.{Ip, Name, Temp}
+    Map(
+      // UserNameUtils::getCanonical: an address or an imported author is answered as invalid
+      ("query+users", "ususers") -> Set(Name, Temp),
+      ("query+globalusers", "gususers") -> Set(Name, Temp),
+      // an address or UserFactory::newFromName; for another text the filter is left out silently
+      ("query+abuselog", "afluser") -> Set(Name, Temp, Ip),
+      // CentralAuthForcedLocalCreationService: any global account, a temporary one too
+      ("createlocalaccount", "username") -> Set(Name, Temp),
+      // CentralAuthUser::adminDelete: any global account, a temporary one too
+      ("deleteglobalaccount", "user") -> Set(Name, Temp),
+      // CentralAuthUser::applyLock: a temporary account cannot be locked (master)
+      ("setglobalaccountstatus", "user") -> Set(Name)
+    )
+
+  /** The parameters that take a user and are ignored for a text that is none: AbuseFilter adds no
+    * condition then, in `QueryAbuseLog::addUserFilter` (REL1_43: `execute`).
+    */
+  private val IgnoredUnlessValid: Set[(String, String)] = Set("query+abuselog" -> "afluser")
+
+  /** Whether a user of `kind` fills the parameter `to`, which takes `forms`, as [[fills]] says it.
+    */
+  private def fillsUser(
+      kind: AnswerKind,
+      to: (String, String),
+      forms: Set[UserType]
+  ): Option[Option[LinkCondition]] =
+    val takes = forms.intersect(ActorForms)
+    kind match
+      case _ if IgnoredUnlessValid(to) => Some(Some(LinkCondition.ValidUserForms(takes)))
+      case AnswerKind.UserName         => Option.when(takes(UserType.Name))(None)
+      case _                           =>
+        Option.when(takes.nonEmpty)(
+          Option.when(takes != ActorForms)(LinkCondition.UserForms(takes))
+        )
+
+  /** Whether a value of `kind` fills `param` of `module`, with the condition it needs: `None` when
+    * it does not, `Some(None)` when it always does. A file's or a category's name fills only the
+    * forms of its namespace, since as a page's title it would name a page of the main namespace.
+    */
+  private def fills(
+      kind: AnswerKind,
+      module: String,
+      param: ParamDoc
+  ): Option[Option[LinkCondition]] =
     import AnswerKind as K
     import LinkCondition as C
     import TitleForm as F
     def when(condition: LinkCondition) = Some(Some(condition))
     val always = Some(None)
     (kind, param.titleForm) match
-      case (K.Id(idType), _)                => Option.when(param.idType.contains(idType))(None)
-      case (K.Namespace, _)                 => Option.when(param.kind == ParamKind.Namespace)(None)
-      case (_, None)                        => None
-      case (K.TitleText, Some(F.Text))      => when(C.RequestNamespace)
-      case (K.PageTitle, Some(F.Page))      => always
-      case (K.PageTitle, Some(F.FileTitle)) => when(C.FileNamespace)
-      case (K.PageTitle, Some(F.FileName))  => when(C.FileNamespaceWithoutPrefix)
+      case (K.Id(idType), _)         => Option.when(param.idType.contains(idType))(None)
+      case (K.Namespace, _)          => Option.when(param.kind == ParamKind.Namespace)(None)
+      case (K.UserName | K.Actor, _) =>
+        val to = module -> param.wireName
+        val forms =
+          if param.userTypes.nonEmpty then param.userTypes.toSet
+          else UserStrings.getOrElse(to, Set.empty)
+        fillsUser(kind, to, forms)
+      case (_, None)                                 => None
+      case (K.TitleText, Some(F.Text))               => when(C.RequestNamespace)
+      case (K.PageTitle, Some(F.Page))               => always
+      case (K.PageTitle, Some(F.FileTitle))          => when(C.FileNamespace)
+      case (K.PageTitle, Some(F.FileName))           => when(C.FileNamespaceWithoutPrefix)
       case (K.PageTitle, Some(F.CategoryTitle))      => when(C.CategoryNamespace)
       case (K.PageTitle, Some(F.CategoryName))       => when(C.CategoryNamespaceWithoutPrefix)
       case (K.FileTitle, Some(F.Page | F.FileTitle)) => always

@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.api
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, Instant, ZoneId}
 
+import scala.annotation.tailrec
 import scala.concurrent.duration.DurationInt
 
 import sttp.client4.Backend
@@ -14,13 +15,14 @@ import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, InfoPa
 import ua.org.wikimedia.mediawiki4s.modules.{Templates, *}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBatch, QueryBuilder}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, SiteInfo, TitleText}
+import ua.org.wikimedia.mediawiki4s.wikisource.ProofreadPagesInIndex
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, StyleRules}
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{Wikidata, WikidataSettings}
-import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki, WikiError}
+import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, Wiki, WikiError}
 
 /** A wiki that is asked through its API while pages are rendered, with the settings of Wikimedia's
   * wikis for footnotes, styles and maps.
@@ -52,7 +54,8 @@ final class LiveWiki private (
       Some(info.interwikiMap),
       Some(wiki.site.specialPages),
       ownDigits = ExpansionSite.ownDigitsOn(info.general.wikiid),
-      files = Some(wiki.site.fileRules)
+      files = Some(wiki.site.fileRules),
+      scanJoins = ScanJoins.on(info.general.wikiid)
     )
 
   lazy val rules: PageRules =
@@ -122,6 +125,10 @@ final class LiveWiki private (
   private val guarded = Kept[PageTitle, Vector[OwnProtection]](clock)(protectionsOf)
   private val categories = Kept[PageTitle, CategorySize](clock)(categorySizesOf)
 
+  private val works =
+    Kept[PageTitle, ScansOf](clock, MostScans, _.scans.size + 1L): indexes =>
+      indexes.flatMap(index => scansOf(index).map(index -> _)).toMap
+
   /** What the wiki counts, on a shelf for one. */
   private val counted =
     val shelf = Kept.Shelf[SiteInfo.Numbers](1, _ => NumbersKeptFor)
@@ -134,7 +141,7 @@ final class LiveWiki private (
       val told = texts.here(titles).view.mapValues(_.isDefined).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.id.isDefined)
     override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
-      states(titles).collect { case (title, State(_, Some(id), _, _)) => title -> id }
+      states(titles).collect { case (title, State(_, Some(id), _, _, _, _)) => title -> id }
     override def models(titles: Vector[PageTitle]): Map[PageTitle, String] =
       texts(titles).collect { case (title, Some(page)) => title -> page.model }
     override def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
@@ -149,6 +156,22 @@ final class LiveWiki private (
       for
         (title, state) <- states(titles)
         told <- state.isDisambiguation
+      yield title -> told
+    override def scans(index: PageTitle): Option[ScansOf] = works(Vector(index)).get(index)
+    override def expectCalled(calls: Vector[(PageTitle, Vector[PageTitle])]): Unit =
+      try
+        askByPages(calls)
+        askLeft(calls.flatMap((_, called) => called))
+      catch case _: WikiError => ()
+    override def scanLanguages(titles: Vector[PageTitle]): Map[PageTitle, String] =
+      for
+        (title, state) <- states(titles)
+        language <- state.language
+      yield title -> language
+    override def scanLevels(titles: Vector[PageTitle]): Map[PageTitle, Option[Int]] =
+      for
+        (title, state) <- states(titles)
+        told <- state.scanLevel
       yield title -> told
     override def revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision] =
       for
@@ -220,10 +243,25 @@ final class LiveWiki private (
   private def ask(page: PageTitle, called: Vector[PageTitle]): Unit =
     if called.nonEmpty then
       if texts.lacks(called).nonEmpty then keepTemplatesOf(Vector(page))
-      val left = texts.lacks(called)
-      if left.nonEmpty then
-        val found = texts(left).collect { case (title, Some(_)) => title }.toVector
-        if found.nonEmpty then keepTemplatesOf(found)
+      askLeft(called)
+
+  /** Asks for those of `called` that are not kept, with their templates. */
+  private def askLeft(called: Vector[PageTitle]): Unit =
+    val left = texts.lacks(called)
+    if left.nonEmpty then
+      val found = texts(left).collect { case (title, Some(_)) => title }.toVector
+      if found.nonEmpty then keepTemplatesOf(found)
+
+  /** Asks for the templates of those pages that call one that is not kept, as many pages at a time
+    * as a question takes: the later ones may call only what the earlier ones brought.
+    */
+  @tailrec private def askByPages(calls: Vector[(PageTitle, Vector[PageTitle])]): Unit =
+    val lacking = texts.lacks(calls.flatMap((_, called) => called)).toSet
+    val (now, later) =
+      calls.filter((_, called) => called.exists(lacking)).splitAt(wiki.multiValueLimit)
+    if now.nonEmpty then
+      keepTemplatesOf(now.map((page, _) => page))
+      askByPages(later)
 
   private def keepTemplatesOf(pages: Vector[PageTitle]): Unit =
     pages
@@ -256,6 +294,16 @@ final class LiveWiki private (
     yield title -> state
     found.toMap
 
+  /** `None` on a wiki without ProofreadPage, and for a work with too many scans for one answer, of
+    * which the wiki gives no second one.
+    */
+  private def scansOf(index: PageTitle): Option[ScansOf] =
+    val fields = ProofreadPagesInIndex.title ++ ProofreadPagesInIndex.pageNumber
+    try
+      val rows = wiki.pager(ProofreadPagesInIndex(index, fields)).all
+      Some(ScansOf.of(index, rows.map(row => Scan(row.title, row.formattedPageNumber))))
+    catch case _: ModuleUnavailable | _: DecodeError => None
+
   /** With what the pages are. Of a page that is not there the query tells nothing more, so whether
     * it is protected from being made is asked by itself.
     */
@@ -267,8 +315,8 @@ final class LiveWiki private (
       }.toMap
       missing = batch.pages.collect { case PageResult.Missing(Some(title), _) => title }.toVector
       there = batch.pages.collect { case PageResult.Found(id, _, title, page, _) =>
-        val classes = page.info.linkclasses
-        title -> stateOf(id, page.info.redirect, page.info.length, classes)
+        val info = page.info
+        title -> stateOf(id, info.redirect, info.length, info.linkclasses, info.pagelanguage)
       }
       // A file of another repository has no page here, and a link to it is as to one that is there.
       elsewhere = batch.pages.collect { case PageResult.Known(_, title, _, _) => title }
@@ -400,20 +448,26 @@ object LiveWiki:
   private val TextFields =
     Revisions.ids ++ Revisions.slots ++ Revisions.timestamp ++ Revisions.user
 
-  /** What a page is to a link, its number when it is there, the bytes of its text, and whether it
-    * is of disambiguation, `None` when the wiki does not tell.
+  /** How many scans of works are kept, those of a hundred long ones. */
+  private val MostScans = 100_000
+
+  /** What a page is to a link, its number when it is there, the bytes of its text, whether it is of
+    * disambiguation, and how far it is proofread if it is a scan: `None` when the wiki does not
+    * tell. `language` is that of a page that is there.
     */
   final private case class State(
       shown: LinkedPage,
       id: Option[PageId],
       size: Long,
-      isDisambiguation: Option[Boolean]
+      isDisambiguation: Option[Boolean],
+      scanLevel: Option[Option[Int]],
+      language: Option[String]
   )
 
-  private val NotThere = State(LinkedPage.Missing, None, 0L, Some(false))
+  private val NotThere = State(LinkedPage.Missing, None, 0L, Some(false), Some(None), None)
 
   /** A file of another repository, which has no page here. */
-  private val Elsewhere = State(LinkedPage.Page, None, 0L, Some(false))
+  private val Elsewhere = State(LinkedPage.Page, None, 0L, Some(false), Some(None), None)
 
   /** What is asked of each page for its [[State]]. */
   private val OfState = Info.default ++ Info.linkclasses
@@ -422,9 +476,20 @@ object LiveWiki:
       id: PageId,
       isRedirect: Boolean,
       length: Int,
-      classes: Option[Vector[String]]
+      classes: Option[Vector[String]],
+      language: String
   ): State =
-    State(shown(isRedirect), Some(id), length.toLong, classes.map(_.contains(OfDisambiguation)))
+    State(
+      shown(isRedirect),
+      Some(id),
+      length.toLong,
+      classes.map(_.contains(OfDisambiguation)),
+      classes.map(_.collectFirst { case OfScan(level) => level.toInt }),
+      Some(language)
+    )
+
+  /** The class of links to scans, by how far they are proofread. */
+  private val OfScan = "prp-pagequality-([0-4])".r
 
   /** The class of links to pages of disambiguation, and to redirects to them. */
   private val OfDisambiguation = "mw-disambig"
@@ -441,7 +506,8 @@ object LiveWiki:
   private def statesIn(batch: QueryBatch[Informed, ?]): Map[PageTitle, State] =
     batch.pages.collect {
       case PageResult.Found(id, _, title, page, _) =>
-        title -> stateOf(id, page.info.redirect, page.info.length, page.info.linkclasses)
+        val info = page.info
+        title -> stateOf(id, info.redirect, info.length, info.linkclasses, info.pagelanguage)
       case PageResult.Known(_, title, _, _)   => title -> Elsewhere
       case PageResult.Missing(Some(title), _) => title -> NotThere
     }.toMap

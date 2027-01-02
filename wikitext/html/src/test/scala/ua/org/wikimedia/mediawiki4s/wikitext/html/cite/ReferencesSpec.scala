@@ -136,7 +136,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
           _,
           saved.site,
           ReferenceRules.Default,
-          PageFacts(PageTitle("Приклад"), None, "uk"),
+          PageFacts(PageTitle("Приклад"), None, "uk", "uk"),
           StyleSheets(StyleRules.Default, 1),
           Vector.empty
         )

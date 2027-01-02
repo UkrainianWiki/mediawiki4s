@@ -212,6 +212,7 @@ lazy val wikitextApi = project
     wikitextLua,
     wikitextWikidata,
     extWikibase,
+    extWikisource,
     apidocs,
     core % "compile->compile;test->test"
   )
