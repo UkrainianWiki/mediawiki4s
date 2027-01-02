@@ -515,6 +515,17 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     after("{|\n| {{t|x|\n}}\n| b\n|}", "{{t|x|\n}}", "c") shouldBe "{|\n| c\n| b\n|}"
   }
 
+  /** MediaWiki makes a paragraph of them behind a line that begins a cell, but not behind one that
+    * only ends it.
+    */
+  it should "refuse a line's end in a table in HTML with empty lines between the rows" in {
+    val page = "<div>\n<table>\n<tr>\n<td>a</td>\n\n\n</table>"
+    refused(EditRefusal.Page, page, "a")("b\nc", "{{t|\nb}}")
+    refused(EditRefusal.Page, page.replace(">a<", ">a\nb<"), "a\nb")("c")
+    after(page, "a", "b") should include("<td>b</td>")
+    after(page.replace("\n\n\n", "\n\n"), "a", "b\nc") should include("<td>b\nc</td>")
+  }
+
   it should "set cells and calls together" in {
     val page = parse("{{t|a=0}}\n{|\n| {{t|a=1}} || || {{t|a=2}} x\n|-\n| y\n|}")
     val calls = page.templates("t")

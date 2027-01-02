@@ -33,7 +33,7 @@ private[wikitext] object TableGuard:
           Option.when(isInLine && (markGoesOn(changed) || callPartsMarks(changed)))(EmphasisName),
           Option.when(isOfHtmlRow && markEndsTag(before, after, rowPlaces))(EmphasisName),
           Option.when(linkHolds(before, newRows(made)))(LinkName),
-          Option.when(hasEmptyLines(before, rowPlaces))("an empty line"),
+          Option.when(isInLine && meetsEmptyLines(before, made, changed))("an empty line"),
           looseBefore(before, rowPlaces),
           Option.when(losesFootnote(before, after, changed))(FootnoteName),
           Option.when(isInLine && webLinkGoesOn(before, after, changed))(WebLinkName),
@@ -94,13 +94,21 @@ private[wikitext] object TableGuard:
     rows.replaced.nonEmpty &&
     page.tables.exists(table => rows.isHolder(table.span) && hasTags(page, table))
 
-  /** Whether a row comes or goes in a table with a tag of HTML that has empty lines behind one
-    * another between its rows. MediaWiki makes a paragraph of those, but of none behind a line that
-    * begins a row or the table.
+  /** Whether a row, or the end of a line in a cell, comes or goes in a table with a tag of HTML
+    * that has empty lines behind one another between its rows. MediaWiki makes a paragraph of
+    * those, but of none behind a line that begins a row or the table, or only ends a cell.
     */
-  private def hasEmptyLines(page: Document, rows: ChangedPlaces): Boolean =
-    rows.replaced.nonEmpty && page.tables.exists: table =>
-      table.emptyLines > 0 && rows.isHolder(table.span) && hasTags(page, table)
+  private def meetsEmptyLines(
+      page: Document,
+      made: Vector[Edit.Made],
+      changed: Vector[Changed]
+  ): Boolean =
+    val meant = made
+      .zip(changed)
+      .collect { case (one, texts) if Edit.Part.isRow(one.part) || texts.has(_.contains('\n')) => one }
+    val places = ChangedPlaces(meant.map(_.change))
+    meant.nonEmpty && page.tables.exists: table =>
+      table.emptyLines > 0 && places.isHolder(table.span) && hasTags(page, table)
 
   /** The text in no cell right before a row that goes, in a table with tags of HTML: what stands
     * behind the row may end or join its paragraph.
