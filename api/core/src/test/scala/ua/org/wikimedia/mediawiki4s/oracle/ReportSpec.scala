@@ -291,6 +291,21 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     json("keptRows").num shouldBe 3
   }
 
+  it should "write each reader's kept rows, and the prop values that only others' answers had" in
+    withDir { dir =>
+      val sysop = answer(Set("user"), body).copy(reader = Reader.Sysop)
+      val comment = answer(Set("comment"), body).copy(reader = Reader.Sysop)
+      val anonymous = answer(Set("user"), extra).copy(reader = Reader.Anonymous)
+      val facts =
+        Observed("query+revisions", Some(RevisionRows), Seq(sysop, comment, anonymous), seeded)
+      val json = written(dir, facts)
+      json("keptByReader") shouldBe ujson.Obj("Anonymous" -> 1, "Sysop" -> 4, "Suppressor" -> 0)
+      json("notAnswered") shouldBe ujson.Obj(
+        "Anonymous" -> ujson.Arr("comment"),
+        "Suppressor" -> ujson.Arr("comment", "user")
+      )
+    }
+
   it should "write no rows for an answer that is one row" in withDir { dir =>
     val json = written(dir, single(ujson.read("""{"a":1}""")))
     json("rows") shouldBe ujson.Null

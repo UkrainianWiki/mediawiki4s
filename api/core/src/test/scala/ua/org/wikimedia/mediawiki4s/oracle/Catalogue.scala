@@ -180,6 +180,14 @@ object Catalogue:
     */
   val DeletedFilePartsHidden: StateId = StateId("deleted file parts hidden")
 
+  /** The same with the old version's parts suppressed, which only a suppressor sees. */
+  val DeletedFilePartsSuppressed: StateId = StateId("deleted file parts suppressed")
+
+  /** A page on the watcher's watchlist whose current revision has its user and comment suppressed:
+    * the watcher, a sysop, is sent neither.
+    */
+  val WatchedSuppressed: StateId = StateId("watched suppressed")
+
   /** The states seeded for the modules without a binding ([[RecordedModules]]), each of which must
     * label a row of one of them. The bound modules' requests name none of their pages, revisions
     * and accounts, though their lists hold rows of them.
@@ -193,7 +201,9 @@ object Catalogue:
     TitleProtected,
     TitleProtectedUntil,
     DeletedFile,
-    DeletedFilePartsHidden
+    DeletedFilePartsHidden,
+    DeletedFilePartsSuppressed,
+    WatchedSuppressed
   )
 
   /** The states that label no kept row of a module with rows, each with the reason: their absences
@@ -254,7 +264,9 @@ object Catalogue:
     TitleProtected,
     TitleProtectedUntil,
     DeletedFile,
-    DeletedFilePartsHidden
+    DeletedFilePartsHidden,
+    DeletedFilePartsSuppressed,
+    WatchedSuppressed
   )
 
   /** The states a run that observes only the bound modules, such as a version scan, looks for. */

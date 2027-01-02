@@ -117,11 +117,20 @@ class SeederSpec extends AnyFlatSpec with Matchers:
     watches.flatMap(_.get("titles")) shouldBe Vector(
       "Oracle 1700000000-abcd/Watched",
       "Oracle 1700000000-abcd/Watched until",
-      "Oracle 1700000000-abcd/Watched changed"
+      "Oracle 1700000000-abcd/Watched changed",
+      "Oracle 1700000000-abcd/Watched suppressed"
     )
-    watches.map(_.get("expiry")) shouldBe Vector(None, Some(Seeder.Until), None)
+    watches.map(_.get("expiry")) shouldBe Vector(None, Some(Seeder.Until), None, None)
     val created = wiki.requests("protect").filter(_.get("protections").contains("create=sysop"))
     created.flatMap(_.get("expiry")) shouldBe Vector(Seeder.Infinite, Seeder.Until)
+    // A deleted file's page is in no later read: its id is read before the deletion.
+    val deletedFiles = wiki
+      .requests("delete")
+      .filterNot(_.contains("oldimage"))
+      .flatMap(_.get("title"))
+      .filter(_.startsWith("File:"))
+    deletedFiles should have size 3
+    deletedFiles.map(wiki.firstSave).filterNot(seeded.ids(Seeded.PageIds)) shouldBe empty
     val partial = wiki.requests("block").filter(_.contains("partial"))
     partial.flatMap(_.get("user")) shouldBe Vector("ExampleOraclePartial")
     partial.forall(_.contains("reblock")) shouldBe true

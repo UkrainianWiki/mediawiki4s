@@ -78,8 +78,8 @@ final class Seeder(
   /** The waits of this seeder's runs, in order (one seeder seeds one run). */
   private val waited = ArrayBuffer.empty[Waited]
 
-  /** The ids of the pages this seeder's edits answered, a page deleted since too, and of its
-    * blocks.
+  /** The ids of the pages this seeder's edits answered and of the files it deleted, which the rows
+    * of their logs keep after the deletion, and of its blocks.
     */
   private val editedPages = ArrayBuffer.empty[Long]
   private val blocks = ArrayBuffer.empty[Long]
@@ -103,6 +103,7 @@ final class Seeder(
     val oldSuppressed = s"${fileNamePrefix(prefix)}Old version suppressed.png"
     val deletedFileName = s"${fileNamePrefix(prefix)}Deleted.png"
     val deletedHidden = s"${fileNamePrefix(prefix)}Deleted parts hidden.png"
+    val deletedSuppressed = s"${fileNamePrefix(prefix)}Deleted parts suppressed.png"
     val inFull = s"[[$fullCategory]]"
 
     val pages = Vector(
@@ -241,7 +242,13 @@ final class Seeder(
         titleProtected(TitleProtectedUntil, page("Title protected until"), Until)
       ),
       ofState(DeletedFile)(deletedFile(deletedFileName)),
-      ofState(DeletedFilePartsHidden)(deletedFileWithPartsHidden(deletedHidden))
+      ofState(DeletedFilePartsHidden)(
+        deletedFileWithPartsHidden(DeletedFilePartsHidden, deletedHidden, Suppress.No)
+      ),
+      ofState(DeletedFilePartsSuppressed)(
+        deletedFileWithPartsHidden(DeletedFilePartsSuppressed, deletedSuppressed, Suppress.Yes)
+      ),
+      ofState(WatchedSuppressed)(watchedAndSuppressed(page("Watched suppressed")))
     )
     val accounts = Vector(
       attempts.attempt(Editor.name, Editor)(account(Editor, editor)),
@@ -303,6 +310,7 @@ final class Seeder(
       attempts.gaps,
       Map(
         Seeded.PageIds -> (known.pages ++ editedPages),
+        Seeded.RevisionIds -> known.revisions,
         Seeded.UserIds -> known.users,
         Seeded.BlockIds -> blocks.toSet
       ),
@@ -524,15 +532,39 @@ final class Seeder(
   private def deletedFile(fileName: String): Made =
     upload(fileName, "A file that is deleted.")
     val title = FilePrefix + fileName
-    made(DeletedFile, title, Vector.empty) ++ Made.log(delete(title), DeletedFile)
+    made(DeletedFile, title, Vector.empty) ++ Made.log(deletedUpload(title), DeletedFile)
+
+  /** Deletes the file `title`, after reading the id of its page: an upload's answer has none. */
+  private def deletedUpload(title: String): Long =
+    val ids = pagesOf(Vector(title)).map(_.id)
+    if ids.isEmpty then throw IllegalStateException(s"$title has no page")
+    editedPages ++= ids
+    delete(title)
 
   /** A file of two versions, deleted after its old version's parts were hidden
     * ([[fileWithOldVersionHidden]]): the archive keeps the hidden bits.
     */
-  private def deletedFileWithPartsHidden(fileName: String): Made =
-    val two = fileWithOldVersionHidden(DeletedFilePartsHidden, fileName, Suppress.No)
-    delete(FilePrefix + fileName)
+  private def deletedFileWithPartsHidden(
+      state: StateId,
+      fileName: String,
+      suppress: Suppress
+  ): Made =
+    val two = fileWithOldVersionHidden(state, fileName, suppress)
+    deletedUpload(FilePrefix + fileName)
     two
+
+  /** A watched page whose only revision has its user and comment suppressed after it is watched:
+    * the watchlist shows a page's latest change, whose text alone cannot be hidden.
+    */
+  private def watchedAndSuppressed(title: String): Made =
+    val page = watchedPage(WatchedSuppressed, title, None)
+    val revisions = page.revisions.keys.toVector.map(RevisionId(_))
+    val params = RevisionDeleteParams(Items.Revisions(revisions, Some(PageTitle(title))))
+      .hide(Hide.User, Hide.Comment)
+      .suppress(Suppress.Yes)
+      .reason(Reason)
+    done(title, admin.call(RevisionDelete(params)))
+    page
 
   /** A page the editor made, on the watcher's watchlist, until `expiry` when there is one. The page
     * is watched once recentchanges holds its edit, so that the edit itself does not mark it as
@@ -544,8 +576,8 @@ final class Seeder(
     watch(title, expiry)
     made(state, title, Vector(revision))
 
-  /** A watched page that the editor changes afterwards, once the watchlist says so (a job does,
-    * after the edit's answer).
+  /** A watched page that the editor changes afterwards, once the watchlist says so: the wiki marks
+    * the page in an update it defers until the edit's answer is sent.
     */
   private def watchedAndChanged(title: String): Made =
     val first = watchedPage(WatchedChanged, title, None)
@@ -823,8 +855,9 @@ final class Seeder(
       latestBlock(RangeBlock, BlockedRange) ++ Made.target(RangeBlock, BlockedRange)
     )
 
-  /** The ids of the pages of `titles` that are there, and the ids and names of the accounts the
-    * seeding used.
+  /** The ids of the pages of `titles` that are there and of their latest revisions, which a
+    * protection or a second upload wrote itself, and the ids and names of the accounts the seeding
+    * used.
     */
   private def knownIds(titles: Vector[String]): Known =
     val wikis = Vector(admin, editor, blocked, hidden, partial, watcher)
@@ -832,15 +865,27 @@ final class Seeder(
     val users = admin.pager(Users.byNames(names.map(UserName(_)), Users.identity)).all.collect {
       case UserLookup.Found(user) => user.userid.value
     }
-    val pages = titles.grouped(TitlesPerRequest).toVector.flatMap { some =>
-      admin
-        .request(ApiRequest("query", "titles" -> ParamValue.Multi(some)))
+    val pages = pagesOf(titles)
+    Known(pages.map(_.id).toSet, pages.map(_.latest).toSet, users.toSet, names.toSet)
+
+  /** The pages of `titles` that are there. */
+  private def pagesOf(titles: Vector[String]): Vector[PageIds] =
+    for
+      some <- titles.grouped(TitlesPerRequest).toVector
+      page <- admin
+        .request(
+          ApiRequest(
+            "query",
+            "prop" -> ParamValue.Single("info"),
+            "titles" -> ParamValue.Multi(some)
+          )
+        )
         .body("query")("pages")
         .arr
-        .flatMap(_.obj.get("pageid"))
-        .map(_.num.toLong)
-    }
-    Known(pages.toSet, users.toSet, names.toSet)
+        .map(_.obj)
+      id <- page.get("pageid")
+      latest <- page.get("lastrevid")
+    yield PageIds(id.num.toLong, latest.num.toLong)
 
   /** Lifts the block an earlier run left on `name`. No typed binding of `unblock` exists, so its
     * generated params go through the raw tier (`wiki.request`; the session fills the csrf token). A
@@ -999,7 +1044,9 @@ object Seeder:
     Catalogue.ActionHidden,
     Catalogue.LogCommentHidden,
     Catalogue.LogSuppressed,
-    Catalogue.DeletedFilePartsHidden
+    Catalogue.DeletedFilePartsHidden,
+    Catalogue.DeletedFilePartsSuppressed,
+    Catalogue.WatchedSuppressed
   )
 
   /** The logs a block entry is written to: `block`, or `suppress` for a block that hides the name.
@@ -1036,11 +1083,19 @@ object Seeder:
     title.startsWith(SpecialPrefix) && subpage.startsWith(prefix) ||
     title.startsWith(FilePrefix) && name.startsWith(fileNamePrefix(prefix))
 
-  /** The pages' ids, and the ids and names of the accounts. */
-  private final case class Known(pages: Set[Long], users: Set[Long], accounts: Set[String])
+  /** A page's id and that of its latest revision. */
+  private final case class PageIds(id: Long, latest: Long)
+
+  /** The pages' ids and latest revisions, and the ids and names of the accounts. */
+  private final case class Known(
+      pages: Set[Long],
+      revisions: Set[Long],
+      users: Set[Long],
+      accounts: Set[String]
+  )
 
   private object Known:
-    val empty: Known = Known(Set.empty, Set.empty, Set.empty)
+    val empty: Known = Known(Set.empty, Set.empty, Set.empty, Set.empty)
 
   /** Titles, revisions, log entries and targets made in their states. */
   private final case class Made(

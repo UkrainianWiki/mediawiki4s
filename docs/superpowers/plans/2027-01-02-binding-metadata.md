@@ -23,7 +23,7 @@ Found while building pull request 1:
 
 5. **More files than Task 1 named.** The account needs `docker/mediawiki/setup.sh`, its trace and `ContainerWiki`; the facts `Seeded` and `Observed`; the run `OracleRun`, `OracleRefusals`, `OracleModules`, `Observer` and `scan/ScanOracle`.
 6. **The container has `$wgWatchlistExpiry` on** (stock: off), or `expiry` of `action=watch` would not exist, and the bot password of `Reader.Sysop` has the grants `viewmywatchlist` and `editmywatchlist`.
-7. **`EndlessBlock` is the state `Blocked`** under a second name: that block has no end. So nine states are new.
+7. **`EndlessBlock` is the state `Blocked`** under a second name: that block has no end. So nine states are new; the review added two, `DeletedFilePartsSuppressed` and `WatchedSuppressed`, without which keys that a reader may be denied looked always sent.
 8. **The bound modules ask for none of the new states' pages, revisions and accounts** (`Catalogue.Recorded`): one request names at most 50, and they were near it. A version scan looks for `Catalogue.bound` only, as it does not observe the recorded modules.
 9. **An anonymous reader has no watchlist**, and MediaWiki's seventh example of `watchlist` names an account that the container lacks: both are expected refusals (`OracleRefusals.recorded`, apart from `entries` because a scan would find them stale).
 10. **A block with an end adds `blockexpiryformatted` and `blockexpiryrelative` to `allusers`**: two accepted entries of `OracleTable`.
@@ -77,21 +77,24 @@ object Catalogue:
   val PartialBlock, RangeBlock, EndlessBlock: StateId
   val Watched, WatchedUntil, WatchedChanged: StateId
   val TitleProtected, TitleProtectedUntil: StateId
-  val DeletedFile, DeletedFilePartsHidden: StateId
+  val DeletedFile, DeletedFilePartsHidden, DeletedFilePartsSuppressed: StateId
+  val WatchedSuppressed: StateId
 
 object RecordedModules:
   val all: Vector[OracleModule]           // units empty; requests built from ModuleMeta
+  val shownBy: Map[StateId, String]       // the module that must show each state
   def of(meta: ModuleMeta, byHand: ByHand): OracleModule
   final case class ByHand(
       rows: KeyPath,
       identityValues: Set[String],        // bkprop=user for blocks
       excludedValues: Set[String],
       restrictedValues: Set[String],
+      maps: Set[KeyPath],                 // objects keyed by data: extmetadata, thumburls
       params: Seeded => Vector[(String, ParamValue)]
   )
 ```
 
-and in `{path}.json` of `Report`: each key gets `"singleValued"` (`KeyFacts.singleValued`) and `"matches"`, the kinds whose seeded ids or names every non-zero value of the key was among (`["PageId"]`, never a value); the module gets `"rows"` (the path) and `"keptRows"` (a count).
+and in `{path}.json` of `Report`: each key gets `"singleValued"` (`KeyFacts.singleValued`) and `"matches"`, the kinds whose seeded ids or names every non-zero value of the key was among (`["PageId"]`, never a value); the module gets `"rows"` (the path), `"keptRows"` (a count), `"keptByReader"` (that count by reader, 0 for one that kept nothing) and `"notAnswered"` (by reader, the prop values no answer of it had although another reader's did: not asked of it, or refused; "never absent" says nothing of that reader and value).
 
 - [x] **Step 1: Failing unit specs.** `RecordedModulesSpec`: the paths are exactly `query+allimages`, `query+blocks`, `query+filearchive`, `query+protectedtitles`, `query+querypage`, `query+watchlist`; none is in `OracleModules.all` (this fails when a module gets its binding and keeps its entry here); `plan` of `query+blocks` has one `PropValue` request for each of the 12 values of its snapshot, and one of all. `SeederSpec`: a seeding makes each new state once, in the scripted wiki. `ReportSpec`: the four new JSON members, and that no value of an answer is in the file.
 - [x] **Step 2:** `sbt "core/testOnly *RecordedModulesSpec *SeederSpec *ReportSpec"`; expected: fails to compile, then fails on the new cases.
@@ -157,7 +160,8 @@ The file begins with `# {head}: {value}` lines (`rows`, `generator`, `default`),
 final case class KeyFact(path: String, types: Set[String], presentWith: Set[String],
     singleValued: Boolean, absentIn: Vector[(String, String)], examplesOnly: Boolean,
     zeroOrEmptySeen: Boolean, matches: Set[String])
-final case class Recording(path: String, rows: String, keptRows: Int, keys: Vector[KeyFact])
+final case class Recording(path: String, rows: String, keptRows: Int,
+    notAnswered: Map[String, Set[String]], keys: Vector[KeyFact])
 object Recording:
   def parse(json: String): Recording
 
@@ -173,8 +177,15 @@ Rules for a fact, the first that fits:
 | Column | Rule |
 |---|---|
 | `prop` | `singleValued` and not all values: settled; the key in every answer: `always`; else `?` |
-| `type` | two JSON types: `?`; `actor` when `user` comes with `anon` or `temp`; a `*` line: that kind, `table`; name and `matches` agree, or either alone: `?{kind}`; name ends in `timestamp` or `expiry`: `?Instant`; else `String`, `Long`, `Boolean` or `Json`, `recorded` |
+| `type` | two JSON types: `?`; `actor` when `user` comes with `anon` or `temp`; a `*` line: that kind, `table`; the name suggests a kind: `?{kind}`, with `matches` named in the note when it agrees; `matches` alone suggests nothing; name ends in `timestamp` or `expiry`: `?Instant`; else `String`, `Long`, `Boolean` or `Json`, `recorded` |
 | `presence` | boolean and absent somewhere: `flag`; 0 or `""` seen: `?none-if-empty`; absent in some state: `optional`, `recorded`, with the state in the note; never absent: `?always` |
+
+Four rules hold beside the table:
+
+- A `*` line of `id-keys.tsv` wins over everything recorded.
+- `matches` only supports a kind that the key's name suggests. On every fresh container the ids are small, so `ns` matches `BlockId` and `bitdepth` matches `UserId`.
+- A missing or changed match is no evidence against a kind, and never a contradiction: which ids the seeding knows changes with it.
+- Only keys under `rows` are taken. The others (`query.pages[]` of MediaWiki's generator examples, `limits`) belong to other modules.
 
 - [ ] **Step 1: Failing spec,** one made-up recording for each rule above, and: a key seen only in MediaWiki's examples is open in every column; the keys of a folded user (`anon`, `temp`, `userhidden`) have no line of their own; a nested key gets its path; merging the same recording twice changes nothing; a settled cell survives any recording; `always` settled and a state without the key is a contradiction naming key, state and reader; a settled `Long` and a recorded text is one; a settled prop value that did not bring the key is one; a key not seen stays and is in `notSeen`; `keptRows` 0 throws `GenerationError`.
 - [ ] **Step 2:** `sbt "codegen/testOnly *BindingMergeSpec *MainSpec"` fails. **Step 3:** implement. **Step 4:** it passes.

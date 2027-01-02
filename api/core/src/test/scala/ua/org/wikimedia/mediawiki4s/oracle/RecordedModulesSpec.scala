@@ -88,6 +88,16 @@ class RecordedModulesSpec extends AnyFlatSpec with Matchers:
     planned.flatMap(one => sent(one.request, "qppage")) should have size 1
   }
 
+  it should "name for each state made for them the module that shows it" in {
+    RecordedModules.shownBy.keySet shouldBe Catalogue.Recorded + Catalogue.EndlessBlock
+    RecordedModules.shownBy.values.toSet.diff(RecordedModules.all.map(_.path).toSet) shouldBe empty
+  }
+
+  it should "write the keys of allimages that are data as one path" in {
+    byPath("query+allimages").maps.map(_.show) shouldBe
+      Set("query.allimages[].extmetadata", "query.allimages[].thumburls")
+  }
+
   it should "claim nothing" in {
     RecordedModules.all.flatMap(_.units(seeded)) shouldBe empty
   }
@@ -98,6 +108,7 @@ class RecordedModulesSpec extends AnyFlatSpec with Matchers:
       meta,
       RecordedModules.ByHand(
         KeyPath.parse("query.pages[].extlinks[]"),
+        Set.empty,
         Set.empty,
         Set.empty,
         Set.empty,

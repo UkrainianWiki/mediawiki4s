@@ -93,7 +93,8 @@ final case class Waited(kind: String, took: Duration)
   *   the steps a tolerant seeding skipped, in order ([[scan.SeedAttempts]]); none when strict
   * @param ids
   *   the ids of what the run made or used that label no row, by the name of their kind (`PageId`,
-  *   `UserId`, `BlockId`)
+  *   `UserId`, `BlockId`, and `RevisionId` for the revisions the wiki wrote itself, as a protection
+  *   does)
   * @param accounts
   *   the names of the accounts the seeding used, its admin's and its watcher's too
   */
@@ -118,7 +119,7 @@ final case class Seeded(
     val files =
       titles.keySet.filter(_.startsWith(Seeder.FilePrefix)).map(_.drop(Seeder.FilePrefix.length))
     val numbers = ids ++ Map(
-      Seeded.RevisionIds -> revisions.keySet,
+      Seeded.RevisionIds -> (revisions.keySet ++ ids.getOrElse(Seeded.RevisionIds, Set.empty)),
       Seeded.LogIds -> logs.keySet,
       Seeded.ChangeIds -> changes.keySet
     )

@@ -33,6 +33,10 @@ final class SeededWiki:
   def requests(action: String): Vector[Params] =
     asked.get.filter(_.get("action").contains(action))
 
+  /** The id of the first save of `title`, which [[info]] gives as its page's. */
+  def firstSave(title: String): Long =
+    saved.get.collectFirst { case (`title`, id) => id }.getOrElse(Seeded.NoId)
+
   /** A wiki logged in as `name`, without a pause between writes, and its exchanges. */
   def loggedIn(name: String): Wiki[Identity] = loggedIn(name, backend(name))
 
@@ -135,6 +139,7 @@ final class SeededWiki:
         Vector(ujson.Obj("logid" -> next(), "type" -> "block", "action" -> "block"))
       )
     else if has("prop", "imageinfo") then page(params("titles"), "imageinfo", versions)
+    else if has("prop", "info") then info(params("titles").split('|').toVector)
     else if has("prop", "revisions") then revisions(params("titles"))
     else unscripted
 
@@ -177,6 +182,18 @@ final class SeededWiki:
       "pages",
       Vector(ujson.Obj("pageid" -> 1, "ns" -> 6, "title" -> title, key -> ujson.Arr.from(rows)))
     )
+
+  /** The saved pages among `titles`, each with the id of its first save and of its latest. */
+  private def info(titles: Vector[String]): ujson.Value =
+    val rows = saved.get.groupMap((title, _) => title)((_, id) => id).collect {
+      case (title, ids) if titles.contains(title) =>
+        ujson.Obj(
+          "title" -> title,
+          "pageid" -> ids.head.toDouble,
+          "lastrevid" -> ids.last.toDouble
+        )
+    }
+    listed("pages", rows.toVector)
 
   private val unscripted: ujson.Value =
     ujson.Obj(

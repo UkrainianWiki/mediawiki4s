@@ -197,7 +197,7 @@ object OracleRun:
 
   /** What a run of the oracle concludes: each module's run, the stale entries of both tables
     * ([[stale]], then [[staleRefusals]]), the kept rows of each state ([[rowsPerState]]) and the
-    * modules without a binding ([[withRecorded]]), whose rows are then counted too.
+    * modules without a binding ([[withRecorded]]).
     */
   final case class Outcome(
       runs: Vector[ModuleRun],
@@ -221,15 +221,16 @@ object OracleRun:
         unexpected.map(Report.describe)
 
   /** `outcome` with the modules without a binding: their facts from `observations`, the entries of
-    * `expected` that none of their refusals used among the stale ones, and the rows of `states`
-    * counted in them too.
+    * `expected` that none of their refusals used among the stale ones, and after the bound modules'
+    * states, whose counts stay as they are, those of `shownBy` that are not among them, each
+    * counted in its own module ([[shown]]).
     */
   def withRecorded(
       outcome: Outcome,
       observations: Seq[(OracleModule, Observation)],
       seeded: Seeded,
       expected: Seq[ExpectedRefusal],
-      states: Seq[StateId]
+      shownBy: Map[StateId, String]
   ): Outcome =
     val recorded = observations.toVector.map((module, observation) =>
       RecordedRun(
@@ -241,23 +242,26 @@ object OracleRun:
     )
     outcome.copy(
       stale = outcome.stale ++ unused(expected, observations.flatMap((_, seen) => seen.refusals)),
-      states = rowsOf(
-        outcome.runs.map(run => run.module -> run.observation) ++ observations,
+      states = outcome.states ++ shown(
+        recorded,
         seeded,
-        states
+        shownBy -- outcome.states.map((state, _) => state)
       ),
       recorded = recorded
     )
 
-  /** Those of `states` that label no kept row of a recorded module. */
-  def unlabelled(
+  /** How many kept rows each state of `shownBy` labels in the module named with it, by the states'
+    * names; 0 when that module was not recorded.
+    */
+  def shown(
       recorded: Seq[RecordedRun],
       seeded: Seeded,
-      states: Set[StateId]
-  ): Set[StateId] =
-    rowsOf(recorded.map(run => run.module -> run.observation), seeded, states.toVector).collect {
-      case (state, 0) => state
-    }.toSet
+      shownBy: Map[StateId, String]
+  ): Vector[(StateId, Int)] =
+    shownBy.toVector.sortBy((state, _) => state.name).flatMap { (state, path) =>
+      val own = recorded.filter(_.module.path == path)
+      rowsOf(own.map(run => run.module -> run.observation), seeded, Vector(state))
+    }
 
   /** Each module [[judge]]d on its observation, over its own units of `seeded`, then [[conclude]]d.
     */

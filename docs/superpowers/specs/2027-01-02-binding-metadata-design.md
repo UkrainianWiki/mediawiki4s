@@ -75,18 +75,19 @@ States to add for the six lists:
 | Module | State |
 |---|---|
 | `blocks` | a partial block (pages and namespaces), a block of an address range, one without end |
-| `watchlist` | watched pages, one watched until a date, one changed since the last visit |
+| `watchlist` | watched pages, one watched until a date, one changed since the last visit, one whose change has its user and comment suppressed |
 | `protectedtitles` | a title protected against creation, with and without an end |
-| `filearchive` | a deleted file; one with its parts hidden |
+| `filearchive` | a deleted file; one with its parts hidden, one with them suppressed |
 | `allimages` | none: the catalogue's files |
 | `querypage` | a special page with live rows (cached ones need `$wgMiserMode`, which the container has off) |
 
 A watched page with an end needs `$wgWatchlistExpiry`, which the container has on. An anonymous
 reader has no watchlist, so that module has facts of two readers only.
 
-The facts go to `target/response-oracle/{path}.json` in the format the oracle writes now, with four
-members more: where the rows are, how many were kept, whether a key's prop values were asked alone,
-and the kinds whose seeded ids or names its values were. An entry
+The facts go to `target/response-oracle/{path}.json` in the format the oracle writes now, with more
+members: where the rows are, how many were kept for each reader, which prop values a reader got no
+answer for, whether a key's prop values were asked alone, and the kinds whose seeded ids or names
+its values were. An entry
 here is removed when its module gets a binding, whose own entry takes over; a spec fails while a
 module has both.
 
@@ -117,7 +118,7 @@ What the recording fills in by itself:
 | 0 or `""` seen | presence `?`, with that remark in the note |
 | A JSON string or number of no known kind | `String` or `Long`, with basis `recorded` |
 | A key with a `*` line in `id-keys.tsv` (`pageid`, `ns`, `revid`, …) | that kind, with basis `table` |
-| Another key whose name or values suggest an id, a title, a user or a time | the kind as a suggestion, `?PageId`, open until a person confirms it |
+| Another key whose name suggests an id, a title, a user or a time (values that match support it, and alone suggest nothing) | the kind as a suggestion, `?PageId`, open until a person confirms it |
 | `user` with `anon`, `temp`, `userhidden` | `actor` |
 | Two types for one key | type `?` |
 

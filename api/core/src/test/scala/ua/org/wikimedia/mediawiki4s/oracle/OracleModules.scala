@@ -153,10 +153,10 @@ object OracleModules:
   /** The objects keyed by data, by module ([[OracleModule.maps]]): `siteinfo`'s namespaces by id
     * (`ApiQuerySiteinfo::appendNamespaces`), `userinfo`'s rate limits by action, then by the group
     * they apply to (`ApiQueryUserInfo::getRateLimits`), and `imageinfo`'s extended metadata by
-    * field name (`FormatMetadata::fetchExtendedMetadata`, read as a `Map`), and `paraminfo`'s
-    * template variables and submodules by name (`ApiParamInfo::getModuleInfo`, read as `Map`s), and
-    * what a parsed text sets by name (`ApiParse::execute`), and a page's properties by name
-    * (`ApiQueryPageProps::execute`).
+    * field name (`FormatMetadata::fetchExtendedMetadata`, read as a `Map`) and thumbnails by width
+    * (`ApiQueryImageInfo::getInfo`), and `paraminfo`'s template variables and submodules by name
+    * (`ApiParamInfo::getModuleInfo`, read as `Map`s), and what a parsed text sets by name
+    * (`ApiParse::execute`), and a page's properties by name (`ApiQueryPageProps::execute`).
     */
   private val Maps: Map[String, Set[KeyPath]] = Map(
     SiteInfoParams.meta.path -> Set(KeyPath.parse("query.namespaces")),
@@ -164,7 +164,8 @@ object OracleModules:
       KeyPath.parse("query.userinfo.ratelimits"),
       KeyPath.parse("query.userinfo.ratelimits{}")
     ),
-    ImageInfoParams.meta.path -> Set(KeyPath.parse("query.pages[].imageinfo[].extmetadata")),
+    ImageInfoParams.meta.path -> Set("extmetadata", "thumburls")
+      .map(named => KeyPath.parse(s"query.pages[].imageinfo[].$named")),
     PagePropsParams.meta.path -> Set(KeyPath.parse("query.pages[].pageprops")),
     ParamInfoParams.meta.path -> (for
       list <- Set("parameters", "templatedparameters")

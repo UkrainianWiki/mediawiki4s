@@ -392,6 +392,9 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
   private val recordedOnly: OracleModule =
     module.copy(path = "query+recorded", units = _ => Vector.empty)
 
+  private val Lost = StateId("lost")
+  private val Shown = StateId("shown")
+
   private def withRecorded(
       observation: Observation,
       expected: ExpectedRefusal*
@@ -401,7 +404,7 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
       Vector(recordedOnly -> observation),
       seeded,
       expected,
-      Seq(Visible)
+      Map(Visible -> "query+recorded", Shown -> "query+recorded", Lost -> "query+other")
     )
 
   "OracleRun.withRecorded" should "keep a recorded module's facts, count its rows and judge nothing" in {
@@ -410,9 +413,24 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     outcome.stale shouldBe empty
     outcome.recorded.map(_.observed.module) shouldBe Vector("query+recorded")
     outcome.recorded.flatMap(_.problems) shouldBe empty
-    outcome.states shouldBe Vector(Visible -> 1)
-    OracleRun.unlabelled(outcome.recorded, seeded, Set(Visible, StateId("lost"))) shouldBe
-      Set(StateId("lost"))
+    outcome.recorded.map(_.observed.keptByReader) shouldBe
+      Vector(Map(Reader.Anonymous -> 1, Reader.Sysop -> 0, Reader.Suppressor -> 0))
+  }
+
+  it should "count a bound module's state in the bound modules only" in {
+    withRecorded(Observation(Vector(anonymousAll), Vector.empty)).states should contain(
+      Visible -> 0
+    )
+  }
+
+  it should "count a state in the module that must show it, and in no other" in {
+    val outcome = withRecorded(Observation(Vector(anonymousAll), Vector.empty))
+    val byModule = Map(Visible -> "query+recorded", Lost -> "query+other")
+    OracleRun.shown(outcome.recorded, seeded, byModule) shouldBe Vector(Lost -> 0, Visible -> 1)
+    // The row is there, but not in the module the state is made for.
+    OracleRun.shown(outcome.recorded, seeded, Map(Visible -> "query+other")) shouldBe
+      Vector(Visible -> 0)
+    outcome.states.map((state, _) => state) shouldBe Vector(Visible, Lost, Shown)
   }
 
   it should "report a module without a kept row" in {

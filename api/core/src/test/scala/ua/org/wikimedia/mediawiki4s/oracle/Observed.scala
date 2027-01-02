@@ -33,17 +33,25 @@ final case class KeyFacts(
   *
   * @param rows
   *   where its rows sit; None for an answer that is one row
-  * @param keptRows
-  *   how many rows the run seeded its answers hold, every reader's and request's together, without
-  *   the examples and the baselines; 0 for an answer that is one row
+  * @param keptByReader
+  *   how many rows the run seeded each reader's answers hold, every request's together, without the
+  *   examples and the baselines; 0 for an answer that is one row
+  * @param notAnswered
+  *   the prop values that no answer of a reader had although another reader's did, the examples and
+  *   the baselines left out: not asked of it (`OracleModule.restrictedValues`) or refused to it. A
+  *   key of such a value is not seen absent for that reader, whatever `absentIn` lacks; a module
+  *   without a prop parameter has the one value "" ([[Observer.FixedProps]])
   */
 final case class Observed(
     module: String,
     keys: Map[KeyPath, KeyFacts],
     own: Set[KeyPath],
     rows: Option[KeyPath] = None,
-    keptRows: Int = 0
-)
+    keptByReader: Map[Reader, Int] = Map.empty,
+    notAnswered: Map[Reader, Set[String]] = Map.empty
+):
+  /** The rows kept for every reader together. */
+  def keptRows: Int = keptByReader.values.sum
 
 object Observed:
 
@@ -133,9 +141,22 @@ object Observed:
       .flatMap(_.paths)
       .toSet
       .filterNot(enveloped) -- baseline
-    val keptRows =
-      rowPath.fold(0)(at => counted(seen).map(s => KeyPath.at(s.answer.body, at).size).sum)
-    Observed(module, keys, own, rows, keptRows)
+    val byReader = counted(seen).map(_.answer).groupBy(_.reader)
+    val answered = byReader.values.flatten.flatMap(_.props).toSet
+    val readers =
+      Reader.values.toVector.map(reader => reader -> byReader.getOrElse(reader, Seq.empty))
+    val kept = readers.map((reader, own) =>
+      reader -> rowPath.fold(0)(at => own.map(one => KeyPath.at(one.body, at).size).sum)
+    )
+    val missed = readers.map((reader, own) => reader -> (answered -- own.flatMap(_.props)))
+    Observed(
+      module,
+      keys,
+      own,
+      rows,
+      kept.toMap,
+      missed.filter((_, values) => values.nonEmpty).toMap
+    )
 
   /** The facts of answers without maps. */
   def apply(module: String, rows: Option[KeyPath], answers: Seq[Answer], seeded: Seeded): Observed =

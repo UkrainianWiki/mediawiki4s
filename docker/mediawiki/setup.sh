@@ -234,8 +234,8 @@ for account in Vandal Patroller; do
   create_bot_password "Example$account" "$grants" "$password_var"
 done
 # The response oracle's own accounts: one that edits, one it blocks, one it blocks with the name
-# hidden and one it blocks partially; no other spec uses them. They are in the group `oracle` (`noratelimit`), which their bot
-# passwords carry through `highvolume`.
+# hidden and one it blocks partially; no other spec uses them. They are in the group `oracle`
+# (`noratelimit`), which their bot passwords carry through `highvolume`.
 for account in Oracle OracleBlocked OracleHidden OraclePartial; do
   case "$account" in
     Oracle) password_var=ORACLE_PASSWORD ;;

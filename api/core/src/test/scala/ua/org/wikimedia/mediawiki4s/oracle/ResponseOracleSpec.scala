@@ -47,12 +47,12 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
           seeded,
           OracleTable.entries,
           OracleRefusals.entries,
-          Catalogue.all
+          Catalogue.bound
         ),
         recording.value,
         seeded,
         OracleRefusals.recorded,
-        Catalogue.all
+        RecordedModules.shownBy
       )
     )
     OracleRun.report(
@@ -84,17 +84,27 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
       val recorded = outcome.recorded.filter(_.module.path == path)
       recorded should have size 1
       recorded.foreach(run =>
-        info(s"${run.observed.keptRows} kept rows, ${run.observed.own.size} own keys")
+        val kept = Reader.values.toVector
+          .map(reader => s"$reader ${run.observed.keptByReader.getOrElse(reader, 0)}")
+        info(
+          s"${run.observed.keptRows} kept rows (${kept.mkString(", ")}), " +
+            s"${run.observed.own.size} own keys"
+        )
       )
       withClue(s"see $summary: ")(recorded.flatMap(_.problems) shouldBe empty)
       Files.exists(Report.directory.resolve(s"$path.json")) shouldBe true
     }
   }
 
-  it should "keep a row of a recorded module for every state made for them" taggedAs Container in {
-    val made = Catalogue.Recorded + Catalogue.EndlessBlock
-    OracleRun.unlabelled(outcome.recorded, OracleContainer.shared.seeded, made) shouldBe empty
-  }
+  it should "keep a row of every state made for a recorded module in that module" taggedAs
+    Container in {
+      val counts = OracleRun.shown(
+        outcome.recorded,
+        OracleContainer.shared.seeded,
+        RecordedModules.shownBy
+      )
+      counts.collect { case (state, 0) => state } shouldBe empty
+    }
 
   it should "keep a row of every state of the catalogue" taggedAs Container in {
     withClue(s"see $summary: ") {

@@ -34,6 +34,8 @@ object RecordedModules:
     *   the prop values the server refuses together with the others, for every reader
     * @param restrictedValues
     *   the prop values the server refuses to an anonymous reader, the whole request with them
+    * @param maps
+    *   the objects keyed by data, whose keys are written as `{}` ([[OracleModule.maps]])
     * @param params
     *   the parameters that find the seeded rows
     */
@@ -42,6 +44,7 @@ object RecordedModules:
       identityValues: Set[String],
       excludedValues: Set[String],
       restrictedValues: Set[String],
+      maps: Set[KeyPath],
       params: Seeded => Vector[(String, ParamValue)]
   )
 
@@ -90,7 +93,7 @@ object RecordedModules:
       targets = pageSet,
       targetParams = if overPages then OracleModules.PageSetParams else Set.empty,
       exampleTarget = OracleModules.exampleTargetOf(meta),
-      maps = Set.empty
+      maps = byHand.maps
     )
 
   private def valuesOf(path: String): Vector[String] =
@@ -123,6 +126,24 @@ object RecordedModules:
 
   private def rows(path: String): KeyPath = KeyPath.parse(path)
 
+  /** The states made for these modules, each with the path of the module whose rows must show it: a
+    * row of another one (a page that `querypage` lists too) is no evidence that the seeding worked.
+    */
+  val shownBy: Map[StateId, String] = Map(
+    Catalogue.PartialBlock -> BlocksParams.meta.path,
+    Catalogue.RangeBlock -> BlocksParams.meta.path,
+    Catalogue.EndlessBlock -> BlocksParams.meta.path,
+    Catalogue.Watched -> WatchlistParams.meta.path,
+    Catalogue.WatchedUntil -> WatchlistParams.meta.path,
+    Catalogue.WatchedChanged -> WatchlistParams.meta.path,
+    Catalogue.WatchedSuppressed -> WatchlistParams.meta.path,
+    Catalogue.TitleProtected -> ProtectedTitlesParams.meta.path,
+    Catalogue.TitleProtectedUntil -> ProtectedTitlesParams.meta.path,
+    Catalogue.DeletedFile -> FileArchiveParams.meta.path,
+    Catalogue.DeletedFilePartsHidden -> FileArchiveParams.meta.path,
+    Catalogue.DeletedFilePartsSuppressed -> FileArchiveParams.meta.path
+  )
+
   /** The modules, in path order. */
   val all: Vector[OracleModule] = Vector(
     of(
@@ -132,6 +153,7 @@ object RecordedModules:
         identityValues = Set.empty,
         excludedValues = Set.empty,
         restrictedValues = Set.empty,
+        maps = Set(rows("query.allimages[].extmetadata"), rows("query.allimages[].thumburls")),
         params = seeded => Vector("aiprefix" -> filePrefix(seeded))
       )
     ),
@@ -142,6 +164,7 @@ object RecordedModules:
         identityValues = Set(User),
         excludedValues = Set.empty,
         restrictedValues = Set.empty,
+        maps = Set.empty,
         params = seeded => Vector("bkend" -> since(seeded))
       )
     ),
@@ -152,6 +175,7 @@ object RecordedModules:
         identityValues = Set.empty,
         excludedValues = Set.empty,
         restrictedValues = DeletedFileRights,
+        maps = Set.empty,
         params = seeded => Vector("faprefix" -> filePrefix(seeded))
       )
     ),
@@ -162,6 +186,7 @@ object RecordedModules:
         identityValues = Set.empty,
         excludedValues = Set.empty,
         restrictedValues = Set.empty,
+        maps = Set.empty,
         params = seeded => Vector("ptend" -> since(seeded))
       )
     ),
@@ -172,6 +197,7 @@ object RecordedModules:
         identityValues = Set.empty,
         excludedValues = Set.empty,
         restrictedValues = Set.empty,
+        maps = Set.empty,
         params = _ => Vector("qppage" -> Single(LiveSpecialPage))
       )
     ),
@@ -182,6 +208,7 @@ object RecordedModules:
         identityValues = ChangeIdentity,
         excludedValues = Set.empty,
         restrictedValues = Set.empty,
+        maps = Set.empty,
         params = seeded => Vector("wlend" -> since(seeded))
       )
     )

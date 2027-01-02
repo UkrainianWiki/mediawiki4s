@@ -417,4 +417,22 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
     hidden(Catalogue.DeletedFile) shouldBe Vector(Vector.empty)
     hidden(Catalogue.DeletedFilePartsHidden) should contain theSameElementsAs
       Vector(Vector.empty, flags)
+    hidden(Catalogue.DeletedFilePartsSuppressed) should contain theSameElementsAs
+      Vector(Vector.empty, flags)
+    versions(only(seeded, Catalogue.DeletedFilePartsSuppressed)).count(
+      _.contains("suppressed")
+    ) shouldBe 1
+  }
+
+  it should "suppress a watched change's user and comment for the watcher" taggedAs Container in {
+    val seeded = OracleContainer.shared.seeded
+    val row = rowsBy(
+      loggedIn(ContainerWiki.patroller),
+      "watchlist",
+      "title",
+      "wlprop" -> Single("title|user|comment"),
+      "wllimit" -> Single("max")
+    )(only(seeded, Catalogue.WatchedSuppressed))
+    Vector("userhidden", "commenthidden", "suppressed").filterNot(row.contains) shouldBe empty
+    Vector("user", "comment").filter(row.contains) shouldBe empty
   }
