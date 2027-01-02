@@ -102,11 +102,11 @@ Changed while it was built (the figures are in [the note](../../research/2027-01
 - **The rules about impossible rows are written once** for both ways, over the columns of the tables. A rule about a column that the rows lack says nothing, which mends the experiment's fault with a change without a revision.
 - **`check` prints a field alone without a group** (`userhidden: true as absent`), and takes another folder with `--files`. It uses 600 possible rows and the single changes of each scenario, not the pairs. It refuses a file with an open group or `prop`.
 - **The parameters of log entries have no part in the tool:** the design keeps them as one line of `Json`.
-- **No pair had to be left out:** the slowest module takes 140 seconds, or up to 250 when the computer has other work.
+- **No pair had to be left out:** the slowest module takes 150 seconds, or up to 250 when the computer has other work.
 - **Lines that no row can reach** are named in the module's file, each with its reason (`unreachable`): in `allusers` a block by the system, which is never in the database. The JSON lists them apart (`coverage.unreachable`), they do not count as not run, and a named line that did run is an error. So the rule for `always` in Task 3 holds for `allusers` too.
 - **Keys that need a parameter** (`recentactions`, `attachedwiki.local`) name it in `with`. A path seen only in impossible rows is in the list `onlyImpossible` of the whole file.
 - **`check` refuses what it can't check whole:** a key in no row (unless the module's file names it in `unseen` with a reason), a name in `default` that is no group, a nested key without the line of its parent. It leaves out the selections that a reader may not ask for, and takes other random rows than `facts`.
-- **A rule about impossible rows has to hold for imports and maintenance scripts too.** Five did not, and an empty `type` and `action` of a log entry are now possible.
+- **A rule about impossible rows has to hold for imports and maintenance scripts too.** Several did not, and an empty `type` and `action` of a log entry are now possible.
 - **The trial's older plan** was reworded as the note was.
 
 ---

@@ -27,7 +27,7 @@ scripts/mediawiki-container.sh down
 ```bash
 scripts/binding-rows.sh facts logevents usercontribs   # Write target/binding-rows/query+{module}.json
 scripts/binding-rows.sh check logevents                # Ask for each field and group with its own prop values only
-scripts/binding-rows.sh self-test                      # Both, with known answers; about eight minutes
+scripts/binding-rows.sh self-test                      # Both, with known answers; about seven minutes
 ```
 
 The facts are key names, types, states, counts and column names, never a value. `check` reads `codegen/src/main/resources/bindings/core/query+{module}.tsv`, or the file of that name in the folder after `--files`. It prints what a selection reads otherwise than a request for everything does (`hidden.userhidden: true as absent`), and then ends with status 1. It does so too for a file that it can't check whole: a key that no row has, a name in `default` that is no group, a nested key without the line of the key that it is in. A selection with a prop value that a reader may not ask for (`patrolled`) is left out for that reader, and the output says how many were.
