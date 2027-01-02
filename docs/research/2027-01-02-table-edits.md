@@ -24,7 +24,7 @@ The first runs of both showed faults of ours that `TableGuard` by itself does no
 
 ### With the cell that was meant
 
-The comparison above does not see which cell changed. A reviewer wrote another, with made-up pages of its own: it knows the table, row and column that was set, and looks there for the new value as MediaWiki shows it, and in all other cells for what stood there. Its pages mix tables of marks with cells in HTML, put cells of HTML in one line, nest tables, and lack ends. Seventeen sets of them, by chance: 288,023 edits on 206,788 pages, several on a page. None changes another cell, but for the last one below. 239 pages were told as different and were looked at:
+The comparison above does not see which cell changed. A reviewer wrote another, with made-up pages of its own: it knows the table, row and column that was set, and looks there for the new value as MediaWiki shows it, and in all other cells for what stood there. Its pages mix tables of marks with cells in HTML, put cells of HTML in one line, nest tables, and lack ends. Seventeen sets of them, by chance: 288,048 edits on 206,797 pages, several on a page. None changes another cell, but for the last one below. 239 pages were told as different and were looked at:
 
 - 220 by the list of footnotes at the end, where a `<ref>` came or went;
 - 13 by a `==a==` put in at the beginning of a line, which is a heading there;
