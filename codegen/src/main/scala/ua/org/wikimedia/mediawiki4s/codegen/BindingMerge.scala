@@ -6,9 +6,15 @@ import Cell.{Open, Settled}
 
 /** What a recording shows of a module, put into its metadata file. A recording fills in what is
   * open and never changes what is settled: where it says otherwise, that is a contradiction to
-  * report. What it cannot show stays open, with a suggestion where there is one: that a key is
-  * always there, that 0 or "" means none, and, but for the `*` lines of `id-keys.tsv`, which thing
-  * an id or a name is of.
+  * report, and the same recording reports it each time. What it cannot show stays open, with a
+  * suggestion where there is one: that a key is always there, that 0 or "" means none, that an id
+  * or a name can be absent and never 0 or "", and, but for the `*` lines of `id-keys.tsv`, which
+  * thing an id or a name is of. What had left a cell open is in the line's note, so that a later
+  * recording that shows less does not settle it.
+  *
+  * Two things look like a plain number or text and are settled as one: a number with a fraction
+  * that was seen whole only, and an id or a name that neither its key's name nor a seeded value
+  * tells.
   */
 object BindingMerge:
 
@@ -51,12 +57,15 @@ object BindingMerge:
   ): Merged =
     if recording.keptRows == 0 then
       throw GenerationError(s"${recording.path}: the recording has no kept row of the seeded wiki")
-    val facts = Facts(recording, asked, everywhere)
     val known = before.fold(Map.empty[String, BindingLine])(_.lines.map(l => l.key -> l).toMap)
-    val seen = facts.keys.filter(fact => known.contains(fact.path) || !facts.folded(fact.path))
-    val lines = seen.map { fact =>
-      known.get(fact.path).fold(facts.lineOf(fact))(filled(_, facts.lineOf(fact), fact))
-    }
+    val facts = Facts(recording, asked, everywhere, known.keySet)
+    val lines = facts.keys
+      .filter(fact => known.contains(fact.path) || !facts.folded(fact.path))
+      .map { fact =>
+        known
+          .get(fact.path)
+          .fold(Line(facts.lineOf(fact), Vector.empty))(facts.merged(_, fact))
+      }
     val notSeen = known.keySet -- recording.keys.map(_.path)
     val file = BindingFile(
       recording.path,
@@ -64,30 +73,55 @@ object BindingMerge:
       before.fold(asked.generator)(_.generator),
       before.flatMap(_.default),
       facts.unanswered.toVector.sorted,
-      (lines ++ notSeen.toVector.map(known)).sortBy(_.key)
+      (lines.map(_.line) ++ notSeen.toVector.map(known)).sortBy(_.key)
     )
-    val rows = before
-      .map(_.rows)
-      .filter(_ != recording.rows)
-      .map(rows => s"$Rows: $rows, but recorded at ${recording.rows}")
-    val contradictions = for
-      fact <- seen if !fact.examplesOnly
-      line <- known.get(fact.path).toVector
-      problem <- facts.contradictions(line, fact)
-    yield problem
-    Merged(file, rows.toVector ++ contradictions, notSeen.toVector.sorted)
+    Merged(
+      file,
+      before.toVector.flatMap(ofHead(_, recording, asked)) ++
+        before.toVector.flatMap(unknownProps(_, facts.allValues)) ++
+        lines.flatMap(_.contradictions),
+      notSeen.toVector.sorted
+    )
+
+  /** A merged line, and where the recording says otherwise. */
+  private final case class Line(line: BindingLine, contradictions: Vector[String])
+
+  /** Where the head says otherwise than the recording and the snapshot. */
+  private def ofHead(file: BindingFile, recording: Recording, asked: Asked): Vector[String] =
+    Vector(
+      Option.when(file.rows != recording.rows)(
+        s"$Rows: ${file.rows}, but recorded at ${recording.rows}"
+      ),
+      Option.when(file.generator != asked.generator)(
+        s"$Generator: ${file.generator}, but ${asked.generator} in the snapshot"
+      )
+    ).flatten
+
+  /** The settled prop values that the module does not have. */
+  private def unknownProps(file: BindingFile, values: Set[String]): Vector[String] =
+    for
+      line <- file.lines
+      value <- line.prop match
+        case Settled(prop) => prop.split('|').toVector.filterNot(values + BindingFile.Always)
+        case Open(_)       => Vector.empty
+    yield s"${line.key}: $value is no value of the module's prop"
 
   private val Rows = "rows"
+  private val Generator = "generator"
 
   // The remarks of a note, `{label}: {item}, {item}`, joined by `; `.
   private val MissingIn = "missing in"
   private val RecordedAs = "recorded as"
+  private val ElementsAs = "elements recorded as"
   private val Seen = "seen"
   private val SeenIn = "seen in"
   private val ZeroOrEmpty = "0 or empty"
   private val False = "false"
   private val Reads = "reads"
+  private val SomeTimes = "some times"
   private val Match = "values match"
+  private val SomeMatch = "some values match"
+  private val Shape = "shape"
   private val NotAnswered = "not answered to"
   private val RemarkEnd = "; "
   private val ItemEnd = ", "
@@ -100,6 +134,14 @@ object BindingMerge:
       .split(RemarkEnd)
       .find(_.startsWith(s"$label: "))
       .map(_.stripPrefix(s"$label: ").split(ItemEnd).toSet)
+
+  private def says(note: String, label: String, item: String): Boolean =
+    itemsOf(note, label).exists(_(item))
+
+  /** Whether the note holds a reason for which a type was left open without a suggestion. */
+  private def typeLeftOpen(note: String): Boolean =
+    Vector(RecordedAs, ElementsAs, Match, SomeMatch, Shape).exists(itemsOf(note, _).isDefined) ||
+      says(note, Seen, SomeTimes)
 
   private def noteOf(remarks: Vector[Remark]): String = remarks.map(_.text).mkString(RemarkEnd)
 
@@ -123,62 +165,29 @@ object BindingMerge:
       }
       .mkString(RemarkEnd)
 
-  /** `line` with its open cells filled in from `fresh`, what the recording says by itself. */
-  private def filled(line: BindingLine, fresh: BindingLine, fact: KeyFact): BindingLine =
-    if line.open.isEmpty || fact.examplesOnly then line
-    else
-      val (tpe, typeBasis) =
-        if takesType(line, fresh) then (fresh.tpe, fresh.typeBasis) else (line.tpe, line.typeBasis)
-      val (presence, presenceBasis) =
-        if takesPresence(line, fresh) then presenceFrom(line, fresh)
-        else (line.presence, line.presenceBasis)
-      val prop = propFrom(line.prop, fresh.prop)
-      // The examples' remark is no longer true once a seeded row has the key.
-      val kept = line.note.split(RemarkEnd).filterNot(_ == ExamplesRemark.text).mkString(RemarkEnd)
-      line.copy(
-        group = if line.group.isOpen then groupOf(line.key, prop) else line.group,
-        prop = prop,
-        tpe = tpe,
-        presence = presence,
-        typeBasis = typeBasis,
-        presenceBasis = presenceBasis,
-        note = noted(kept, fresh.note)
-      )
-
-  /** Whether an open type takes what the recording says: not one with a suggestion, since a match
-    * that is gone is no evidence against a kind, and not one of which an earlier recording saw two
-    * JSON types; a `*` line settles any.
+  /** An open type with what the recording says: a suggestion where there was none; a settled type
+    * in place of a suggestion only from a `*` line or the flags beside a user, and nowhere one
+    * where the note has a reason against it. A match that is gone is no evidence against a kind.
     */
-  private def takesType(line: BindingLine, fresh: BindingLine): Boolean = line.tpe match
-    case Settled(_)    => false
-    case Open(Some(_)) => fresh.typeBasis.contains(Basis.Table)
-    case Open(None)    =>
-      fresh.typeBasis.contains(Basis.Table) || itemsOf(line.note, RecordedAs).isEmpty
-
-  /** Whether an open presence does: not one where an earlier recording saw an empty value, and not
-    * an absence for a recording that was never without the key.
-    */
-  private def takesPresence(line: BindingLine, fresh: BindingLine): Boolean = line.presence match
-    case Settled(_)                          => false
-    case Open(Some(BindingFile.NoneIfEmpty)) => false
-    case Open(Some(BindingFile.Flag))        => !fresh.presence.isOpen
-    case Open(_)                             => true
-
-  /** The recording's presence; a flag only where no earlier recording saw the key with `false`. */
-  private def presenceFrom(line: BindingLine, fresh: BindingLine): (Cell, Option[Basis]) =
-    val wasFalse = itemsOf(line.note, Seen).exists(_(False))
-    fresh.presence match
-      case Settled(BindingFile.Flag) if wasFalse =>
-        (Settled(BindingFile.Optional), fresh.presenceBasis)
-      case _ => (fresh.presence, fresh.presenceBasis)
+  private def typeFrom(line: BindingLine, fresh: Typed): Typed =
+    val before = Typed(line.tpe, line.typeBasis)
+    val strong =
+      fresh.basis.contains(Basis.Table) || fresh.cell == Settled(BindingFile.ActorByFlags)
+    (before.cell, fresh.cell) match
+      case (Settled(_), _) | (Open(Some(_)), Open(_))            => before
+      case (Open(None), Open(_))                                 => fresh
+      case _ if strong && itemsOf(line.note, RecordedAs).isEmpty => fresh
+      case (Open(None), Settled(_)) if !typeLeftOpen(line.note)  => fresh
+      case _                                                     => before
 
   /** An open `prop` with what the recording says: to suggested values it adds its own, since the
-    * rows of other states show other values and take none away.
+    * rows of other states show other values and take none away. In place of a suggested `always`
+    * comes only what a recording shows in which every value brought some key (`whole`).
     */
-  private def propFrom(before: Cell, fresh: Cell): Cell = (before, fresh) match
-    case (Settled(_), _)                                             => before
-    case (Open(Some(BindingFile.Always)), _) | (Open(None), _)       => fresh
-    case (Open(_), Settled(BindingFile.Always))                      => fresh
+  private def propFrom(before: Cell, fresh: Cell, whole: Boolean): Cell = (before, fresh) match
+    case (Settled(_), _)                                    => before
+    case (_, Settled(BindingFile.Always)) | (Open(None), _) => fresh
+    case (Open(Some(BindingFile.Always)), _)                => if whole then fresh else before
     case (Open(_), Open(None)) | (_, Open(Some(BindingFile.Always))) => before
     case (Open(Some(known)), Settled(seen))    => Open(Some(joined(known, seen)))
     case (Open(Some(known)), Open(Some(seen))) => Open(Some(joined(known, seen)))
@@ -292,13 +301,30 @@ object BindingMerge:
 
   private val IdKinds = IdKeys.Kinds -- TextTypes - IdKeys.NamespaceKind
 
-  private val NumbersWithZero = Set(IdKeys.NamespaceKind, BindingFile.Number)
+  /** The type a cell names, settled or suggested. */
+  private def named(cell: Cell): Option[String] = cell match
+    case Settled(tpe)    => Some(tpe)
+    case Open(suggested) => suggested
+
+  /** What was seen of a key's presence, in this recording or, by the line's note, in an earlier
+    * one.
+    */
+  private final case class Evidence(missing: Boolean, zeroOrEmpty: Boolean, wasFalse: Boolean)
+
+  private object Evidence:
+    def of(fact: KeyFact, note: String): Evidence =
+      Evidence(
+        fact.absentIn.nonEmpty || itemsOf(note, MissingIn).isDefined,
+        fact.zeroOrEmptySeen || says(note, Seen, ZeroOrEmpty),
+        fact.falseSeen || says(note, Seen, False)
+      )
 
   /** The facts of one recording, as lines. */
   private final class Facts(
       recording: Recording,
       asked: Asked,
-      everywhere: Map[String, String]
+      everywhere: Map[String, String],
+      lined: Set[String]
   ):
     private val byPath = recording.keys.map(fact => fact.path -> fact).toMap
 
@@ -306,14 +332,17 @@ object BindingMerge:
     val keys: Vector[KeyFact] =
       recording.keys.filterNot(fact => fact.path.endsWith(Elements) || fact.path.endsWith(Values))
 
-    /** The prop values that brought any key; a module without a prop parameter has "" alone. */
-    private val bringing = keys.filter(_.singleValued).flatMap(_.presentWith).toSet
+    /** The prop values of the module; one without a prop parameter has "" alone. */
+    val allValues: Set[String] = if asked.propValues.isEmpty then Set("") else asked.propValues
+
+    /** The prop values that brought any key. */
+    private val bringing =
+      keys.filter(fact => fact.singleValued && !fact.examplesOnly).flatMap(_.presentWith).toSet
 
     /** The readers that got no answer with any value that brought a key. */
     val unanswered: Set[String] = recording.notAnswered.collect {
       case (reader, values) if bringing.nonEmpty && bringing.subsetOf(values) => reader
     }.toSet
-    private val allValues = if asked.propValues.isEmpty then Set("") else asked.propValues
 
     private def parentOf(path: String): String = path.take(path.lastIndexOf('.') + 1)
     private def nameOf(path: String): String = path.drop(parentOf(path).length)
@@ -348,7 +377,7 @@ object BindingMerge:
       else
         val prop = propOf(fact)
         val typed = typeOf(fact)
-        val (presence, presenceBasis) = presenceOf(fact, typed)
+        val (presence, presenceBasis) = presenceOf(fact, typed.cell, Evidence.of(fact, ""))
         BindingLine(
           fact.path,
           groupOf(fact.path, prop),
@@ -358,38 +387,81 @@ object BindingMerge:
           presence,
           typed.basis,
           presenceBasis,
-          noteOf(remarksOf(fact, typed))
+          noteOf(typeRemarks(fact, typed) ++ remarksOf(fact))
         )
+
+    /** The line with its open cells filled in, and where the recording says otherwise. A cell that
+      * would not fit a settled one is such a place too, and the line stays.
+      */
+    def merged(line: BindingLine, fact: KeyFact): Line =
+      if fact.examplesOnly then Line(line, Vector.empty)
+      else
+        val ofType = typeProblems(line, fact)
+        val problems = ofProp(line, fact) ++ ofType ++ ofPresence(line, fact)
+        val next = if line.open.isEmpty then line else filled(line, fact, ofType.isEmpty)
+        val unfit = BindingFile.problemOf(next)
+        Line(
+          if unfit.isEmpty then next else line,
+          (problems ++ unfit).map(problem => s"${line.key}: $problem")
+        )
+
+    private def filled(line: BindingLine, fact: KeyFact, typeHolds: Boolean): BindingLine =
+      val typed = typeOf(fact)
+      val tpe = typeFrom(line, typed)
+      // The examples' remark is no longer true once a seeded row has the key.
+      val kept = line.note.split(RemarkEnd).filterNot(_ == ExamplesRemark.text).mkString(RemarkEnd)
+      // A settled type is not excused by what contradicts it.
+      val onType = if line.tpe.isOpen then typeRemarks(fact, typed) else Vector.empty
+      val (presence, presenceBasis) =
+        if !line.presence.isOpen || !typeHolds then (line.presence, line.presenceBasis)
+        else presenceOf(fact, tpe.cell, Evidence.of(fact, line.note))
+      val prop = propFrom(line.prop, propOf(fact), bringing == allValues)
+      line.copy(
+        group = if line.group.isOpen then groupOf(line.key, prop) else line.group,
+        prop = prop,
+        tpe = tpe.cell,
+        presence = presence,
+        typeBasis = tpe.basis,
+        presenceBasis = presenceBasis,
+        note = noted(kept, noteOf(onType ++ remarksOf(fact)))
+      )
 
     private def propOf(fact: KeyFact): Cell =
       if !fact.singleValued || fact.presentWith.isEmpty then Open(None)
-      else if fact.presentWith == allValues then Settled(BindingFile.Always)
+      // Every answer of a module with one prop value asked for it, so that nothing tells them apart.
+      else if fact.presentWith == allValues && asked.propValues.size != 1 then
+        Settled(BindingFile.Always)
       // A value that brought no key at all, as one that was refused, shows nothing of this one.
-      else if bringing.sizeIs > 1 && fact.presentWith == bringing then
-        Open(Some(BindingFile.Always))
+      else if fact.presentWith == bringing then Open(Some(BindingFile.Always))
       else
         val values = joined(fact.presentWith.toVector*)
         // Another prop value can bring the flag in a state that was not seeded.
-        if missingFlag(fact) && fact.presentWith.size > 1 then Open(Some(values))
-        else Settled(values)
+        if stateFlag(fact) then Open(Some(values)) else Settled(values)
 
-    /** A boolean that some state lacks and that is never written as `false`: it is there in one
-      * state alone, as of a hidden user.
+    /** A boolean that some state lacks and that was not seen `false`: it is there in one state
+      * alone, as of a hidden user.
       */
-    private def missingFlag(fact: KeyFact): Boolean =
+    private def stateFlag(fact: KeyFact): Boolean =
       fact.types == Set(Truth) && fact.absentIn.nonEmpty && !fact.falseSeen
 
-    /** Whether the key is somewhere under a value of more than one JSON type: what such a value
-      * holds is data of any shape, and the recording shows some of it.
+    /** The paths of the objects with the form of any shape: each row has other keys in them. */
+    private val varying: Set[String] =
+      recording.keys.filter(_.absentIn.nonEmpty).map(fact => holderOf(fact.path)).toSet - ""
+
+    private def holderOf(path: String): String = parentOf(path).stripSuffix(".")
+
+    /** Whether the key is somewhere under a value of more than one JSON type, or in an object whose
+      * keys differ between rows: what such a value holds is data of any shape, and the recording
+      * shows some of it.
       */
-    private def underMixed(path: String): Boolean =
-      val parent = parentOf(path).stripSuffix(".")
+    private def underLoose(path: String): Boolean =
+      val parent = holderOf(path)
       def holders(at: String): Vector[String] =
         if at.endsWith(Elements) || at.endsWith(Values) then
           at +: holders(at.dropRight(Elements.length))
         else Vector(at)
-      parent.nonEmpty &&
-      (holders(parent).exists(at => byPath.get(at).exists(mixed)) || underMixed(parent))
+      parent.nonEmpty && (varying(parent) ||
+        holders(parent).exists(at => byPath.get(at).exists(mixed)) || underLoose(parent))
 
     /** PHP writes an object without keys as an empty array, which is no second shape. */
     private def mixed(fact: KeyFact): Boolean =
@@ -398,16 +470,16 @@ object BindingMerge:
 
     private def typeOf(fact: KeyFact): Typed =
       val typed = typeAlone(fact)
-      if underMixed(fact.path) then typed.asSuggestion else typed
+      if underLoose(fact.path) then typed.asSuggestion else typed
 
     private def typeAlone(fact: KeyFact): Typed =
       val flags = flagsOf(fact.path)
       fact.types.toVector match
         case Vector(Text) if flags.nonEmpty => Typed.recorded(BindingFile.ActorByFlags)
         case Vector(Array)                  => elementsOf(fact.path)
-        case Vector(json)                   => tableOf(fact.path, json).getOrElse(named(fact, json))
-        case _ if flags.nonEmpty            => Typed.suggested(BindingFile.ActorByFlags)
-        case _                              => Typed.Unknown
+        case Vector(json)        => tableOf(fact.path, json).getOrElse(byName(fact, json))
+        case _ if flags.nonEmpty => Typed.suggested(BindingFile.ActorByFlags)
+        case _                   => Typed.Unknown
 
     /** The `*` line of a key of the row itself: the lines are of the object a selection reads. */
     private def tableOf(path: String, json: String): Option[Typed] =
@@ -421,88 +493,129 @@ object BindingMerge:
         element.types.toVector match
           case Vector(Array) => Typed.Unknown
           case Vector(json)  =>
-            named(element.copy(path = path.stripSuffix("s")), json).vector
+            byName(element.copy(path = path.stripSuffix("s")), json).vector
           case _ => Typed.Unknown
       }
 
-    private def named(fact: KeyFact, json: String): Typed =
+    private def byName(fact: KeyFact, json: String): Typed =
+      val whole = fact.matches.filter(NameKinds)
       hintOf(nameOf(fact.path), json) match
-        case Some(Hint.Of(tpe)) => Typed.suggested(tpe)
-        case Some(Hint.SomeId)  =>
+        case _ if fact.timesOnly => Typed.suggested(BindingFile.Time)
+        case Some(Hint.Of(tpe))  => Typed.suggested(tpe)
+        case Some(Hint.SomeId)   =>
           fact.matches.filter(IdKinds).toVector match
             case Vector(kind) if json == Integer => Typed.suggested(kind)
             case _                               => Typed.Unknown
-        case None if json == Text && fact.matches.exists(NameKinds) =>
-          fact.matches.filter(NameKinds).toVector match
+        case None if json == Text && (whole ++ fact.someMatches).nonEmpty =>
+          (if whole.nonEmpty then whole else fact.someMatches).toVector match
             case Vector(kind) => Typed.suggested(kind)
             case _            => Typed.Unknown
-        case None => PlainTypes.get(json).fold(Typed.Unknown)(Typed.recorded)
+        case None if fact.timesSeen => Typed.Unknown
+        case None                   => PlainTypes.get(json).fold(Typed.Unknown)(Typed.recorded)
 
-    private def presenceOf(fact: KeyFact, typed: Typed): (Cell, Option[Basis]) =
-      // 0 is a number like others, and the main namespace.
-      val zeroCounts = typed.cell match
-        case Settled(tpe)    => NumbersWithZero(tpe)
-        case Open(suggested) => suggested.exists(NumbersWithZero)
-      if missingFlag(fact) then
-        // Data of any shape can lack the key for another reason.
-        if underMixed(fact.path) then (Open(Some(BindingFile.Flag)), None)
-        else (Settled(BindingFile.Flag), Some(Basis.Recorded))
-      else if fact.zeroOrEmptySeen && !zeroCounts then (Open(Some(BindingFile.NoneIfEmpty)), None)
-      else if fact.absentIn.nonEmpty then (Settled(BindingFile.Optional), Some(Basis.Recorded))
-      else (Open(Some(BindingFile.Always)), None)
+    /** What is left open, or settled, for the type of the line and what was seen. */
+    private def presenceOf(fact: KeyFact, tpe: Cell, seen: Evidence): (Cell, Option[Basis]) =
+      def recorded(presence: String) = (Settled(presence), Some(Basis.Recorded))
+      def suggested(presence: String) = (Open(Some(presence)), None)
+      val emptyIsNone = named(tpe).forall(BindingFile.WithEmpty)
+      if fact.types == Set(Truth) && seen.missing && !seen.wasFalse then
+        // A nested one can be written as `false` in an object that was not seeded.
+        if tpe == Settled(BindingFile.Truth) && !nested(fact.path) then recorded(BindingFile.Flag)
+        else suggested(BindingFile.Flag)
+      else if seen.zeroOrEmpty && emptyIsNone then suggested(BindingFile.NoneIfEmpty)
+      else if seen.missing then
+        tpe match
+          case Settled(known) if !BindingFile.MaybeNone(known) => recorded(BindingFile.Optional)
+          case _                                               => suggested(BindingFile.Optional)
+      else suggested(BindingFile.Always)
 
-    private def remarksOf(fact: KeyFact, typed: Typed): Vector[Remark] =
-      val suggested = typed.cell match
-        case Open(Some(tpe)) => Set(elementOf(tpe).getOrElse(tpe))
-        case _               => Set.empty[String]
+    /** The fact that holds the values: of an array, its elements'. */
+    private def valued(fact: KeyFact): KeyFact = byPath.getOrElse(fact.path + Elements, fact)
+
+    /** What the type was taken from, or why it was left open. */
+    private def typeRemarks(fact: KeyFact, typed: Typed): Vector[Remark] =
+      val values = valued(fact)
+      val kinds = named(typed.cell).map(tpe => elementOf(tpe).getOrElse(tpe)) match
+        case Some(tpe) => Set(tpe)
+        case None      => NameKinds
+      def odd(types: Set[String]): Set[String] =
+        if types.size > 1 || !types.subsetOf(PlainTypes.keySet + Array) then types else Set.empty
+      val unknown = typed.cell == Open(None)
+      val ofType = Vector(
+        Remark(Reads, flagsOf(fact.path)),
+        Remark(RecordedAs, odd(fact.types)),
+        Remark(ElementsAs, if values eq fact then Set.empty else odd(values.types)),
+        Remark(Match, values.matches.intersect(kinds)),
+        Remark(SomeMatch, values.someMatches.intersect(kinds)),
+        Remark(Seen, if values.timesSeen && !values.timesOnly then Set(SomeTimes) else Set.empty),
+        Remark(Shape, if unknown && underLoose(fact.path) then Set("differs") else Set.empty)
+      )
+      ofType.filter(_.items.nonEmpty)
+
+    private def remarksOf(fact: KeyFact): Vector[Remark] =
       val denied = recording.notAnswered.collect {
         case (reader, values) if fact.presentWith.nonEmpty && fact.presentWith.subsetOf(values) =>
           reader
       }
       val seen = Set(ZeroOrEmpty -> fact.zeroOrEmptySeen, False -> fact.falseSeen)
       Vector(
-        Remark(Reads, flagsOf(fact.path)),
-        Remark(RecordedAs, if fact.types.size > 1 then fact.types else Set.empty),
-        Remark(Match, byPath.getOrElse(fact.path + Elements, fact).matches.intersect(suggested)),
         Remark(MissingIn, fact.absentIn.map((state, _) => state).toSet),
         Remark(Seen, seen.collect { case (value, true) => value }),
         Remark(NotAnswered, denied.toSet -- unanswered)
       ).filter(_.items.nonEmpty)
 
-    /** Where the recording says otherwise than a settled cell of `line`. */
-    def contradictions(line: BindingLine, fact: KeyFact): Vector[String] =
-      (ofProp(line, fact) ++ ofType(line, fact) ++ ofPresence(line, fact))
-        .map(problem => s"${line.key}: $problem")
-
+    /** Where the recording says otherwise than a settled `prop`. A value that brought no key at all
+      * says nothing, and a flag's values are those of the states that were seeded.
+      */
     private def ofProp(line: BindingLine, fact: KeyFact): Vector[String] = line.prop match
       case Settled(value) if fact.singleValued =>
-        val settled =
-          if value == BindingFile.Always then allValues.intersect(bringing)
-          else value.split('|').toSet
-        // A flag's values are those of the states that were seeded.
-        val lacking = if missingFlag(fact) then Set.empty else settled -- fact.presentWith
+        val settled = if value == BindingFile.Always then allValues else value.split('|').toSet
+        val lacking =
+          if stateFlag(fact) then Set.empty else settled.intersect(bringing) -- fact.presentWith
         lacking.toVector.sorted
           .map(one => s"brought by $one, but not in this recording") ++
           (fact.presentWith -- settled).toVector.sorted
             .map(one => s"brought by $one too, which the line lacks")
       case _ => Vector.empty
 
-    private def ofType(line: BindingLine, fact: KeyFact): Vector[String] = line.tpe match
+    /** Where it says otherwise than a settled type. A type that a person read in the source is
+      * excused by the JSON types that the note names.
+      */
+    private def typeProblems(line: BindingLine, fact: KeyFact): Vector[String] = line.tpe match
       case Open(_)      => Vector.empty
       case Settled(tpe) =>
-        def others(tpe: String, types: Set[String]): Option[String] =
-          val known = jsonOf(tpe).fold(types)(Set(_)) ++
-            itemsOf(line.note, RecordedAs).getOrElse(Set.empty)
+        def excused(label: String): Set[String] =
+          if line.typeBasis.contains(Basis.Source) then
+            itemsOf(line.note, label).getOrElse(Set.empty)
+          else Set.empty
+        def others(tpe: String, types: Set[String], label: String): Option[String] =
+          val known = jsonOf(tpe).fold(types)(Set(_)) ++ excused(label)
           Some(types -- known).filter(_.nonEmpty).map(_.toVector.sorted.mkString(ItemEnd))
         val elements = for
           element <- elementOf(tpe)
           seen <- byPath.get(fact.path + Elements)
-          types <- others(element, seen.types)
+          types <- others(element, seen.types, ElementsAs)
         yield s"$tpe, but its elements recorded as $types"
-        others(tpe, fact.types).map(types => s"$tpe, but recorded as $types").toVector ++ elements
+        val unread =
+          if tpe == BindingFile.ActorByFlags then Set.empty
+          else flagsOf(fact.path).filterNot(flag => lined(parentOf(fact.path) + flag))
+        others(tpe, fact.types, RecordedAs)
+          .map(types => s"$tpe, but recorded as $types")
+          .toVector ++
+          elements ++ Option.when(unread.nonEmpty)(
+            s"$tpe, which does not read ${unread.toVector.sorted.mkString(ItemEnd)} beside it"
+          )
 
     private def ofPresence(line: BindingLine, fact: KeyFact): Vector[String] = line.presence match
       case Settled(BindingFile.Always) =>
         fact.absentIn.map((state, reader) => s"`always`, but missing in $state for $reader")
       case Settled(BindingFile.Flag) if fact.falseSeen => Vector("`flag`, but seen false")
-      case _                                           => Vector.empty
+      case Settled(BindingFile.Optional) if fact.zeroOrEmptySeen && undone(line) =>
+        Vector(s"`optional`, but seen $ZeroOrEmpty")
+      case _ => Vector.empty
+
+    /** Whether 0 or "" undoes a settled `optional`: for an id, a name or a time it is none. An
+      * empty text may be one, as a person has read then.
+      */
+    private def undone(line: BindingLine): Boolean =
+      named(line.tpe).exists(BindingFile.NoneByEmpty)

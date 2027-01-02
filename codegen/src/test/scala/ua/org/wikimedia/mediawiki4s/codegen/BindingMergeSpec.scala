@@ -20,11 +20,14 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
       examplesOnly = false,
       zeroOrEmptySeen = false,
       falseSeen = false,
-      matches = Set.empty
+      timesSeen = false,
+      timesOnly = false,
+      matches = Set.empty,
+      someMatches = Set.empty
     )
 
   private def recording(facts: KeyFact*): Recording =
-    Recording("query+examples", "query.examples[]", 3, Map.empty, facts.toVector)
+    Recording("query+examples", "query.examples[]", 3, Map.empty, facts.toVector, Vector.empty)
 
   private def merged(facts: KeyFact*): BindingMerge.Merged =
     BindingMerge(recording(facts*), asked, everywhere, None)
@@ -61,8 +64,8 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "settle the prop values that brought a key alone" in {
-    line(fact("a")).prop shouldBe Settled("details")
-    line(fact("a")).group shouldBe Settled("")
+    line(fact("a"), titled).prop shouldBe Settled("details")
+    line(fact("a"), titled).group shouldBe Settled("")
     val two = line(fact("a").copy(presentWith = Set("user", "details")), titled)
     two.prop shouldBe Settled("details|user")
     two.group shouldBe Open(None)
@@ -78,9 +81,26 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     ).file.lines.map(_.prop) shouldBe Vector(Settled("always"))
   }
 
-  it should "only suggest `always` when a prop value brought no key at all" in {
+  it should "only suggest `always` when a prop value brought no key at all, or there is one value" in {
     val most = Set("ids", "title", "user")
-    line(fact("a").copy(presentWith = most)).prop shouldBe Open(Some("always"))
+    val one = line(fact("a").copy(presentWith = most))
+    one.prop shouldBe Open(Some("always"))
+    line(fact("a")).prop shouldBe Open(Some("always"))
+    // A key written under `isset( $prop['url'] )` is in every answer that asked for `url`.
+    BindingMerge(
+      recording(fact("url").copy(presentWith = Set("url"))),
+      BindingMerge.Asked(Set("url"), generator = false),
+      everywhere,
+      None
+    ).file.lines.map(_.prop) shouldBe Vector(Open(Some("always")))
+  }
+
+  it should "settle a prop that was `?always` only by a recording that shows as much" in {
+    val first = merged(fact("a").copy(presentWith = Set("ids", "title", "user")), titled)
+    again(first.file, fact("a").copy(presentWith = Set("ids")), titled).file shouldBe first.file
+    val more = fact("a").copy(presentWith = Set("ids", "title", "user"))
+    val one = again(first.file, more, fact("z")).file.lines
+    one.map(_.prop).headOption shouldBe Some(Settled("ids|title|user"))
   }
 
   it should "leave the prop open for a key that came with several values together only" in {
@@ -115,6 +135,8 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     file.lines.map(_.tpe) shouldBe Vector(Settled("Vector[String]"))
     line(fact("a", "array"), fact("a[]", "object")).tpe shouldBe Settled("Vector[Json]")
     line(fact("a", "array"), fact("a[]", "object", "string")).tpe shouldBe Open(None)
+    line(fact("a", "array"), fact("a[]", "object", "string")).note shouldBe
+      "elements recorded as: object, string"
     // Seen empty only.
     line(fact("a", "array")).tpe shouldBe Open(None)
   }
@@ -212,42 +234,68 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
       Vector(Open(None), Settled("String"))
   }
 
-  it should "suggest a time by its name" in {
+  it should "suggest the kind that some texts of a key were of" in {
+    val one = line(fact("owner").copy(someMatches = Set("UserName")))
+    one.tpe shouldBe Open(Some("UserName"))
+    one.note shouldBe "some values match: UserName"
+    val two = line(fact("owner").copy(someMatches = Set("UserName", "PageTitle")))
+    two.tpe shouldBe Open(None)
+    two.note shouldBe "some values match: PageTitle, UserName"
+  }
+
+  it should "only suggest the types in a nested object whose keys differ between rows" in {
+    val lines = merged(
+      fact("params", "object"),
+      fact("params.a"),
+      fact("params.b", "integer").copy(absentIn = Absent),
+      fact("params.c", "object"),
+      fact("params.c.d")
+    ).file.lines
+    lines.map(line => line.key -> line.tpe) shouldBe Vector(
+      "params" -> Settled("Json"),
+      "params.a" -> Open(Some("String")),
+      "params.b" -> Open(Some("Long")),
+      "params.c" -> Open(Some("Json")),
+      "params.c.d" -> Open(Some("String"))
+    )
+    // The rows themselves are of one form.
+    line(fact("a"), fact("b").copy(absentIn = Absent)).tpe shouldBe Settled("String")
+  }
+
+  it should "suggest a time by its name or its values" in {
     Vector("timestamp", "touchedtimestamp", "expiry", "blockexpiry").foreach { name =>
       withClue(name)(line(fact(name)).tpe shouldBe Open(Some("Instant")))
     }
+    line(fact("touched").copy(timesSeen = true, timesOnly = true)).tpe shouldBe
+      Open(Some("Instant"))
+    val some = line(fact("until").copy(timesSeen = true))
+    some.tpe shouldBe Open(None)
+    some.note shouldBe "seen: some times"
   }
 
   it should "read a boolean that is absent somewhere as a flag" in {
-    val one = line(fact("a", "boolean").copy(absentIn = Absent))
+    val one = line(fact("a", "boolean").copy(absentIn = Absent), titled)
     one.presence shouldBe Settled("flag")
     one.presenceBasis shouldBe Some(Basis.Recorded)
     one.note shouldBe "missing in: a state, other state"
-    line(fact("a", "boolean")).presence shouldBe Open(Some("always"))
+    line(fact("a", "boolean"), titled).presence shouldBe Open(Some("always"))
   }
 
   it should "read a boolean that is missing somewhere and was seen false as optional" in {
-    Vector("a", "a.b").foreach { key =>
-      val one = line(fact(key, "boolean").copy(absentIn = Absent, falseSeen = true))
-      one.presence shouldBe Settled("optional")
-      one.presenceBasis shouldBe Some(Basis.Recorded)
-      one.note shouldBe "missing in: a state, other state; seen: false"
-    }
-    val always = line(fact("a", "boolean").copy(falseSeen = true))
+    val missing = fact("a", "boolean").copy(absentIn = Absent, falseSeen = true)
+    val one = line(missing, titled)
+    one.presence shouldBe Settled("optional")
+    one.presenceBasis shouldBe Some(Basis.Recorded)
+    one.note shouldBe "missing in: a state, other state; seen: false"
+    // Its type is open in an object whose keys differ, and its presence with it.
+    line(missing.copy(path = "a.b")).presence shouldBe Open(Some("optional"))
+    val always = line(fact("a", "boolean").copy(falseSeen = true), titled)
     always.presence shouldBe Open(Some("always"))
     always.note shouldBe "seen: false"
   }
 
-  it should "read a nested boolean that is missing somewhere and never false as a flag" in {
-    line(fact("a.b", "boolean").copy(absentIn = Absent)).presence shouldBe Settled("flag")
-  }
-
-  it should "only suggest `flag` under a value of more than one JSON type" in {
-    val facts = Vector(
-      fact("a", "array", "string"),
-      fact("a[]", "object"),
-      fact("a[].b", "boolean").copy(absentIn = Absent)
-    )
+  it should "only suggest `flag` in a nested object, which may write false where it was not seeded" in {
+    val facts = Vector(fact("a", "object"), fact("a.b", "boolean").copy(absentIn = Absent))
     val first = merged(facts*)
     first.file.lines.map(_.presence).lastOption shouldBe Some(Open(Some("flag")))
     // A recording that was never without the key does not take the suggestion back.
@@ -265,7 +313,7 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     val flag = fact("a", "boolean").copy(absentIn = Absent)
     val first = merged(flag)
     val result = again(first.file, flag.copy(falseSeen = true))
-    result.file shouldBe first.file
+    result.file.lines.map(_.presence) shouldBe Vector(Settled("flag"))
     result.contradictions shouldBe Vector("a: `flag`, but seen false")
   }
 
@@ -279,7 +327,7 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     line(several, fact("z")).prop shouldBe Settled("ids|title")
   }
 
-  it should "only suggest the prop values of a flag that several bring" in {
+  it should "only suggest the prop values of a flag" in {
     def flag(values: String*) =
       fact("a", "boolean").copy(presentWith = values.toSet, absentIn = Absent)
     val first = merged(flag("ids", "title"), fact("z"))
@@ -288,7 +336,8 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     again(first.file, flag("title", "user"), fact("z")).file.lines.map(_.prop).headOption shouldBe
       Some(Open(Some("ids|title|user")))
     again(first.file, flag("title"), fact("z")).file shouldBe first.file
-    line(flag("ids"), fact("z")).prop shouldBe Settled("ids")
+    // One value is no better: the state of another is not seeded.
+    line(flag("ids"), fact("z")).prop shouldBe Open(Some("ids"))
   }
 
   it should "suggest that an empty value means none, whether the key is absent too or not" in {
@@ -306,10 +355,55 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "settle a key absent in some state as optional, and name the states" in {
-    val one = line(fact("a").copy(absentIn = Absent))
+    val one = line(fact("a", "integer").copy(absentIn = Absent))
     one.presence shouldBe Settled("optional")
     one.presenceBasis shouldBe Some(Basis.Recorded)
     one.note shouldBe "missing in: a state, other state"
+  }
+
+  it should "only suggest `optional` for an id or a text, whose 0 or empty may mean none" in {
+    Vector(
+      fact("plain"),
+      fact("userid", "integer"),
+      fact("user"),
+      fact("timestamp"),
+      fact("a", "string", "integer")
+    )
+      .foreach { one =>
+        withClue(one.path)(
+          line(one.copy(absentIn = Absent)).presence shouldBe Open(Some("optional"))
+        )
+      }
+    // A later recording without an absence takes the suggestion not back.
+    val first = merged(fact("userid", "integer").copy(absentIn = Absent))
+    again(first.file, fact("userid", "integer")).file shouldBe first.file
+    line(fact("ns", "integer").copy(absentIn = Absent)).presence shouldBe Settled("optional")
+  }
+
+  it should "report 0 beside a settled `optional` of an id, and no empty text beside that of a text" in {
+    val zero = fact("a", "integer").copy(zeroOrEmptySeen = true, absentIn = Absent)
+    val id = settled(merged(fact("a", "integer")).file, "a")(
+      _.copy(
+        tpe = Settled("PageId"),
+        typeBasis = Some(Basis.Source),
+        presence = Settled("optional"),
+        presenceBasis = Some(Basis.Source)
+      )
+    )
+    again(id, zero).contradictions shouldBe Vector("a: `optional`, but seen 0 or empty")
+    // A person has read that an empty text is one.
+    val text = settled(id, "a")(_.copy(tpe = Settled("String")))
+    again(text, zero.copy(types = Set("string"))).contradictions shouldBe empty
+  }
+
+  it should "judge a presence by the type that the line has settled" in {
+    val id = settled(merged(fact("target", "integer")).file, "target")(
+      _.copy(tpe = Settled("PageId"), typeBasis = Some(Basis.Source))
+    )
+    def presence(fact: KeyFact) = again(id, fact).file.lines.map(_.presence)
+    val missing = fact("target", "integer").copy(absentIn = Absent)
+    presence(missing) shouldBe Vector(Open(Some("optional")))
+    presence(missing.copy(zeroOrEmptySeen = true)) shouldBe Vector(Open(Some("none-if-empty")))
   }
 
   it should "only suggest `always` for a key never absent" in {
@@ -368,7 +462,7 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fill in an open cell and keep a settled one, whatever was recorded" in {
-    val first = merged(fact("a"))
+    val first = merged(fact("a"), fact("z").copy(presentWith = Set("title")))
     val person = settled(first.file, "a")(
       _.copy(
         group = Settled("own"),
@@ -378,28 +472,28 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
         note = "ApiQueryExamples::run"
       )
     )
-    val result = again(person, fact("a").copy(absentIn = Absent, presentWith = Set("details")))
+    val result = again(person, fact("a").copy(absentIn = Absent), titled)
     result.contradictions shouldBe empty
-    result.file.lines shouldBe Vector(
+    result.file.lines.take(1) shouldBe Vector(
       BindingLine(
         "a",
         Settled("own"),
         Some("better"),
         Settled("details"),
         Settled("PageTitle"),
-        Settled("optional"),
+        Open(Some("optional")),
         Some(Basis.Source),
-        Some(Basis.Recorded),
+        None,
         "ApiQueryExamples::run; missing in: a state, other state"
       )
     )
   }
 
   it should "not change the note of a line without an open cell" in {
-    val person = settled(merged(fact("a")).file, "a")(
+    val person = settled(merged(fact("a"), titled).file, "a")(
       _.copy(presence = Settled("optional"), presenceBasis = Some(Basis.Source), note = "Why.")
     )
-    again(person, fact("a").copy(absentIn = Absent)).file shouldBe person
+    again(person, fact("a").copy(absentIn = Absent), titled).file shouldBe person
   }
 
   it should "keep a suggestion when the match or the evidence is gone" in {
@@ -413,16 +507,33 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     other.file.lines.map(_.tpe) shouldBe Vector(Open(Some("BlockId")))
   }
 
+  it should "not settle a type on less than what had left it open" in {
+    val two = merged(fact("name").copy(matches = Set("FileName", "PageTitle")))
+    again(two.file, fact("name")).file shouldBe two.file
+    val some = merged(fact("until").copy(timesSeen = true))
+    again(some.file, fact("until")).file shouldBe some.file
+    val mixed = merged(fact("list", "array"), fact("list[]", "object", "string"))
+    again(mixed.file, fact("list", "array"), fact("list[]")).file shouldBe mixed.file
+    val float = merged(fact("length", "number"))
+    again(float.file, fact("length", "integer")).file shouldBe float.file
+    val texts = merged(fact("pageid", "string", "integer"))
+    again(texts.file, fact("pageid", "integer")).file shouldBe texts.file
+    // An array seen empty left no reason.
+    val empty = merged(fact("list", "array"))
+    again(empty.file, fact("list", "array"), fact("list[]")).file.lines.map(_.tpe) shouldBe
+      Vector(Settled("Vector[String]"))
+  }
+
   it should "not settle a type that an earlier recording saw two of" in {
     val two = merged(fact("a", "string", "boolean"))
     again(two.file, fact("a", "string")).file shouldBe two.file
   }
 
   it should "report an `always` that a state lacks, by key, state and reader" in {
-    val always = settled(merged(fact("a")).file, "a")(
+    val always = settled(merged(fact("a"), titled).file, "a")(
       _.copy(presence = Settled("always"), presenceBasis = Some(Basis.Source))
     )
-    val result = again(always, fact("a").copy(absentIn = Vector("a state" -> "Sysop")))
+    val result = again(always, fact("a").copy(absentIn = Vector("a state" -> "Sysop")), titled)
     result.file shouldBe always
     result.contradictions shouldBe Vector("a: `always`, but missing in a state for Sysop")
   }
@@ -439,6 +550,55 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     again(list.file, fact("a", "array")).contradictions shouldBe empty
   }
 
+  it should "report the same of the same recording, however often it is merged" in {
+    val first = merged(fact("a", "integer"), titled)
+    val two = Vector(fact("a", "integer", "string"), titled)
+    val second = again(first.file, two*)
+    second.contradictions shouldBe Vector("a: Long, but recorded as string")
+    again(second.file, two*) shouldBe second
+    val source = settled(first.file, "a")(_.copy(typeBasis = Some(Basis.Source)))
+    val person = again(source, two*)
+    person.contradictions should not be empty
+    again(person.file, two*) shouldBe person
+    // What a recording settled is not excused by a note.
+    val noted = settled(first.file, "a")(_.copy(note = "recorded as: integer, string"))
+    again(noted, two*).contradictions should not be empty
+  }
+
+  it should "merge to a file that reads back and stays, whatever two recordings show" in {
+    val variants = for
+      types <- Vector(
+        Seq("integer"),
+        Seq("string"),
+        Seq("boolean"),
+        Seq("array"),
+        Seq("string", "boolean")
+      )
+      key <- Vector("a", "user", "pageid", "ns", "expiry", "params.id")
+      absent <- Vector(Vector.empty, Absent)
+      empty <- Vector(false, true)
+      wasFalse <- Vector(false, true)
+      values <- Vector(Set("details"), Set("ids", "details"))
+    yield fact(key, types*).copy(
+      absentIn = absent,
+      zeroOrEmptySeen = empty,
+      falseSeen = wasFalse,
+      presentWith = values,
+      matches = if empty then Set("UserName") else Set.empty
+    )
+    for
+      (key, facts) <- variants.groupBy(_.path)
+      one <- facts
+      two <- facts
+    do
+      withClue(s"$key: $one, then $two: ") {
+        val first = merged(one, titled)
+        val second = again(first.file, two, titled)
+        BindingFile.parse("query+examples", second.file.render) shouldBe second.file
+        again(second.file, two, titled) shouldBe second
+      }
+  }
+
   it should "not report a second JSON type that the line's note names" in {
     val two = merged(fact("a", "string", "integer"))
     val person = settled(two.file, "a")(
@@ -449,12 +609,17 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
 
   it should "report a settled prop value that did not bring the key, and one that did beside it" in {
     val first = merged(fact("a").copy(presentWith = Set("ids", "title")), fact("z"))
-    val result = again(first.file, fact("a").copy(presentWith = Set("ids", "user")), fact("z"))
+    val byTitle = fact("zz").copy(presentWith = Set("title"))
+    val result =
+      again(first.file, fact("a").copy(presentWith = Set("ids", "user")), fact("z"), byTitle)
     result.file.lines.map(_.prop).headOption shouldBe Some(Settled("ids|title"))
     result.contradictions shouldBe Vector(
       "a: brought by title, but not in this recording",
       "a: brought by user too, which the line lacks"
     )
+    // A value that brought no key at all, as one that was refused, says nothing.
+    again(first.file, fact("a").copy(presentWith = Set("ids")), fact("z")).contradictions shouldBe
+      empty
   }
 
   it should "not report a flag's settled prop values that no seeded state shows" in {
@@ -465,6 +630,40 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     val more = flag.copy(presentWith = Set("details", "ids"))
     again(person, more, fact("z")).contradictions shouldBe
       Vector("a: brought by details too, which the line lacks")
+  }
+
+  it should "report a settled prop value that the module does not have, seen or not" in {
+    val typo = settled(merged(fact("a"), titled).file, "a")(_.copy(prop = Settled("details|titel")))
+    val expected = Vector("a: titel is no value of the module's prop")
+    again(typo, fact("a"), titled).contradictions shouldBe expected
+    again(typo, titled).contradictions shouldBe expected
+  }
+
+  it should "report the flags that appear beside a user whose settled type does not read them" in {
+    val person = settled(merged(fact("user"), titled).file, "user")(
+      _.copy(tpe = Settled("Actor"), typeBasis = Some(Basis.Source))
+    )
+    val flags = Vector(fact("user"), fact("anon", "boolean"), fact("temp", "boolean"), titled)
+    val result = again(person, flags*)
+    result.file.lines.map(_.key) shouldBe Vector("user", "z")
+    result.contradictions shouldBe
+      Vector("user: Actor, which does not read anon, temp beside it")
+    // An open line takes the reader.
+    again(merged(fact("user"), titled).file, flags*).file.lines.map(_.tpe).headOption shouldBe
+      Some(Settled("actor"))
+  }
+
+  it should "report a boolean over a settled other type and leave the presence open" in {
+    val first = merged(fact("a", "integer"), titled)
+    val result = again(first.file, fact("a", "boolean").copy(absentIn = Absent), titled)
+    result.contradictions shouldBe Vector("a: Long, but recorded as boolean")
+    result.file.lines.map(_.presence).headOption shouldBe Some(Open(Some("always")))
+  }
+
+  it should "report another `generator` than the snapshot's" in {
+    val before = merged(fact("a")).file.copy(generator = false)
+    again(before, fact("a")).contradictions shouldBe
+      Vector("generator: false, but true in the snapshot")
   }
 
   it should "report other rows than the file's" in {
@@ -488,12 +687,13 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     read.notAnswered shouldBe Map("Anonymous" -> Set("title"))
     // `baseline` is of the page and not of the module; `pages` is another module's.
     read.keys.map(_.path) shouldBe Vector("pageid", "size")
+    read.outside shouldBe Vector("query.total")
     read.keys.headOption.map(_.absentIn) shouldBe Some(Vector("example state" -> "Sysop"))
   }
 
   it should "name the oracle for a recording made before it wrote a fact" in {
     val old = ujson.read(TestModules.resource("/recordings/query+samples.json"))
-    old("keys").arr.foreach(key => key.obj.remove("falseSeen"))
+    old("keys").arr.foreach(key => key.obj.remove("someMatches"))
     intercept[GenerationError](Recording.parse(ujson.write(old))).getMessage should include(
       "record it again"
     )

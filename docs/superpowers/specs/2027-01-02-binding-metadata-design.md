@@ -86,17 +86,16 @@ reader has no watchlist, so that module has facts of two readers only.
 
 The facts go to `target/response-oracle/{path}.json` in the format the oracle writes now, with more
 members: where the rows are, how many were kept for each reader, which prop values a reader got no
-answer for, whether a key's prop values were asked alone, whether it was ever `false`, and the kinds whose seeded ids or names
-its values were. An entry
-here is removed when its module gets a binding, whose own entry takes over; a spec fails while a
-module has both.
+answer for, whether a key's prop values were asked alone, whether it was ever `false` or a time, and
+the kinds whose seeded ids or names all or some of its values were. An entry here is removed when
+its module gets a binding, whose own entry takes over; a spec fails while a module has both.
 
 ### 2. The metadata file
 
 `codegen/src/main/resources/bindings/{set}/{path}.tsv`, text that a review reads line by line. A few
-lines at the head name the shape (list, prop or call), where the rows are, and the `default`
-selection where it differs from the prop parameter's own default, and the readers that the last
-recording got no answer for. Then one line a key:
+lines at the head name the shape (list, prop or call), where the rows are, the `default` selection
+where it differs from the prop parameter's own default, and the readers that the last recording got
+no answer for. Then one line a key:
 
 | Column | Holds |
 |---|---|
@@ -113,18 +112,19 @@ What the recording fills in by itself:
 
 | Recorded | In the file |
 |---|---|
-| A key missing in some state | `optional`, the state in the note |
+| A key missing in some state | `optional`, the state in the note; only suggested for an id, a text or a time, whose 0 or `""` may mean none too |
 | A key never missing | presence `?`: a recording cannot prove "always" |
-| `true` or missing | `flag`; under a value of two JSON types only suggested |
+| `true` or missing | `flag`; in a nested object only suggested, and its prop values always: another state can show more |
 | `true`, `false` or missing | `optional`, the state in the note: a missing key is no `false` |
 | 0 or `""` seen | presence `?`, with that remark in the note; a plain number's 0 is a number and suggests nothing |
-| A flag that several prop values bring | `prop` `?` with those values: a state that was not seeded can show another |
+| A key that every answer has, where a module has one prop value or some brought nothing | `prop` `?always` |
+| Texts that are times | `?Instant`; where some are not, `?` |
 | A JSON string or number of no known kind | `String` or `Long`, with basis `recorded` |
 | A key with a `*` line in `id-keys.tsv` (`pageid`, `ns`, `revid`, …) | that kind, with basis `table` |
 | Another key whose name suggests an id, a title, a user or a time (values that match support it, and alone suggest nothing for a number) | the kind as a suggestion, `?PageId`, open until a person confirms it |
-| A text whose values match names of one kind (`by`, `name`) | that kind as a suggestion: texts are seldom equal by chance |
+| A text whose values, all or some, match names of one kind (`by`, `name`) | that kind as a suggestion: texts are seldom equal by chance |
 | `user` with `anon`, `temp`, `userhidden` | `actor` |
-| Two types for one key | type `?`, and the types of the keys under it only suggested |
+| Two types for one key | type `?`, and the types of the keys under it only suggested, as in an object whose keys differ between rows (`logparams`) |
 
 `sbt "recordBinding {set} {path}"` writes a new file, or merges into an existing one: it adds keys that
 are new and fills in what is `?`, and it never changes a settled cell. Where a recording contradicts
@@ -212,5 +212,7 @@ checks that the generated files follow from the metadata, as it does for the par
   independent part, and a review reads those.
 - **The shared container.** New states must not change what other specs see: a title protected
   against creation and a watchlist belong to the run's own titles and the oracle's own account.
+- **What looks plain.** A number with a fraction seen whole only, and an id or a name that neither its
+  key nor a seeded value tells, are settled as `Long` and `String`. The review looks for them.
 - **Values that fit by chance.** Ids in a small wiki are small numbers, so a page id can equal a
   user id. A match of values only suggests a kind, and for a number only one that its name tells.

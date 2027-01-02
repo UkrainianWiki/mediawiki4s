@@ -22,8 +22,14 @@ import scala.util.control.NonFatal
   *   whether a row had it with 0 or ""
   * @param falseSeen
   *   whether a row had it with `false`: then a missing key does not say false
+  * @param timesSeen
+  *   whether a value was a time as the API writes one
+  * @param timesOnly
+  *   whether all its values were, but for an empty one
   * @param matches
   *   the kinds whose seeded ids or names all its values were among
+  * @param someMatches
+  *   the kinds of a name that some of its texts were of, and others not
   */
 final case class KeyFact(
     path: String,
@@ -34,7 +40,10 @@ final case class KeyFact(
     examplesOnly: Boolean,
     zeroOrEmptySeen: Boolean,
     falseSeen: Boolean,
-    matches: Set[String]
+    timesSeen: Boolean,
+    timesOnly: Boolean,
+    matches: Set[String],
+    someMatches: Set[String]
 )
 
 /** What the response oracle recorded of a module, from `target/response-oracle/{path}.json`.
@@ -43,13 +52,16 @@ final case class KeyFact(
   *   by reader, the prop values it got no answer for although another reader did
   * @param keys
   *   the facts of the keys under `rows`
+  * @param outside
+  *   the module's keys beside its rows, which a metadata file does not hold (`name` of `querypage`)
   */
 final case class Recording(
     path: String,
     rows: String,
     keptRows: Int,
     notAnswered: Map[String, Set[String]],
-    keys: Vector[KeyFact]
+    keys: Vector[KeyFact],
+    outside: Vector[String]
 )
 
 object Recording:
@@ -66,7 +78,8 @@ object Recording:
       case NonFatal(e)        =>
         throw GenerationError(s"not a recording of the response oracle: ${Shown(e.toString)}")
 
-  private val FalseSeen = "falseSeen"
+  /** The facts that an older oracle did not write. */
+  private val Newer = Vector("falseSeen", "timesSeen", "timesOnly", "someMatches")
 
   private def read(json: ujson.Value): Recording =
     val path = json("module").str
@@ -75,10 +88,9 @@ object Recording:
     )
     val own = texts(json("own"))
     val under = s"$rows."
-    if json("keys").arr.exists(key => !key.obj.contains(FalseSeen)) then
-      throw GenerationError(
-        s"$path: the recording is of an older oracle (no `$FalseSeen`): record it again"
-      )
+    Newer.find(fact => json("keys").arr.exists(!_.obj.contains(fact))).foreach { fact =>
+      throw GenerationError(s"$path: an older oracle made it, without `$fact`: record it again")
+    }
     val keys = json("keys").arr.toVector
       .map(key => key("path").str -> factOf(key))
       .collect {
@@ -90,8 +102,13 @@ object Recording:
       rows,
       json("keptRows").num.toInt,
       json("notAnswered").obj.iterator.map((reader, values) => reader -> texts(values)).toMap,
-      keys
+      keys,
+      own.filterNot(at => at.startsWith(under) || holds(at, rows)).toVector.sorted
     )
+
+  /** Whether the rows are at the path or under it. */
+  private def holds(path: String, rows: String): Boolean =
+    path == rows || rows.startsWith(s"$path.") || rows.startsWith(s"$path[")
 
   private def factOf(key: ujson.Value): KeyFact =
     KeyFact(
@@ -102,8 +119,11 @@ object Recording:
       key("absentIn").arr.toVector.map(absent => absent("state").str -> absent("reader").str),
       key("fromExamplesOnly").bool,
       key("zeroOrEmptySeen").bool,
-      key(FalseSeen).bool,
-      texts(key("matches"))
+      key("falseSeen").bool,
+      key("timesSeen").bool,
+      key("timesOnly").bool,
+      texts(key("matches")),
+      texts(key("someMatches"))
     )
 
   private def texts(value: ujson.Value): Set[String] = value.arr.map(_.str).toSet

@@ -11,5 +11,5 @@ ns	title	-	always	Namespace	always	table/source	-
 restrictions	-	-	restrictions	?	optional	-/recorded	recorded as: array, object
 restrictions.pages	-	-	restrictions	Vector[Json]	?always	recorded/-	-
 restrictions.pages[].id	-	-	restrictions	PageId	always	source/source	-
-user	?	-	user|userid	actor	optional	recorded/recorded	reads: anon, temp
+user	?	-	user|userid	actor	optional	recorded/source	reads: anon, temp
 value	?	-	?	String	none-if-empty	recorded/source	-

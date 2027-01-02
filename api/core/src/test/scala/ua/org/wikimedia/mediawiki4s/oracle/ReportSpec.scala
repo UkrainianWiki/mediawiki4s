@@ -347,6 +347,34 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     seen("query.blocks[].id").bool shouldBe false
   }
 
+  it should "write whether a key's values were times, and the kinds that some of them were of" in
+    withDir { dir =>
+      val known = seeded.copy(accounts = Set("ExampleOracle"))
+      val rows = ujson.read(
+        """{"query":{"blocks":[
+          |{"id":5,"at":"2027-01-02T03:04:05Z","until":"infinity","by":"ExampleOracle","who":"ExampleOracle"},
+          |{"id":6,"at":"","until":"2027-01-02T03:04:05Z","by":"ExampleUser","who":"ExampleOracle"}
+          |]}}""".stripMargin
+      )
+      val list = KeyPath.parse("query.blocks[]")
+      val facts =
+        Observed("query+blocks", Some(list), Seq(answer(Set("p"), rows, Shape.AllValues)), known)
+      val json = written(dir, facts)
+      def flags(name: String) = member(json, name).collect { case (path, ujson.True) =>
+        path.stripPrefix("query.blocks[].")
+      }.toSet
+      flags("timesSeen") shouldBe Set("at", "until")
+      flags("timesOnly") shouldBe Set("at")
+      val some = member(json, "someMatches").map((path, value) =>
+        path.stripPrefix("query.blocks[].") -> value.arr.map(_.str).toVector
+      )
+      some("by") shouldBe Vector("UserName")
+      // All of them were: that is `matches`.
+      some("who") shouldBe empty
+      some("id") shouldBe empty
+      ujson.write(json) should not include "2027-01-02T"
+    }
+
   it should "write the kinds whose seeded ids or names a key's values were, and no value" in
     withDir { dir =>
       val page = 7654321L

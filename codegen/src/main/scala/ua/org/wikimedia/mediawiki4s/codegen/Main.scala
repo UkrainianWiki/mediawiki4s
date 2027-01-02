@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
 import java.io.PrintStream
-import java.nio.charset.StandardCharsets
+import java.nio.charset.{CharacterCodingException, StandardCharsets}
 import java.nio.file.{Files, InvalidPathException, Path}
 import java.time.LocalDate
 
@@ -150,13 +150,14 @@ object Main:
       throw GenerationError(
         s"no target/response-oracle/$path.json: run core's ResponseOracleSpec with the container"
       )
-    val recording = Recording.parse(Files.readString(recorded, StandardCharsets.UTF_8))
+    val recording =
+      Recording.parse(readText(recorded, s"target/response-oracle/$path.json"))
     if recording.path != path then
       throw GenerationError(s"target/response-oracle/$path.json is of ${Shown(recording.path)}")
     val name = s"bindings/$set/$path.tsv"
     val file = root.resolve(ResourceFolder).resolve(name)
     val before = Option.when(Files.exists(file))(
-      BindingFile.parse(path, Files.readString(file, StandardCharsets.UTF_8))
+      BindingFile.parse(path, readText(file, name))
     )
     val everywhere = IdKeys.load().rules.collect {
       case rule if rule.module == IdKeys.AnyModule => rule.path -> rule.kind
@@ -174,9 +175,15 @@ object Main:
     RecordedBinding(
       s"$path: ${merged.file.lines.size} keys, ${merged.file.open.size} open cells in $name" +:
         (open.map(line => s"  ${line.key}: ${line.open.mkString(", ")}") ++
-          merged.notSeen.map(key => s"  $key: not in this recording")),
+          merged.notSeen.map(key => s"  $key: not in this recording") ++
+          recording.outside.map(key => s"  $key: outside the rows, not in the file")),
       merged.contradictions
     )
+
+  /** The text of a file, or a [[GenerationError]] with its name when it is not UTF-8. */
+  private def readText(file: Path, name: String): String =
+    try Files.readString(file, StandardCharsets.UTF_8)
+    catch case _: CharacterCodingException => throw GenerationError(s"$name is not UTF-8")
 
   /** Where the files kept by hand are. */
   private val ResourceFolder = "codegen/src/main/resources"

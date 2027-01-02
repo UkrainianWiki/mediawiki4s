@@ -51,6 +51,7 @@ class MainSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val file = BindingFile.parse(Module, Files.readString(fileOf(r)))
     file.lines.map(_.key) shouldBe Vector("pageid", "size")
     said should include(s"$Module: 2 keys")
+    said should include("query.total: outside the rows")
     file.lines
       .filter(_.open.nonEmpty)
       .foreach(line => said should include(s"${line.key}: ${line.open.mkString(", ")}"))
@@ -95,6 +96,15 @@ class MainSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       said should not be empty
       Files.exists(r.resolve("codegen")) shouldBe false
     }
+  }
+
+  it should "name a file that is not UTF-8" in {
+    val r = root(recorded)
+    Files.write(recordingOf(r), Array(0xc3.toByte, 0x28.toByte))
+    run(r, "sample", Module) match
+      case (status, said) =>
+        status shouldBe 1
+        said should include(s"target/response-oracle/$Module.json")
   }
 
   it should "refuse a recording of another module" in {

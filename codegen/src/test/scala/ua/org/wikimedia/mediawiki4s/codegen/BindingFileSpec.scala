@@ -71,7 +71,7 @@ class BindingFileSpec extends AnyFlatSpec with Matchers:
           Cell.Open(None),
           Cell.Settled("Vector[String]"),
           Cell.Settled("optional"),
-          Some(Basis.Table),
+          Some(Basis.Source),
           Some(Basis.Recorded),
           "a note"
         )
@@ -144,8 +144,60 @@ class BindingFileSpec extends AnyFlatSpec with Matchers:
     val file = parse(line())
     Vector("a\ttab", "a\nbreak", "a\rreturn").foreach { note =>
       val broken = file.copy(lines = file.lines.map(_.copy(note = note)))
-      intercept[GenerationError](broken.render).getMessage should startWith(First)
+      intercept[GenerationError](broken.render).getMessage should startWith(s"$Path: id: ")
     }
+  }
+
+  it should "refuse a mark of an open cell inside a settled one" in {
+    refusedLine(line(prop = "ids|?title")) should startWith(First)
+    refusedLine(line(field = "?b")) should startWith(First)
+    refusedLine(line(group = "a?")) should startWith(First)
+    refusedLine(line(prop = "??")) should startWith(First)
+  }
+
+  it should "refuse a basis that cannot settle the value" in {
+    // A recording shows no "always" and no "none", and the table says nothing of a presence.
+    refusedLine(line(basis = "source/recorded")) should startWith(First)
+    refusedLine(line(presence = "none-if-empty", basis = "source/recorded")) should startWith(First)
+    refusedLine(line(presence = "optional", basis = "source/table")) should startWith(First)
+    // An id, a name or a time may be none by its 0 or "" too.
+    refusedLine(line(presence = "optional", basis = "table/recorded")) should startWith(First)
+    refusedLine(line(tpe = "String", presence = "optional", basis = "recorded/recorded")) should
+      startWith(First)
+    parse(line(tpe = "Namespace", presence = "optional", basis = "table/recorded")).lines should
+      have size 1
+    // The table names kinds, and a recording only plain types.
+    refusedLine(line(tpe = "String", basis = "table/source")) should startWith(First)
+    refusedLine(line(tpe = "PageId", basis = "recorded/source")) should startWith(First)
+    refusedLine(line(tpe = "Vector[PageId]", basis = "recorded/source")) should startWith(First)
+    refusedLine(line(tpe = "Instant", basis = "recorded/source")) should startWith(First)
+    parse(line(tpe = "Vector[String]", basis = "recorded/source")).lines should have size 1
+  }
+
+  it should "refuse a settled flag beside another suggested type" in {
+    refusedLine(line(tpe = "?String", presence = "flag", basis = "-/recorded")) should
+      startWith(First)
+    parse(line(tpe = "?Boolean", presence = "flag", basis = "-/recorded")).lines should have size 1
+  }
+
+  it should "refuse a line of tabs or spaces alone" in {
+    refusedLine("\t\t\t\t\t\t\t", line()) should startWith(First)
+    refusedLine("  ", line()) should startWith(First)
+  }
+
+  it should "read a text with a byte order mark or Windows' line ends" in {
+    BindingFile.parse(Path, "\uFEFF" + example.replace("\n", "\r\n")).render shouldBe example
+  }
+
+  it should "refuse to render what it would not read" in {
+    val file = parse(line(key = "a"), line(key = "b"))
+    Vector(
+      file.copy(lines = file.lines.reverse),
+      file.copy(lines = file.lines ++ file.lines.take(1)),
+      file.copy(default = Some(Vector.empty)),
+      file.copy(rows = "query x"),
+      file.copy(unanswered = Vector("a b"))
+    ).foreach(broken => intercept[GenerationError](broken.render))
   }
 
   it should "refuse a flag that is no Boolean, and none-if-empty of what has no empty value" in {
@@ -183,6 +235,12 @@ class BindingFileSpec extends AnyFlatSpec with Matchers:
     refused("# generator: false\n" + body) should startWith(s"$Path.tsv: ")
     refused("# rows: query.examples[]\n" + body) should startWith(s"$Path.tsv: ")
     refused("# rows: query.examples[]\n# generator: maybe\n" + body) should startWith(
+      s"$Path.tsv: line 2: "
+    )
+    refused("# rows: any thing *\n# generator: true\n" + body) should startWith(
+      s"$Path.tsv: line 1: "
+    )
+    refused("# rows: query.examples[]\n# generator: TRUE\n" + body) should startWith(
       s"$Path.tsv: line 2: "
     )
     refused(Head + "# other: x\n" + body) should startWith(s"$Path.tsv: line 3: ")

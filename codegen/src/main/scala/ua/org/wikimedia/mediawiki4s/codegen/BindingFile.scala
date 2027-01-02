@@ -112,12 +112,15 @@ final case class BindingFile(
       Option.when(unanswered.nonEmpty)(BindingFile.Unanswered -> unanswered.mkString("|"))
     ).flatten
     val head = heads.map((name, value) => s"# $name: $value") :+ BindingFile.Header
-    lines.zipWithIndex.foreach { (line, index) =>
+    lines.foreach { line =>
       BindingFile.problemOf(line).foreach { problem =>
-        throw BindingFile.bad(path, head.size + index + 1, problem)
+        throw GenerationError(s"$path: ${line.key}: $problem")
       }
     }
-    (head ++ lines.map(BindingFile.textOf)).map(_ + "\n").mkString
+    val text = (head ++ lines.map(BindingFile.textOf)).map(_ + "\n").mkString
+    if BindingFile.parse(path, text) != this then
+      throw GenerationError(s"$path: the file would not read back as it is")
+    text
 
 object BindingFile:
 
@@ -152,7 +155,20 @@ object BindingFile:
   val Presences: Set[String] = Set(Always, Optional, Flag, NoneIfEmpty)
 
   /** The types whose 0 or "" can mean none. A namespace's 0 is the main one. */
-  private val WithEmpty = IdKeys.Kinds - IdKeys.NamespaceKind + Text + Time
+  private[codegen] val WithEmpty = IdKeys.Kinds - IdKeys.NamespaceKind + Text + Time
+
+  /** The types that have no such value of their own, so that 0 or "" always means none. */
+  private[codegen] val NoneByEmpty = WithEmpty - Text + ActorByFlags
+
+  /** The types whose absence a recording cannot settle as `optional`: 0 or "" may mean none as
+    * well, and that none was seen does not show that there is none.
+    */
+  private[codegen] val MaybeNone = WithEmpty + ActorByFlags
+
+  /** The types a recording can settle: it does not know which thing an id or a text is of. */
+  private val Recordable =
+    val single = Set(Text, Number, Truth, Json)
+    single ++ single.map(vectorOf) + ActorByFlags
 
   private val Rows = "rows"
   private val Generator = "generator"
@@ -165,11 +181,19 @@ object BindingFile:
   private val Header = Columns.mkString("\t")
 
   private val HeadLine = "# ([a-z]+): (.+)".r
-  private val Word = """[^\s|]+"""
+  private val Word = """[^\s|?]+"""
   private val Words = s"$Word(?:\\|$Word)*".r
 
   /** Key names joined by `.`, each with its `[]` and `{}`, the last one without. */
   private val KeyPath = """(?:[^\s.\[\]{}]+(?:\[\]|\{\})*\.)*[^\s.\[\]{}]+""".r
+
+  /** The path of the rows, an array's or, of a map's values, an object's. */
+  private val RowPath = """[^\s.\[\]{}]+(?:\[\]|\{\})*(?:\.[^\s.\[\]{}]+(?:\[\]|\{\})*)*""".r
+
+  private val Truths = Set(true, false).map(_.toString)
+
+  /** What some editors write at the start of a file. */
+  private val ByteOrderMark = "\uFEFF"
 
   private[codegen] def bad(path: String, number: Int, problem: String): GenerationError =
     GenerationError(s"$path.tsv: line $number: $problem")
@@ -189,7 +213,7 @@ object BindingFile:
     ).mkString("\t")
 
   /** What is wrong with a line by itself, the first thing found. */
-  private def problemOf(line: BindingLine): Option[String] =
+  private[codegen] def problemOf(line: BindingLine): Option[String] =
     def known(cell: Cell, allowed: Set[String], what: String): Option[String] =
       val named = cell match
         case Cell.Settled(value)   => Some(value)
@@ -215,6 +239,7 @@ object BindingFile:
       () => based(line.tpe, line.typeBasis, "type"),
       () => based(line.presence, line.presenceBasis, "presence"),
       () => pairProblem(line.tpe, line.presence),
+      () => basisProblem(line),
       () => noteProblem(line.note)
     )
     checks.flatMap(check => check()).headOption
@@ -238,15 +263,38 @@ object BindingFile:
       case Cell.Settled(value)   => Some(value).filter(_.nonEmpty)
       case Cell.Open(suggestion) => suggestion
     (named ++ field)
-      .find(word => word.isEmpty || word.exists(c => c.isWhitespace || c.isControl))
+      .find(word => word.isEmpty || word.exists(c => c.isWhitespace || c.isControl || c == '?'))
       .map(word => s"a group or a field is one word: ${Shown.quoted(word)}")
 
   private def pairProblem(tpe: Cell, presence: Cell): Option[String] = (tpe, presence) match
     case (Cell.Settled(value), Cell.Settled(Flag)) if value != Truth =>
       Some(s"a `$Flag` is a $Truth, not a $value")
+    case (Cell.Open(Some(value)), Cell.Settled(Flag)) if value != Truth =>
+      Some(s"a `$Flag` is a $Truth, not a $value")
     case (Cell.Settled(value), Cell.Settled(NoneIfEmpty)) if !WithEmpty(value) =>
       Some(s"a $value has no empty value, so it is not `$NoneIfEmpty`")
     case _ => None
+
+  /** What a basis cannot settle: a recording shows no "always" and no "none", nor that an id is
+    * never 0; the table of kinds says nothing of a presence.
+    */
+  private def basisProblem(line: BindingLine): Option[String] =
+    (line.tpe, line.typeBasis) match
+      case (Cell.Settled(tpe), Some(Basis.Recorded)) if !Recordable(tpe) =>
+        Some(s"a recording does not show that a value is a $tpe")
+      case (Cell.Settled(tpe), Some(Basis.Table)) if !IdKeys.Kinds(tpe) =>
+        Some(s"id-keys.tsv has no kind $tpe")
+      case _ =>
+        (line.presence, line.presenceBasis) match
+          case (_, Some(Basis.Table)) => Some("id-keys.tsv says nothing of a presence")
+          case (Cell.Settled(presence @ (Always | NoneIfEmpty)), Some(Basis.Recorded)) =>
+            Some(s"a recording does not show `$presence`")
+          case (Cell.Settled(Optional), Some(Basis.Recorded)) =>
+            line.tpe match
+              case Cell.Settled(tpe) if MaybeNone(tpe) =>
+                Some(s"a recording does not show that a $tpe is never 0 or empty")
+              case _ => None
+          case _ => None
 
   private def noteProblem(note: String): Option[String] =
     if note.exists(_.isControl) then Some("a note holds a tab, a line break or a control character")
@@ -260,8 +308,13 @@ object BindingFile:
     * for anything else.
     */
   def parse(path: String, text: String): BindingFile =
-    val all = text.split("\r?\n", -1).toVector.zipWithIndex.map((line, index) => index + 1 -> line)
-    val filled = all.filter((_, line) => !line.isBlank)
+    val all = text
+      .stripPrefix(ByteOrderMark)
+      .split("\r?\n", -1)
+      .toVector
+      .zipWithIndex
+      .map((line, index) => index + 1 -> line)
+    val filled = all.filter((_, line) => line.nonEmpty)
     val (heads, rest) = filled.span((_, line) => line.startsWith("#"))
     val head = headOf(path, heads)
     def required(name: String): String =
@@ -289,7 +342,9 @@ object BindingFile:
     lines.foldLeft(Map.empty[String, String]) { case (found, (number, line)) =>
       line match
         case HeadLine(name, _) if found.contains(name) => throw bad(path, number, s"`$name` twice")
-        case HeadLine(Generator, value) if value.toBooleanOption.isEmpty =>
+        case HeadLine(Rows, value) if !RowPath.matches(value) =>
+          throw bad(path, number, s"`$Rows` is the path of the rows: ${Shown.quoted(value)}")
+        case HeadLine(Generator, value) if !Truths(value) =>
           throw bad(path, number, s"`$Generator` is true or false: ${Shown.quoted(value)}")
         case HeadLine(name @ (Default | Unanswered), value) if !Words.matches(value) =>
           throw bad(path, number, s"`$name` is names joined by `|`: ${Shown.quoted(value)}")

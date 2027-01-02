@@ -17,7 +17,11 @@ package ua.org.wikimedia.mediawiki4s.oracle
   * and a key without another value has no kind. It only suggests a kind: the ids of a small wiki
   * are small numbers, so one can be among another kind's by chance. `falseSeen`: an answer that is
   * neither a baseline nor an example held the key with `false`, in any row: where the key is
-  * written as `false`, a row without it does not say false.
+  * written as `false`, a row without it does not say false. `timesSeen` and `timesOnly`: some
+  * value, and every value that is not 0 or "", was a time as the API writes one. `someMatches`: the
+  * kinds of a name ([[Seeded.NameKinds]]) that some of the key's values was of and another was not;
+  * with `matches` it tells a key of names, whose other names the seeding does not know, from a key
+  * of free texts. All three are of the answers that are neither baselines nor examples.
   */
 final case class KeyFacts(
     path: KeyPath,
@@ -29,7 +33,10 @@ final case class KeyFacts(
     zeroOrEmptySeen: Boolean,
     singleValued: Boolean,
     matches: Set[String] = Set.empty,
-    falseSeen: Boolean = false
+    falseSeen: Boolean = false,
+    timesSeen: Boolean = false,
+    timesOnly: Boolean = false,
+    someMatches: Set[String] = Set.empty
 )
 
 /** The facts of a module's answers.
@@ -120,6 +127,9 @@ object Observed:
     val keys = all.iterator.map { path =>
       val held = seen.filter(_.paths.contains(path))
       val presence = presentValues(held.filterNot(_.answer.isBaseline).map(_.answer.props))
+      val values = valuesAt(path, counted(held))
+      val times = values.map(isTime)
+      val whole = matches(values, kinds)
       val facts = KeyFacts(
         path,
         held.flatMap(s => KeyPath.at(s.answer.body, path).map(JsonType.of)).toSet,
@@ -129,8 +139,11 @@ object Observed:
         held.forall(_.answer.isExample),
         zeroOrEmptySeen(path, held, rowPath, seeded),
         presence.single,
-        matches(path, counted(held), kinds),
-        counted(held).exists(s => KeyPath.at(s.answer.body, path).contains(ujson.False))
+        whole,
+        values.contains(ujson.False),
+        times.contains(true),
+        times.nonEmpty && !times.contains(false),
+        someMatches(values, kinds) -- whole
       )
       path -> facts
     }.toMap
@@ -171,16 +184,28 @@ object Observed:
     case ujson.Str(text)   => text.isEmpty
     case _                 => false
 
-  /** The kinds every value at the path was of ([[KeyFacts.matches]]). */
-  private def matches(
-      path: KeyPath,
-      seen: Seq[Seen],
-      kinds: Map[String, Set[String]]
-  ): Set[String] =
-    val values =
-      seen.flatMap(s => KeyPath.at(s.answer.body, path)).filterNot(zeroOrEmpty).map(textOf).distinct
-    if values.isEmpty then Set.empty
-    else kinds.collect { case (kind, known) if values.forall(_.exists(known)) => kind }.toSet
+  /** The values at the path, without a 0 or "", which stands for none. */
+  private def valuesAt(path: KeyPath, seen: Seq[Seen]): Seq[ujson.Value] =
+    seen.flatMap(s => KeyPath.at(s.answer.body, path)).filterNot(zeroOrEmpty).distinct
+
+  /** The kinds every value was of ([[KeyFacts.matches]]). */
+  private def matches(values: Seq[ujson.Value], kinds: Map[String, Set[String]]): Set[String] =
+    val texts = values.map(textOf)
+    if texts.isEmpty then Set.empty
+    else kinds.collect { case (kind, known) if texts.forall(_.exists(known)) => kind }.toSet
+
+  /** The kinds of a name that some text was of ([[KeyFacts.someMatches]]). */
+  private def someMatches(values: Seq[ujson.Value], kinds: Map[String, Set[String]]): Set[String] =
+    val texts = values.collect { case ujson.Str(text) => text }
+    kinds.collect {
+      case (kind, known) if Seeded.NameKinds(kind) && texts.exists(known) => kind
+    }.toSet
+
+  private val Time = """\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z""".r
+
+  private def isTime(value: ujson.Value): Boolean = value match
+    case ujson.Str(text) => Time.matches(text)
+    case _               => false
 
   /** The value as a seeded id or name would be written; None for one that is neither. */
   private def textOf(value: ujson.Value): Option[String] = value match

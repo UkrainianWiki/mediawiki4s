@@ -206,8 +206,8 @@ described under [The dump tables](#the-dump-tables); the others are:
 
 ### The metadata of an answer
 
-`src/main/resources/bindings/{set}/{module path}.tsv` is to hold what a binding needs to know of a module's
-answer, a line a key. Nothing is generated from it yet
+`src/main/resources/bindings/{set}/{module path}.tsv` is to hold what a binding needs to know of a
+module's answer, a line a key. Nothing is generated from it yet
 ([design](../docs/superpowers/specs/2027-01-02-binding-metadata-design.md)). A recording makes the
 file, and a person settles what is left open:
 
@@ -215,16 +215,16 @@ file, and a person settles what is left open:
    in `target/response-oracle/`, with the container of [docker/README.md](../docker/README.md). A
    module without a binding has its entry in core's test `RecordedModules`.
 2. `sbt "recordBinding core query+blocks"` merges the recording into the file, or makes it, and prints
-   the open cells and the keys that the recording lacks. Repeating it changes nothing.
+   the open cells, the keys that the recording lacks and the module's keys beside the rows, which the
+   file does not hold. Repeating it changes nothing.
 3. Settle each cell that begins with `?` from MediaWiki's source: take the mark away, or write
-   another value, with the basis `source`.
+   another value, with the basis `source`. The note says what was seen and why a cell was left open.
 
 The file begins with `# rows: {path of the rows}`, `# generator: {true or false}` and, where the
-binding's `default` is not the prop parameter's own, `# default: {groups joined by |}`. `# unanswered: {readers joined by |}`
-is written by the recording: those readers got no answer with any of the keys, so nothing in the file is
-known of what they see. Then come the
-names of the columns and the lines, sorted by key. An empty column is `-`; `?` is an open cell, and
-`?PageId` one with a suggestion.
+binding's `default` is not the prop parameter's own, `# default: {groups joined by |}`. The recording
+writes `# unanswered: {readers joined by |}`: those readers got no answer with any of the keys, so
+nothing in the file is known of what they see. Then come the names of the columns and the lines,
+sorted by key. An empty column is `-`; `?` is an open cell, and `?PageId` one with a suggestion.
 
 | Column | Holds |
 |---|---|
@@ -234,13 +234,17 @@ names of the columns and the lines, sorted by key. An empty column is `-`; `?` i
 | `prop` | the prop values that bring it, joined by `\|`, or `always` |
 | `type` | a kind of `id-keys.tsv`, `String`, `Long`, `Boolean`, `Instant`, `Json`, `actor` (a `user` with its flags `anon`, `temp` and `userhidden`, which have no lines), or `Vector[…]` of one |
 | `presence` | `always`, `optional`, `flag` (missing is false; only a `Boolean`) or `none-if-empty` (0 or "" is none; only an id, a name, a text or a time) |
-| `basis` | of the type and of the presence, `{type}/{presence}`: `recorded`, `table` (a `*` line of `id-keys.tsv`) or `source`; `-` for an open one |
+| `basis` | of the type and of the presence, `{type}/{presence}`: `recorded`, `table` (a `*` line of `id-keys.tsv`, for a type) or `source`; `-` for an open one. What a recording cannot show needs `source`: an `always`, a `none-if-empty`, a kind, and that an id, a text or a time is `optional` |
 | `note` | why; without a tab or a comment's marks, as it is for the scaladoc |
 
-A recording never changes a settled cell. Where it contradicts one, the command says so and ends with
-status 1: a mistake in the file is corrected by hand, and so is a line whose key is gone. The rules by
-which a recording fills in a cell are in `BindingMerge` and its spec. A wrong one is corrected there,
-with a made-up recording, and not in the file alone.
+A recording never changes a settled cell. Where it contradicts one, the command says so and ends
+with status 1, each time: a mistake in the file is corrected by hand, and so is a line whose key is
+gone. Where the source does give a second JSON type, `recorded as: integer, string` in the note of a
+type with the basis `source` says that it is known. Three things stay unseen and are for the review:
+a number with a fraction that was whole in every row, an id or a name settled as `Long` or `String`
+because neither its key nor a seeded value told, and the keys of a state that was not seeded. The
+rules by which a recording fills in a cell are in `BindingMerge` and its spec. A wrong one is
+corrected there, with a made-up recording, and not in the file alone.
 
 ### MediaWiki added or changed a parameter
 
