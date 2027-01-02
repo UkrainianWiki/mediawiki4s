@@ -93,6 +93,7 @@ private[expand] final class Run(
   /** What `{{PAGESINCATEGORY:…}}` was told of categories, `None` past the limit. */
   private val categories = mutable.HashMap.empty[PageTitle, Option[Option[CategorySize]]]
   private val headingsOf = mutable.HashMap.empty[PageTitle, HeadingLines]
+  private val partTagsOf = mutable.HashMap.empty[PageTitle, PartTags]
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
 
@@ -378,9 +379,18 @@ private[expand] final class Run(
   def headings(page: PageTitle, text: String): HeadingLines =
     headingsOf.getOrElseUpdate(page, HeadingLines(text, goesThrough))
 
-  /** Tells that a call goes through `length` characters of a page, or to the next of its nodes or
-    * lines, which takes as long as [[Run.Step]] of them. This MediaWiki bounds by the time alone:
-    * each of many calls may look for another part of one long page.
+  /** The tags of `page`, which has the text `document`, that name its parts. */
+  def partTags(page: PageTitle, document: Document): PartTags =
+    partTagsOf.getOrElseUpdate(page, PartTags(document, LabeledSections.tags(site.general.lang)))
+
+  /** Whether the page has passed the limit of nodes, so that the notice of this stands for each
+    * text from here on.
+    */
+  def isPastNodes: Boolean = nodes > limits.nodes
+
+  /** Tells that a call goes through `length` characters of a page, or to the next of its lines,
+    * which takes as long as [[Run.Step]] of them. This MediaWiki bounds by the time alone: each of
+    * many calls may look for another part of one long page.
     */
   def goesThrough(length: Long): Unit =
     gone += length

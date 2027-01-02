@@ -61,6 +61,21 @@ class LabeledSectionsSpec extends AnyFlatSpec with Matchers:
     saved.text shouldBe "перша {{#lst:Твір|а}}"
   }
 
+  "A long page of many parts" should "be put in whole, one part a call" in {
+    for (parts, calls) <- Vector(300 -> 50, 400 -> 30) do
+      withClue(s"$parts parts of $calls calls: "):
+        def each(made: Int => String) = (1 to parts).map(made).mkString
+        val work =
+          each(n => s"<section begin=v$n/>${"{{v|x}} word, " * calls}<section end=v$n/>\n")
+        val source = PageSource.of(
+          Map(PageTitle("Твір") -> work, PageTitle("Шаблон:V") -> "{{{1}}}")
+        )
+        val page = Expander(wiki.site, source)
+          .expand(Page, each(n => s"{{#lst:Твір|v$n}}\n"), wiki.at)
+        page.problems shouldBe empty
+        page.text shouldBe each(_ => "x word, " * calls + "\n")
+  }
+
   "A wiki without the extension" should "leave its calls as they are" in {
     val page = Expander(Answers.saved.site, pages).expand(Page, "{{#lst:Твір|а}}", wiki.at)
     page.text shouldBe "{{#lst:Твір|а}}"

@@ -5,7 +5,9 @@ import java.util.regex.Pattern
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Stretch, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Wikitext}
+
+import PartTags.Extension
 
 /** The functions of the extension LabeledSectionTransclusion, which put in a part of a page:
   * `{{#lst:page|name}}` what stands between `<section begin=name/>` and `<section end=name/>`,
@@ -72,7 +74,8 @@ private[wikitext] object LabeledSections:
           case Right((page, document)) =>
             val frame =
               call.frame.called(document.source, page, Vector.empty, startsLine = false)
-            if call.has(Begin) then made(call, Opened(frame, document))
+            if call.has(Begin) then
+              made(call, Opened(frame, document, run.partTags(page, document)))
             else frame.called(document.nodesWithoutLinks.iterator)
 
   /** The page of this wiki that `text` names. */
@@ -182,11 +185,9 @@ private[wikitext] object LabeledSections:
   /** A page that is open in `frame`, and the text that is made of it. MediaWiki sees only the tags
     * that the page itself has, not those that its calls give or that stand in a heading.
     */
-  final private class Opened(frame: Frame, document: Document):
+  final private class Opened(frame: Frame, document: Document, tags: PartTags):
     private val run = frame.run
-    private val nodes = document.nodesWithoutLinks
     private val words = wordsOf(run.site.general.lang)
-    private val names = words.map(_.tag).toSet
     private val out = StringBuilder()
 
     def text: String = out.toString
@@ -200,31 +201,38 @@ private[wikitext] object LabeledSections:
 
     /** The place, from `at`, of the first tag that is `boundary`. */
     def find(boundary: Pattern, at: Int): Option[Int] =
-      Iterator
-        .range(at, nodes.size)
-        .find: place =>
-          run.goesThrough(Run.Step)
-          sectionAt(place).exists(isAt(boundary, _))
+      tags
+        .from(at)
+        // Past the limit of nodes no tag has its name.
+        .takeWhile(_ => !run.isPastNodes)
+        .collectFirst:
+          case (place, tag) if sectionOf(tag).exists(isAt(boundary, _)) => place
 
     /** Puts in the nodes from `at` to the first tag that is `boundary`, and gives the place of that
       * one; all that is left when there is none.
       */
     def putUntil(boundary: Pattern, at: Int): Option[Int] =
       Iterator
-        .range(at, nodes.size)
+        .range(at, tags.nodes.size)
         .find: place =>
-          run.goesThrough(Run.Step)
-          sectionAt(place) match
+          // Until then the limit of nodes is a bound.
+          if run.isPastNodes then run.goesThrough(Run.Step)
+          tags.tagAt(place).flatMap(sectionOf) match
             case Some(tag) =>
               val isHere = isAt(boundary, tag)
               if !isHere then putInside(tag)
               isHere
             case None =>
-              put(frame.called(Iterator(nodes(place))))
+              put(frame.called(Iterator(tags.nodes(place))))
               false
 
     /** Puts in what the tag at `place` holds. */
-    def putInside(place: Int): Unit = sectionAt(place).foreach(putInside)
+    def putInside(place: Int): Unit =
+      tags
+        .tagAt(place)
+        .foreach:
+          case Extension.OfPart(tag) => putInside(tag)
+          case Extension.Other(_)    => ()
 
     private def putInside(tag: Tag): Unit =
       tag.content.foreach: content =>
@@ -234,13 +242,19 @@ private[wikitext] object LabeledSections:
 
     /** Puts in `text`, no more of it than is needed to see that it has no room. */
     def put(text: String): Unit =
+      run.goesThrough(text.length)
       val room = (run.limits.includeBytes + 1 - out.length).max(0)
       out ++= (if text.length <= room then text else text.substring(0, room.toInt))
 
-    private def sectionAt(place: Int): Option[Tag] = nodes(place) match
-      case extension: Node.Extension =>
-        Some(frame.read(extension)).filter(tag => names(Stretch.lowerCase(tag.name)))
-      case _ => None
+    /** `tag` when it names a part. MediaWiki expands the pieces of any tag to see its name, which
+      * counts for the limit of nodes.
+      */
+    private def sectionOf(tag: Extension): Option[Tag] = tag match
+      case Extension.OfPart(written) =>
+        Some(frame.read(written)).filter(_.name == written.name)
+      case Extension.Other(hasContent) =>
+        frame.read(if hasContent then PartTags.WithContent else PartTags.Empty): Unit
+        None
 
     private def isAt(boundary: Pattern, tag: Tag): Boolean =
       run.goesThrough(tag.attributeText.length)

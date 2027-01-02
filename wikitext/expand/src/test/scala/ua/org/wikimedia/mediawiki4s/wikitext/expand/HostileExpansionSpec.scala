@@ -276,11 +276,36 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     val blanks = s"<section begin${" " * 1_000_000}/><section begin=${" " * 1_000_000}x/>"
     val comments = "a<!---->" * 120_000
     val inside = s"<section>${"{{a" * 300_000}</section>"
-    for text <- Vector(attributes, blanks, comments) do
+    withParts(calls("#lst", 20_000), comments).problems shouldBe empty
+    limitsOf(withParts(calls("#lstx", 20_000), comments)) should contain("nodes")
+    for text <- Vector(attributes, blanks) do
       withClue(text.take(20)):
         limitsOf(withParts(calls("#lst", 20_000), text)) should contain("includeBytes")
         withParts(calls("#lstx", 20_000), text).problems should not be empty
     limitsOf(withParts(calls("#lstx", 20_000), inside)) should contain("includeBytes")
+  }
+
+  "A long tag that many calls pass over" should "not be read again for each" in {
+    for tag <- Vector(s"<ref name='${"a" * 2_000_000}'/>", s"<ref>${"a" * 2_000_000}</ref>") do
+      withClue(tag.take(10)):
+        withParts("{{#lst:Шаблон:П|n}}" * 20_000, tag).problems shouldBe empty
+        limitsOf(withParts("{{#lstx:Шаблон:П|n}}" * 20_000, tag)) should contain("includeBytes")
+  }
+
+  "A long text that many calls put in" should "end at a limit" in {
+    val text = "a" * 2_000_000
+    for call <- Vector("{{#lst:Шаблон:П|n}}", "{{#lstx:Шаблон:П|m}}") do
+      withClue(call):
+        val page = withParts(call * 20_000, s"<section begin=n/>$text")
+        limitsOf(page) should contain("includeBytes")
+  }
+
+  "Very many tags that many calls pass over" should "end at the limit of nodes" in {
+    for tag <- Vector("<ref/>", "<section/>", "<section begin=m/>") do
+      withClue(tag):
+        val page = tag * (2_000_000 / tag.length)
+        limitsOf(withParts("{{#lst:Шаблон:П|n}}" * 20_000, page)) should contain("nodes")
+        limitsOf(withParts("{{#lstx:Шаблон:П|n}}" * 20_000, page)) should contain("nodes")
   }
 
   "A long page with very many headings" should "be gone through once for each" in {

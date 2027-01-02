@@ -194,14 +194,16 @@ private[expand] final class Frame private (
       .getOrElse(markOf(whole))
 
   /** What `tag` has, whose pieces MediaWiki expands one by one. */
-  def read(tag: Node.Extension): Tag =
-    val opening = source.substring(tag.span.start + 1, tag.content.fold(tag.span.end)(_.start))
-    val inside = opening.stripSuffix(">").stripSuffix(if tag.content.isEmpty then "/" else "")
-    val name = tag.span.in(source).slice(1, 1 + tag.tag.length)
-    val attributes = piece(inside.substring(name.length))
-    val content = tag.content.map(span => piece(span.in(source)))
-    val close = tag.content.fold("")(span => piece(source.substring(span.end, tag.span.end)))
-    Tag(piece(name), attributes, Vector.empty, content, close)
+  def read(tag: Node.Extension): Tag = read(written(tag, source))
+
+  /** The same of a tag as it is written. */
+  def read(tag: Tag): Tag =
+    tag.copy(
+      name = piece(tag.name),
+      attributeText = piece(tag.attributeText),
+      content = tag.content.map(piece),
+      close = if tag.content.isEmpty then tag.close else piece(tag.close)
+    )
 
   /** Keeps `tag`, tells its reader and gives its mark. */
   def markOf(tag: Tag): String =
@@ -345,6 +347,18 @@ private[expand] object Frame:
     var isVolatile: Boolean = false // scalafix:ok DisableSyntax.var
 
   private val ErrorStart = "<span class=\"error\">"
+
+  /** What `tag` of `source` has, as it is written there. */
+  def written(tag: Node.Extension, source: String): Tag =
+    val opening = source.substring(tag.span.start + 1, tag.content.fold(tag.span.end)(_.start))
+    val inside = opening.stripSuffix(">").stripSuffix(if tag.content.isEmpty then "/" else "")
+    Tag(
+      inside.substring(0, tag.tag.length),
+      inside.substring(tag.tag.length),
+      Vector.empty,
+      tag.content.map(_.in(source)),
+      tag.content.fold("")(span => source.substring(span.end, tag.span.end))
+    )
 
   def root(run: Run, source: String): Frame =
     val page = run.titles.pageTitle(run.page)
