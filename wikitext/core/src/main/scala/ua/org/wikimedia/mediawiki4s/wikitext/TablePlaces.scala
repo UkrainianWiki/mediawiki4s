@@ -1,25 +1,21 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
-import TablePlaces.EndTag
+import TablePlaces.*
 
 /** What an edit of a cell asks about the tables of `page`. It is found once for a page. */
 private[wikitext] final class TablePlaces(page: Document):
 
-  /** The tables with marks that stand in no other one. */
-  private val marked = TableReader.apart(page.tables.filterNot(_.isHtml).map(_.span))
-  private val markedStarts = marked.map(_.start).toArray
+  private val texts = TagTexts(page)
 
-  /** Where the first of them begins that lacks its `|}`: MediaWiki looks for it to the end of the
-    * page, also where something else ends the table in its HTML.
-    */
-  private val open: Option[Int] =
-    marked.find(table => page.source.charAt(table.end - 1) != '}').map(_.start)
+  /** The tables with marks in the page and in each tag that is a text of its own. */
+  private val marked: Map[Int, Marked] = page.tables
+    .filterNot(_.isHtml)
+    .map(_.span)
+    .groupBy(table => texts.at(table.start))
+    .map((text, tables) => text -> Marked(page, tables))
 
   /** Whether the lines in `span` are looked at for the marks of a table. */
-  def isInMarks(span: Span): Boolean =
-    open.exists(_ < span.start) || marked
-      .lift(NodeRow.lastUpTo(markedStarts, span.start))
-      .exists(span.end <= _.end)
+  def isInMarks(span: Span): Boolean = marked.get(texts.at(span.start)).exists(_.hasAround(span))
 
   /** Where calls begin that may stand for rows or cells. */
   private lazy val callLines: Array[Int] =
@@ -105,6 +101,24 @@ private[wikitext] final class TablePlaces(page: Document):
       cell -> Place(TablePlaces.cell(place, c, table), row.cells.lift(other))
 
 private[wikitext] object TablePlaces:
+
+  /** The `tables` with marks of one text. */
+  private final class Marked(page: Document, tables: Vector[Span]):
+
+    /** Those that stand in no other one. */
+    private val widest = TableReader.apart(tables)
+    private val starts = widest.map(_.start).toArray
+
+    /** Where the first of them begins that lacks its `|}`: MediaWiki looks for it to the end of the
+      * text, also where something else ends the table in its HTML.
+      */
+    private val open: Option[Int] =
+      widest.find(table => page.source.charAt(table.end - 1) != '}').map(_.start)
+
+    def hasAround(span: Span): Boolean =
+      open.exists(_ < span.start) || widest
+        .lift(NodeRow.lastUpTo(starts, span.start))
+        .exists(span.end <= _.end)
 
   private val EndTag = "(?i)</table[^<>]*>".r
 

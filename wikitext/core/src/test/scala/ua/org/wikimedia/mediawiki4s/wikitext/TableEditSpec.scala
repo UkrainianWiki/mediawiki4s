@@ -341,6 +341,24 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  /** What stands in a tag such as `<ref>` is a text of its own, with tables of its own. */
+  it should "take a mark in a cell in HTML that no table of marks in the same tag is around" in {
+    val cell = "<table><td>a</td></table>"
+    Vector(
+      s"{|\n| b <ref>$cell</ref>\n|}",
+      s"{|\n| b\n\n<ref>$cell</ref>",
+      s"<ref>\n{|\n| b\n</ref> $cell",
+      s"<poem>\n{|\n| b <ref>$cell</ref>\n|}</poem>"
+    ).foreach: page =>
+      withClue(page):
+        after(page, "a", "c\n| d") shouldBe page.replace("<td>a", "<td>c\n| d")
+    Vector(
+      s"{|\n| b $cell\n|}",
+      s"<ref>\n{|\n| b $cell</ref>",
+      s"{|\n| b <ref>\n{|\n| c\n|}</ref> $cell\n|}"
+    ).foreach(refused(EditRefusal.Value, _, "a")("c\n| d"))
+  }
+
   it should "refuse marks that count where the page is transcluded" in {
     refused(EditRefusal.Value, table, "c")(
       "<noinclude>a</noinclude>",
