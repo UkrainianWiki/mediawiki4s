@@ -61,7 +61,7 @@ A page `Page:…` is wikitext with a header and a footer in `<noinclude>` and a 
 
 ## How it is checked
 
-- **The judge** gets both extensions at `REL1_47` in a flag each (`"sections":true`, `"scans":true`), cloned once into the cache as Kartographer is. It has no scanned file: a small double of the file's handler tells the number of pages, as the truth script already does for pictures.
+- **The judge** gets both extensions at `REL1_47` in a flag each (`"lst":true`, `"scans":true`), cloned once into the cache as Kartographer is. It has no scanned file: a small double of the file's handler tells the number of pages, as the truth script already does for pictures.
 - Cases for each attribute, each error and each way to write a range; the extensions' own parser tests in `SuiteFiles`.
 - **Real works:** 100 drawn at random from each of the French, Ukrainian, Hebrew and English Wikisource, with their templates from the dumps. The bar is that of the other steps: each difference is read and has a reason.
 

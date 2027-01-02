@@ -35,7 +35,7 @@
 
 **Files:** `scripts/extension-source.sh`, `scripts/wikitext-truth.sh`, `docker/wikitext/*`; cases `sections.jsonl` in the tests of `wikitext/expand` and `wikitext/html`.
 
-- [ ] `labeledsectiontransclusion` in `extension-source.sh` by commit and sha256; the flag `"sections":true` loads it, for a wiki in uk, de, he and en.
+- [ ] `labeledsectiontransclusion` in `extension-source.sh` by commit and sha256; the flag `"lst":true` loads it, for a wiki in uk, de, he and en.
 - [ ] About 80 cases: each row of the rules in tasks 2 and 3, each of the review's points on sections, in the four languages; the answers saved for expanded text and HTML.
 - [ ] The extension's own tests (`lstParserTest`, `lsthParserTest`, `lstIncorrectParserTest`) in `SuiteFiles`, with the known failures listed. Commit.
 

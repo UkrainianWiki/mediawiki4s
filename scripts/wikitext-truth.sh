@@ -288,7 +288,8 @@ fi
 all_with() {
   local setting="\"$1\"[[:space:]]*:[[:space:]]*\(true\|{\"modules\"\|\[\)"
   if ! grep -q "$setting" "$IN"; then return 1; fi
-  if grep -v '^{"query":{\|^{"entities":\|^{"saved":' "$IN" | grep '[^[:space:]]' | grep -qv "$setting"; then
+  # Not `grep -q`, which ends at the first find: the commands before it would fail by the closed pipe.
+  if grep -v '^{"query":{\|^{"entities":\|^{"saved":' "$IN" | grep '[^[:space:]]' | grep -v "$setting" > /dev/null; then
     fail "some lines of $IN have \"$1\":true and others do not" "$NOT_STARTED"
   fi
 }
