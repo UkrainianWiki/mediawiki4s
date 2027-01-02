@@ -82,10 +82,10 @@ class MainSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "write nothing without a kept row, a recording, or a module of the set" in {
-    val empty = ujson.read(recorded)
-    empty("keptRows") = 0
+    val noRows = ujson.read(recorded)
+    noRows("keptRows") = 0
     val cases = Vector(
-      root(ujson.write(empty)) -> Module,
+      root(ujson.write(noRows)) -> Module,
       root("") -> Module,
       root(recorded) -> "query+others",
       root(recorded) -> "../samples"

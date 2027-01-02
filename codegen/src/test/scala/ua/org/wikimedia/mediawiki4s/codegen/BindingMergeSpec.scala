@@ -468,6 +468,59 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     one.note shouldBe "seen in: MediaWiki's examples only"
   }
 
+  it should "report what MediaWiki's examples show against a settled type or flag" in {
+    val before = settled(merged(fact("a", "boolean"), others).file, "a")(
+      _.copy(
+        prop = Settled("details"),
+        presence = Settled("flag"),
+        presenceBasis = Some(Basis.Source)
+      )
+    )
+    val example = fact("a", "boolean").copy(
+      examplesOnly = true,
+      falseSeen = true,
+      presentWith = Set.empty,
+      absentIn = Absent
+    )
+    val flag = again(before, example, others)
+    flag.contradictions shouldBe Vector("a: `flag`, but seen false")
+    flag.file shouldBe before
+    again(before, example.copy(falseSeen = false), others).contradictions shouldBe Vector.empty
+    again(
+      before,
+      example.copy(types = Set("string"), falseSeen = false),
+      others
+    ).contradictions shouldBe Vector("a: Boolean, but recorded as string")
+  }
+
+  it should "remember an array seen empty only, which no text or number settles" in {
+    val empty = merged(fact("list", "array"), others)
+    empty.file.lines.map(line => line.tpe -> line.note).headOption shouldBe
+      Some(Open(None) -> "recorded as: array")
+    def next(facts: KeyFact*) =
+      again(empty.file, (facts :+ others)*).file.lines.headOption.map(_.tpe)
+    next(fact("list")) shouldBe Some(Open(None))
+    next(fact("list", "array"), fact("list[]")) shouldBe Some(Settled("Vector[String]"))
+    next(fact("list", "object")) shouldBe Some(Settled("Json"))
+  }
+
+  it should "not settle a user whose object had other keys in an earlier recording" in {
+    val user = fact("params.user")
+    val anon = fact("params.anon", "boolean")
+    val rows = Seq(fact("params", "object"), user, others)
+    def typeOf(file: BindingFile) = file.lines.find(_.key == "params.user").map(_.tpe)
+    val first = merged((rows :+ anon.copy(absentIn = Absent))*).file
+    typeOf(first) shouldBe Some(Open(Some("actor")))
+    typeOf(again(first, (rows :+ anon)*).file) shouldBe Some(Open(Some("actor")))
+    typeOf(merged((rows :+ anon)*).file) shouldBe Some(Settled("actor"))
+  }
+
+  it should "escape what a key of the answer could do to a terminal" in {
+    val before = merged(fact("a\u202eb"), others).file
+    again(before, fact("a\u202eb", "integer"), others).contradictions shouldBe
+      Vector("a\\u202eb: String, but recorded as integer")
+  }
+
   it should "change nothing when the same recording is merged again" in {
     val facts = Vector(
       fact("pageid", "integer"),
