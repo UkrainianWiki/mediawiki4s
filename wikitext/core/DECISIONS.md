@@ -360,10 +360,19 @@ the memory of its text, so a tool that reads many pages keeps the values and not
 - **A link that one cell begins and another one ends** (`[[a|b</td>…<td>c]]`) is one for MediaWiki. No row is added in it, and none with one of its ends removed. Where
   the parser does not see such a link, since other marks are between the two, a list in a new row shows its `*` as text.
 - **Refused though it may do no harm:** a row in HTML behind a table that leaves its indent open (`:{|` with a `{|` in it), and one in HTML with a text in
-  no cell right behind it.
+  no cell right behind it or right before one that goes, such as a `<tbody>`; any in a table in HTML that has two empty lines one behind another between its
+  rows, which MediaWiki shows as a paragraph before the table, but not behind every line.
+- **The attributes of a `|-`** wait for the next cell with a mark, whatever stands between the two, as in MediaWiki: a caption or a row in HTML. So `TableRow.attributes` may
+  stand before the row. A `|-` in a cell in HTML without an end, `<td>a⏎|- class=x⏎| b`, would go with that cell, and the row is not removed.
+- **A footnote whose only text would go** while others use its name (`<ref name="x" />`) makes `TableRow.remove` and `TableCell.set` refuse, as Cite would show an error there.
+  All edits of a page are looked at together, so the text may be moved to another place with them. A name counts in its group, and for the list
+  (`<references>`) that shows it; a text in the `<references>` is one too. Names of digits alone are errors already and are left out.
 - **Together with other edits:** several rows added below one come in the order of the edits. A row added below one that another edit removes stands in
   its place. A row removed with a cell of it set, or removed twice, is an `Overlap`.
-- **Known gaps:** a `<ref>` with a name that only the removed row defines leaves an error where others use it, and footnotes get other numbers. What a
+- **Known gaps:** footnotes get other numbers. A footnote whose name or text a template gives, one written as `{{#tag:ref}}`, and a list that a template
+  gives (`{{reflist}}` twice on a page) are not seen, so an error may come after all. A footnote with its text in `<references>` is an error
+  there once the last place that uses it goes: @LDR@. In a broken table two texts in no cell, the first with a `<p>` or `<div>` without its end, may become one
+  paragraph when the row between them goes. What a
   call in a cell gives is not known, a `rowspan` or a row in the middle of a line.
 
 ### Pages that are broken already

@@ -534,6 +534,8 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
   private val Marks = s"|-\n| $cells || b\n"
   private val Tags = s"<tr><td>$cells</td><td>b</td></tr>"
 
+  private val Notes = "<ref name=x>a</ref><ref name=x/><references/>"
+
   private val withRows = Vector(
     "one table" -> s"{|\n${Marks * NestedTimes}|}",
     "one table in HTML" -> s"<table>${Tags * NestedTimes}</table>",
@@ -541,7 +543,8 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "tables in HTML of their own" -> s"<table>$Tags</table>" * NestedTimes,
     "a table with long blanks" ->
       s"<table>${s"\n${" " * Gap}$Tags${" " * Gap}\n" * NestedTimes}</table>",
-    "a table with many |-" -> s"{|\n${s"$Marks|-\n" * NestedTimes}|}"
+    "a table with many |-" -> s"{|\n${s"$Marks|-\n" * NestedTimes}|}",
+    "a table with footnotes" -> s"{|\n${s"|-\n| $Notes\n| $Notes\n" * NestedTimes}|}"
   )
 
   withRows.foreach: (what, text) =>
