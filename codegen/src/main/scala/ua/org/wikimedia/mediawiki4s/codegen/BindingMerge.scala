@@ -59,8 +59,12 @@ object BindingMerge:
       throw GenerationError(s"${recording.path}: the recording has no kept row of the seeded wiki")
     val known = before.fold(Map.empty[String, BindingLine])(_.lines.map(l => l.key -> l).toMap)
     val facts = Facts(recording, asked, everywhere, known.keySet)
+    val ofAnyShape = before.toVector.flatMap(shapeless)
     val lines = facts.keys
-      .filter(fact => known.contains(fact.path) || !facts.folded(fact.path))
+      .filter(fact =>
+        known.contains(fact.path) ||
+          !(facts.folded(fact.path) || ofAnyShape.exists(under(_, fact.path)))
+      )
       .map { fact =>
         known
           .get(fact.path)
@@ -80,11 +84,26 @@ object BindingMerge:
     )
     Merged(
       file,
-      before.toVector.flatMap(ofHead(_, recording, asked)) ++
+      before.toVector.flatMap(ofHead(_, recording.rows, "recorded at", asked)) ++
         before.toVector.flatMap(unknownProps(_, facts.allValues)) ++
         lines.flatMap(_.contradictions),
       notSeen.toVector.sorted
     )
+
+  /** The keys whose objects are data of any shape: the rows or a person settled them as JSON, and
+    * the file has no line of what is in them. What one wiki has there is no news.
+    */
+  private def shapeless(file: BindingFile): Vector[String] =
+    for
+      line <- file.lines
+      if line.typeBasis.exists(Set(Basis.Rows, Basis.Source))
+      tpe <- named(line.tpe)
+      if elementOf(tpe).getOrElse(tpe) == BindingFile.Json
+      if !file.lines.exists(other => under(line.key, other.key))
+    yield line.key
+
+  private def under(holder: String, key: String): Boolean =
+    Vector(".", Elements, Values).exists(mark => key.startsWith(holder + mark))
 
   /** The lines of `before` in its order, those of `merged` in their place, and after them the new
     * ones by name: the order is that of the fields, which a person gives them.
@@ -102,12 +121,16 @@ object BindingMerge:
   /** A merged line, and where the recording says otherwise. */
   private final case class Line(line: BindingLine, contradictions: Vector[String])
 
-  /** Where the head says otherwise than the recording and the snapshot. */
-  private def ofHead(file: BindingFile, recording: Recording, asked: Asked): Vector[String] =
+  /** Where the head says otherwise than the place of the rows, which `seen` them, and the snapshot.
+    */
+  private[codegen] def ofHead(
+      file: BindingFile,
+      rows: String,
+      seen: String,
+      asked: Asked
+  ): Vector[String] =
     Vector(
-      Option.when(file.rows != recording.rows)(
-        s"$Rows: ${file.rows}, but recorded at ${recording.rows}"
-      ),
+      Option.when(file.rows != rows)(s"$Rows: ${file.rows}, but $seen $rows"),
       Option.when(file.generator != asked.generator)(
         s"$Generator: ${file.generator}, but ${asked.generator} in the snapshot"
       )
@@ -126,38 +149,52 @@ object BindingMerge:
 
   // The remarks of a note, `{label}: {item}, {item}`, joined by `; `.
   private val BroughtBy = "brought by"
-  private val MissingIn = "missing in"
-  private val RecordedAs = "recorded as"
-  private val ElementsAs = "elements recorded as"
-  private val Seen = "seen"
+  private[codegen] val MissingIn = "missing in"
+  private[codegen] val RecordedAs = "recorded as"
+  private[codegen] val ElementsAs = "elements recorded as"
+  private[codegen] val Seen = "seen"
   private val SeenIn = "seen in"
-  private val ZeroOrEmpty = "0 or empty"
-  private val False = "false"
+  private[codegen] val ZeroOrEmpty = "0 or empty"
+  private[codegen] val False = "false"
   private val Reads = "reads"
   private val SomeTimes = "some times"
   private val Match = "values match"
   private val SomeMatch = "some values match"
   private val Shape = "shape"
   private val NotAnswered = "not answered to"
-  private val RemarkEnd = "; "
+  // Those of the rows tool's facts (RowMerge).
+  private[codegen] val RowTypes = "types in rows"
+  private[codegen] val RowElements = "elements in rows"
+  private[codegen] val RowKinds = "kinds in rows"
+  private[codegen] val SeenInRows = "seen in rows"
+  private[codegen] val SomeBy = "some of it by"
+  private[codegen] val Needs = "needs"
+  private[codegen] val Missing = "missing"
+  private[codegen] val Null = "null"
+  private[codegen] val Zero = "0"
+  private[codegen] val Empty = "empty"
+  private[codegen] val RemarkEnd = "; "
   private val ItemEnd = ", "
 
-  private final case class Remark(label: String, items: Set[String]):
+  private[codegen] final case class Remark(label: String, items: Set[String]):
     def text: String = s"$label: ${items.toVector.sorted.mkString(ItemEnd)}"
 
-  private def itemsOf(note: String, label: String): Option[Set[String]] =
+  private[codegen] def itemsOf(note: String, label: String): Option[Set[String]] =
     note
       .split(RemarkEnd)
       .find(_.startsWith(s"$label: "))
       .map(_.stripPrefix(s"$label: ").split(ItemEnd).toSet)
 
-  private def says(note: String, label: String, item: String): Boolean =
+  private[codegen] def says(note: String, label: String, item: String): Boolean =
     itemsOf(note, label).exists(_(item))
 
   /** Whether the note holds a reason for which a type was left open without a suggestion. */
   private def typeLeftOpen(note: String): Boolean =
-    Vector(RecordedAs, ElementsAs, Match, SomeMatch, Shape).exists(itemsOf(note, _).isDefined) ||
-      says(note, Seen, SomeTimes)
+    (Vector(RecordedAs, ElementsAs, Match, SomeMatch, Shape) ++ RowReasons)
+      .exists(itemsOf(note, _).isDefined) || says(note, Seen, SomeTimes)
+
+  /** Why the rows left a type open. */
+  private[codegen] val RowReasons = Vector(RowTypes, RowElements, RowKinds)
 
   /** The note with the remarks, those of one label joined: a note has each label once. */
   private def noteOf(remarks: Vector[Remark]): String =
@@ -189,13 +226,15 @@ object BindingMerge:
 
   /** An open type with what the recording says: a suggestion where there was none; a settled type
     * in place of a suggestion only from a `*` line or the flags beside a user, and nowhere one
-    * where the note has a reason against it. A match that is gone is no evidence against a kind.
+    * where the note has a reason against it. A suggestion that the recording agrees with is
+    * settled. A match that is gone is no evidence against a kind.
     */
   private def typeFrom(line: BindingLine, fresh: Typed): Typed =
     val before = Typed(line.tpe, line.typeBasis)
     val strong =
       fresh.basis.contains(Basis.Table) || fresh.cell == Settled(BindingFile.ActorByFlags)
-    def againstStrong = Vector(RecordedAs, Shape).exists(itemsOf(line.note, _).isDefined)
+    def againstStrong =
+      (Vector(RecordedAs, Shape) ++ RowReasons).exists(itemsOf(line.note, _).isDefined)
     // An array seen empty only is no reason against one with elements, nor against an object,
     // which PHP writes as an empty array where it has no keys.
     def noteFor(tpe: String) =
@@ -203,16 +242,19 @@ object BindingMerge:
         line.note.split(RemarkEnd).filterNot(_ == EmptyArray.text).mkString(RemarkEnd)
       else line.note
     (before.cell, fresh.cell) match
-      case (Settled(_), _) | (Open(Some(_)), Open(_))                => before
-      case (Open(None), Open(_))                                     => fresh
-      case _ if strong && !againstStrong                             => fresh
-      case (Open(None), Settled(tpe)) if !typeLeftOpen(noteFor(tpe)) => fresh
-      case _                                                         => before
+      case (Settled(_), _) | (Open(Some(_)), Open(_)) => before
+      // The rows suggest a number that no column tells more of, and the recording knows no more.
+      case (Open(Some(one)), Settled(other)) if one == other && !typeLeftOpen(line.note) => fresh
+      case (Open(None), Open(_)) if RowReasons.exists(itemsOf(line.note, _).isDefined)   => before
+      case (Open(None), Open(_))                                                         => fresh
+      case _ if strong && !againstStrong                                                 => fresh
+      case (Open(None), Settled(tpe)) if !typeLeftOpen(noteFor(tpe))                     => fresh
+      case _                                                                             => before
 
   private def joined(values: String*): String =
     values.flatMap(_.split('|')).distinct.sorted.mkString("|")
 
-  private def nested(key: String): Boolean = key.contains('.')
+  private[codegen] def nested(key: String): Boolean = key.contains('.')
 
   /** The prop value's own name when there is one; a nested key belongs to its parent's. */
   private[codegen] def groupOf(key: String, prop: Cell): Cell = prop match
@@ -230,6 +272,8 @@ object BindingMerge:
   private val Truth = "boolean"
   private val Array = "array"
   private val Object = "object"
+  private val JsonNull = "null"
+  private val MayMiss = Set(BindingFile.Optional, BindingFile.NoneIfEmpty)
   private val EmptyOrObject = Set(Array, Object)
 
   /** What the note of an open type has for an array that was seen without elements only. */
@@ -248,16 +292,18 @@ object BindingMerge:
       Set(BindingFile.Text, BindingFile.Time, BindingFile.ActorByFlags)
 
   /** The JSON type a value of the type has; None for any. */
-  private def jsonOf(tpe: String): Option[String] =
+  private[codegen] def jsonOf(tpe: String): Option[String] =
     if tpe == BindingFile.Json then None
     else if tpe == BindingFile.Truth then Some(Truth)
-    else if TextTypes(tpe) then Some(Text)
+    else if BindingFile.Shared.contains(tpe) then None
+    else if TextTypes(tpe) || BindingFile.listOf(tpe).contains(tpe.stripPrefix("one-of:")) then
+      Some(Text)
     else if elementOf(tpe).isDefined then Some(Array)
     else Some(Integer)
 
   private val VectorType = """Vector\[(.+)\]""".r
 
-  private def elementOf(tpe: String): Option[String] = tpe match
+  private[codegen] def elementOf(tpe: String): Option[String] = tpe match
     case VectorType(element) => Some(element)
     case _                   => None
 
@@ -322,7 +368,7 @@ object BindingMerge:
   private val IdKinds = IdKeys.Kinds -- TextTypes - IdKeys.NamespaceKind
 
   /** The type a cell names, settled or suggested. */
-  private def named(cell: Cell): Option[String] = cell match
+  private[codegen] def named(cell: Cell): Option[String] = cell match
     case Settled(tpe)    => Some(tpe)
     case Open(suggested) => suggested
 
@@ -334,8 +380,10 @@ object BindingMerge:
   private object Evidence:
     def of(fact: KeyFact, note: String): Evidence =
       Evidence(
-        fact.absentIn.nonEmpty || itemsOf(note, MissingIn).isDefined,
-        fact.zeroOrEmptySeen || says(note, Seen, ZeroOrEmpty),
+        fact.absentIn.nonEmpty || Vector(MissingIn, Needs).exists(itemsOf(note, _).isDefined) ||
+          Vector(Missing, Null).exists(says(note, SeenInRows, _)),
+        fact.zeroOrEmptySeen || says(note, Seen, ZeroOrEmpty) ||
+          Vector(Zero, Empty).exists(says(note, SeenInRows, _)),
         fact.falseSeen || says(note, Seen, False)
       )
 
@@ -642,7 +690,8 @@ object BindingMerge:
 
     /** Where the recording says otherwise than a settled `prop`. A value that brought no key at all
       * says nothing, and a flag's values are those of the states that were seeded. Of several parts
-      * one alone may bring the key or not, and with a part `always` every value may.
+      * one alone may bring the key or not, with a part `always` every value may, and the note has
+      * the values that the rows saw bring some of it.
       */
     private def ofProp(line: BindingLine, fact: KeyFact): Vector[String] = line.prop match
       case Settled(value) if fact.singleValued =>
@@ -650,12 +699,13 @@ object BindingMerge:
         val settled =
           if props.parts.exists(_.contains(BindingFile.Always)) then allValues
           else props.values.toSet
+        val some = itemsOf(line.note, SomeBy).getOrElse(Set.empty)
         val lacking =
           if stateFlag(fact) || props.parts.size > 1 then Set.empty
           else settled.intersect(bringing) -- fact.presentWith
         lacking.toVector.sorted
           .map(one => s"brought by $one, but not in this recording") ++
-          (fact.presentWith -- settled).toVector.sorted
+          (fact.presentWith -- settled -- some).toVector.sorted
             .map(one => s"brought by $one too, which the line lacks")
       case _ => Vector.empty
 
@@ -670,7 +720,9 @@ object BindingMerge:
             itemsOf(line.note, label).getOrElse(Set.empty)
           else Set.empty
         def others(tpe: String, types: Set[String], label: String): Option[String] =
-          val known = jsonOf(tpe).fold(types)(Set(_)) ++ excused(label)
+          // Null is read as missing.
+          val none = Set(JsonNull).filter(_ => MayMiss.exists(Settled(_) == line.presence))
+          val known = jsonOf(tpe).fold(types)(Set(_)) ++ excused(label) ++ none
           Some(types -- known).filter(_.nonEmpty).map(_.toVector.sorted.mkString(ItemEnd))
         val elements = for
           element <- elementOf(tpe)
@@ -694,7 +746,12 @@ object BindingMerge:
 
     private def ofPresence(line: BindingLine, fact: KeyFact): Vector[String] = line.presence match
       case Settled(BindingFile.Always) =>
-        fact.absentIn.map((state, reader) => s"`always`, but missing in $state for $reader")
+        fact.absentIn.map { (state, reader) =>
+          val missing = s"missing in $state for $reader"
+          if line.presenceBasis.contains(Basis.Rows) then
+            s"`always` by the rows, but $missing in the recording"
+          else s"`always`, but $missing"
+        }
       case Settled(BindingFile.Flag) => flagProblem(line, fact).toVector
       case Settled(BindingFile.Optional) if fact.zeroOrEmptySeen && undone(line) =>
         Vector(s"`optional`, but seen $ZeroOrEmpty")

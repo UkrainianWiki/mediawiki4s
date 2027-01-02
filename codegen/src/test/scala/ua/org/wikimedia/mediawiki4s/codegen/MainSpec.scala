@@ -42,6 +42,10 @@ class MainSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val status = Main.execute("record-binding" +: args.toList, root, PrintStream(err))
     status -> err.toString(StandardCharsets.UTF_8)
 
+  private def rowsOf(root: Path): Path =
+    root.resolve("target/binding-rows").resolve(s"$Module.json")
+
+  private val rows = TestModules.resource(s"/rows/$Module.json")
   private val recorded = TestModules.resource(s"/recordings/$Module.json")
 
   "record-binding" should "write a new file and say what is open" in {
@@ -99,6 +103,55 @@ class MainSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       said should not be empty
       Files.exists(r.resolve("codegen")) shouldBe false
     }
+  }
+
+  it should "merge the facts of the rows, the recording or both" in {
+    val alone = root("")
+    write(rowsOf(alone), rows)
+    run(alone, "sample", Module) match
+      case (status, said) =>
+        status shouldBe 0
+        said should include(s"$Module: 2 keys")
+        said should include("no target/response-oracle/")
+    def presences(root: Path) =
+      BindingFile
+        .parse(Module, Files.readString(fileOf(root)))
+        .lines
+        .map(l => (l.key, l.tpe.text, l.presence.text, l.presenceBasis))
+    val byRows = Some(Basis.Rows)
+    presences(alone) shouldBe Vector(
+      ("pageid", "PageId", "always", byRows),
+      ("size", "?Long", "always", byRows)
+    )
+    val both = root(recorded)
+    write(rowsOf(both), rows)
+    val (status, said) = run(both, "sample", Module)
+    // the recording had rows without the key that the rows always have
+    status shouldBe 1
+    said should include("pageid: `always` by the rows, but missing in example state")
+    val first = Files.readString(fileOf(both))
+    run(both, "sample", Module) match
+      case (status, _) => status shouldBe 1
+    Files.readString(fileOf(both)) shouldBe first
+  }
+
+  it should "say how many cells each source settled" in {
+    val r = root("")
+    write(rowsOf(r), rows)
+    run(r, "sample", Module) match
+      case (_, said) => said should include("settled: rows 5")
+  }
+
+  it should "refuse rows of another module" in {
+    val r = root("")
+    val other = ujson.read(rows)
+    other("path") = "query+others"
+    write(rowsOf(r), ujson.write(other))
+    run(r, "sample", Module) match
+      case (status, said) =>
+        status shouldBe 1
+        said should include(s"target/binding-rows/$Module.json is of query+others")
+    Files.exists(fileOf(r)) shouldBe false
   }
 
   it should "name a file that is not UTF-8" in {

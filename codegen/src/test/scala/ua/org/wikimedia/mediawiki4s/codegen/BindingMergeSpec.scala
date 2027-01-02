@@ -693,6 +693,21 @@ class BindingMergeSpec extends AnyFlatSpec with Matchers:
     again(list.file, fact("a", "array")).contradictions shouldBe empty
   }
 
+  it should "take a closed list and a shared enum as texts" in {
+    Vector("one-of:Kind", "ChangeType").foreach { tpe =>
+      val person = settled(merged(fact("a"), others).file, "a")(
+        _.copy(tpe = Settled(tpe), typeBasis = Some(Basis.Source))
+      )
+      withClue(tpe) {
+        again(
+          person.copy(lists = Vector(ClosedList("Kind", Vector("x")))),
+          fact("a"),
+          others
+        ).contradictions shouldBe empty
+      }
+    }
+  }
+
   it should "report the same of the same recording, however often it is merged" in {
     val first = merged(fact("a", "integer"), others)
     val two = Vector(fact("a", "integer", "string"), others)
