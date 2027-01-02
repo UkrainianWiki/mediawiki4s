@@ -181,6 +181,8 @@ final case class Proofreader(wiki: String, account: String, read: ProofreadRead)
   *   whether pages of some wiki are not known, as its edit history files are not read
   * @param unavailable
   *   whether a row asks for the pages of a wiki that has no proofreading
+  * @param beforeLevels
+  *   whether the activity began before the edits told the levels of pages
   */
 final case class Proofreading(
     by: Vector[Proofreader],
@@ -189,11 +191,12 @@ final case class Proofreading(
     onlyDeleted: Vector[String],
     on: Vector[String],
     unread: Boolean,
-    unavailable: Boolean
+    unavailable: Boolean,
+    beforeLevels: Boolean
 ):
 
-  /** Whether the pages proofread are not known, for either reason. */
-  private[metrics] def isUnknown: Boolean = unread || unavailable
+  /** Whether the pages proofread are not known, for any of the reasons. */
+  private[metrics] def isUnknown: Boolean = unread || unavailable || beforeLevels
 
   /** The accounts that raised a page. */
   private[metrics] def raisedBy: Set[String] =
@@ -203,6 +206,12 @@ final case class Proofreading(
       .toSet
 
 object Proofreading:
+
+  /** Since when edits tell the levels of pages: the change-tags were turned on for all Wikisources
+    * then, and no earlier edit has them.
+    */
+  private[metrics] val LevelsSince: Instant = Instant.parse("2021-12-02T12:15:17Z")
+
   val Nothing: Proofreading =
     Proofreading(
       Vector.empty,
@@ -211,7 +220,8 @@ object Proofreading:
       Vector.empty,
       Vector.empty,
       unread = false,
-      unavailable = false
+      unavailable = false,
+      beforeLevels = false
     )
 
 /** What was left out of an activity's counts, or needs a look. It never holds a name. */
@@ -328,6 +338,9 @@ enum Note:
     * extension ProofreadPage is not installed there.
     */
   case NoProofreading(line: Long, wiki: String)
+
+  /** The pages proofread are not known, since the activity began before the edits told levels. */
+  case BeforeLevels
 
   /** Pages counted as proofread whose earlier edits tell no level: they may have been so before. */
   case LevelUnknown(n: Int)
@@ -1080,7 +1093,8 @@ final class Collector private[metrics] (
       onlyDeleted,
       works.map((wiki, _) => wiki),
       gathered.unread,
-      gathered.unavailable
+      gathered.unavailable,
+      activity.proofreadWikis.nonEmpty && period.from.isBefore(Proofreading.LevelsSince)
     )
 
   /** What the editors named did on the wikis of their rows. `evidence` tells whom a wiki has where
