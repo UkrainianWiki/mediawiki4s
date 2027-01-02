@@ -102,7 +102,7 @@ object BindingMerge:
       if !file.lines.exists(other => under(line.key, other.key))
     yield line.key
 
-  private def under(holder: String, key: String): Boolean =
+  private[codegen] def under(holder: String, key: String): Boolean =
     Vector(".", Elements, Values).exists(mark => key.startsWith(holder + mark))
 
   /** The lines of `before` in its order, those of `merged` in their place, and after them the new
@@ -130,7 +130,7 @@ object BindingMerge:
       asked: Asked
   ): Vector[String] =
     Vector(
-      Option.when(file.rows != rows)(s"$Rows: ${file.rows}, but $seen $rows"),
+      Option.when(file.rows != rows)(s"$Rows: ${Shown(file.rows)}, but $seen ${Shown(rows)}"),
       Option.when(file.generator != asked.generator)(
         s"$Generator: ${file.generator}, but ${asked.generator} in the snapshot"
       )
@@ -142,7 +142,7 @@ object BindingMerge:
       line <- file.lines
       props <- line.props.toVector
       value <- props.values.filterNot(values)
-    yield s"${line.key}: $value is no value of the module's prop"
+    yield s"${Shown(line.key)}: ${Shown(value)} is no value of the module's prop"
 
   private val Rows = "rows"
   private val Generator = "generator"
@@ -250,6 +250,9 @@ object BindingMerge:
       case _ if strong && !againstStrong                                                 => fresh
       case (Open(None), Settled(tpe)) if !typeLeftOpen(noteFor(tpe))                     => fresh
       case _                                                                             => before
+
+  /** The flags that a user is read by, which then get no line. */
+  private[codegen] val ActorFlags = Set("anon", "temp")
 
   private def joined(values: String*): String =
     values.flatMap(_.split('|')).distinct.sorted.mkString("|")
@@ -419,13 +422,11 @@ object BindingMerge:
     private def nameOf(path: String): String = path.drop(parentOf(path).length)
 
     private val User = "user"
-    private val ActorFlags = Set("anon", "temp")
-    private val FoldedFlags = ActorFlags + "userhidden"
 
     /** The flags beside the user at `path`, when it is one read by its flags. */
     private def flagsOf(path: String): Set[String] =
-      val beside = FoldedFlags.filter(flag => byPath.contains(parentOf(path) + flag))
-      if nameOf(path) == User && beside.exists(ActorFlags) then beside else Set.empty
+      if nameOf(path) == User then ActorFlags.filter(flag => byPath.contains(parentOf(path) + flag))
+      else Set.empty
 
     /** Whether the key is a flag that a user beside it is read by. */
     def folded(path: String): Boolean =
@@ -658,8 +659,10 @@ object BindingMerge:
     private def typeRemarks(fact: KeyFact, typed: Typed): Vector[Remark] =
       val values = valued(fact)
       val kinds = named(typed.cell).map(tpe => elementOf(tpe).getOrElse(tpe)) match
-        case Some(tpe) => Set(tpe)
-        case None      => NameKinds
+        // Numbers are often equal by chance, so that a match settles nothing; a person sees it.
+        case Some(BindingFile.Number) => IdKinds
+        case Some(tpe)                => Set(tpe)
+        case None                     => NameKinds
       def odd(types: Set[String], plain: Set[String]): Set[String] =
         if types.size > 1 || !types.subsetOf(plain) then types else Set.empty
       val unknown = typed.cell == Open(None)
@@ -749,19 +752,20 @@ object BindingMerge:
 
     private def ofPresence(line: BindingLine, fact: KeyFact): Vector[String] = line.presence match
       case Settled(BindingFile.Always) =>
-        fact.absentIn.map { (state, reader) =>
-          val missing = s"missing in $state for $reader"
+        val seen = fact.absentIn.map((state, reader) => s"missing in $state for $reader") ++
+          Option.when(fact.zeroOrEmptySeen && undone(line))(s"seen $ZeroOrEmpty")
+        seen.map(seen =>
           if line.presenceBasis.contains(Basis.Rows) then
-            s"`always` by the rows, but $missing in the recording"
-          else s"`always`, but $missing"
-        }
+            s"`always` by the rows, but $seen in the recording"
+          else s"`always`, but $seen"
+        )
       case Settled(BindingFile.Flag) => flagProblem(line, fact).toVector
       case Settled(BindingFile.Optional) if fact.zeroOrEmptySeen && undone(line) =>
         Vector(s"`optional`, but seen $ZeroOrEmpty")
       case _ => Vector.empty
 
-    /** Whether 0 or "" undoes a settled `optional`: for an id, a name or a time it is none. An
-      * empty text may be one, as a person has read then.
+    /** Whether 0 or "" undoes a settled `always` or `optional`: for an id, a name or a time it is
+      * none. An empty text may be one, as a person has read then.
       */
     private def undone(line: BindingLine): Boolean =
       named(line.tpe).exists(BindingFile.NoneByEmpty)

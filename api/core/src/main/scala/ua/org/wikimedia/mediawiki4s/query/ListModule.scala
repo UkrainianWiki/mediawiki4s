@@ -24,7 +24,9 @@ object ListModule:
     def request: ApiRequest = ApiRequest("query", ("list" -> Single(name)) +: params)
     def decodeBatch(response: ApiResponse): Vector[A] =
       val path = (name +: below).mkString(".")
-      val rows = (name +: below).foldLeft(response.body.obj.get("query")) { (holder, key) =>
+      val answer = response.body.obj.get("query").flatMap(_.obj.get(name))
+      // What holds the rows may be null, as the rows may: there are none.
+      val rows = below.foldLeft(answer) { (holder, key) =>
         holder.filter(_ != ujson.Null).flatMap {
           case obj: ujson.Obj => obj.value.get(key)
           case _              =>

@@ -55,8 +55,6 @@ object RowMerge:
   private val Object = "object"
 
   private val User = "user"
-  private val ActorFlags = Set("anon", "temp")
-  private val FoldedFlags = ActorFlags + "userhidden"
   private val ActorKind = "Actor"
 
   /** The types that say only what JSON type a value has. */
@@ -93,14 +91,15 @@ object RowMerge:
     private def nameOf(path: String): String = path.drop(parentOf(path).length)
 
     private def flagsOf(path: String): Set[String] =
-      val beside = FoldedFlags.filter(flag => byPath.contains(parentOf(path) + flag))
-      if nameOf(path) == User && beside.exists(ActorFlags) then beside else Set.empty
+      if nameOf(path) == User then ActorFlags.filter(flag => byPath.contains(parentOf(path) + flag))
+      else Set.empty
 
     private def folded(path: String): Boolean =
       flagsOf(parentOf(path) + User)(nameOf(path)) && byPath.contains(parentOf(path) + User)
 
     /** The keys that get a line: an array's elements and a map's values are in their parent's, and
-      * the flags that a user is read by in the user's.
+      * the flags that a user is read by in the user's. That it is hidden from others (`userhidden`)
+      * is none of these: no reader of a user tells it.
       */
     val keys: Vector[RowKey] = facts.keys.filterNot(key =>
       key.path.endsWith(Elements) || key.path.endsWith(Values) ||
@@ -277,12 +276,20 @@ object RowMerge:
             values <- byPath.get(key.path + Elements)
           yield unread(element, values)
           val types = unread(tpe, key) ++ elements.getOrElse(Set.empty)
+          // The kind that the columns of a plain type have, where nobody knows which.
+          val kinds = byPath
+            .get(key.path + Elements)
+            .filter(_ => elementOf(tpe).isDefined)
+            .getOrElse(key)
+            .kinds
           val flagged = flagsOf(key.path).forall(flag => lined(parentOf(key.path) + flag))
           val other = rows match
             case _ if types.nonEmpty => Some(s"${said(types)} in the rows")
             case Settled(BindingFile.ActorByFlags) if flagged && tpe == ActorKind        => None
             case Settled(kind) if kind != tpe && !Plain(elementOf(kind).getOrElse(kind)) =>
               Some(byRows(kind))
+            case _ if kinds.size > 1 && Plain(elementOf(tpe).getOrElse(tpe)) =>
+              Some(s"of the kinds ${said(kinds)} in the rows")
             case _ => None
           against(line, "type", tpe, line.typeBasis, other)
 

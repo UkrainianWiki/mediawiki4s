@@ -241,7 +241,10 @@ class BindingCodeSpec extends AnyFlatSpec with Matchers:
   it should "tell alternatives from what has to be asked for together" in {
     def brought(prop: String) =
       unwrapped(rendered(id, line("a", prop, "Boolean", "flag", group = "seen")))
-        .split("What it is\\.").last.takeWhile(_ != '*').trim
+        .split("What it is\\.")
+        .last
+        .takeWhile(_ != '*')
+        .trim
     brought("ids|title") shouldBe "`enprop=ids` or `enprop=title`."
     brought("ids|title|user") shouldBe "`enprop=ids`, `enprop=title` or `enprop=user`."
     brought("ids&comment") shouldBe "`enprop=ids` and `enprop=comment`."
@@ -281,8 +284,12 @@ class BindingCodeSpec extends AnyFlatSpec with Matchers:
     both(refused(id, line(odd).copy(doc = "")))
     both(refused(id, line(odd).copy(presence = Cell.Open(None))))
     both(refused(id, line("a", odd)))
-    both((the[GenerationError] thrownBy render(reports, fixed.copy(lines = Vector(line(odd)))))
-      .getMessage)
+    both(
+      (the[GenerationError] thrownBy render(
+        reports,
+        fixed.copy(lines = Vector(line(odd)))
+      )).getMessage
+    )
     both((the[GenerationError] thrownBy render(entries, file(id).copy(rows = odd))).getMessage)
   }
 

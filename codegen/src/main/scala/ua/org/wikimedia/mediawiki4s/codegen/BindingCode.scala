@@ -20,7 +20,7 @@ object BindingCode:
     *   what the renderer wrote of the module's parameters, which the entry points take
     */
   def render(config: SetConfig, model: ApiModule, file: BindingFile, params: Rendered): String =
-    val open = file.open.map((key, column) => s"$key: $column is open")
+    val open = file.open.map((key, column) => s"${Shown(key)}: $column is open")
     val problems =
       open ++ Option.unless(open.nonEmpty)(moduleProblems(model, file)).toVector.flatten
     stopOn(file, problems)
@@ -53,7 +53,7 @@ object BindingCode:
       Option.when(model.group != ApiGroup.List)("only the binding of a list is generated"),
       Option.when(model.deprecated)("the module is deprecated"),
       Option.when(belowOf(model, file).isEmpty)(
-        s"its rows are not under query.${model.name}, but at ${file.rows}"
+        s"its rows are not under query.${model.name}, but at ${Shown(file.rows)}"
       ),
       Option.when(file.generator != model.generator)(
         s"`generator` is ${file.generator}, but ${model.generator} in the snapshot"
@@ -78,9 +78,9 @@ object BindingCode:
       file.default.map(_ => "a fixed row has no groups, and there is no `# default`")
     ).flatten ++ file.lines.flatMap { line =>
       Vector(
-        Option.when(line.group != Settled(""))(s"${line.key}: a fixed row has no groups"),
+        Option.when(line.group != Settled(""))(s"${Shown(line.key)}: a fixed row has no groups"),
         Option.unless(always(line))(
-          s"${line.key}: the module has no parameter `$PropName`, so its prop is `always`"
+          s"${Shown(line.key)}: the module has no parameter `$PropName`, so its prop is `always`"
         )
       ).flatten
     }
@@ -160,7 +160,7 @@ object BindingCode:
 
   /** Why a group cannot have the name, nor a field. */
   private def nameProblem(name: String): Option[String] =
-    val quoted = s"`$name`"
+    val quoted = s"`${Shown(name)}`"
     if !Naming.isIdentifier(name) then Some(s"$quoted is not a name in Scala")
     else if Naming.HardKeywords(name) then Some(s"$quoted is a keyword of Scala")
     else if ObjectMembers(name) then Some(s"$quoted is a member of every object")
@@ -353,17 +353,27 @@ object BindingCode:
     /** What the file says that no code can be made of. */
     def problems: Vector[String] =
       val ofLines = file.lines.flatMap(line =>
-        (docProblem(line) ++
+        (docProblems(line) ++
           (if nested(line) then nestedProblems(line)
            else if row.isDefined then fieldProblems(line)
-           else topProblems(line))).map(problem => s"${line.key}: $problem")
+           else topProblems(line))).map(problem => s"${Shown(line.key)}: $problem")
       )
       if ofLines.nonEmpty then ofLines
       else
         typeProblems ++ groupProblems ++ (if row.isDefined then Vector.empty else defaultProblems)
 
-    private def docProblem(line: BindingLine): Vector[String] =
-      Vector("no `doc`: it says what the value means").filter(_ => line.doc.isEmpty)
+    /** A `doc` that is missing, or does not say which parameter a request has to have for the key:
+      * none would else look like a value that the wiki lacks.
+      */
+    private def docProblems(line: BindingLine): Vector[String] =
+      if line.doc.isEmpty then Vector("no `doc`: it says what the value means")
+      else
+        val words = line.doc.split("[^A-Za-z0-9_-]+").toSet
+        BindingMerge
+          .itemsOf(line.note, BindingMerge.Needs)
+          .fold(Vector.empty)(_.toVector.sorted)
+          .filterNot(words)
+          .map(name => s"it needs the parameter ${Shown(name)}, which its `doc` does not name")
 
     /** A name that two of the types in the object would have, and two values of one list that would
       * be one case.
@@ -408,7 +418,7 @@ object BindingCode:
           nameProblem(groupOf(line)).map(problem =>
             s"$problem; give the group another in the column `group`"
           )
-      unknown.map(value => s"$value is no value of the module's `$PropName`") ++ group ++
+      unknown.map(value => s"${Shown(value)} is no value of the module's `$PropName`") ++ group ++
         fieldProblems(line)
 
     private def nestedProblems(line: BindingLine): Vector[String] =
@@ -505,27 +515,38 @@ object BindingCode:
         "// Do not edit: change the metadata, the snapshot or the generator, then regenerate.\n" +
         ScalaText.packageClause(config.pkg)
 
-    /** What brings a key: the parts of its `prop`, each as a request writes it. */
+    /** What brings a key: one prop value of each part. MediaWiki's `prop=ids|title` asks for both,
+      * so that alternatives are written one by one.
+      */
     private def sentence(line: BindingLine): String =
       if always(line) then "Always sent."
       else
         val name = prop.fold("")(_.wireName)
-        listing(partsOf(line).map(part => ScalaText.code(s"$name=${part.mkString("|")}"))) + "."
+        val parts = partsOf(line).map(part =>
+          listing(part.map(value => ScalaText.code(s"$name=$value")), "or")
+        )
+        val all =
+          if partsOf(line).forall(_.sizeIs == 1) then listing(parts, "and")
+          else joined(parts, ", and ")
+        s"$all."
 
     /** `a, b and c`. */
-    private def listing(names: Vector[String]): String =
-      joined(joined(names.dropRight(1)) +: names.takeRight(1), " and ").stripPrefix(" and ")
+    private def listing(names: Vector[String], last: String): String =
+      joined((joined(names.dropRight(1)) +: names.takeRight(1)).filter(_.nonEmpty), s" $last ")
 
     /** When the value is none, as a sentence; nothing for one that never is. */
     private def noneOf(line: BindingLine): Option[String] =
-      val may = MayBeNone.exists(Settled(_) == line.presence)
-      (may, line.since) match
-        case (true, None)          => Some(s"$NoneText.")
-        case (true, Some(version)) => Some(s"$NoneText, and before MediaWiki $version.")
-        case (_, Some(version))    => Some(s"None before MediaWiki $version.")
-        case _                     => None
+      val reason = line.presence match
+        case Settled(BindingFile.Optional | BindingFile.NoneIfEmpty) => Some(NoneText)
+        // A flag that is not set is left out, as by a version that does not know it.
+        case Settled(BindingFile.Flag) => line.since.map(_ => "None where it is not set")
+        case _                         => None
+      (reason, line.since) match
+        case (Some(text), None)          => Some(s"$text.")
+        case (Some(text), Some(version)) => Some(s"$text, and before MediaWiki $version.")
+        case (None, Some(version))       => Some(s"None before MediaWiki $version.")
+        case _                           => None
 
-    private val MayBeNone = Set(BindingFile.Optional, BindingFile.NoneIfEmpty)
     private val NoneText = "None where the wiki has none or does not show it"
 
     /** What a scaladoc says of a field: its `doc`, what brings it, and what none means. */
@@ -575,7 +596,7 @@ object BindingCode:
         .map(line => ScalaText.code(line.key))
       val doc = ScalaText.doc(
         "  ",
-        s"The values of ${listing(keys)}. One that a later MediaWiki adds fails, and is named."
+        s"The values of ${listing(keys, "and")}. One that a later MediaWiki adds fails, and is named."
       )
       val cases = list.values.map(value =>
         s"    case ${Naming.enumCase(value)} extends ${list.name}(${Naming.stringLiteral(value)})"

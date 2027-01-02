@@ -113,7 +113,8 @@ private[mediawiki4s] object EntriesBinding:
       Fields.required[Namespace]("ns", Gate.Always) ++
       Fields.optionalId[RevisionId]("oldid", Gate.anyOf("ids"))
 
-  /** Something of it is kept from administrators too. `enprop=ids|title` and `enprop=user|userid`.
+  /** Something of it is kept from administrators too. `enprop=ids` or `enprop=title`, and
+    * `enprop=user` or `enprop=userid`.
     */
   val suppressed: Fields["suppressed" *: EmptyTuple, Boolean *: EmptyTuple] =
     Fields.flag("suppressed", Gate.parts(Seq("ids", "title"), Seq("user", "userid")))
@@ -126,8 +127,8 @@ private[mediawiki4s] object EntriesBinding:
     *   - `actor`: Who made it. `enprop=user`.
     *   - `editors`: Who changed it since. `enprop=user`. None where the wiki has none or does not
     *     show it.
-    *   - `user`: Who made it, by name or id. `enprop=user|userid`. None where the wiki has none or
-    *     does not show it.
+    *   - `user`: Who made it, by name or id. `enprop=user` or `enprop=userid`. None where the wiki
+    *     has none or does not show it.
     */
   val who: Fields[
     ("actor", "editors", "user"),

@@ -201,6 +201,12 @@ object Main:
           .flatMap(_.onlyImpossible)
           .filterNot(own)
           .map(key => s"  ${Shown(key)}: in impossible rows only, not in the file") ++
+        withoutLine(
+          merged,
+          facts.toVector.flatMap(_.keys.map(_.path)) ++
+            recording.toVector.flatMap(_.keys.map(_.path)),
+          recording.toVector.flatMap(_.foreign)
+        ).map(text => s"  without a line: $text") ++
         recorded.toVector
           .flatMap(_.notSeen)
           .map(key => s"  ${Shown(key)}: not in this recording") ++
@@ -209,6 +215,38 @@ object Main:
           .map(key => s"  ${Shown(key)}: outside the rows, not in the file"),
       (recorded.toVector ++ last).flatMap(_.contradictions).distinct
     )
+
+  /** The keys of the sources that the file has no line of, by the reason: nothing is left out
+    * without a word.
+    */
+  private def withoutLine(
+      file: BindingFile,
+      paths: Vector[String],
+      foreign: Vector[String]
+  ): Vector[String] =
+    val own = file.lines.map(_.key).toSet
+    def why(path: String): String =
+      val held = Holders.find(path.endsWith).map(path.stripSuffix(_))
+      val inside = file.lines.map(_.key).filter(BindingMerge.under(_, path)).maxByOption(_.length)
+      val dot = path.lastIndexOf('.') + 1
+      val user = s"${path.take(dot)}user"
+      if BindingMerge.ActorFlags(path.drop(dot)) && own(user) then s"read with ${Shown(user)}"
+      else if held.exists(own) then s"in the line of ${held.fold("")(Shown(_))}"
+      else
+        inside.fold("nothing says why")(key => s"inside ${Shown(key)}, which is JSON of any shape")
+    val left = paths.distinct.filterNot(own)
+    left
+      .map(why)
+      .distinct
+      .map(reason => left.filter(why(_) == reason) -> reason)
+      .appended(foreign.filterNot(own) -> "not of this module")
+      .collect {
+        case (keys, reason) if keys.nonEmpty =>
+          s"${keys.sorted.map(Shown(_)).mkString(", ")} ($reason)"
+      }
+
+  /** The ends of a path for the elements of an array and the values of an object. */
+  private val Holders = Vector("[]", "{}")
 
   /** How many cells each source settled, of the three that have a basis. */
   private def settledBy(file: BindingFile): String =
