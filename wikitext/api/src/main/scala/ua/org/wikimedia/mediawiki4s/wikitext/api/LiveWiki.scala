@@ -14,13 +14,13 @@ import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, InfoPa
 import ua.org.wikimedia.mediawiki4s.modules.{Templates, *}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBatch, QueryBuilder}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, SiteInfo, TitleText}
+import ua.org.wikimedia.mediawiki4s.wikisource.ProofreadPagesInIndex
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, StyleRules}
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{Wikidata, WikidataSettings}
-import ua.org.wikimedia.mediawiki4s.wikisource.ProofreadPagesInIndex
 import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, Wiki, WikiError}
 
 /** A wiki that is asked through its API while pages are rendered, with the settings of Wikimedia's

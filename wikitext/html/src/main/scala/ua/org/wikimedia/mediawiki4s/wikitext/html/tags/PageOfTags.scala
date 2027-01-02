@@ -4,15 +4,7 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
-  PageAnswer,
-  Problem,
-  ScansOf,
-  SignLink,
-  Tag,
-  TagPage,
-  TagPlace
-}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.TagText
 import ua.org.wikimedia.mediawiki4s.wikitext.html.math.Formulas

@@ -1,9 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, Attributes, HtmlAttributes}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.LanguageTags
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Part, Passage}
 
