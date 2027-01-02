@@ -101,6 +101,12 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
     book.languagesAsked.toVector shouldBe Vector(Vector(1, 2, 3), Vector(4, 5)).map(_.map(scan))
   }
 
+  it should "be that of the first scans that are there" in {
+    val book = LanguageBook(60, there = Set(55))
+    render(tag("from=1 to=60"), book).html should include("prp-pages-output\" lang=\"fr\"")
+    book.languagesAsked.toVector shouldBe Vector(Vector(scan(55)))
+  }
+
   "More than a thousand scans" should "be too many for a tag" in {
     val page = render(tag("from=1"), Book(1001))
     kinds(page) shouldBe empty

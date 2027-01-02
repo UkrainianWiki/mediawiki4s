@@ -55,11 +55,24 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
 
     /** The language of all scans of `work`, `None` when they have several. */
     private def languageOf(work: Chosen): Option[String] =
-      // Those of a file have the language of its index page, so a part of them tells it.
-      val asked = if work.isFile then work.scans.take(AskedAtOnce) else work.scans
-      val told = page.scanLanguages(asked.map(_.title)).values.map(LanguageTags.html).toSet
+      val scans = work.scans.map(_.title)
+      val asked = if work.isFile then someOf(scans) else scans
+      val told = page.scanLanguages(asked).values.map(LanguageTags.html).toSet
       if asked.isEmpty || told.size > 1 then None
       else Some(told.headOption.getOrElse(LanguageTags.html(page.facts.ofWiki)))
+
+    /** Those of `scans`, all of one file, that tell its language: each that is there has that of
+      * the index page.
+      */
+    private def someOf(scans: Vector[PageTitle]): Vector[PageTitle] =
+      val first = scans.take(AskedAtOnce)
+      if first.exists(isSaved) then first
+      else
+        val saved = scans.filter(isSaved).take(AskedAtOnce)
+        if saved.isEmpty then first else saved
+
+    private def isSaved(scan: PageTitle): Boolean =
+      titles.parsed(scan).flatMap(page.source).exists(_ != PageAnswer.Missing)
 
     /** The scans that the tag asks for, or the key of the message that says what is wrong. */
     private def chosen(attributes: Map[String, String]): Either[String, Chosen] =
