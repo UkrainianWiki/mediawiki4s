@@ -216,7 +216,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **A bound of our own** comes after it: in one expansion these functions put in and compare at most 20 times `includeBytes` of characters, 42 million with MediaWiki's limits; each line that `{{#lsth:}}` looks at counts as 10, and so does each node past the
   limit of nodes. A call after that stays as it is written, with the problem `OverLimit(includeBytes)`. MediaWiki has only its limit of time there.
 - **Gap: a whole page put in many times is not bounded** when it gives little: 2,000 calls of `{{#lst:a}}` without a part, or of `{{:a|x}}`, for a page with 280,000 comments take 6 seconds, and 5,000 take 32. Nothing counts there but the time.
-- **Gap: a page that puts itself in by `{{#lsth:}}` to the last depth**, with headings in it, differs there: a heading or two more than MediaWiki gives, or one where it gives only the notice of the depth. 5 of 5,012 pages by chance do, no other differs by these functions.
+- **Gap: a page that puts itself in by `{{#lsth:}}` to the last depth**, with headings in it, differs there: a heading or two more than MediaWiki gives, or one where it gives only the notice of the depth. 5 of 7,962 pages by chance do, no other differs by these functions.
 - **The category of pages that ask for a part which is not there** is not in `Expansion.categories`, as none is that only finds pages with something in them.
 
 ## Limits, files and redirects
