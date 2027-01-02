@@ -261,8 +261,8 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
 
   it should "add one row twice, and keep the blanks of one in the place of another" in {
     val page = parse("{|\n| a\n|}")
-    page.edited(Vector.fill(2)(page.tables.head.addRow(Vector("x")))) shouldBe
-      "{|\n| a\n|-\n| x\n|-\n| x\n|}"
+    page.edited(Vector.fill(2)(page.tables.head.addRow(Vector("b=c")))) shouldBe
+      "{|\n| a\n|-\n| b=c\n|-\n| b=c\n|}"
     val html = parse("<table>\n <tr><td>a</td></tr>\n <tr><td>b</td></tr>\n</table>")
     val first = row(html, "a")
     html.edited(Vector(first.remove, html.tables.head.addRow(Vector("x"), first))) shouldBe
@@ -451,6 +451,7 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
     val page = s"<i>o\n<table>\n<tr><td>a</td></tr>\n<tr><td>''b$inner</td></tr>\n</table>"
     refused(without(page, s"''b$inner")).getMessage should include("a bold or italic text")
     without(page, "a") should not include "a</td>"
+    refused(withRow(page, "a", "''x")).getMessage should include("a bold or italic text")
     without(page.replace("<i>", ""), s"''b$inner") should not include "''b"
   }
 

@@ -357,7 +357,8 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   the cells behind it stand in the page.
 - **A mark without its end in a row in HTML** (`''`, `'''`), where an `<i>` or `<b>` is open before the table: MediaWiki may put its end behind the
   cell, where it ends the tag too. Such a row is neither removed nor added.
-- **A link that one cell begins and another one ends** (`[[a|b</td>…<td>c]]`) is one for MediaWiki. No row is added in it, and none with one of its ends removed.
+- **A link that one cell begins and another one ends** (`[[a|b</td>…<td>c]]`) is one for MediaWiki. No row is added in it, and none with one of its ends removed. Where
+  the parser does not see such a link, since other marks are between the two, a list in a new row shows its `*` as text.
 - **Refused though it may do no harm:** a row in HTML behind a table that leaves its indent open (`:{|` with a `{|` in it), and one in HTML with a text in
   no cell right behind it.
 - **Together with other edits:** several rows added below one come in the order of the edits. A row added below one that another edit removes stands in
