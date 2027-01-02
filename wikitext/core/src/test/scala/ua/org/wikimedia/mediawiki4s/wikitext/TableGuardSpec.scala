@@ -3,12 +3,13 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, TitleCodec}
 
 /** Pages changed by hand, as a wrong edit would change them, and as a right one does. */
 class TableGuardSpec extends AnyFlatSpec with Matchers:
 
-  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+  private val files = NamespaceInfo(Namespace.File, "File", None, NamespaceInfo.Case.FirstLetter)
+  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector(files)))
 
   private def parse(source: String): Document = Wikitext.parse(source, syntax)
 
@@ -269,6 +270,29 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told(page, "one" -> "[example:x y") shouldBe None
     told(page, "one" -> "[example://x y") shouldBe None
     told(page, "one" -> "[MAILTO:x@example.org y") shouldBe Some("a link to the web")
+  }
+
+  /** MediaWiki reads the caption of a file with the line around it, but not the label of a link. */
+  it should "look for both ends of a link to the web in the caption of a file" in {
+    val table = "<table><td>one</td><td>c]</td></table>"
+    val first = "<table><td>[//example.org b</td><td>one</td></table>"
+    Vector("[[File:a.png|thumb|", "[[File:a.png|thumb|d [[File:b.png|thumb|").foreach: file =>
+      val end = if file.contains("b.png") then "]]]]" else "]]"
+      withClue(file):
+        told(s"$file$table$end", "one" -> "[//example.org x") shouldBe Some("a link to the web")
+        told(s"$file$first$end", "one" -> "x]") shouldBe Some("a link to the web")
+        told(s"$file${table.replace("]", "")}$end d]", "one" -> "[//example.org x") shouldBe
+          Some("a link to the web")
+    told(s"[[a|$table]]", "one" -> "[//example.org x") shouldBe None
+    told(s"[[File:a.png|thumb|link=[//example.org b|$table]]", "c]" -> "c") shouldBe None
+  }
+
+  it should "take no protocol without an address for the beginning of a link to the web" in {
+    Vector("[https:// x", "[//", "[https://<b>x</b>", "[https://<nowiki>x</nowiki> y").foreach:
+      text =>
+        withClue(text):
+          told("<table><td>one</td><td>c]</td></table>", "one" -> text) shouldBe None
+          told(s"<table><td>$text</td><td>one</td></table>", "one" -> "x]") shouldBe None
   }
 
   it should "look at the line of a cell in HTML that the end of the page ends" in {

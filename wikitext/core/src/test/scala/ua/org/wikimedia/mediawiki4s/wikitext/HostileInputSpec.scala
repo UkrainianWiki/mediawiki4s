@@ -780,6 +780,8 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "tags in tags" -> (times("<ref>[//a ") + times("</ref>")),
     "tags of two names in one another" -> (times("<poem><ref>[//a ") + times("</ref></poem>")),
     "tags in links" -> (times("[[a|<ref>[//a ") + times("</ref>]]")),
+    "files in files" -> (times("[[File:a|[//a ") + times("]]")),
+    "parts of a file" -> ("[[File:a" + times("|[//a b") + "]]"),
     "comments in beginnings" -> times("[<!--a-->//a "),
     "comments in tags" -> ("<ref>" + times("<!--a-->[//a ]") + "</ref>"),
     "tables in tags" ->

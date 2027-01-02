@@ -7,32 +7,38 @@ import OpenWebLinks.*
 /** Where a link in brackets to the web has begun and not ended in `page`. MediaWiki looks for its
   * `]` up to the end of the line, also behind the end of a cell in HTML, which
   * [[Document.webLinks]] does not tell. Comments, links and tags of extensions are gone by then,
-  * and what stands in such a tag is a text of its own.
+  * but for the captions of files, and what stands in such a tag is a text of its own.
   */
 private final class OpenWebLinks(page: Document):
 
-  private val hidden = page.all.collect {
-    case node: (Node.Comment | Node.Ignored | Node.Link | Node.Extension) => node
-  }.toVector
+  /** What is not seen as it is written, in the order of the page. */
+  private val hidden: Vector[Hidden] = page.all
+    .flatMap:
+      case node: (Node.Comment | Node.Ignored) => Vector(Hidden(node.span, isGone = true))
+      case tag: Node.Extension                 => Vector(Hidden(tag.span, isGone = false))
+      case link: Node.Link if WebLinkReader.isFile(page, link) => aroundCaption(link)
+      case link: Node.Link => Vector(Hidden(link.span, isGone = false))
+      case _               => Vector.empty
+    .toVector
+    .sortBy(_.span.start)
+
+  /** All of a file but its caption, which MediaWiki reads with the line around it. */
+  private def aroundCaption(file: Node.Link): Vector[Hidden] =
+    val shown = file.parts.filterNot(WebLinkReader.isOption(page, _)).map(_.span)
+    (file.span.start +: shown.map(_.end))
+      .zip(shown.map(_.start) :+ file.span.end)
+      .map((start, end) => Hidden(Span(start, end), isGone = false))
 
   private val starts = hidden.map(_.span.start).toArray
 
   /** The pieces of the page that MediaWiki sees, those of one text after another. */
   private val pieces: Vector[Piece] =
-    val inTags = hidden.collect { case Node.Extension(_, _, Some(content), children) =>
-      Option.when(children.nonEmpty)(content)
-    }.flatten
-    (Span(0, page.source.length) +: inTags).flatMap(piecesOf)
+    (Span(0, page.source.length) +: TagTexts(page).spans).flatMap(piecesOf)
 
   private def piecesOf(text: Span): Vector[Piece] =
     val from = NodeRow.lastUpTo(starts, text.start - 1) + 1
     val until = NodeRow.lastUpTo(starts, text.end - 1) + 1
-    val isGone = hidden
-      .slice(from, until)
-      .collect { case node: (Node.Comment | Node.Ignored) =>
-        node.span
-      }
-      .toSet
+    val isGone = hidden.slice(from, until).filter(_.isGone).map(_.span).toSet
     val apart = TableReader.apart(hidden.slice(from, until).map(_.span))
     val begins = text.start +: apart.map(_.end)
     val ends = apart.map(span => span.start -> (if isGone(span) then "" else Marker)) :+
@@ -56,7 +62,7 @@ private final class OpenWebLinks(page: Document):
 
   private val begins =
     Pattern
-      .compile(s"\\[(?i:${AnyOf(page.syntax.protocols)})")
+      .compile(s"\\[(?i:${AnyOf(page.syntax.protocols)})${AddressRules.Rest}")
       .matcher(seen)
       .results
       .mapToInt(_.start)
@@ -84,6 +90,9 @@ private final class OpenWebLinks(page: Document):
     firstFrom(ends, at).exists(end => firstFrom(lines, at).forall(end < _))
 
 private object OpenWebLinks:
+
+  /** A part of the page that MediaWiki does not see, or sees a [[Marker]] for. */
+  private final case class Hidden(span: Span, isGone: Boolean)
 
   /** A part of the page and what MediaWiki sees behind it. */
   private final case class Piece(span: Span, behind: String)
