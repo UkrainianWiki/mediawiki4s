@@ -40,10 +40,13 @@ private[wikitext] final class CellEdit(
     Edit.Change(old, if joinsMarks(old) then Blank else s"${blankAfterMark(old.start)}$text")
 
   /** Whether nothing would be left between the `|` of the attributes and the next mark of the line.
+    * At the beginning of a line `||` is a `|` with no attributes before another one.
     */
   private def joinsMarks(old: Span): Boolean =
-    text.isEmpty && old == content.span && mark.length > TableMarks.Cells.length &&
-      mark.endsWith("|") && Seconds.exists(page.source.startsWith(_, cell.span.end))
+    val hasAttributes = mark.length > TableMarks.Cells.length ||
+      (mark == TableMarks.Cells && endsLine(cell.span.start - 1))
+    text.isEmpty && old == content.span && hasAttributes && mark.endsWith("|") &&
+    Seconds.exists(page.source.startsWith(_, cell.span.end))
 
   /** In a cell without a text it stands behind the blanks of its first line, and a blank stays
     * before what follows in the same line. A cell without any has them as the one beside it.

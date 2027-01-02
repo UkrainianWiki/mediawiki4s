@@ -238,6 +238,8 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
     after("{|\n| class=c|a||b\n|}", "a", "") shouldBe "{|\n| class=c| ||b\n|}"
     after("{|\n| class=c| a ||b\n|}", "a", "") shouldBe "{|\n| class=c|  ||b\n|}"
     after("{|\n| a||b\n|}", "a", "") shouldBe "{|\n| ||b\n|}"
+    after("{|\n||a||b\n|}", "a", "") shouldBe "{|\n|| ||b\n|}"
+    after("{|\n|c||a||b\n|}", "a", "") shouldBe "{|\n|c||||b\n|}"
     after("{|\n|a||b\n|}", "a", "") shouldBe "{|\n|||b\n|}"
     after("{|\n| class=c|a\n|b\n|}", "a", "") shouldBe "{|\n| class=c|\n|b\n|}"
     after("{|\n! class=c|a!!b\n|}", "a", "") shouldBe "{|\n! class=c| !!b\n|}"
