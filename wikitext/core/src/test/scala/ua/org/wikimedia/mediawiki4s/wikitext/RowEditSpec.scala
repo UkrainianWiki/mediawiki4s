@@ -550,7 +550,9 @@ class RowEditSpec extends AnyFlatSpec with Matchers:
   it should "see the footnotes of an image map" in {
     isLost("<imagemap>\nFile:A.png|b<ref name=x/>\n</imagemap>")
     isLost("<ref name=x/><imagemap>\nFile:A.png|b\n # <ref name=x>T</ref>\n</imagemap>")
-    isLost("<ref name=x/><imagemap>\nFile:A.png|b\nrect 0 0 9 9 [[B|<ref name=x>T</ref>]]\n</imagemap>")
+    isLost(
+      "<ref name=x/><imagemap>\nFile:A.png|b\nrect 0 0 9 9 [[B|<ref name=x>T</ref>]]\n</imagemap>"
+    )
     isKept("<ref name=x/><imagemap>\nFile:A.png|b<ref name=x>T</ref>\n</imagemap>")
   }
 
