@@ -41,7 +41,7 @@ Nearly all refusals are of cells with a line that begins with a call, which `Swa
 
 The pages showed no wrong edit, but 371 cells that were refused without need when they were emptied: in `| class=c|a||b` nothing would be left between the `|` and the `||`, and MediaWiki would show `class=c`. Such a cell now gets a blank. The comparison itself first told of some edits that were right, and was mended: footnotes of a list written by hand, numbers in the ids of equal headings, and functions of extensions that the judge's wiki lacks, whose `|` it took for marks (they write an `f` there now).
 
-Only 541 of the tables are in HTML, so the rules for those rest on the made-up cases. That the cell which changed is the one that was meant, and not another, is held by `TableEditPropertySpec`, not by this comparison.
+Only 541 of the tables are in HTML, so the rules for those rest on the made-up cases. That the cell which changed is the one that was meant, and not another, this comparison does not see; the next part does.
 
 To see that the comparison finds what is wrong, 300 pages were spoiled after the edit, with a word, a cell or a row more in some cell, or a text behind the page. All 547 edits in them were told as wrong.
 
@@ -57,4 +57,4 @@ Processor time a page, the median of 15 rounds after 15, over 996 of these artic
 | The same without the guard | 0.018 ms |
 | `edited` with a parameter of a call | 0.014 ms |
 
-So the guard costs about as much as reading the page with its tables and links once more, and the comparison. An edit of calls alone does not pay for it. Setting 60,000 cells of one page takes 2.9 s and putting them in 0.8 s: the time grows with their number.
+So the guard costs about as much as reading the page with its tables and links once more, and the comparison. An edit of calls alone does not pay for it. Setting 60,000 cells of one page takes 2.9 s and putting them in 0.8 s: the time grows with their number. That was not so for a text with the end of a line in a page of many tables: the end of each was looked for back to the last `<` of the page. One such edit behind 20,000, 40,000 and 80,000 small tables took 1.2, 3.9 and 13.6 s, and takes 0.7, 0.3 and 0.5 s since all ends are found at once (`HostileInputSpec`). A refusal of several edits costs a few readings more, to find the one at fault.

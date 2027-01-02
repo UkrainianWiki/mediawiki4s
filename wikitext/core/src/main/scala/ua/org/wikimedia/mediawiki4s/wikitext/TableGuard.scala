@@ -214,19 +214,27 @@ private[wikitext] object TableGuard:
       page.text(Span(span.end, if end < 0 then page.source.length else end))
 
   /** Whether a mark of bold or italic text without an end in a changed text has others behind it in
-    * its line: then the HTML ends and begins texts there otherwise.
+    * its line, or a tag for the same: then the HTML ends and begins texts there otherwise, as it
+    * ends such a text at the end of the line.
     */
   private def markGoesOn(changed: Vector[Changed]): Boolean =
     def goesOn(page: Document, spans: Vector[Span]): Boolean =
       val starts = spans.map(_.start).toArray
+      val (italic, bold) = (beginsOf(page, "i"), beginsOf(page, "b"))
       page.emphasis.exists: one =>
         spans
           .lift(NodeRow.lastUpTo(starts, one.span.start))
           .exists: span =>
             one.span.start < span.end && span.end < one.span.end &&
-              page.marks.in(span.end, one.span.end).nonEmpty
+              (Vector(page.marks) ++ Option.when(one.isItalic)(italic) ++ Option.when(one.isBold)(
+                bold
+              ))
+                .exists(_.in(span.end, one.span.end).nonEmpty)
     changed.headOption.exists: one =>
       goesOn(one.before, changed.map(_.old)) || goesOn(one.after, changed.map(_.now))
+
+  private def beginsOf(page: Document, tag: String): Places =
+    Places(page.tags.filter(one => one.name == tag && !one.isEnd).map(_.span))
 
   /** Whether a link to the web that one cell of a line begins has another end in the next ones. */
   private def webLinkGoesOn(
@@ -234,7 +242,7 @@ private[wikitext] object TableGuard:
       after: Document,
       changed: Vector[Changed]
   ): Boolean =
-    val meant = changed.filter(_.has(_.exists(char => char == '[' || char == ']')))
+    val meant = changed.filter(_.has(_.exists("[]\n".contains(_))))
     meant.nonEmpty && {
       val (was, is) = (OpenWebLinks(before), OpenWebLinks(after))
       meant.exists: one =>

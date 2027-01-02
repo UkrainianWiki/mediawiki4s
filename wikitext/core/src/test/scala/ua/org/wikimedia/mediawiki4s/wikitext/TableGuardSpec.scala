@@ -150,6 +150,14 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told("{|\n| one || ''two'' three\n|}", "one" -> "''x") shouldBe None
   }
 
+  it should "tell of a link to the web whose line a cell between parts or joins" in {
+    val page = "<table><td>[//example.org b</td><td>one</td><td>c]</td></table>"
+    told(page, "one" -> "\nx") shouldBe Some("a link to the web")
+    told(page.replace("one", "one\n"), "one\n" -> "x") shouldBe Some("a link to the web")
+    told(page, "one" -> "x") shouldBe None
+    told(page.replace("]", ""), "one" -> "\nx") shouldBe None
+  }
+
   /** They are gone from the line when MediaWiki looks for links to the web. */
   it should "look for the end of a link to the web behind links, tags and comments" in {
     val hidden = Vector("[[a]]", "[[a|b\nc]]", "<nowiki>]</nowiki>", "<ref>]</ref>", "<!--]\n-->")
@@ -187,6 +195,12 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told(page, "one" -> "'''x") shouldBe Some("a bold or italic text")
     told(page.replace("one", "'''one"), "'''one" -> "x") shouldBe Some("a bold or italic text")
     told("<table><td>one</td><td>b</td></table>\n''c''", "one" -> "'''x") shouldBe None
+    // It ends at the end of the line, and with it the tag there.
+    val tag = "<table><td>one</td><td><i>a\nb</td></table>"
+    told(tag, "one" -> "''x") shouldBe Some("a bold or italic text")
+    told(tag.replace("one", "''one"), "''one" -> "x") shouldBe Some("a bold or italic text")
+    told(tag, "one" -> "''x''") shouldBe None
+    told(tag, "one" -> "'''x") shouldBe None
   }
 
   /** The lines of a list go on to the end of the line, and its end ends one in HTML around it. */
