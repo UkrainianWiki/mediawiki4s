@@ -34,7 +34,7 @@ By `EditRefusedException`, with the message naming the place by row and column a
 
 | Refused | Why |
 |---|---|
-| a text with a `\|` or `!!` outside links and calls, with a line that begins with `\|` or `!`, or with a bracket, tag or comment that is not closed | it would be read as more cells. `{{!}}` is the caller's to write; nothing is escaped for them |
+| a text with a `\|`, a `{{!}}` or `!!` outside links and calls, with a line that begins with `\|` or `!`, or with a bracket, tag or comment that is not closed | it would be read as more cells. `{{!}}` is the `\|` that it gives: it is refused where a `\|` is and allowed where that is, as behind attributes that the cell has, in a link and in a cell in HTML. Nothing is escaped for the caller, who writes `<nowiki>\|</nowiki>` |
 | `set` of a cell with a line that begins with a call, and `remove` of a row with one or with a call between its `\|-` and its cells | the call may give rows or cells, and they would go with the text. `Swallowed.Drop` allows it, as for a parameter |
 | `addRow` in a table with a call between its rows, or after a row whose last cell has such a line | nobody knows where the new row stands, nor whether a merged cell from the call covers it. `Swallowed.Drop` has no meaning here: see the next part |
 | `addRow` and `remove` where a merged cell covers the row, and where `grid` is not whole | the cells of other rows would move |

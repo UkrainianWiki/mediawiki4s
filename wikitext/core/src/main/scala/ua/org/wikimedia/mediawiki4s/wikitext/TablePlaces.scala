@@ -75,6 +75,12 @@ private[wikitext] final class TablePlaces(page: Document):
   /** Where `cell` stands, for people. */
   def nameOf(cell: TableCell): String = places.get(cell).fold("a cell")(_.name)
 
+  /** The same for the innermost cell that has all of `span`. */
+  def nameAt(span: Span): Option[String] = places
+    .filter((cell, _) => cell.span.start <= span.start && span.end <= cell.span.end)
+    .minByOption((cell, _) => cell.span.end - cell.span.start)
+    .map((_, place) => place.name)
+
   private final case class Place(name: String, besides: Option[TableCell])
 
   private lazy val places: Map[TableCell, Place] =

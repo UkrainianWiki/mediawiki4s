@@ -412,6 +412,39 @@ class TableEditSpec extends AnyFlatSpec with Matchers:
   private def refusalOf(page: Document, edits: Edit*): EditRefusal =
     (the[EditRefusedException] thrownBy page.edited(edits)).reason
 
+  it should "name the edit at fault among several" in {
+    val page = parse(
+      "{{t|a=0}}\n<table><tr><td>a</td><td>b</td><td>''c'' d</td></tr></table>\n" +
+        "{|\n| e || f {{t|a=1}}\n{|\n| g\n|}\n|}"
+    )
+    def message(edits: Edit*): String =
+      (the[EditRefusedException] thrownBy page.edited(edits)).getMessage
+    val inner = cell(page, "g")
+    val outer = cells(page).find(_.tables.nonEmpty).getOrElse(fail())
+    val wrong = cell(page, "b").set("''x")
+    val calls = page.templates("t")
+    val right = Vector(cell(page, "a"), cell(page, "e"), inner).map(_.set("x"))
+    Vector(
+      Vector(wrong),
+      right :+ wrong,
+      calls.map(_.set("a", "2")).toVector ++ right :+ wrong
+    ).foreach: edits =>
+      message(edits*) shouldBe "the change in row 1, column 2 of table 1 would have the page " +
+        "read otherwise elsewhere, first a bold or italic text"
+    val twice = "two edits change the same place: "
+    message(inner.set("x"), inner.set("y")) shouldBe s"${twice}row 1, column 1 of table 3"
+    message(right :+ outer.set("y")*) shouldBe
+      s"${twice}row 1, column 2 of table 2 and row 1, column 1 of table 3"
+    message(calls.head.set("a", "1"), calls.head.set("a", "2")) shouldBe
+      s"${twice}a call outside of the tables"
+  }
+
+  it should "say what is in the old text of a cell" in {
+    val page = parse("{|\n| a<noinclude>b</noinclude>\n|}")
+    (the[EditRefusedException] thrownBy cell(page, "ab").set("x")).getMessage shouldBe
+      "row 1, column 1 of table 1 cannot be set: the old text has a mark such as <noinclude>"
+  }
+
   it should "refuse to set one cell twice, or a cell and a call in it" in {
     val page = parse("{|\n| {{t|a=1}} || || {{t|a=2}} x\n|}")
     val first = cell(page, "{{t|a=1}}")

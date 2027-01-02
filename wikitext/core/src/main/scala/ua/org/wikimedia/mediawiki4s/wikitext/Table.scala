@@ -141,7 +141,9 @@ final class TableCell private[wikitext] (
     * The page read again has this text in this cell, and every other cell, row, table, call and
     * link as before. Where that cannot be promised the change is refused with an
     * [[EditRefusedException]], here or by [[Document.edited]], whose message tells the table, the
-    * row and the column and never the text:
+    * row and the column and never the text. They count from 1, and the column counts the cells of
+    * the row as they are written, not the columns of the [[Table.grid]]. Of several edits it names
+    * the one with which the page is first read otherwise:
     *   - a text that would be more than one cell: with a `|`, a `||` or a `{{!}}` outside links and
     *     calls, a `!!` in a line of headers, a line that begins with a mark of a table, or a tag
     *     such as `</td>`. Nothing is escaped: write a `|` as `<nowiki>|</nowiki>`. Where the text
