@@ -24,10 +24,11 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
       text: String,
       source: PageSource,
       limits: Limits = Limits.Default,
-      modules: Scripting = Scripting.None
+      modules: Scripting = Scripting.None,
+      site: ExpansionSite = wiki.site
   ): Rendered =
     val rules = PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default)
-    HtmlRenderer(wiki.site, rules, source, limits, modules)
+    HtmlRenderer(site, rules, source, limits, modules)
       .render(PageTitle("Example"), text, wiki.at)
 
   /** The bytes that this thread takes to make the page of `text`. */
@@ -161,6 +162,15 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
     val source = HeadedBook("[[A]]", Map(HeadedBook.Settings -> page))
     taken(headersOf(1), source): Unit
     taken(headersOf(20), source) should be < 3 * taken(headersOf(1), source)
+  }
+
+  it should "tell of a message of its fields again after a call that was given up" in {
+    val call = PageTitle("Template:Given up")
+    val source = HeadedBook("[[A]]", Map(call -> (tag("header=1") + "{{PAGEID}}")))
+    val lacking = "proofreadpage_default_header"
+    val site = wiki.site.copy(messages = wiki.site.messages - lacking)
+    val page = render("{{Given up}}" + headersOf(2), source, site = site)
+    kinds(page) shouldBe Vector(Kind.NoVariable("pageid"), Kind.MessageNotKnown(lacking))
   }
 
   it should "tell of its contents again after a call that was given up" in {

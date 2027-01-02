@@ -137,6 +137,7 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
       * itself.
       */
     private def header(work: Chosen, value: String, attributes: Map[String, String]): String =
+      tellOfWiki()
       val own = Neighbours.map(name => name -> attributes.get(name))
       // Reading the table of contents may take long.
       val found =
@@ -188,7 +189,7 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
 
     /** The fields that the header of a work gets. */
     private val headerOf = OfWork: index =>
-      Known(fieldsOfWiki.value.ofHeader(fieldsOf(index)), fieldsOfWiki.problems)
+      Known(fieldsOfWiki.value.ofHeader(fieldsOf(index)), Vector.empty)
 
     /** The chapter that the page is in a work, and those beside it. */
     private val neighboursOf = OfWork: index =>
@@ -206,11 +207,18 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
       val links = texts.flatMap(one => IndexPage.chapters(one.text, titles))
       Known(
         if contents.isEmpty then links.drop(1) else links,
-        fieldsOfWiki.problems ++ texts.flatMap(_.problems)
+        texts.flatMap(_.problems)
       )
 
     /** The fields that index pages have here, read once. */
     private lazy val fieldsOfWiki: Known[IndexFields] = readFields()
+    private val isWikiTold = page.cell(false)
+
+    /** Tells once what is not known of these fields, and again when that call was given up. */
+    private def tellOfWiki(): Unit =
+      if !isWikiTold.value then
+        fieldsOfWiki.problems.foreach(page.tell)
+        isWikiTold.set(true)
 
     private def readFields(): Known[IndexFields] =
       val (above, below) = (page.message(ScanMessages.Above), page.message(ScanMessages.Below))
@@ -218,14 +226,26 @@ final private[html] class PagesTags(spaces: ScanNamespaces, joins: ScanJoins, ti
       val settings =
         settingsIn(Settings).orElse(settingsIn(OlderSettings).filter(ScanRanges.isTrue))
       settings.filter(ScanRanges.isTrue) match
-        case Some(json) => Known(IndexFields.ofJson(json, above, below), Vector.empty)
-        case None       =>
+        case Some(json) =>
+          Known(
+            IndexFields.ofJson(json, above, below),
+            notKnown(ScanMessages.Above, ScanMessages.Below)
+          )
+        case None =>
           val (fields, ofHeader) =
             (filledIn(ScanMessages.Fields), filledIn(ScanMessages.FieldsOfHeader))
           Known(
             IndexFields.ofMessages(fields.text, ofHeader.text, above, below),
-            fields.problems ++ ofHeader.problems
+            notKnown(
+              ScanMessages.Above,
+              ScanMessages.Below,
+              ScanMessages.Fields,
+              ScanMessages.FieldsOfHeader
+            ) ++ fields.problems ++ ofHeader.problems
           )
+
+    private def notKnown(messages: String*): Vector[Kind] =
+      messages.filter(page.ofSite(_).isEmpty).map(Kind.MessageNotKnown(_)).toVector
 
     private def settingsIn(name: String): Option[String] =
       titles.parsed(PageTitle(name)).flatMap(textOf)
