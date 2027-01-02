@@ -235,6 +235,42 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told(page.replace("\n", ""), "one" -> "[//example.org x") shouldBe Some("a link to the web")
   }
 
+  /** What stands in a tag such as `<ref>` is a text of its own. */
+  it should "look for both ends of a link to the web in the same tag" in {
+    def inTag(tag: String, first: String, second: String): String =
+      s"<$tag><table><td>$first</td><td>$second</td></table></$tag>"
+    Vector("ref", "poem").foreach: tag =>
+      withClue(tag):
+        told(inTag(tag, "one", "c]"), "one" -> "[//example.org x") shouldBe
+          Some("a link to the web")
+        told(inTag(tag, "[//example.org b", "one"), "one" -> "x]") shouldBe
+          Some("a link to the web")
+        told(s"${inTag(tag, "one", "c")} d]", "one" -> "[//example.org x") shouldBe None
+        told(s"[//example.org b ${inTag(tag, "one", "c")}", "one" -> "x]") shouldBe None
+    val inTags = s"<poem>${inTag("ref", "one", "c")} d]</poem>"
+    told(inTags, "one" -> "[//example.org x") shouldBe None
+    told(inTags.replace("<td>c", "<td>c]"), "one" -> "[//example.org x") shouldBe
+      Some("a link to the web")
+    val behind = "<table><td><ref>a</ref>one</td><td>c]</td></table>"
+    told(behind, "one" -> "[//example.org x") shouldBe Some("a link to the web")
+  }
+
+  it should "see the beginning of a link to the web with a comment in it" in {
+    Vector("[<!--c-->//example.org x", "[ht<!--]-->tps://example.org x").foreach: link =>
+      withClue(link):
+        told("<table><td>one</td><td>c]</td></table>", "one" -> link) shouldBe
+          Some("a link to the web")
+        told(s"<table><td>$link</td><td>one</td></table>", "one" -> "x]") shouldBe
+          Some("a link to the web")
+  }
+
+  it should "take only what the wiki has as the beginning of an address for one" in {
+    val page = "<table><td>one</td><td>c]</td></table>"
+    told(page, "one" -> "[example:x y") shouldBe None
+    told(page, "one" -> "[example://x y") shouldBe None
+    told(page, "one" -> "[MAILTO:x@example.org y") shouldBe Some("a link to the web")
+  }
+
   it should "look at the line of a cell in HTML that the end of the page ends" in {
     told("<table><td>[//example.org b</td><td>one", "one" -> "x]") shouldBe
       Some("a link to the web")

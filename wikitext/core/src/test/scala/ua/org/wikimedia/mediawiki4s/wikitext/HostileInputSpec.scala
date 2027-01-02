@@ -773,3 +773,34 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
         withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
           nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
       }
+
+  /** What may stand behind a table in the page when a cell gets the end of a link. */
+  private val besideLinks = Vector(
+    "tags in a row" -> times("<ref>[//a b</ref>"),
+    "tags in tags" -> (times("<ref>[//a ") + times("</ref>")),
+    "tags of two names in one another" -> (times("<poem><ref>[//a ") + times("</ref></poem>")),
+    "tags in links" -> (times("[[a|<ref>[//a ") + times("</ref>]]")),
+    "comments in beginnings" -> times("[<!--a-->//a "),
+    "comments in tags" -> ("<ref>" + times("<!--a-->[//a ]") + "</ref>"),
+    "tables in tags" ->
+      "<ref><table><td>[//a b</td><td>c]</td></table></ref>" * (Times / 2),
+    "marks written as calls" -> ("\n{|" + times("\n| a {{ ! }}<!--b-->{{!}} c]") + "\n|}")
+  )
+
+  behavior of "Document.edited with a link to the web in a cell"
+
+  besideLinks.foreach: (what, text) =>
+    it should s"look at $what without looking at the rest again and again" in {
+      val page = SmallStack:
+        Wikitext.parse(s"<table><td>one</td><td>two]</td></table>\n$text", syntax)
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        val cell = page.tables.flatMap(_.rows).flatMap(_.cells).find(_.text == "one").get
+        an[EditRefusedException] should be thrownBy
+          page.edited(Vector(cell.set("[<!--c-->//example.org x")))
+        threads.getCurrentThreadCpuTime - before
+      info(s"${nanos / 1_000_000} ms")
+      withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
