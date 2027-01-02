@@ -59,6 +59,11 @@ class PagesTagSpec extends AnyFlatSpec with Matchers:
     book.asked.count(_.startsWith("pages")) shouldBe 2
   }
 
+  "Lists of numbers that no file has" should "not take a page long" in {
+    val page = render(tag("include=1-99999") * 400, Book(2))
+    kinds(page) should contain(Unsupported.TooLong.kind)
+  }
+
   /** A work of one scan, which the page links to and which only leads to another, though the source
     * tells how far it is proofread, as a wiki may by the categories of its old pages.
     */

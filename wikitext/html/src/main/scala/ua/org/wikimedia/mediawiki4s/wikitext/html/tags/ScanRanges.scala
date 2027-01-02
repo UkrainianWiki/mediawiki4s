@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PhpNumber, Scan, ScanMessag
   * @param titleOf
   *   the scan that a name without its namespace is of
   * @param hold
-  *   counts the numbers of a list before they are made
+  *   counts what the numbers of a list take up, in characters, before they are made
   */
 final private[html] class ScanRanges(
     digits: String => String,
@@ -91,7 +91,7 @@ final private[html] class ScanRanges(
       val size = all.map(span => span.last.toDouble - span.first.number + 1).sum
       if size > MostListed then Left(ScanMessages.TooLarge)
       else
-        hold(size.toLong)
+        hold(size.toLong * OfPlace)
         Right(all.flatMap(span => span.first +: (span.first.number + 1 to span.last).map(Place.of)))
 
   private def spanOf(part: String): Option[Span] =
@@ -122,6 +122,9 @@ private[html] object ScanRanges:
     * ends without an answer when its memory does.
     */
   private val MostListed = 100_000
+
+  /** As many characters as a number of a list takes up. */
+  private val OfPlace = 20L
 
   /** What MediaWiki leaves out of a list: blanks, and a line break and a tab as PHP writes them. */
   private val Ignored = Vector(" ", "\\t", "\\n")

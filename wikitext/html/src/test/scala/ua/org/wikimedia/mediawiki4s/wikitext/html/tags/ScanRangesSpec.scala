@@ -52,7 +52,7 @@ class ScanRangesSpec extends AnyFlatSpec with Matchers:
     val held = mutable.ArrayBuffer.empty[Long]
     ranges(held += _).chosen(Map("include" -> "1-100000").get, Book) shouldBe
       Left(ScanMessages.TooLarge)
-    held.toVector shouldBe Vector(100_000L)
+    held.toVector shouldBe Vector(2_000_000L)
     ranges(held += _).chosen(Map("include" -> "1-100001").get, Book) shouldBe
       Left(ScanMessages.TooLarge)
     held should have size 1
