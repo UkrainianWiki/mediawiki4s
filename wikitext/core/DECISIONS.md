@@ -313,7 +313,8 @@ the memory of its text, so a tool that reads many pages keeps the values and not
 - **A list whose last line goes on behind its cell in HTML** is refused, coming and going, where MediaWiki then changes the page. It ends the list behind
   that line, so one with `:` or `;` ends the indent of a table that was left open before it (`:{|` with a `{|` in it, or with a `</table>` for its end).
   And it does not look for tags in the line of a list: it does not see that a `<td>` begins behind a `<caption>`, and makes no paragraphs there, nor
-  that a `<blockquote>` begins or ends. With the end of a line behind the list all are allowed.
+  that a `<blockquote>` begins or ends. With the end of a line behind the list all are allowed. Refused too is a text that brings or takes the end of
+  the line in which such a list of a `<caption>` stands, though the next cell may have no paragraphs to lose.
 - **A table of marks without its `|}`** goes on for MediaWiki to the end of the page, so marks are looked for in the HTML tables behind it too.
 - **An indented table (`:{|`)** is ended by the indent of the last `{|` before its `|}`. A table in its cell with another indent is refused, coming
   and going.

@@ -25,7 +25,7 @@ private[wikitext] object TableGuard:
           Option.when(hasNoEnd(changed))("a table without its end"),
           Option.when(endsInLine(before, changed))("a table that ends in HTML"),
           Option.when(isInLine)(looseBehind(before, changed)).flatten,
-          Option.when(isInLine && listGoesOn(changed))(ListName),
+          Option.when(isInLine && (listGoesOn(changed) || captionGoesOn(changed)))(ListName),
           Option.when(isIndentOther(before, after, changed))("the indent of a table"),
           Option.when(quotationGoesOn(before, after, changed))("a quotation")
         )
@@ -183,12 +183,7 @@ private[wikitext] object TableGuard:
     def goesOn(page: Document, spans: Vector[Span]): Boolean =
       val starts = spans.map(_.start).toArray
       val open = Indents(page).firstOpen
-      val captions = Places:
-        TableReader.apart:
-          page.tables
-            .flatMap(_.caption)
-            .map(_.span)
-            .filter(at => page.source.charAt(at.start) == '<')
+      val captions = captionsInHtml(page)
       def isMeant(list: WikiList, rest: String): Boolean =
         val at = list.span.start
         captions.hold(Span(at, at)) || Quotation.findFirstIn(rest).isDefined ||
@@ -203,6 +198,37 @@ private[wikitext] object TableGuard:
             .exists(isMeant(list, _))
     changed.headOption.exists: one =>
       goesOn(one.before, changed.map(_.old)) || goesOn(one.after, changed.map(_.now))
+
+  private def captionsInHtml(page: Document): Places = Places:
+    TableReader.apart:
+      page.tables
+        .flatMap(_.caption)
+        .map(_.span)
+        .filter(at => page.source.charAt(at.start) == '<')
+
+  /** Whether the line of a list in a caption in HTML before it ends in a changed text, and would go
+    * on behind it with the other one: as in [[listGoesOn]], the paragraphs of the next cells change
+    * with that.
+    */
+  private def captionGoesOn(changed: Vector[Changed]): Boolean =
+    def endsIn(page: Document, spans: Vector[Span]): Boolean =
+      val captions = captionsInHtml(page)
+      val places = Places(spans)
+      page.lists
+        .filterNot(_.isHtml)
+        .map(_.span)
+        .filter: list =>
+          val at = Span(list.start, list.start + 1)
+          captions.hold(at) && !places.hold(at)
+        .map(list => page.source.indexOf('\n', list.end))
+        .exists(end => end >= 0 && places.hold(Span(end, end + 1)))
+    val (parted, joined) = changed
+      .filter(one => hasLineEnd(one.before, one.old) != hasLineEnd(one.after, one.now))
+      .partition(one => hasLineEnd(one.after, one.now))
+    parted.headOption.exists(one => endsIn(one.after, parted.map(_.now))) ||
+    joined.headOption.exists(one => endsIn(one.before, joined.map(_.old)))
+
+  private def hasLineEnd(page: Document, span: Span): Boolean = page.text(span).contains('\n')
 
   /** What stands behind `span` in the last line of `list`, which begins there, if that line goes on
     * behind it.

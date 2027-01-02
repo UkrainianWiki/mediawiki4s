@@ -150,6 +150,17 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told("{|\n| one || ''two'' three\n|}", "one" -> "''x") shouldBe None
   }
 
+  /** In the line of the list MediaWiki sees no cell begin, and makes no paragraphs behind it. */
+  it should "tell of a cell that parts or joins the line of a list in a caption in HTML" in {
+    val page = "<table><caption>\n: a</caption><tr><td>one</td><td>b\nc\nd</td></tr></table>"
+    val parted = page.replace("one", "one\ntwo")
+    told(page, "one" -> "x\ny") shouldBe Some("a list")
+    told(parted, "one\ntwo" -> "x") shouldBe Some("a list")
+    told(page, "one" -> "x") shouldBe None
+    told(parted, "one\ntwo" -> "x\ny") shouldBe None
+    told(page.replace(": a", "a"), "one" -> "x\ny") shouldBe None
+  }
+
   it should "tell of a link to the web whose line a cell between parts or joins" in {
     val page = "<table><td>[//example.org b</td><td>one</td><td>c]</td></table>"
     told(page, "one" -> "\nx") shouldBe Some("a link to the web")
