@@ -33,6 +33,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   * @param files
   *   where its files are and in which sizes it shows them (`wiki.site.fileRules`), for
   *   `{{filepath:…}}`; without them such a call is left as written, with a [[Problem]]
+  * @param scanJoins
+  *   what `<pages>` writes between two scans. A wiki does not tell it in its `siteinfo`;
+  *   [[ScanJoins.on]] knows it of Wikimedia's wikis
   */
 final case class ExpansionSite(
     general: SiteInfo.General,
@@ -42,7 +45,8 @@ final case class ExpansionSite(
     interwiki: Option[Vector[SiteInfo.Interwiki]],
     specialPages: Option[SpecialPages],
     ownDigits: Boolean,
-    files: Option[FileRules] = None
+    files: Option[FileRules] = None,
+    scanJoins: ScanJoins = ScanJoins.Default
 ):
 
   /** The rules of the language `code` as this wiki has them, `None` for one that MediaWiki does not
@@ -54,6 +58,14 @@ final case class ExpansionSite(
   /** Whether the wiki has the extension Disambiguator, whose switch it lists then. */
   private[wikitext] def hasDisambiguation: Boolean =
     syntax.words.switches(ExpansionSite.Disambiguation)
+
+  /** The namespaces of scanned pages and their works, when the wiki has the extension
+    * ProofreadPage, whose tag it lists then.
+    */
+  private[wikitext] lazy val scanSpaces: Option[ScanNamespaces] =
+    Option
+      .when(syntax.words.extensionTags(ExpansionSite.TagOfScans))(syntax.titles.namespaces)
+      .flatMap(ScanNamespaces.of)
 
   /** `title` by the wiki's name for it, `None` when it is no special page that the wiki lists. */
   private[wikitext] def specialPage(title: Title): Option[Title] =
@@ -82,13 +94,15 @@ object ExpansionSite:
   /** The switch `__DISAMBIG__`, by its name. */
   private val Disambiguation = "disambiguation"
 
+  private val TagOfScans = "pages"
+
   /** The messages that an expansion asks for by itself: notices of errors, and the names of months
     * and days.
     */
   val MessageKeys: Vector[String] =
     (Notices.Keys ++ Times.Keys ++ CiteMessages.Keys ++ StyleMessages.Keys ++ MapMessages.Keys
       ++ CoordinateMessages.Keys ++ IndicatorMessages.Keys ++ ImageMapMessages.Keys
-      ++ MathMessages.Keys
+      ++ MathMessages.Keys ++ ScanMessages.Keys
       :+ "blanknamespace").sorted
 
   /** Whether the wiki `wikiId` of Wikimedia (`wikiid` among the general facts of `meta=siteinfo`,

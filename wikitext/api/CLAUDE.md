@@ -1,6 +1,6 @@
 # wikitext/api
 
-`wikitextApi` (`mediawiki4s-wikitext-api`, package `wikitext.api`, on the other published wikitext modules, the client's `core`, `ext-wikibase` and `apidocs`): `action=parse` and `action=expandtemplates` answered as MediaWiki 1.47's API does, without HTTP ([the plan](../../docs/superpowers/plans/2026-12-29-wikitext-api.md); [decisions and gaps](DECISIONS.md)).
+`wikitextApi` (`mediawiki4s-wikitext-api`, package `wikitext.api`, on the other published wikitext modules, the client's `core`, `ext-wikibase`, `ext-wikisource` and `apidocs`): `action=parse` and `action=expandtemplates` answered as MediaWiki 1.47's API does, without HTTP ([the plan](../../docs/superpowers/plans/2026-12-29-wikitext-api.md); [decisions and gaps](DECISIONS.md)).
 
 `WikitextApi.answer(params)` gives an `ApiAnswer`, errors too:
 

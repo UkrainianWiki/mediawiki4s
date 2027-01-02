@@ -188,6 +188,15 @@ object SuiteFiles:
     sha256 = "77d0a3db8645b66493f95bc38fc0fef014ee7bfd917c52018cec04cc625ec4d8"
   )
 
+  /** The tests of its extension ProofreadPage, at the commit of `scripts/extension-source.sh`. */
+  val ProofreadPage: Suite = Suite.gitHub(
+    name = "proofreadpage",
+    repository = "wikimedia/mediawiki-extensions-ProofreadPage",
+    commit = "806cb9b3f6e0080f6618108e420c79f7c5b52990",
+    folder = "tests/parser",
+    sha256 = "e457515f2f4a2145a5836c102262a4f037a400ced6f278ba7acfe5dc7b4b86bd"
+  )
+
   /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
   val UserAgent: String = "mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
 

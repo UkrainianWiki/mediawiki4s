@@ -124,7 +124,12 @@ final private[html] class LinkHolders(
         link.title.interwiki match
           case Some(prefix) => html.toWiki(prefix, link.title, link.inside)
           case None         =>
-            html.toPage(link.title, link.inside, known.look(link), known.isDisambiguation(link))
+            val look = known.look(link)
+            val scan = known.ofScan(link)
+            // The class of a scan takes the place of the one that a redirect has.
+            val shown = if scan.nonEmpty && look == Look.Redirect then Look.Plain else look
+            val more = scan ++ Option.when(known.isDisambiguation(link))(LinkHtml.Disambiguation)
+            html.toPage(link.title, link.inside, shown, more)
       val whole = replaced(putBack(replaced(text)(written))): link =>
         if link.isApart then written(link) else ""
       (openings(whole)(link => openingOf(written(link))), problems.toVector)
@@ -172,8 +177,17 @@ final private[html] class LinkHolders(
       files: Map[FileName, Boolean],
       messages: Map[String, MessageAnswer],
       mayBeDisambiguations: Set[PageTitle],
-      disambiguations: Map[PageTitle, Boolean]
+      disambiguations: Map[PageTitle, Boolean],
+      scans: Map[PageTitle, Int]
   ):
+
+    /** The classes of a link to a scan, by how far it is proofread. */
+    def ofScan(link: Held): Vector[String] =
+      scans
+        .get(titles.pageTitle(link.title))
+        .toVector
+        .flatMap: level =>
+          s"$OfScan$level" +: Option.when(isOfWork)(s"$OfScanInWork$level").toVector
 
     /** That nobody knows it is told once: it may be so of all links of a page. */
     def isDisambiguation(link: Held): Boolean =
@@ -229,6 +243,24 @@ final private[html] class LinkHolders(
       problems += Met(problem, link.number)
       Look.Plain
 
+  /** Whether the page is the index of a work, where links to scans have a class more. */
+  private lazy val isOfWork =
+    site.scanSpaces.exists(spaces => titles.parsed(page).exists(_.ns == spaces.works))
+
+  /** How far those of `linked` that are scans are proofread; the texts tell it where the source
+    * does not.
+    */
+  private def levelsOf(linked: Vector[PageTitle]): Map[PageTitle, Int] =
+    if linked.isEmpty then Map.empty
+    else
+      val told = source.scanLevels(linked)
+      val left = linked.filterNot(told.contains)
+      val texts = if left.isEmpty then Map.empty else source.pages(left)
+      val read = texts.collect { case (title, PageAnswer.Found(text, _)) =>
+        title -> ScanText.levelOf(text, site.syntax)
+      }
+      (told ++ read).collect { case (title, Some(level)) => title -> level }
+
   private def isThere(page: LinkedPage): Boolean = page != LinkedPage.Missing
 
   private lazy val known: Known = Known.ask()
@@ -267,17 +299,28 @@ final private[html] class LinkHolders(
         .filter(shown.get(_).exists(isThere))
         .toVector
         .distinct
+      val scans = held.iterator
+        .map(_.title)
+        .filter(title => isHere(title) && site.scanSpaces.exists(_.scans == title.ns))
+        .map(titles.pageTitle)
+        .filter(shown.get(_).exists(isThere))
+        .toVector
+        .distinct
       Known(
         shown,
         filesThere,
         if keys.isEmpty then Map.empty else source.messages(keys),
         hasClasses.toSet,
-        if hasClasses.isEmpty then Map.empty else source.disambiguations(hasClasses)
+        if hasClasses.isEmpty then Map.empty else source.disambiguations(hasClasses),
+        levelsOf(scans)
       )
 
 private[html] object LinkHolders:
 
   final private case class Held(title: Title, inside: String, number: Int, isApart: Boolean)
+
+  private val OfScan = "prp-pagequality-"
+  private val OfScanInWork = "quality"
 
   private val Start = "<!--LINK'\" "
   private val Holder = Pattern.compile(s"$Start([0-9]++)-->")

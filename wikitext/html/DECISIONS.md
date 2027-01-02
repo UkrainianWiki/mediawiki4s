@@ -138,6 +138,23 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **`<section begin=a/>` shows nothing, nor does what such a tag holds** (`<section begin=a>text</section>`), as in MediaWiki. [`{{#lst:}}`](../expand/DECISIONS.md#parts-of-pages-lst-lstx-lsth) puts the part in.
 - **It has a second name in a German, a Hebrew and a Portuguese wiki** (`<abschnitt>`, `<קטע>`, `<trecho>`). In a wiki of another language that name is a tag that is not supported, with the problem `NoTag`, if the wiki lists it.
 
+## Scans of a work (`<pages>`)
+
+- **They are as ProofreadPage of MediaWiki 1.47 puts them in**, where the source knows the scans (`PageSource.scans`). 313 of 326 saved cases are the same to the byte, for Ukrainian, English, Persian, Bengali, Serbian, Japanese and Chinese wikis; of the others 10 ask for a header, and `twice-1`, `raised-6` and [`chain-1`](../expand/DECISIONS.md#parts-of-pages-lst-lstx-lsth) are below and there. Of 15,600 pages by chance no other differs by these tags, but for tags that ask for a header also where they stand in `#if` or in an attribute, MediaWiki's own marks in links within links, its categories of errors and, in a Chinese wiki, the `-{R|…}-` around addresses, as on any page there ([conversion between scripts](#tables-lists-headings-and-the-rest-of-a-page) is not done).
+- **Gap: the header of a work is not there.** A tag with `header=`, or without `from`, `to` and `include`, which shows the table of contents, stays as it is written with the problem `NoScansHeader`. What is wrong with such a tag is told first, as in MediaWiki: it then shows the error.
+- **When the source does not know the scans**, the tag stays as it is written, with the problem `ScansNotKnown`. Nothing is guessed from the names of pages.
+- **The namespaces** are those with the canonical names `Page` and `Index`, else 250 and 252, and only where the wiki lists the tag ([why](../expand/DECISIONS.md#scans-of-a-work)).
+- **Whether a work is a file** is seen by the titles of its scans: `Page:{name}/1`, `/2` and so on, in their order, for `Index:{name}`. Then `from` and `to` are numbers, else titles. An index without `<pagelist>` that links to just such titles is mistaken for a file. A work without scans is never one, so MediaWiki's "no such file" is not told.
+- **A list (`include`, `exclude`) of more than 100,000 numbers** is an interval too large. MediaWiki has no limit there, and ends by its memory. So a longer one of which `exclude` leaves little is an error here alone. Each number counts as 20 characters of what a page may hold, so a page has at most some 20 such lists, and the tags after them stay as they are written.
+- **A title that an index has twice** has the number of the first one both times (`twice-1`), since the API tells only that.
+- **A link to a scan** has the class of how far it is proofread (`prp-pagequality-3`, and on an index page `quality3` too), when the source tells (`PageSource.scanLevels`), else none and no problem.
+- **The language of the scans** (`lang`) is that of their work, which a wiki may have in a field of the index page (`zh-Hant` for a work in the Chinese Wikisource, whose own is `zh`). The source tells it (`PageSource.scanLanguages`), else it is the wiki's. Scans of several languages have no `lang`, as in MediaWiki.
+- **Between two scans** stands a blank, and a hyphen at the end of a scan joins a word, but not in every wiki (`ExpansionSite.scanJoins`, [which](../expand/DECISIONS.md#scans-of-a-work)).
+- **Gap: the number of a leaf** (`12<sup>r</sup>`) is given to the wiki's template without the tag (`num=12r`), as MediaWiki does where the index counts by leaves. An index that writes `x<sup>r</sup>` itself keeps the tag there, which the API does not tell apart (`raised-6`). Any other `<sup>` stays.
+- **The style sheet of a work** (`Index:…/styles.css`) stands before the scans. One that is a redirect is not followed, as in MediaWiki.
+- **The categories** of pages with wrong attributes or an index that is not there are not told, like the other ones for the wiki's own work.
+- **Not there:** `<pagelist>`, `<pagequality>`, the library `mw.ext.proofreadPage` of modules, and the view that a page `Page:…` has by itself.
+
 ## Timelines (`<timeline>`)
 
 - **They are as Wikimedia's wikis show them, not as MediaWiki 1.47 does.** Its EasyTimeline (commit `e4f3fc2d1283`) gives an SVG picture under another name than the PNG of 1.47. So the judge is not the container but uk.wikipedia, whose answers for made-up texts `scripts/live-timelines.py` saved (`html/timelines.jsonl`): the 14 timelines that it draws are the same to the byte.
@@ -279,9 +296,9 @@ What one formula becomes is [the module of formulas'](../math/DECISIONS.md) matt
 
 ## MediaWiki's own tests of its parser
 
-- **`ParserTestsSpec` runs the 1,849 of 2,280** that show a page of an English wiki, those of its extensions Cite, Kartographer, ImageMap, Poem, SyntaxHighlight and LabeledSectionTransclusion with them. The others are of another language, of something else than a page (a section, a
+- **`ParserTestsSpec` runs the 1,909 of 2,341** that show a page of an English wiki, those of its extensions Cite, Kartographer, ImageMap, Poem, SyntaxHighlight, LabeledSectionTransclusion and ProofreadPage with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,727 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 48 a call that
+- **1,760 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 70 have a tag that only an extension reads, 5 ask for the header of a work, one shows when and by whom a page was saved, 49 have a call that
   needs the wiki and is told as a problem, one has the list of a map's errors, 6 have a code in colours, and 5 have a reason of their own.
 - **The indicators of a page** are compared where a test shows them (`showindicators`).
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.

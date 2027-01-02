@@ -155,3 +155,12 @@
 {"from":"parts of German pages and their tags","kind":"tag","name":"abschnitt","same":3,"told":0,"silent":[],"problems":[]}
 {"from":"parts of Hebrew pages and their tags","kind":"call","name":"lst","same":2,"told":0,"silent":[],"problems":[]}
 {"from":"parts of Hebrew pages and their tags","kind":"tag","name":"קטע","same":3,"told":0,"silent":[],"problems":[]}
+{"from":"scans","kind":"call","name":"lst","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"scans","kind":"tag","name":"nowiki","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"scans","kind":"tag","name":"pages","same":178,"told":6,"silent":[],"problems":["NoScansHeader:Індекс:Альбом","NoScansHeader:Індекс:Книга.djvu"]}
+{"from":"scans in English","kind":"tag","name":"pages","same":13,"told":1,"silent":["raised-6","chain-1"],"problems":["NoScansHeader:Index:Book.djvu"]}
+{"from":"scans in Persian","kind":"tag","name":"pages","same":8,"told":1,"silent":[],"problems":["NoScansHeader:فهرست:Book.djvu"]}
+{"from":"scans in Bengali","kind":"tag","name":"pages","same":8,"told":1,"silent":[],"problems":["NoScansHeader:নির্ঘণ্ট:Book.djvu"]}
+{"from":"scans in Serbian","kind":"tag","name":"pages","same":8,"told":1,"silent":[],"problems":["NoScansHeader:Index:Book.djvu"]}
+{"from":"scans in Japanese","kind":"tag","name":"pages","same":18,"told":0,"silent":[],"problems":[]}
+{"from":"scans in Chinese","kind":"tag","name":"pages","same":18,"told":0,"silent":[],"problems":[]}
