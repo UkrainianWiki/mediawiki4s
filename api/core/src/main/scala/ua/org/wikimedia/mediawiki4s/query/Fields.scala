@@ -19,10 +19,18 @@ enum Gate:
     */
   case AllOf(props: Seq[String])
 
+  /** Sent whole when one of each of these is requested (that something of an entry is kept from
+    * administrators, which its title, its user and its comment each tell of their own share); never
+    * empty, nor is a part.
+    */
+  case Parts(parts: Seq[Seq[String]])
+
 object Gate:
   def anyOf(prop: String, alternatives: String*): Gate = AnyOf(prop +: alternatives)
 
   def allOf(prop: String, more: String*): Gate = AllOf(prop +: more)
+
+  def parts(part: Seq[String], more: Seq[String]*): Gate = Parts(part +: more)
 
 /** How a field's value is read from its JSON value. */
 trait FieldReader[A]:
@@ -67,19 +75,19 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
   val labels: Vector[String] = specs.map(_.label)
 
   /** The prop values to send: each single-prop gate's value, every prop of an all-of gate, and for
-    * a gate with alternatives its first prop unless one of them is already sent.
+    * a gate with alternatives, as for each part of one with parts, its first prop unless one of
+    * them is already sent.
     */
   def values: Set[String] =
-    val gates = specs.map(_.gate)
-    val definite = gates.flatMap {
-      case Gate.AnyOf(Seq(one)) => Seq(one)
-      case Gate.AllOf(props)    => props
-      case _                    => Seq.empty
-    }.toSet
-    gates.foldLeft(definite) {
-      case (acc, Gate.AnyOf(props)) if !props.exists(acc) => acc + props.head
-      case (acc, _)                                       => acc
+    // what each gate needs one of
+    val needed: Vector[Seq[String]] = specs.map(_.gate).flatMap {
+      case Gate.Always       => Seq.empty
+      case Gate.AnyOf(props) => Seq(props)
+      case Gate.AllOf(props) => props.map(Seq(_))
+      case Gate.Parts(parts) => parts
     }
+    val definite = needed.collect { case Seq(one) => one }.toSet
+    needed.foldLeft(definite)((acc, one) => if one.exists(acc) then acc else acc + one.head)
 
   def decode(obj: ujson.Obj): Row =
     RowOf.build[N, V](labels, specs.iterator.map(_.read(obj).asInstanceOf[Object]).toArray)
@@ -324,6 +332,8 @@ object Fields:
       case Gate.AnyOf(props) if props.isEmpty =>
         throw IllegalArgumentException(s"field $label: a gate needs at least one prop value")
       case Gate.AllOf(props) if props.isEmpty =>
+        throw IllegalArgumentException(s"field $label: a gate needs at least one prop value")
+      case Gate.Parts(parts) if parts.isEmpty || parts.exists(_.isEmpty) =>
         throw IllegalArgumentException(s"field $label: a gate needs at least one prop value")
       case _ => ()
     new Fields(Vector(Spec(label, gate, read, keys, kind)))

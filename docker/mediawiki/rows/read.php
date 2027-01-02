@@ -4,7 +4,7 @@
 require __DIR__ . '/load.php';
 $file = "query+$argv[1].tsv";
 try {
-	$faults = ( new Selections( file_get_contents( "/tmp/files/$file" ), [] ) )->faults;
+	$faults = ( new Selections( file_get_contents( "/tmp/files/$file" ), [], givenFor( $argv[1] )['opaque'] ?? [] ) )->faults;
 } catch ( RuntimeException $e ) {
 	$faults = [ $e->getMessage() ];
 }

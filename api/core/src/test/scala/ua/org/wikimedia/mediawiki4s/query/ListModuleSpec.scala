@@ -32,6 +32,18 @@ class ListModuleSpec extends AnyFlatSpec with Matchers:
     m.decodeBatch(response("""{"query":{}}""")) shouldBe Vector.empty
   }
 
+  it should "fail when `query` is no object, null included" in {
+    val below = ListModule.below("reports", Vector("results"), Vector.empty)(_("title").str)
+    Vector(m, below).foreach { list =>
+      Vector("null", "[]", "\"x\"").foreach { query =>
+        withClue(query)(
+          intercept[Exception](list.decodeBatch(response(s"""{"query":$query}""")))
+        )
+      }
+    }
+    below.decodeBatch(response("""{"query":{"reports":null}}""")) shouldBe Vector.empty
+  }
+
   it should "fail when the module's key is present but is not an array, and read null as no items" in {
     val e = intercept[IllegalArgumentException](
       m.decodeBatch(response("""{"query":{"embeddedin":{"title":"A"}}}"""))

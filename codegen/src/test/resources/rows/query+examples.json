@@ -1,0 +1,266 @@
+{
+ "path": "query+examples",
+ "rows": "query.examples[]",
+ "mediawiki": "1.47.1",
+ "counts": {
+  "possible": 9,
+  "impossible": {
+   "a made-up reason": 2
+  }
+ },
+ "coverage": {
+  "statements": [
+   7,
+   7
+  ],
+  "outcomes": [
+   4,
+   4
+  ],
+  "never": [],
+  "unreachable": {
+   "ApiQueryExamples.php:12 false": "a made-up reason"
+  }
+ },
+ "readers": [
+  "anonymous",
+  "sysop",
+  "suppressor"
+ ],
+ "onlyImpossible": [
+  "old"
+ ],
+ "keys": [
+  {
+   "path": "bot",
+   "types": [
+    "boolean"
+   ],
+   "missing": false,
+   "zero": false,
+   "empty": false,
+   "null": false,
+   "falseSeen": true,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "details"
+    ]
+   ],
+   "partly": {},
+   "with": [],
+   "kinds": [],
+   "columns": [
+    "page.page_bot"
+   ]
+  },
+  {
+   "path": "comment",
+   "types": [
+    "string"
+   ],
+   "missing": true,
+   "zero": false,
+   "empty": true,
+   "null": false,
+   "falseSeen": false,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "details"
+    ]
+   ],
+   "partly": {},
+   "with": [],
+   "kinds": [],
+   "columns": [
+    "comment.comment_text"
+   ]
+  },
+  {
+   "path": "count",
+   "types": [
+    "integer"
+   ],
+   "missing": false,
+   "zero": true,
+   "empty": false,
+   "null": false,
+   "falseSeen": false,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "details"
+    ]
+   ],
+   "partly": {},
+   "with": [],
+   "kinds": [],
+   "columns": [
+    "page.page_len"
+   ]
+  },
+  {
+   "path": "hidden",
+   "types": [
+    "boolean"
+   ],
+   "missing": true,
+   "zero": false,
+   "empty": false,
+   "null": false,
+   "falseSeen": false,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "ids",
+     "title"
+    ],
+    [
+     "user"
+    ]
+   ],
+   "partly": {
+    "details": [
+     2,
+     9
+    ],
+    "ids": [
+     3,
+     9
+    ],
+    "title": [
+     3,
+     9
+    ],
+    "user": [
+     4,
+     9
+    ]
+   },
+   "with": [],
+   "kinds": [],
+   "columns": []
+  },
+  {
+   "path": "ns",
+   "types": [
+    "integer"
+   ],
+   "missing": true,
+   "zero": true,
+   "empty": false,
+   "null": false,
+   "falseSeen": false,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "title"
+    ]
+   ],
+   "partly": {},
+   "with": [],
+   "kinds": [
+    "Namespace"
+   ],
+   "columns": [
+    "page.page_namespace"
+   ]
+  },
+  {
+   "path": "pageid",
+   "types": [
+    "integer"
+   ],
+   "missing": false,
+   "zero": false,
+   "empty": false,
+   "null": false,
+   "falseSeen": false,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "always"
+    ]
+   ],
+   "partly": {},
+   "with": [],
+   "kinds": [
+    "PageId"
+   ],
+   "columns": [
+    "page.page_id",
+    "revision.rev_page"
+   ]
+  },
+  {
+   "path": "tags",
+   "types": [
+    "array"
+   ],
+   "missing": false,
+   "zero": false,
+   "empty": false,
+   "null": false,
+   "falseSeen": false,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "details"
+    ]
+   ],
+   "partly": {},
+   "with": [],
+   "kinds": [],
+   "columns": []
+  },
+  {
+   "path": "tags[]",
+   "types": [
+    "string"
+   ],
+   "missing": false,
+   "zero": false,
+   "empty": false,
+   "null": false,
+   "falseSeen": false,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "details"
+    ]
+   ],
+   "partly": {},
+   "with": [],
+   "kinds": [],
+   "columns": [
+    "change_tag_def.ctd_name"
+   ]
+  },
+  {
+   "path": "title",
+   "types": [
+    "string"
+   ],
+   "missing": true,
+   "zero": false,
+   "empty": true,
+   "null": false,
+   "falseSeen": false,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "title"
+    ]
+   ],
+   "partly": {},
+   "with": [],
+   "kinds": [
+    "PageTitle"
+   ],
+   "columns": [
+    "page.page_title"
+   ]
+  }
+ ]
+}

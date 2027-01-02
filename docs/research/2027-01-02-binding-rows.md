@@ -66,6 +66,30 @@ The last three changed no state of a key.
 
 **`check` on the trial's settled files** finds no difference in `allusers`, and ten in the other three that go back to three causes: `suppressed` of all three modules, and `actionhidden` and `params` of `logevents`, need prop values that the files do not name.
 
+**Merged into the metadata files.** `recordBinding` made the files of the four modules anew, without what the trial had settled, and the result was compared with the trial's files: the same 100 keys.
+
+| Column | Rows alone: settled | of them as the trial | open | Rows and a recording: settled | of them as the trial | open |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `prop` | 100 | 95 | 0 | 100 | 95 | 0 |
+| type | 93 | 92 | 7 | 93, and 6 by the recording | 98 | 1 |
+| presence | 94 | 90 | 6 | 98, and 2 by the recording | 96 | 0 |
+
+What is open in the rows alone are seven numbers and times without a kind (`newlen`, `oldlen`, `size`, `sizediff`, `editcount`, `centralids.local`, `blockexpiry`), and the presence of the six numbers: whether 0 means none hangs on the type. `blockexpiry` stays open, as it is a time or a text that says there is no end. The rows and the recording contradict each other nowhere. No key of the trial is missing, and 22 are new: 20 in `allusers` (`recentactions`, `attachedwiki` and the parts of a block), and `userhidden` of `logevents` and `recentchanges`. The trial had taken that flag as read with the user, as the merge did at first, but the reader of a user looks at `anon` and `temp` only, so that a hidden user would have looked like any other. `recordBinding` now names each key that gets no line: `anon` and `temp`, the elements of arrays, and what is inside the log parameters.
+
+Ten cells differ from the trial, and by the PHP the rows are right in nine:
+
+| Cell | By the rows | In the trial | Right |
+| --- | --- | --- | --- |
+| `logevents.actionhidden`, prop | <code>ids&#124;title</code> | <code>details&#124;ids&#124;title</code> | rows: `details` brings it only for some entries |
+| `logevents.params`, prop | <code>details&ids&#124;title</code> | `details` | rows |
+| `suppressed` of `logevents`, `recentchanges` and `usercontribs`, prop | parts | alternatives, and `always` | rows: a value brings only its share |
+| `logevents.logpage`, type | `PageId` | `Long` | rows |
+| `logevents.logpage`, presence | `none-if-empty` | `optional` | rows: 0 where there is no page |
+| `title` of `logevents` and `recentchanges`, presence | `none-if-empty` | `optional` | rows: an empty text means none |
+| `recentchanges.sha1`, presence | `optional` | `none-if-empty` | the trial, for old rows: no code of 1.47 writes an empty hash, so the rows count it as impossible |
+
+**`check` on the merged files,** with the trial's groups and the four cells that stayed open settled, finds no difference in any of the four modules: the three causes above are gone. It noted each file as checked, and `sbt generateModules` made four bindings of them that compile. That was a try; the files are not in the repository.
+
 ## Five public wikis
 
 Counts from `commons.wikimedia.org`, `en.wikipedia.org`, `uk.wikipedia.org`, `crh.wikipedia.org` and `pl.wiktionary.org`, read on 2027-01-02 without an account, one request at a time. Only counts were kept. They settle nothing; they are a check of the trial's settled files.

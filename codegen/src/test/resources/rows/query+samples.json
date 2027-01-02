@@ -1,0 +1,81 @@
+{
+ "path": "query+samples",
+ "rows": "query.samples[]",
+ "mediawiki": "1.47.1",
+ "counts": {
+  "possible": 9,
+  "impossible": {
+   "a made-up reason": 2
+  }
+ },
+ "coverage": {
+  "statements": [
+   7,
+   7
+  ],
+  "outcomes": [
+   4,
+   4
+  ],
+  "never": [],
+  "unreachable": {
+   "ApiQueryExamples.php:12 false": "a made-up reason"
+  }
+ },
+ "readers": [
+  "anonymous",
+  "sysop",
+  "suppressor"
+ ],
+ "onlyImpossible": [],
+ "keys": [
+  {
+   "path": "pageid",
+   "types": [
+    "integer"
+   ],
+   "missing": false,
+   "zero": false,
+   "empty": false,
+   "null": false,
+   "falseSeen": false,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "ids"
+    ]
+   ],
+   "partly": {},
+   "with": [],
+   "kinds": [
+    "PageId"
+   ],
+   "columns": [
+    "page.page_id"
+   ]
+  },
+  {
+   "path": "size",
+   "types": [
+    "integer"
+   ],
+   "missing": false,
+   "zero": false,
+   "empty": false,
+   "null": false,
+   "falseSeen": false,
+   "onlyImpossible": [],
+   "parts": [
+    [
+     "title"
+    ]
+   ],
+   "partly": {},
+   "with": [],
+   "kinds": [],
+   "columns": [
+    "page.page_len"
+   ]
+  }
+ ]
+}

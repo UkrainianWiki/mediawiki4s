@@ -45,6 +45,7 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
           unit.gate match
             case Some(Gate.AnyOf(props)) => values should contain allElementsOf props
             case Some(Gate.AllOf(props)) => values should contain allElementsOf props
+            case Some(Gate.Parts(parts)) => values should contain allElementsOf parts.flatten
             case Some(Gate.Always)       => ()
             case None                    => fail(s"${unit.label} has no gate")
       }
@@ -277,6 +278,10 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
         case Some(Gate.AllOf(props)) =>
           withClue(s"${module.path} ${unit.label}") {
             props.filter(module.excludedValues) shouldBe empty
+          }
+        case Some(Gate.Parts(parts)) =>
+          withClue(s"${module.path} ${unit.label}") {
+            parts.filter(_.forall(module.excludedValues)) shouldBe empty
           }
         case _ => ()
   }

@@ -62,6 +62,51 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "add a binding for each module that has a metadata file, and change nothing else" in {
+    val set = sample.copy(config = sample.config.copy(pkg = "ua.org.wikimedia.mediawiki4s.sample"))
+    def generated(bindings: BindingFile*) =
+      Generator.generate(
+        set,
+        names,
+        open,
+        sampleIds,
+        sampleTitles,
+        sampleSums,
+        IdKeys.Empty,
+        bindings.toVector,
+        Map.empty
+      )
+    val line = Vector(
+      "id",
+      "-",
+      "-",
+      "ids",
+      "PageId",
+      "always",
+      "-",
+      "-",
+      "source/source/source",
+      "The id.",
+      "-"
+    )
+    val text = s"""# rows: query.samples[]
+                  |# generator: true
+                  |# default: ids
+                  |# checked: no, made up
+                  |key\tgroup\tfield\tprop\ttype\tpresence\tsince\tcolumn\tbasis\tdoc\tnote
+                  |${line.mkString("\t")}
+                  |""".stripMargin
+    val file = BindingFile.parse("query+samples", text)
+    val without = generated()
+    without.main.keySet should not contain "SamplesBinding.scala"
+    val bound = generated(file)
+    bound.main - "SamplesBinding.scala" shouldBe without.main
+    bound.copy(main = without.main) shouldBe without
+    bound.main("SamplesBinding.scala") should include("object SamplesBinding:")
+    (the[GenerationError] thrownBy generated(file.copy(path = "query+nothing"))).getMessage shouldBe
+      "bindings/sample/query+nothing.tsv: the set generates no such module"
+  }
+
   it should "put the module's description, URLs and examples in the class scaladoc" in {
     g.main("SamplesParams.scala") should include("/** Lists samples")
     g.main("SamplesParams.scala") should include(

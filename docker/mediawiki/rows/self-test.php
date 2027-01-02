@@ -34,7 +34,7 @@ function ofParts(): void {
 	$head = "key\tgroup\tfield\tprop\ttype\tpresence\n";
 	$lines = "user\t-\t-\tuser\tactor\toptional\nsize\tsizes\t-\tsizes\tInt\talways\n"
 		. "checked\tsizes\t-\tpatrolled\tBoolean\tflag\n";
-	$file = static fn ( string $text ) => new Selections( $text, [ 'user' ] );
+	$file = static fn ( string $text, array $opaque = [] ) => new Selections( $text, [ 'user' ], $opaque );
 	same( [], $file( "# default: user|sizes\n$head$lines" )->faults, 'a right file' );
 	same( [], $file( "\u{FEFF}" . str_replace( "\n", "\r\n", "# default: user|sizes\n$head$lines" ) )->faults,
 		'a mark of the byte order and CRLF' );
@@ -47,16 +47,44 @@ function ofParts(): void {
 	$nested = $file( "$head{$lines}inner\t-\t-\tuser\tJson\talways\ninner{}.ids[].id\t-\t-\tuser\tUserId\talways\n"
 		. "inner.idd\t-\t-\tuser\tUserId\talways\nusr\t-\t-\tuser\tJson\talways\n" );
 	same( [], $nested->faults, 'a nested key' );
-	same( [ 'inner.idd', 'usr' ], $nested->notIn( [ 'user', 'size', 'checked', 'inner', 'inner.one.ids[].id' ], [] ),
+	same( [ 'inner.idd', 'usr' ], $nested->notIn( [ 'user', 'size', 'checked', 'inner', 'inner.one.ids[].id' ] ),
 		'keys that are in no row' );
-	same( [ 'usr' ], $nested->notIn( [ 'user', 'size', 'checked', 'inner' ], [ 'inner' ] ), 'keys inside one that is not opened' );
+	$inside = "$head{$lines}inner\t-\t-\tuser\tJson\talways\n";
+	same( [], $file( $inside, [ 'inner' ] )->faults, 'a key that is not opened' );
+	same( [ 'inner.id: nothing inside inner is checked, so it has no lines' ],
+		$file( "{$inside}inner.id\t-\t-\tuser\tUserId\talways\n", [ 'inner' ] )->faults, 'a line inside a key that is not opened' );
+	// A hidden user is not told by the user, but by a key of its own.
+	$actor = $file( "$head{$lines}userhidden\thidden\t-\tuser\tBoolean\tflag\n" )->all();
+	same( [ [ 'user', 'anon', 'temp' ], [ 'userhidden' ] ], [ $actor[0]['reads'], $actor[3]['reads'] ], 'what is read with a user' );
 
 	// The reader may ask for `user` and `sizes`. A selection with `patrolled` would be an error.
 	$row = static fn ( ?array $props ) => new Answer( (object)array_intersect_key( [ 'user' => 'ExampleUser', 'size' => 5 ],
 		array_flip( array_map( static fn ( $p ) => $p === 'sizes' ? 'size' : $p, $props ?? [ 'user', 'sizes' ] ) ) ), [] );
 	$checked = $file( "# default: user|sizes\n$head$lines" )->check( [ $row ], [ 'patrolled' ] );
 	same( [], $checked['differences'], 'a selection that the reader may not ask for' );
-	same( 3, $checked['skipped'], 'the selections that are left out: the field, its group and the default' );
+	same( [ 'patrolled', 'patrolled|sizes', 'patrolled|sizes|user' ], $checked['skipped'],
+		'the selections that are left out: the field, its group and the default' );
+
+	// codegen's BindingFileSpec has the same number for the same file.
+	$example = file_get_contents( '/tmp/files/example.tsv' );
+	same( 'dd838c05fc6e2d24', ( new Metadata( $example ) )->fingerprint(), 'the fingerprint of the example' );
+	$print = static fn ( string $text ) => ( new Metadata( $text ) )->fingerprint();
+	$plain = "# default: user|sizes\n$head$lines";
+	same( $print( $plain ), $print( str_replace( 'optional', 'always', $plain ) ), 'the fingerprint after another presence' );
+	foreach ( [ 'user|sizes' => 'user', "\tactor" => "\tUserName", "\tpatrolled" => "\tuser", "\tsizes\t-" => "\tsize\t-" ] as $was => $is ) {
+		same( false, $print( $plain ) === $print( str_replace( $was, $is, $plain ) ), "the fingerprint after $was became $is" );
+	}
+	$noted = "# default: user|sizes\n# checked: " . $print( $plain ) . "\n$head$lines";
+	$after = static fn ( string $text, bool $right, bool $differs = false ) => ( new Metadata( $text ) )->after( $right, $differs );
+	same( $noted, $after( $plain, true ), 'a right file' );
+	same( $noted, $after( $noted, true ), 'a right file once more' );
+	same( $noted, $after( str_replace( $print( $plain ), '0123456789abcdef', $noted ), true ), 'an old fingerprint' );
+	same( $plain, $after( $noted, false ), 'a file with a fault' );
+	$reason = str_replace( $print( $plain ), 'no, made up', $noted );
+	same( $reason, $after( $reason, false ), 'a file that can not be checked' );
+	same( $plain, $after( $reason, false, true ), 'a file that can not be checked, with a difference' );
+	same( $plain, $after( $noted, false, true ), 'a checked file with a difference' );
+	same( $noted, $after( $reason, true ), 'a file that could not be checked before' );
 
 	$code = "<?php\nclass A {\n\tfunction row( \$x ) {\n\t\tif ( \$x ) {\n\t\t\treturn \"{\$x}\";\n\t\t}\n"
 		. "\t\t\$f = match ( \$x ) { 0 => static function () { return 1; }, default => null };\n"

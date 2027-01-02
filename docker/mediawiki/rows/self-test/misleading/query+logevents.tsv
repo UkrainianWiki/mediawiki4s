@@ -1,6 +1,7 @@
 # rows: query.logevents[]
 # generator: false
 # default: ids|title|user
+# checked: no, a made-up reason
 key	group	field	prop	type	presence	basis	note
 actionhidden	hidden	-	details|ids|title	Boolean	flag	source/source	-
 commenthidden	hidden	-	details	Boolean	flag	source/source	-

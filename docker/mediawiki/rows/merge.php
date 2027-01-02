@@ -1,6 +1,7 @@
 <?php
 /** Puts the runs of a module together: {facts|check} {module}. Facts go to /tmp/out/query+{module}.json;
- * the differences of a check are printed. Ends with 1 when there is a fault or a difference. */
+ * the differences of a check are printed, and a check that left nothing out is noted in the metadata file.
+ * Ends with 1 when there is a fault or a difference. */
 require __DIR__ . '/load.php';
 [ , $what, $name ] = $argv;
 $runs = [];
@@ -37,9 +38,7 @@ if ( $what === 'facts' ) {
 } else {
 	$differences = [];
 	$seen = [];
-	$skipped = 0;
 	foreach ( $runs as $run ) {
-		$skipped += $run['skipped'];
 		$seen += $run['seen'];
 		foreach ( $run['differences'] as $difference => $rows ) {
 			$differences[$difference] = ( $differences[$difference] ?? 0 ) + $rows;
@@ -49,8 +48,10 @@ if ( $what === 'facts' ) {
 	foreach ( $differences as $difference => $rows ) {
 		echo "$difference\n";
 	}
-	$unseen = ( new Selections( file_get_contents( "/tmp/files/query+$name.tsv" ), [] ) )
-		->notIn( array_map( 'strval', array_keys( $seen ) ), $given['opaque'] ?? [] );
+	$file = "/tmp/files/query+$name.tsv";
+	$text = file_get_contents( $file );
+	$unseen = ( new Selections( $text, [] ) )
+		->notIn( array_map( 'strval', array_keys( $seen ) ) );
 	$named = $given['unseen'] ?? [];
 	foreach ( array_diff( $unseen, array_keys( $named ) ) as $key ) {
 		$faults[] = "$key is in no row, so it is not checked";
@@ -58,13 +59,19 @@ if ( $what === 'facts' ) {
 	foreach ( array_intersect( array_keys( $named ), array_keys( $seen ) ) as $key ) {
 		$faults[] = "$key is in a row, though the file of the module says that it is in none";
 	}
-	foreach ( array_intersect( $unseen, array_keys( $named ) ) as $key ) {
-		echo "  not checked: $key, $named[$key]\n";
+	$left = array_map( static fn ( $key ) => "$key, $named[$key]", array_intersect( $unseen, array_keys( $named ) ) );
+	// Another reader may ask for what one may not.
+	$skipped = array_column( $runs, 'skipped' );
+	foreach ( array_intersect( ...$skipped ) as $props ) {
+		$left[] = "a selection with $props, for which no reader may ask";
 	}
-	if ( $skipped > 0 ) {
-		echo "  $skipped selections left out for readers who may not ask for a value of theirs\n";
+	foreach ( $left as $one ) {
+		echo "  not checked: $one\n";
 	}
 	echo '  ', count( $differences ), ' differences in ', array_sum( array_column( $runs, 'rows' ) ), " rows\n";
+	$right = $differences === [] && $faults === [] && $left === [];
+	file_put_contents( $file, ( new Metadata( $text ) )->after( $right, $differences !== [] ) );
+	echo $right ? "  checked\n" : "  not noted as checked\n";
 }
 foreach ( array_unique( $faults ) as $fault ) {
 	fwrite( STDERR, "binding-rows: query+$name: $fault\n" );

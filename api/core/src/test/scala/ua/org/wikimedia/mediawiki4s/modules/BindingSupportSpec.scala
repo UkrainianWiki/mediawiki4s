@@ -8,11 +8,12 @@ import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
 import ua.org.wikimedia.mediawiki4s.title.{File, Namespace, PageRef, PageTitle}
-import ua.org.wikimedia.mediawiki4s.user.UserName
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import BindingSupport.{
   FixedRows,
@@ -469,4 +470,27 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       RetriesExhausted(2, ApiError("maxlag", "lag"))
     )
     untouched.foreach(e => map(e) should be theSameInstanceAs e)
+  }
+
+  "requiredActorByFlags" should "read a user by its flags, and fail without one" in {
+    val fields = BindingSupport.requiredActorByFlags("user", Gate.Always)
+    fields.decode(obj("""{"user":"192.0.2.1","anon":true}""")).user shouldBe
+      UserTarget.Ip("192.0.2.1")
+    fields.decode(obj("""{"user":"ExampleUser","anon":false}""")).user shouldBe
+      UserTarget.Name(UserName("ExampleUser"))
+    (the[NoSuchElementException] thrownBy fields.decode(
+      obj("""{"user":null}""")
+    )).getMessage shouldBe
+      "field user: key user is absent"
+  }
+
+  "optionalFilled" should "read an empty text as none, and refuse what is no text" in {
+    val fields = BindingSupport.optionalFilled[PageTitle]("on", Gate.Always, "target")
+    fields.decode(obj("""{"target":"Example"}""")).on shouldBe Some(PageTitle("Example"))
+    Vector("""{"target":""}""", """{"target":null}""", "{}").foreach { json =>
+      fields.decode(obj(json)).on shouldBe None
+    }
+    (the[IllegalArgumentException] thrownBy fields.decode(
+      obj("""{"target":5}""")
+    )).getMessage should include("field on: key target")
   }

@@ -90,7 +90,7 @@ object Main:
           recorded.lines.foreach(line => err.println(line)) // scalafix:ok DisableSyntax.println
           if recorded.contradictions.nonEmpty then
             throw GenerationError(
-              s"the recording contradicts the file: ${recorded.contradictions.mkString("; ")}"
+              s"the sources contradict each other: ${recorded.contradictions.mkString("; ")}"
             )
         }
       case List("coverage") =>
@@ -130,31 +130,45 @@ object Main:
   val ProjectAgent: String =
     "mediawiki4s-codegen/0.1 (https://github.com/UkrainianWiki/mediawiki4s; snapshot crawler)"
 
-  /** What `record-binding` says of the file it wrote: a line for the file, one for each key with an
-    * open cell and one for each key the recording does not have; and apart from them where the
-    * recording contradicts a settled cell.
+  /** What `record-binding` says of the file it wrote: a line for the file, one for the cells by
+    * what settled them, one for each source that is missing, one for each key with an open cell and
+    * one for each key that a source does not have; and apart from them where a source contradicts a
+    * settled cell.
     */
   final case class RecordedBinding(lines: Vector[String], contradictions: Vector[String])
 
-  /** Merges the response oracle's recording of the module `path` (`target/response-oracle/`, in
-    * core's tests) into `bindings/{set}/{path}.tsv` ([[BindingMerge]]), which it makes when there
-    * is none. The file is written although the recording contradicts it: its settled cells stay.
+  /** Merges what is known of the module `path` into `bindings/{set}/{path}.tsv`, which it makes
+    * when there is none: the facts of made-up rows (`target/binding-rows/`, by
+    * `scripts/binding-rows.sh`), then the response oracle's recording (`target/response-oracle/`,
+    * in core's tests). Either may be missing. The rows are merged once more after the recording,
+    * for a type that it settled lets them judge the presence. The file is written although a source
+    * contradicts it: its settled cells stay.
     */
   def recordBinding(root: Path, set: String, path: String): RecordedBinding =
     if !SetName.matches(set) then throw GenerationError(s"not a set name: ${Shown(set)}")
     val module = root.resolve("snapshots").resolve(set).resolve("modules").resolve(s"$path.json")
     if !Snapshot.PathPattern.matches(path) || !Files.isRegularFile(module) then
       throw GenerationError(s"snapshots/$set has no module ${Shown(path)}")
-    val recorded = root.resolve("target").resolve("response-oracle").resolve(s"$path.json")
-    if !Files.isRegularFile(recorded) then
-      throw GenerationError(
-        s"no target/response-oracle/$path.json: run core's ResponseOracleSpec with the container"
+    def source[A](folder: String, parse: String => A, pathOf: A => String): Option[A] =
+      val name = s"target/$folder/$path.json"
+      val file = root.resolve("target").resolve(folder).resolve(s"$path.json")
+      Option.when(Files.isRegularFile(file)) {
+        val read = parse(readText(file, name))
+        if pathOf(read) != path then throw GenerationError(s"$name is of ${Shown(pathOf(read))}")
+        read
+      }
+    val facts = source(RowsFolder, RowFacts.parse, _.path)
+    val recording = source(OracleFolder, Recording.parse, _.path)
+    val missing = Vector(
+      Option.when(facts.isEmpty)(
+        s"no target/$RowsFolder/$path.json: run scripts/binding-rows.sh facts"
+      ),
+      Option.when(recording.isEmpty)(
+        s"no target/$OracleFolder/$path.json: run core's ResponseOracleSpec with the container"
       )
-    val recording =
-      Recording.parse(readText(recorded, s"target/response-oracle/$path.json"))
-    if recording.path != path then
-      throw GenerationError(s"target/response-oracle/$path.json is of ${Shown(recording.path)}")
-    val name = s"bindings/$set/$path.tsv"
+    ).flatten
+    if facts.isEmpty && recording.isEmpty then throw GenerationError(missing.mkString("; "))
+    val name = s"$BindingFolder/$set/$path$BindingExtension"
     val file = root.resolve(ResourceFolder).resolve(name)
     val before = Option.when(Files.exists(file))(
       BindingFile.parse(path, readText(file, name))
@@ -162,23 +176,88 @@ object Main:
     val everywhere = IdKeys.load().rules.collect {
       case rule if rule.module == IdKeys.AnyModule => rule.path -> rule.kind
     }
-    val merged = BindingMerge(
-      recording,
-      BindingMerge.Asked.of(Snapshot.readModuleFile(module)),
-      everywhere.toMap,
-      before
+    val asked = BindingMerge.Asked.of(Snapshot.readModuleFile(module))
+    def ofRows(before: Option[BindingFile]) = facts.map(RowMerge(_, asked, before))
+    val first = ofRows(before)
+    val recorded = recording.map(
+      BindingMerge(_, asked, everywhere.toMap, first.map(_.file).orElse(before))
     )
-    val text = merged.file.render
+    val last = recorded.flatMap(merged => ofRows(Some(merged.file))).orElse(first)
+    val merged = (last ++ recorded).head.file
+    val text = merged.render
     Files.createDirectories(file.getParent)
     Snapshot.writeIfChanged(file, text): Unit
-    val open = merged.file.lines.filter(_.open.nonEmpty)
+    val own = merged.lines.map(_.key).toSet
     RecordedBinding(
-      s"$path: ${merged.file.lines.size} keys, ${merged.file.open.size} open cells in $name" +:
-        (open.map(line => s"  ${Shown(line.key)}: ${line.open.mkString(", ")}") ++
-          merged.notSeen.map(key => s"  ${Shown(key)}: not in this recording") ++
-          recording.outside.map(key => s"  ${Shown(key)}: outside the rows, not in the file")),
-      merged.contradictions
+      Vector(
+        s"$path: ${merged.lines.size} keys, ${merged.open.size} open cells in $name",
+        s"  settled: ${settledBy(merged)}"
+      ) ++ missing.map(text => s"  $text") ++
+        merged.lines
+          .filter(_.open.nonEmpty)
+          .map(line => s"  ${Shown(line.key)}: ${line.open.mkString(", ")}") ++
+        last.toVector.flatMap(_.notSeen).map(key => s"  ${Shown(key)}: in no row") ++
+        facts.toVector
+          .flatMap(_.onlyImpossible)
+          .filterNot(own)
+          .map(key => s"  ${Shown(key)}: in impossible rows only, not in the file") ++
+        withoutLine(
+          merged,
+          facts.toVector.flatMap(_.keys.map(_.path)) ++
+            recording.toVector.flatMap(_.keys.map(_.path)),
+          recording.toVector.flatMap(_.foreign)
+        ).map(text => s"  without a line: $text") ++
+        recorded.toVector
+          .flatMap(_.notSeen)
+          .map(key => s"  ${Shown(key)}: not in this recording") ++
+        recording.toVector
+          .flatMap(_.outside)
+          .map(key => s"  ${Shown(key)}: outside the rows, not in the file"),
+      (recorded.toVector ++ last).flatMap(_.contradictions).distinct
     )
+
+  /** The keys of the sources that the file has no line of, by the reason: nothing is left out
+    * without a word.
+    */
+  private def withoutLine(
+      file: BindingFile,
+      paths: Vector[String],
+      foreign: Vector[String]
+  ): Vector[String] =
+    val own = file.lines.map(_.key).toSet
+    def why(path: String): String =
+      val held = Holders.find(path.endsWith).map(path.stripSuffix(_))
+      val inside = file.lines.map(_.key).filter(BindingMerge.under(_, path)).maxByOption(_.length)
+      val dot = path.lastIndexOf('.') + 1
+      val user = s"${path.take(dot)}user"
+      if BindingMerge.ActorFlags(path.drop(dot)) && own(user) then s"read with ${Shown(user)}"
+      else if held.exists(own) then s"in the line of ${held.fold("")(Shown(_))}"
+      else
+        inside.fold("nothing says why")(key => s"inside ${Shown(key)}, which is JSON of any shape")
+    val left = paths.distinct.filterNot(own)
+    left
+      .map(why)
+      .distinct
+      .map(reason => left.filter(why(_) == reason) -> reason)
+      .appended(foreign.filterNot(own) -> "not of this module")
+      .collect {
+        case (keys, reason) if keys.nonEmpty =>
+          s"${keys.sorted.map(Shown(_)).mkString(", ")} ($reason)"
+      }
+
+  /** The ends of a path for the elements of an array and the values of an object. */
+  private val Holders = Vector("[]", "{}")
+
+  /** How many cells each source settled, of the three that have a basis. */
+  private def settledBy(file: BindingFile): String =
+    val bases =
+      file.lines.flatMap(line => line.propBasis ++ line.typeBasis ++ line.presenceBasis)
+    Basis.values.toVector
+      .map(basis => s"${basis.text} ${bases.count(_ == basis)}")
+      .mkString(", ")
+
+  private val RowsFolder = "binding-rows"
+  private val OracleFolder = "response-oracle"
 
   /** The text of a file, or a [[GenerationError]] with its name when it is not UTF-8. */
   private def readText(file: Path, name: String): String =
@@ -187,6 +266,11 @@ object Main:
 
   /** Where the files kept by hand are. */
   private val ResourceFolder = "codegen/src/main/resources"
+  private val BindingFolder = "bindings"
+  private val BindingExtension = ".tsv"
+
+  /** The file beside the sets' folders with the types that they share. */
+  private val SharedTypes = "shared.tsv"
 
   /** Crawls the set's source and writes `snapshots/{set}/`; true when a file changed. */
   def snapshot(
@@ -516,6 +600,10 @@ object Main:
         throw GenerationError(s"snapshots/$name/set.json names the set ${set.config.name}")
       set
     }
+    namesIn(root.resolve(ResourceFolder).resolve(BindingFolder))
+      .filterNot(_ == SharedTypes)
+      .diff(read.map(_.config.name))
+      .foreach(name => throw GenerationError(s"$BindingFolder/$name: there is no set $name"))
     val ids = IdParams.load()
     val idProblems = ids.typeProblems(read)
     if idProblems.nonEmpty then
@@ -545,7 +633,8 @@ object Main:
         output,
         testOutput,
         docsOutput,
-        Generator.generate(set, names, open, ids, titles, setSums, keys, linked)
+        Generator
+          .generate(set, names, open, ids, titles, setSums, keys, bindingsOf(root, name), linked)
       )
     }
     val tables = Option.when(Files.isDirectory(snapshots.resolve(TablesFolder))) {
@@ -581,6 +670,24 @@ object Main:
       )
     plans.foreach(Output.apply)
     generated.flatMap(_.files.warnings) ++ tables.toVector.flatMap(_.warnings)
+
+  /** The names in a folder, sorted; none where there is no folder. */
+  private def namesIn(folder: Path): Vector[String] =
+    if !Files.isDirectory(folder) then Vector.empty
+    else
+      val stream = Files.list(folder)
+      try stream.iterator().asScala.map(_.getFileName.toString).toVector.sorted
+      finally stream.close()
+
+  /** The metadata files of a set, `bindings/{set}/{path}.tsv`; none where there is no folder. */
+  private def bindingsOf(root: Path, set: String): Vector[BindingFile] =
+    val folder = root.resolve(ResourceFolder).resolve(BindingFolder).resolve(set)
+    namesIn(folder).map { file =>
+      val name = s"$BindingFolder/$set/$file"
+      if !file.endsWith(BindingExtension) then
+        throw GenerationError(s"$name is no metadata of a module")
+      BindingFile.parse(file.stripSuffix(BindingExtension), readText(folder.resolve(file), name))
+    }
 
   /** `value` of a set's `key`, resolved against `root`, which it must not leave. */
   private def inside(root: Path, set: String, key: String, value: String): Path =
