@@ -26,7 +26,7 @@ def addRow(cells: Vector[String], after: TableRow): Edit // below one
 
 **A new row is laid out as the row above it:** a line for each cell or `||`, the blanks after the marks, `<td>` where that row has it. It has no attributes, and a header (`!`) where every row between has one in this column. The number of cells has to be the table's columns.
 
-**A row's end:** removing takes it from its `|-` up to the next one or to the `|}`. The first row may have no `|-`: then the next one's goes too.
+**A row's end:** removing takes it from its `|-` up to the next one or to the `|}`. The first row may have no `|-`: then the next one's goes too. (Built otherwise: that one stays, as [the decisions](../../../wikitext/core/DECISIONS.md#rows-of-tables-tableaddrow-and-tablerowremove) tell.)
 
 ## What is refused
 

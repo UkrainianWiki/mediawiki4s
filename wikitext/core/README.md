@@ -77,7 +77,19 @@ val recounted =
 println(results.edited(recounted).linesIterator.toVector(6)) // | Another || 13
 ```
 
-Nothing else of the page changes, the attributes of the cell and the blanks around its text included. A text that MediaWiki would not read as that of one cell, such as `a || b`, and one that would change something elsewhere in the page, is refused with an `EditRefusedException`; for a `|` in a text write `<nowiki>|</nowiki>`. What a template in the new text gives is not known here: one that gives a `|` or the end of a line by itself may still make more cells of it ([the decisions and gaps of cells](DECISIONS.md#cells-of-tables-tablecellset)). Nor is it told that the numbers of footnotes in other cells change, or that an old `<nowiki>` or `<math>` had taken cells, which go with it. A line of the cell that begins with a call may stand for rows or cells, as in `loose`, and would go with the old text: such a cell is refused too, unless `set` is given `Swallowed.Drop`. To hold all this `edited` reads the finished page once more when a cell is among the edits.
+Nothing else of the page changes, the attributes of the cell and the blanks around its text included. A text that MediaWiki would not read as that of one cell, such as `a || b`, and one that would change something elsewhere in the page, is refused with an `EditRefusedException`; for a `|` in a text write `<nowiki>|</nowiki>`. What a template in the new text gives is not known here: one that gives a `|` or the end of a line by itself may still make more cells of it ([the decisions and gaps of cells](DECISIONS.md#cells-of-tables-tablecellset)). Nor is it told that the numbers of footnotes in other cells change, or that an old `<nowiki>` or `<math>` had taken cells, which go with it. A line of the cell that begins with a call may stand for rows or cells, as in `loose`, and would go with the old text: such a cell is refused too, unless `set` is given `Swallowed.Drop`. To hold all this `edited` reads the finished page once more when a cell or a row is among the edits.
+
+`Table.addRow` adds a row, at the end or below one that you give, and `TableRow.remove` takes one away:
+
+```scala
+val longer =
+  Wikitext.parse(results.edited(Vector(table.addRow(Vector("Third", "3", "5")))), syntax)
+println(longer.tables.head.rows.last.cells.map(_.text)) // Vector(Third, 3, 5)
+val shorter = longer.edited(longer.tables.head.rows.lastOption.map(_.remove))
+println(shorter == results.source) // true
+```
+
+The new row is written as the one above it: with marks or tags, in one line or with a line for each cell. It needs a text for each column, `""` for an empty cell. What may hit other rows is refused with an `EditRefusedException`: a merged cell that reaches over the place or the row, and a call that may stand for rows, one between the rows or at the beginning of a line in the row above (`addRow`) or in the row itself (`remove`, which `Swallowed.Drop` allows). Templates give rows in many tables, so expect that refusal, and see [the decisions and gaps of rows](DECISIONS.md#rows-of-tables-tableaddrow-and-tablerowremove).
 
 `lists` gives the lists that lines with `*`, `#`, `:` and `;` make, and those written as `<ul>`, `<ol>` and `<dl>` (`isHtml`), as MediaWiki makes them. An item has the `lists` under it, and its `words` leave them and the tables in it out. The categories at the end of a page belong to no item made by a mark, so an edit at `span.end` stands before them. `; term : text` makes two items, and the first `isTerm`:
 

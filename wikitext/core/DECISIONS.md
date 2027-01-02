@@ -311,6 +311,8 @@ the memory of its text, so a tool that reads many pages keeps the values and not
   An edit that would change those of other cells is refused. That holds for a `<td>` in a table that begins with `{|` too, and for a cell with a mark that has one
   behind it in its line, `| a <td>''b''</td>`. A `''` without its end in such a cell also ends an `<i>` that is open before it, as far up as
   that stands, and a `'''` a `<b>`: refused, coming and going, also where that tag is in another cell, which ends it by itself.
+- **A call with the end of a line in a value** (`{{t|⏎b}}`; at the ends of a named value MediaWiki takes it away) parts the line of a cell in HTML, and
+  MediaWiki pairs the `''` and `'''` of each part. It is refused, coming and going, where the line has such marks in other cells.
 - **A list whose last line goes on behind its cell in HTML** is refused, coming and going, where MediaWiki then changes the page. It ends the list behind
   that line, so one with `:` or `;` ends the indent of a table that was left open before it (`:{|` with a `{|` in it, or with a `</table>` for its end).
   And it does not look for tags in the line of a list: it does not see that a `<td>` begins behind a `<caption>`, and makes no paragraphs there, nor
@@ -328,11 +330,40 @@ the memory of its text, so a tool that reads many pages keeps the values and not
 - **Old text that is broken:** a table without its end, or a call whose name no page can have with a `|` or a line in it (`{{a<b>|c}}`, whose braces
   are text for MediaWiki, so that the cell ends at the `|`), is not taken away.
 - **Known gaps:** cells that a tag without wikitext in it (`<math>`, `<nowiki>`) has taken are not seen, and go with the old text. Footnotes are
-  numbered over the page, so the numbers in other cells change, and a `<ref>` in a `<ref>` is an error that goes when the inner one is taken. What a
+  numbered over the page, so the numbers in other cells change, and a `<ref>` or `<references/>` in a `<ref>` is an error that goes when the inner one is taken. A fourth
+  heading brings the table of contents, which MediaWiki puts before the first one, in its line; that changes the page there. What a
   template gives by itself is not known: a call that begins or ends a table or a tag, or gives a `|` or the end of a line, is taken as text, in the page
   and in a new text. A call whose name no page
   can have is read as a call in the rest of the page too.
-- **Not yet:** rows are added and removed by a step of their own, and Java has no edits of tables.
+- **Not yet:** Java has no edits of tables.
+
+### Rows of tables (`Table.addRow` and `TableRow.remove`)
+
+[The design](../../docs/superpowers/specs/2027-01-01-editing-tables-design.md); [checked against MediaWiki](../../docs/research/2027-01-02-table-edits.md#rows). What is said of cells above holds here: the page is read again, and lines of HTML are looked at as a whole.
+
+- **What goes with a row:** its `|-` or `<tr>`, its cells and the lines that it has for itself. Comments before its `|-` stay. The `|-` below a first row without
+  one of its own stays too, unlike in the design: it has the attributes of the row below, and a row added below the one that goes still has its place.
+- **The last row of a table without its end** is not removed, since MediaWiki gives it all that follows.
+- **A `|-` that ends no row** is an empty line for MediaWiki, and two empty lines one behind another make a paragraph before the table. A row between
+  such marks is not removed where they would then meet. So in a table that doubles each `|-`, no row between two others can be removed.
+- **A table of marks without a `|-` or a cell with a mark** gets an empty row at its end, so the last of these is not removed from a table that has rows in HTML.
+- **How a new row is written:** as the row above, or where that has one cell, as the nearest one with several: one line or a line for each cell, and the
+  blanks. Each cell gets its line when a text before the last one has several. In HTML the new row has all its ends, whatever the others lack. It is
+  refused below a row with cells in marks and in HTML.
+- **Headers:** a column gets one where all rows with another cell have one. In a table of headings alone the new cells are no headers.
+- **A table without a row** gets none, since nothing tells its columns. The only row of a table may be removed.
+- **A call that may give rows:** between the rows of the table it has every `addRow` refused, and at the beginning of a line in the last cell of the row
+  above that one place. `Swallowed.Drop` has no meaning here, and the reason is `Page`. In another cell of the row above it is not asked about, since
+  the cells behind it stand in the page.
+- **A mark without its end in a row in HTML** (`''`, `'''`), where an `<i>` or `<b>` is open before the table: MediaWiki may put its end behind the
+  cell, where it ends the tag too. Such a row is neither removed nor added.
+- **A link that one cell begins and another one ends** (`[[a|b</td>…<td>c]]`) is one for MediaWiki. No row is added in it, and none with one of its ends removed.
+- **Refused though it may do no harm:** a row in HTML behind a table that leaves its indent open (`:{|` with a `{|` in it), and one in HTML with a text in
+  no cell right behind it.
+- **Together with other edits:** several rows added below one come in the order of the edits. A row added below one that another edit removes stands in
+  its place. A row removed with a cell of it set, or removed twice, is an `Overlap`.
+- **Known gaps:** a `<ref>` with a name that only the removed row defines leaves an error where others use it, and footnotes get other numbers. What a
+  call in a cell gives is not known, a `rowspan` or a row in the middle of a line.
 
 ### Pages that are broken already
 
