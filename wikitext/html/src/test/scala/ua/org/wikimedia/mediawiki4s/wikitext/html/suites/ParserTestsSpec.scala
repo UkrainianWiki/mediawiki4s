@@ -9,9 +9,12 @@ import scala.util.matching.Regex
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Runs MediaWiki's own tests of its parser and of its extensions Cite, Kartographer, ImageMap and
-  * Poem, all that show a page of an English wiki with the usual settings. Those that do not pass
-  * are in `suites/parser-tests.tsv` with the reason.
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem
+
+/** Runs MediaWiki's own tests of its parser and of its extensions Cite, Kartographer, ImageMap,
+  * Poem, SyntaxHighlight and LabeledSectionTransclusion, all that show a page of an English wiki
+  * with the usual settings. Those that do not pass are in `suites/parser-tests.tsv` with the
+  * reason.
   */
 class ParserTestsSpec extends AnyFlatSpec with Matchers:
   import ParserTestsSpec.*
@@ -34,20 +37,29 @@ class ParserTestsSpec extends AnyFlatSpec with Matchers:
     calls.filter(ParserTestWiki.made(_).problems.isEmpty).map(Key.of) shouldBe empty
   }
 
+  "A code without its colours" should "be told" in {
+    val codes = ParserTests.cases.filter(one => Known.get(Key.of(one)).contains("colours"))
+    val kinds = codes.map(ParserTestWiki.made(_).problems.map(_.kind))
+    val told = kinds.map(_.collect { case kind: Problem.Kind.NoHighlighting => kind })
+    told.size shouldBe 6
+    told.filter(_.isEmpty) shouldBe empty
+  }
+
   "Every reason" should "be one of those that are told" in {
     Known.values.toSet.diff(Reasons) shouldBe empty
   }
 
 object ParserTestsSpec:
 
-  private val Cases = 2215
-  private val Viewed = 1787
+  private val Cases = 2280
+  private val Viewed = 1849
 
   /** `images`: a gallery is shown, or a file as `DECISIONS.md` tells. `tags`: a tag whose text only
     * its extension reads, or `<pre format="wikitext">`. `calls`: a call that needs the wiki.
     * `special pages`: which there are. `anchors`: only the older form of an anchor is written.
     * `magic links`: the name of a page holds one. `map errors`: the list of what is wrong with the
-    * data of a map, which `MapErrors` tells instead.
+    * data of a map, which `MapErrors` tells instead. `colours`: those of a code, which
+    * `NoHighlighting` tells instead.
     */
   private val Reasons =
     Set(
@@ -57,7 +69,8 @@ object ParserTestsSpec:
       "special pages",
       "anchors",
       "magic links",
-      "map errors"
+      "map errors",
+      "colours"
     )
 
   final case class Key(file: String, name: String)

@@ -30,6 +30,9 @@ object SavedModules:
   /** Those that ask whether pages are of disambiguation, in a wiki with that extension. */
   lazy val disambiguation: Answers = Answers.savedIn("/modules/disambiguation.jsonl")
 
+  /** Those that take parts of pages, in a wiki with that extension. */
+  lazy val sections: Answers = Answers.savedIn("/modules/sections.jsonl")
+
   private val lua = LuaModules()
 
   /** What is not the same, `None` when all is. */
@@ -98,6 +101,13 @@ class SavedModulesSpec extends AnyFlatSpec with Matchers:
     val wiki = SavedModules.disambiguation
     val wrong = wiki.pages.flatMap(SavedModules.difference(_, wiki))
     withClue(wrong.take(5).mkString("\n", "\n", "\n"))(wrong shouldBe empty)
+    wiki.pages should not be empty
+  }
+
+  "The modules that take parts of pages" should "be as MediaWiki has them" in {
+    val wiki = SavedModules.sections
+    val wrong = wiki.pages.flatMap(SavedModules.difference(_, wiki))
+    withClue(wrong.mkString("\n", "\n", "\n"))(wrong shouldBe empty)
     wiki.pages should not be empty
   }
 

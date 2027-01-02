@@ -41,7 +41,9 @@ object ParserTests:
     of(SuiteFiles.MediaWiki, _.endsWith(".txt")) ++ of(SuiteFiles.Cite, OfCite) ++
       of(SuiteFiles.Kartographer, _.endsWith(".txt")).map(_.copy(file = "kartographer")) ++
       of(SuiteFiles.ImageMap, _.endsWith(".txt")) ++
-      of(SuiteFiles.Poem, _.endsWith(".txt"))
+      of(SuiteFiles.Poem, _.endsWith(".txt")) ++
+      of(SuiteFiles.SyntaxHighlight, _.endsWith(".txt")).map(_.copy(file = "syntaxhighlight")) ++
+      of(SuiteFiles.LabeledSections, _.endsWith(".txt"))
 
   private def of(suite: SuiteFiles.Suite, isRead: String => Boolean): Vector[ParserTestCase] =
     SuiteFiles

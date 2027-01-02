@@ -55,7 +55,10 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     // It leaves its marks for the ends of lines in the error about a formula of several lines.
     "poem-math-6" -> HtmlCases.poemsWithFormulas,
     "poem-math-7" -> HtmlCases.poemsWithFormulas,
-    // The tag is not supported.
+    // The mark of a tag in an attribute, and that of a code in another one, which `#tag` put there.
+    "call-19" -> HtmlCases.highlight,
+    "call-22" -> HtmlCases.highlight,
+    // A code in a known language has no colours here, nor what Pygments puts around them.
     "block-20" -> HtmlCases.extracts
   )
 
@@ -86,7 +89,11 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of poems" -> HtmlCases.poems,
       " of poems with formulas" -> HtmlCases.poemsWithFormulas,
       " to pages of disambiguation" -> HtmlCases.disambiguation,
-      " of extracts" -> HtmlCases.extracts
+      " of extracts" -> HtmlCases.extracts,
+      " of highlighted code" -> HtmlCases.highlight,
+      " of parts of pages" -> HtmlCases.sections,
+      " of parts of German pages" -> HtmlCases.germanSections,
+      " of parts of Hebrew pages" -> HtmlCases.hebrewSections
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
   do

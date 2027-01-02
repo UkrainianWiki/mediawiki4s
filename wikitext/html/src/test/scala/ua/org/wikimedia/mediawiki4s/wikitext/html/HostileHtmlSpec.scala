@@ -123,6 +123,13 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
         HtmlCheck.faults(made.html) shouldBe empty
   }
 
+  "No highlighted code" should "have one either" in {
+    for page <- RandomPages.highlight(seed = 37L, count = 2_000) if !page.text.contains("<h") do
+      withClue(s"${page.text}\n"):
+        val made = HtmlCases.poems.ours(page, hasMagicLinks = true)
+        HtmlCheck.faults(made.html) shouldBe empty
+  }
+
   "No timeline and no formula" should "have one either" in {
     val pages =
       RandomPages.timelines(seed = 29L, count = 1_000) ++ RandomPages.formulas(31L, count = 1_000)

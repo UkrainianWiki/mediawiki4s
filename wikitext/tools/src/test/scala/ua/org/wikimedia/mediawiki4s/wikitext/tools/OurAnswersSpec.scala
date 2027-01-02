@@ -93,6 +93,13 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
       ujson.Obj("id" -> "a-1", "problems" -> ujson.Arr())
   }
 
+  it should "answer for a tag in the word of a language on a wiki in it" in {
+    val words = MarkupWords(Set("abschnitt"), Map.empty, Map.empty, Map.empty, Vector.empty, Set())
+    OurAnswers(Answers.saved, words)
+      .of(line("abschnitt", "<abschnitt>a</abschnitt>", ujson.Null, "html", "tag")) shouldBe
+      ujson.Obj("id" -> "a-1", "problems" -> ujson.Arr())
+  }
+
   it should "tell a case that throws, and go on" in {
     val thrown = ours.of(line("uc", "{{uc:b}}", text("B"), as = "nothing"))
     thrown("id") shouldBe ujson.Str("a-1")

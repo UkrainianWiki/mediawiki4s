@@ -386,14 +386,19 @@ private[mediawiki4s] final class ScriptFrame private[expand] (
       text <- Functions.result(id, FunctionCall(argument, rest, frame)) match
         case Result.Text(text)     => Some(text)
         case Result.Wikitext(text) => Some(expanded(Wikitext.parse(text, run.site.syntax), rest))
+        case Result.PartOf(page, text) =>
+          Some(expanded(Wikitext.parse(text, run.site.syntax), rest, page))
         case Result.Message(message, values) =>
           Some(expanded(run.messages.document(message, values), rest))
         case Result.NotFound => None
     yield text
 
   private def expanded(document: Document, arguments: Vector[Ready]): String =
+    expanded(document, arguments, frame.title)
+
+  private def expanded(document: Document, arguments: Vector[Ready], page: PageTitle): String =
     frame
-      .called(document.source, frame.title, arguments, startsLine = false)
+      .called(document.source, page, arguments, startsLine = false)
       .expand(document.nodesWithoutLinks.iterator)
 
 private[mediawiki4s] object ScriptFrame:

@@ -49,10 +49,13 @@ object ViewCases:
   private val Kinds =
     Vector("box" -> Contents.Box, "place" -> Contents.Place, "none" -> Contents.Nothing)
 
-  lazy val saved: ViewCases =
-    Using.resource(Source.fromResource("html/boxes.jsonl")(using "UTF-8"))(in =>
-      read(in.getLines())
-    )
+  lazy val saved: ViewCases = savedIn("html/boxes.jsonl")
+
+  /** Pages with parts of others, whose sections lead to these. */
+  lazy val sections: ViewCases = savedIn("html/sections-boxes.jsonl")
+
+  private def savedIn(file: String): ViewCases =
+    Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))
 
   def read(lines: Iterator[String]): ViewCases =
     ViewCases(

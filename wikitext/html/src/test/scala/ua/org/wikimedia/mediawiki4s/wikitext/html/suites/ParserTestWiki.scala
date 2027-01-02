@@ -53,7 +53,12 @@ object ParserTestWiki:
   /** Those of MediaWiki itself and of the runner. */
   private val Tags = Vector("pre", "nowiki", "gallery", "indicator", "langconvert") ++
     Vector("ref", "references", "mapframe", "maplink", "imagemap", "poem") ++
+    Vector("syntaxhighlight", "source", "section") ++
     Vector("tag", "tåg", "statictag", "asidetag", "divtag", "spantag", "spantaglegacy", "pwraptest")
+
+  /** The functions of LabeledSectionTransclusion and the names of each, which `english` has not. */
+  private val Functions =
+    Vector("lst" -> "section", "lstx" -> "section-x", "lsth" -> "section-h")
 
   private val subpages = wiki(hasSubpages = true)
   private val flat = wiki(hasSubpages = false)
@@ -86,6 +91,10 @@ object ParserTestWiki:
       if Languages(prefix) then row("language") = prefix
       row)
     query("extensiontags") = ujson.Arr.from(Tags.map(tag => s"<$tag>"))
+    for (function, other) <- Functions do
+      query("functionhooks").arr += function
+      query("magicwords").arr +=
+        ujson.Obj("name" -> function, "aliases" -> ujson.Arr(function, other))
     Answers.read(Iterator(ujson.write(json)))
 
   /** Its files, by `ParserTestRunner::setupUploads`. */

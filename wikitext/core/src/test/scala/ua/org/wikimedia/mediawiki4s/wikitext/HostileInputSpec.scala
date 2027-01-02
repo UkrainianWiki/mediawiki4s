@@ -26,6 +26,9 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     */
   private val MostSeconds = 10L
 
+  /** As long as most values, and longer than what tells most of them apart. */
+  private val LongName = "x" * 64
+
   private val files = NamespaceInfo(
     Namespace.File,
     "Файл",
@@ -144,6 +147,70 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       withClue(s"${reading.nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
         reading.nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
       Spans.areWhole(Span(0, text.length), reading.nodes) shouldBe true
+    }
+
+  /** Pages with much that is broken, beside the [[inputs]]. */
+  private val broken = Vector(
+    "tags that take the end of the next" -> times("<ref>a<ref>b</ref>"),
+    "tags without their angle" -> times("<ref name=\"a\"\nb<ref>c</ref>"),
+    "quotes in tags" -> ("<ref " + times("\"'") + "<>a</ref>"),
+    "ends of tags" -> times("</ref>") * 2,
+    "ends of comments" -> times("-->") * 2,
+    "ends of brackets" -> times("a]] b}} ") * 2,
+    "ends of tables after blanks" -> times("\n" + " " * 20 + "|}}"),
+    "open links and their ends" -> (times("[[a ") + times("b]] ") + times("c]] ")),
+    "calls in a value that took them" ->
+      ("{{a|b=<ref>" + times("{{a}} {{a|") + "<ref>c</ref>}}"),
+    "values that took a call each" -> times("{{a|<ref>{{a}}<ref>c</ref>}}"),
+    "one parameter many times" -> ("{{a" + times("|b=c") + "}}"),
+    "many parameters twice" ->
+      ("{{a" + ((1 to Times) ++ (1 to Times)).map(n => s"|b$n=c").mkString + "}}"),
+    "parameters twice in calls in calls" -> nested("{{a|b=c|b=", "}}"),
+    "calls in names of parameters" -> nested("{{a|", "=1|c=2}}"),
+    "many calls in names of parameters" ->
+      ("{{a|" * 2_000 + times("{{b}}") + "x" + "=1|c=2}}" * 2_000),
+    "values in one another that begin alike" ->
+      (s"{{a|b=$LongName|b=$LongName" * DeepTimes + "z" + "}}" * DeepTimes),
+    "values in one another that are alike but for comments" ->
+      (s"{{a|b=$LongName<!--c-->|b=$LongName" * DeepTimes + "}}" * DeepTimes),
+    "tags with calls deep in calls" ->
+      ("{{a|b=" * 2_000 + times("<ref>{{a}}<ref>c</ref>") + "}}" * 2_000),
+    "calls of many templates around tags" ->
+      ((1 to 2_000).map(n => s"{{a$n|b=").mkString + times("<ref>{{a}}<ref>c</ref>") +
+        "}}" * 2_000),
+    "tags that take the ends of calls deep in calls" ->
+      ("{{a|b=" * DeepTimes + times("<ref>}}{{a}}{{b}}<ref>c</ref>") + "}}" * DeepTimes),
+    "tags without an end that have calls in themselves" ->
+      ("{{a|b=" + times("<ref {{a}} ") + "<br>}}"),
+    "tags without wikitext" -> times("<math>a<math>b</math>"),
+    "openings in one tag without wikitext" -> ("<math>" + times("<mat ") * 2 + "</math>"),
+    "names that end links" -> times("[[a|{{b]]}}"),
+    "ends of links between comments" -> (times("[[a") + times("]<!--c-->") + times("]<!--c")),
+    "quotes in tags with a < in each" -> times("<ref a=\"<b\" '<c'>d</ref>"),
+    "calls behind open brackets" -> (times("[ ") + times("{{x}}")),
+    "names with the end of a link behind open brackets" -> (times("[ ") + times("{{a]]}}")),
+    "calls behind many ends of links and a comment" ->
+      (times("[[a ") + times("]]") + "<!--c-->" + times("{{x}}")),
+    "tags that take the ends of calls of many templates" ->
+      ((1 to DeepTimes).map(n => s"{{a$n|b=").mkString +
+        times("<ref>}}{{a1}}{{b}}<ref>c</ref>") + "}}" * DeepTimes),
+    "a bracket in each name" -> times("{{a[b|c=1|c=2}}"),
+    "a name of many open links" -> ("{{a" + times("[[b ") + "|c=1|c=2}}"),
+    "a name of many links" -> ("{{a#" + times("[[b]]") + "|c=1|c=2}}")
+  )
+
+  behavior of "Document.faults"
+
+  (inputs ++ broken).foreach: (what, text) =>
+    it should s"tell what is broken in $what without looking at the rest again and again" in {
+      val page = SmallStack(Wikitext.parse(text, syntax))
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        page.faults.map(_.span.start) shouldBe sorted
+        threads.getCurrentThreadCpuTime - before
+      withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
     }
 
   /** Pages whose calls are many or deep, or whose names and values are long. */

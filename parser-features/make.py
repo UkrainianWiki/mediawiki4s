@@ -437,7 +437,10 @@ def how_counted(wikis, counts):
         "of a wiki's content namespaces that is no redirect. " + to_come(wikis, counts),
         "A page uses a name when its own text has it, or the text of a template or module that it "
         "transcludes, which the wiki's table `templatelinks` tells. **A share can be too high**: a "
-        "template may never reach the branch in which the name stands. **It can be too low**: a "
+        "template may never reach the branch in which the name stands. So it is with `source` on "
+        "arwiki and `syntaxhighlight` on jawiktionary, which stand in helpers for finding faults of "
+        "two modules that many pages take: none of 200 and of 2,000 random pages shows the tag. "
+        "**It can be too low**: a "
         "template or a module may put a name together. Of a module's text only the names count "
         "that it calls by a plain string (`callParserFunction`, `extensionTag`, `preprocess`), and "
         "the libraries of extensions (`mw.wikibase`); a switch in the text that it returns does "
