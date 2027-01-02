@@ -10,8 +10,18 @@ private[wikitext] final class CellSource(document: Document, nodes: Vector[Node]
 
   /** Puts `text` into `cell`, one of these, as [[TableCell.set]] tells. */
   def edit(cell: TableCell, text: String, swallowed: Swallowed): Edit =
+    val what = () => s"${document.tablePlaces.nameOf(cell)} cannot be set"
+    edit(cell, text, swallowed, what).edit
+
+  /** The same with `what` for a refusal to begin with. */
+  def edit(cell: TableCell, text: String, swallowed: Swallowed, what: () => String): CellEdit =
     document.requireViewed()
-    CellEdit(document, cell, Part(cell.content, row.in(cell.content)), text, swallowed).edit
+    CellEdit(document, cell, Part(cell.content, row.in(cell.content)), text, swallowed, what)
+
+  /** Takes `old`, a row with these cells, away, as [[TableRow.remove]] tells. */
+  def remove(old: TableRow, swallowed: Swallowed): Edit =
+    document.requireViewed()
+    RowRemoval(document, old, row.in(old.span), swallowed).edit(edit(_, "", swallowed, _))
 
   /** What the address in `span` leads to, with the calls in it as they are written. */
   def address(span: Span): String =

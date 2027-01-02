@@ -53,6 +53,12 @@ object ReadingWikitext:
       yield record("Photos").set("13")
     println(results.edited(recounted).linesIterator.toVector(6)) // | Another || 13
 
+    val longer =
+      Wikitext.parse(results.edited(Vector(table.addRow(Vector("Third", "3", "5")))), syntax)
+    println(longer.tables.head.rows.last.cells.map(_.text)) // Vector(Third, 3, 5)
+    val shorter = longer.edited(longer.tables.head.rows.lastOption.map(_.remove))
+    println(shorter == results.source) // true
+
     val city = Wikitext.parse(
       """* [[Kyiv]]
         |** [[Podil]]

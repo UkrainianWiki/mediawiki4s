@@ -20,13 +20,13 @@
 
 ## Editing
 
-`TemplateCall.set` and `remove` and `TableCell.set` alone make an `Edit`, and `Document.edited` puts edits in and changes nothing else. A mistake of the program, an edit of another document (of one parsed from the same text too: `Document.Mark`) or of a page read with `parseTranscluded`, is a plain `IllegalArgumentException`. The rest is refused with an `EditRefusedException`, which names no value and whose `EditRefusal` goes by what can be done about it:
+`TemplateCall.set` and `remove`, `TableCell.set`, `TableRow.remove` and `Table.addRow` alone make an `Edit`, and `Document.edited` puts edits in and changes nothing else. A mistake of the program, an edit of another document (of one parsed from the same text too: `Document.Mark`) or of a page read with `parseTranscluded`, is a plain `IllegalArgumentException`. The rest is refused with an `EditRefusedException`, which names no value and whose `EditRefusal` goes by what can be done about it:
 
 - a change after which the page would read otherwise than promised (`Surroundings`; the scaladoc of `set` and `remove` lists the cases);
 - edits that overlap;
 - one that would take away other calls of the same template, which a tag that is not closed makes a part of the value (`Surroundings.holdsCallOf`, with `HiddenCalls` and `CallNames` for those that the parser does not read), unless it is given `Swallowed.Drop`. A call without a `title` has no such guard.
 
-An edit of a cell is checked by reading, not by rules: `CellEdit` reads the new text in a small table, and `edited` the finished page, and `TableGuard` compares each with what was there. It compares what the parser sees; where MediaWiki's HTML depends on more (the lines of a table in HTML, the indent of the last `{|`), the guard asks for that by itself. A new rule is tried against MediaWiki first: [the note](../../docs/research/2027-01-02-table-edits.md) tells how.
+An edit of a cell is checked by reading, not by rules: `CellEdit` reads the new text in a small table, and `edited` the finished page, and `TableGuard` compares each with what was there. It compares what the parser sees; where MediaWiki's HTML depends on more (the lines of a table in HTML, the indent of the last `{|`), the guard asks for that by itself. A row is found and laid out by `TableRows` and `RowLayout`; a new one is made in a small table too, and its `RowShape` is looked for in the finished page. A new rule is tried against MediaWiki first: [the note](../../docs/research/2027-01-02-table-edits.md) tells how.
 
 ## Tests
 

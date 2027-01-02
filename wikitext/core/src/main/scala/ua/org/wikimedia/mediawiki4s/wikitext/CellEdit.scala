@@ -4,7 +4,8 @@ import java.util.Locale
 
 import CellEdit.*
 
-/** Puts `text` in the place of that of `cell`, as [[TableCell.set]] tells.
+/** Puts `text` in the place of that of `cell`, as [[TableCell.set]] tells. A refusal begins with
+  * `what`, a sentence.
   *
   * Whether the text stays one cell is not decided by rules of its own: it is read in a small table
   * with the same mark before and behind it, and [[TableGuard]] compares. That says what is wrong
@@ -15,7 +16,8 @@ private[wikitext] final class CellEdit(
     cell: TableCell,
     content: Part,
     text: String,
-    swallowed: Swallowed
+    swallowed: Swallowed,
+    what: () => String
 ):
 
   /** The change, for [[Document.edited]] of `page`. */
@@ -30,10 +32,11 @@ private[wikitext] final class CellEdit(
       .conflict(s"$before${change.text}$after", change.text, content.span.start)
       .foreach(refuse)
     checkLoss(change.span)
-    Edit(page.mark, Vector(change), isOfTable = true)
+    checkOldLines()
+    Edit(page.mark, Vector(change), Edit.Part.Cell)
 
   private def refuse(reason: EditRefusal, why: String): Nothing =
-    throw EditRefusedException(reason, s"${page.tablePlaces.nameOf(cell)} cannot be set: $why")
+    throw EditRefusedException(reason, s"${what()}: $why")
 
   // The change
 
@@ -135,27 +138,35 @@ private[wikitext] final class CellEdit(
     * is text: a `||` begins no cell there. MediaWiki takes them from the ends of a named value.
     */
   private def checkLines(): Unit =
-    val places = page.tablePlaces
-    def isBefore = places.isBeforeCell(cell.span.end) ||
-      (!isHtml && places.secondAt(cell.span.end).isDefined)
-    if text.contains('\n') && isBefore then
-      val nodes = alone.allWithoutLinks.toVector
-      val apart = Places:
-        TableReader.apart(nodes.collect { case tag: Node.Extension => tag.span })
-      val hasLines = nodes.exists:
-        case call: Node.Template => call.arguments.exists(hasLine) && !apart.hold(call.span)
-        case one: Node.Parameter => one.defaults.exists(hasLine) && !apart.hold(one.span)
-        case _                   => false
-      if hasLines then
-        refuse(
-          EditRefusal.Value,
-          "a call in the new text has the end of a line in a value, and a cell follows in its line"
-        )
+    if text.contains('\n') && isBeforeCell && hasLines(alone, alone.nodesWithoutLinks) then
+      refuse(
+        EditRefusal.Value,
+        "a call in the new text has the end of a line in a value, and a cell follows in its line"
+      )
 
-  /** Whether the value of `argument` has the end of a line, but for those in calls and tags. */
-  private def hasLine(argument: Argument): Boolean =
-    val written = Siblings(text, argument.value.nodes).text
-    (if argument.name.isEmpty then written else Blanks.trimmed(written)).contains('\n')
+  /** The same for the old text, without which the next cell, no text any more, would be one. */
+  private def checkOldLines(): Unit =
+    if page.text(content.span).contains('\n') && isBeforeCell && hasLines(page, content.nodes) then
+      refuse(
+        EditRefusal.Page,
+        "a call in its text has the end of a line in a value, and a cell follows in its line"
+      )
+
+  private def isBeforeCell: Boolean =
+    val places = page.tablePlaces
+    places.isBeforeCell(cell.span.end) ||
+    (!isHtml && places.secondAt(cell.span.end).isDefined)
+
+  /** Whether a call in `among`, nodes of `written`, gives the end of a line, and is in no tag. */
+  private def hasLines(written: Document, among: Vector[Node]): Boolean =
+    val nodes = written.allAmong(among).toVector
+    val apart = Places:
+      TableReader.apart(nodes.collect { case tag: Node.Extension => tag.span })
+    nodes.exists:
+      case call: Node.Template =>
+        call.arguments.exists(hasLine(written, _)) && !apart.hold(call.span)
+      case one: Node.Parameter => one.defaults.exists(hasLine(written, _)) && !apart.hold(one.span)
+      case _                   => false
 
   /** Whether `written` in a cell as this one makes more cells of it or ends its table. A tag is one
     * thing for its line, so the next cell stands on another one.
@@ -191,6 +202,9 @@ private[wikitext] final class CellEdit(
       val next = page.tablePlaces.secondAt(cell.span.end).getOrElse("\n|")
       s"$end$next $Plain\n|}"
 
+  /** Looks at what would go with the whole cell. */
+  def checkLoss(): Unit = checkLoss(content.span)
+
   private def checkLoss(old: Span): Unit =
     val gone = content.nodes.filter(_.span.start < old.end)
     if hasUnanswered(page, gone.iterator) then
@@ -212,7 +226,7 @@ private[wikitext] final class CellEdit(
         .exists(written => written.exists("|!<".contains(_)) && holdsCells(written))
     case _ => false
 
-private object CellEdit:
+private[wikitext] object CellEdit:
 
   private val Blank = " "
 
@@ -225,11 +239,19 @@ private object CellEdit:
   /** Whether `nodes` have a call of a name that no page can have, with a `|`, a `!` or more lines.
     * Its braces are text for MediaWiki, and what is between them may be marks of the table.
     */
-  private def hasUnanswered(page: Document, nodes: Iterator[Node]): Boolean = nodes.exists:
+  def hasUnanswered(page: Document, nodes: Iterator[Node]): Boolean = nodes.exists:
     case call: Node.Template =>
       page
         .calledBy(call) == CalledName.Impossible && page.text(call.span).exists("|!\n".contains(_))
     case _ => false
+
+  /** Whether the value of `argument` has the end of a line, but for those in calls and tags: the
+    * template gives it then, and MediaWiki sees two lines. It takes them from the ends of a named
+    * value.
+    */
+  def hasLine(page: Document, argument: Argument): Boolean =
+    val written = Siblings(page.source, argument.value.nodes).text
+    (if argument.name.isEmpty then written else Blanks.trimmed(written)).contains('\n')
 
   private def isWhole(comment: String): Boolean =
     comment.endsWith(TagMarks.CommentEnd) &&

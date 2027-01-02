@@ -28,6 +28,7 @@ private final class TableReader(
 
   private val html = lines.tableTags.iterator.buffered
   private val calls = marks.callLines.iterator.buffered
+  private val emptyLines = marks.emptyLines.iterator.buffered
   private val open = mutable.Stack.empty[OpenTable]
 
   /** The `{|`s among them, so that none is looked for among many tables of HTML. */
@@ -42,7 +43,7 @@ private final class TableReader(
       // Among the attributes of a mark a tag is no tag any more.
       while html.headOption.exists(_.start < mark.until) do html.next(): Unit
     htmlBefore(text.length)
-    callsBefore(text.length)
+    linesBefore(text.length)
     if open.nonEmpty then open.top.textUntil(text.length)
     while open.nonEmpty do close(text.length, lines.end)
     done.result()
@@ -50,21 +51,27 @@ private final class TableReader(
   private def htmlBefore(until: Int): Unit =
     while html.headOption.exists(_.start < until) do take(html.next())
 
-  /** Gives the lines that begin with a call before `until` to the innermost `{|`. */
-  private def callsBefore(until: Int): Unit =
+  /** Gives the lines that begin with a call before `until` to the innermost `{|`, and those that
+    * are empty behind another such one to the innermost table.
+    */
+  private def linesBefore(until: Int): Unit =
     while calls.headOption.exists(_.start < until) do
       val line = calls.next()
       openWithMarks.headOption.foreach(_.addCall(line))
+    while emptyLines.headOption.exists(_ < until) do
+      emptyLines.next(): Unit
+      open.headOption.foreach(_.addEmptyLine())
 
   private def take(tag: TableTag): Unit =
-    callsBefore(tag.start)
+    linesBefore(tag.start)
     if open.nonEmpty then open.top.textUntil(tag.before)
     tag match
-      case one: TableTag.Begin if one.kind == Kind.Table => beginTable(one)
-      case one: TableTag.Begin                           => open.headOption.foreach(_.begin(one))
-      case one: TableTag.RowMark                         => open.headOption.foreach(_.mark(one))
-      case TableTag.End(Kind.Table, before, _, until)    =>
-        if open.nonEmpty then close(before, lines.after(until - 1))
+      case one: TableTag.Begin if one.kind == Kind.Table  => beginTable(one)
+      case one: TableTag.Begin                            => open.headOption.foreach(_.begin(one))
+      case one: TableTag.RowMark                          => open.headOption.foreach(_.mark(one))
+      case TableTag.End(Kind.Table, before, start, until) =>
+        if open.nonEmpty then
+          close(before, lines.after(until - 1), isByMark = text.charAt(start) != '<')
       case one: TableTag.End => open.headOption.foreach(_.end(one))
     open.headOption.foreach(_.read = tag.until)
 
@@ -75,12 +82,14 @@ private final class TableReader(
     open.push(table): Unit
     if !tag.isHtml then openWithMarks.push(table): Unit
 
-  /** Ends the innermost table, whose last cell ends at `before`, at `end` of the source. */
-  private def close(before: Int, end: Int): Unit =
+  /** Ends the innermost table, whose last cell ends at `before`, at `end` of the source: `isByMark`
+    * when a `|}` does.
+    */
+  private def close(before: Int, end: Int, isByMark: Boolean = false): Unit =
     val closed = open.pop()
     if openWithMarks.headOption.exists(_ eq closed) then openWithMarks.pop(): Unit
     closed.endRow(before)
-    val table = closed.made(end)
+    val table = closed.made(end, isByMark)
     done += table
     open.headOption.foreach: outer =>
       outer.piece.foreach(_.tables += table)
@@ -97,6 +106,8 @@ private final class TableReader(
 
     /** The `|-` with which the next cell of the `{|` begins its row, if nothing stands between. */
     private var rowMark: Option[TableTag.RowMark] = None
+    private var emptyLines: Int = 0
+    private var hasRowMark: Boolean = false
     private val rows = Vector.newBuilder[TableRow]
     private val loose = Vector.newBuilder[Span]
     private val from = lines.place(tag.start)
@@ -113,7 +124,11 @@ private final class TableReader(
     def addCall(line: TableLines.CallLine): Unit =
       if piece.exists(!_.isLoose) then loose += lines.span(line.start, line.end)
 
+    /** In a cell it is a part of that. */
+    def addEmptyLine(): Unit = if piece.isEmpty then emptyLines += 1
+
     def mark(tag: TableTag.RowMark): Unit =
+      hasRowMark = true
       if piece.exists(one => tag.ends.contains(one.kind)) then endPiece(tag.before)
       if tag.endsRow && !isInCaption then endRow(tag.before)
       piece.foreach(_.rowMarks += lines.span(tag.start, tag.until))
@@ -129,13 +144,15 @@ private final class TableReader(
         piece = Some(OpenPiece(tag, isLoose = caption.isDefined))
         rowMark = None
       case _ =>
+        if !tag.isHtml then hasRowMark = true
         if tag.isFirst then endRow(tag.before) else endPiece(tag.before)
         if row.isEmpty then
           val nowhere = Span(lines.place(tag.start), lines.place(tag.start))
           row = Some(
-            rowMark
+            tag.rowMark
               .filter(_ => tag.isFirst)
-              .fold(OpenRow(tag.start, nowhere))(mark => OpenRow(mark.start, mark.attributes))
+              .fold(OpenRow(tag.start, nowhere)): mark =>
+                OpenRow(if rowMark.contains(mark) then mark.start else tag.start, mark.attributes)
           )
         rowMark = None
         piece = Some(OpenPiece(tag, isLoose = false))
@@ -167,7 +184,7 @@ private final class TableReader(
       row.foreach(one => rows ++= one.made(end))
       row = None
 
-    def made(end: Int): Table =
+    def made(end: Int, isByMark: Boolean): Table =
       val before = NodeRow.lastUpTo(headingEnds, from)
       Table(
         document,
@@ -178,7 +195,10 @@ private final class TableReader(
         apart(loose.result()),
         headings.lift(before),
         Span(lines.place(tag.line), end),
-        tag.isHtml
+        tag.isHtml,
+        emptyLines,
+        hasRowMark,
+        isByMark
       )
   // scalafix:on DisableSyntax.var
 
@@ -188,7 +208,7 @@ private final class TableReader(
     def made(end: Option[Int]): Option[TableRow] =
       cells.lastOption.map: last =>
         val span = Span(lines.place(start), end.getOrElse(last.span.end))
-        TableRow(span, attributes, cells.toVector)
+        TableRow(source, span, attributes, cells.toVector)
 
   /** A cell or a caption that is not closed yet, begun by `tag`. It `isLoose` when the table has a
     * caption already.

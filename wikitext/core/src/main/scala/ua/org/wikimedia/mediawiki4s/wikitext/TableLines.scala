@@ -19,6 +19,13 @@ private[wikitext] final class TableLines(lines: SourceLines):
   private val found = Vector.newBuilder[TableTag]
   private val calls = Vector.newBuilder[CallLine]
 
+  private val gaps = Vector.newBuilder[Int]
+
+  // scalafix:off DisableSyntax.var
+  /** Whether the last line is an empty one. */
+  private var isAfterEmpty = false
+  // scalafix:on DisableSyntax.var
+
   lines.foreach(line)
 
   /** The tags in the order of the text. */
@@ -27,9 +34,16 @@ private[wikitext] final class TableLines(lines: SourceLines):
   /** The lines in a `{|` that begin with a call, but for those that stand before any cell. */
   val callLines: Vector[CallLine] = calls.result()
 
+  /** Where a line begins that is empty for MediaWiki behind another such one. */
+  val emptyLines: Vector[Int] = gaps.result()
+
   private def line(from: Int, until: Int): Unit =
     val start = lines.afterBlanks(from, until)
     val end = lines.beforeBlanks(start, until)
+    val isEmpty = start == end || (text.startsWith(TableMarks.Row, start) &&
+      open.headOption.exists(begun => begun.piece.isEmpty && !begun.hasRow))
+    if isEmpty && isAfterEmpty then gaps += from
+    isAfterEmpty = isEmpty
     val table = TableMarks.startIn(text, start, end)
     if table >= 0 then
       val inside = table + TableMarks.Start.length
@@ -46,8 +60,9 @@ private[wikitext] final class TableLines(lines: SourceLines):
     else if text.startsWith(TableMarks.Row, start) then
       val attributes = text.indexWhere(_ != '-', start + 1)
       val inside = lines.trimmed(if attributes < 0 then end else attributes, end)
-      found += TableTag.RowMark(before, start, end, inside, open.top.piece, open.top.hasRow)
-      begun(Begun.Nothing)
+      val mark = TableTag.RowMark(before, start, end, inside, open.top.piece, open.top.hasRow)
+      found += mark
+      begun(Begun.Nothing.copy(rowMark = Some(mark)))
     else if text.startsWith(TableMarks.Caption, start) then
       cells(Kind.Caption, before, start, TableMarks.Caption.length, end)
     else if text.charAt(start) == '|' then cells(Kind.Data, before, start, 1, end)
@@ -71,7 +86,10 @@ private[wikitext] final class TableLines(lines: SourceLines):
       val cut = line.indexOf(TableMarks.Cells, at)
       val own = line.substring(at, if cut < 0 then line.length else cut)
       found += cell(kind, endBefore, mark, from + at, own)
-      begun(Begun(hasRow = open.top.hasRow || kind != Kind.Caption, Some(kind)))
+      begun(
+        if kind == Kind.Caption then open.top.copy(piece = Some(kind))
+        else Begun(hasRow = true, Some(kind), None)
+      )
       if cut >= 0 then next(from + cut, cut + TableMarks.Cells.length, from + cut)
 
     next(start, 0, before)
@@ -89,7 +107,16 @@ private[wikitext] final class TableLines(lines: SourceLines):
         val inside = lines.after(content - 1)
         Span(inside, inside)
     val covered = if hasAttributes then Covered.of(written.take(bar)) else Covered.One
-    begin(kind, before, mark, content, attributes, covered, isFirst = !open.top.hasRow)
+    begin(
+      kind,
+      before,
+      mark,
+      content,
+      attributes,
+      covered,
+      isFirst = !open.top.hasRow,
+      rowMark = open.top.rowMark
+    )
 
   private def begin(
       kind: Kind,
@@ -99,17 +126,26 @@ private[wikitext] final class TableLines(lines: SourceLines):
       attributes: Span,
       covered: Covered = Covered.One,
       isFirst: Boolean = false,
-      line: Int = 0
+      line: Int = 0,
+      rowMark: Option[TableTag.RowMark] = None
   ): TableTag =
-    TableTag.Begin(kind, before, start, until, attributes, covered, isHtml = false, isFirst, line)
+    val isHtml = false
+    TableTag
+      .Begin(kind, before, start, until, attributes, covered, isHtml, isFirst, line, rowMark)
 
 private[wikitext] object TableLines:
 
-  /** What the marks of a `{|` have begun and not ended: a row, and a cell or a caption. */
-  private final case class Begun(hasRow: Boolean, piece: Option[Kind])
+  /** What the marks of a `{|` have begun and not ended: a row, and a cell or a caption. The
+    * attributes of the `rowMark` wait for the next cell.
+    */
+  private final case class Begun(
+      hasRow: Boolean,
+      piece: Option[Kind],
+      rowMark: Option[TableTag.RowMark]
+  )
 
   private object Begun:
-    val Nothing: Begun = Begun(hasRow = false, None)
+    val Nothing: Begun = Begun(hasRow = false, None, None)
 
   /** A line from its first character that is no blank until after its last. */
   final case class CallLine(start: Int, end: Int)

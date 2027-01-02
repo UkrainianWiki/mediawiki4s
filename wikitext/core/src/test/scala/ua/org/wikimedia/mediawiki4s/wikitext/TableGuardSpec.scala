@@ -295,6 +295,44 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
           told(s"<table><td>$text</td><td>one</td></table>", "one" -> "x]") shouldBe None
   }
 
+  /** The template gives it, and MediaWiki pairs the marks of each line. */
+  it should "tell of marks in a line that a value of a call in another cell parts" in {
+    val page = "<table><tr><td>@</td><td>'''b</td><td>''c</td></tr></table>"
+    val lines = "{{t|\nx}}"
+    told(page, "@" -> lines) shouldBe Some("a bold or italic text")
+    told(page.replace("@", lines), lines -> "x") shouldBe Some("a bold or italic text")
+    told(page, "@" -> "{{t|a=\nx\n}}") shouldBe None
+    told(page, "@" -> "{{t|a=x\ny}}") shouldBe Some("a bold or italic text")
+    told(page.replace("'", ""), "@" -> lines) shouldBe None
+    told(page.replace("<td>'", "\n<td>'"), "@" -> lines) shouldBe None
+  }
+
+  it should "tell of a new row that reads otherwise than it was made, or in another table" in {
+    val before = parse("{|\n| a\n|}")
+    val at = before.source.indexOf("|}")
+    val change = Edit.Change(Span(at, at), "|-\n| x\n")
+    val after = parse(Edit.put(Vector(change), before.source))
+    val row = RowShape.of(after.tables.head.rows.last, at)
+    def told(table: Int, row: RowShape): Option[String] = TableGuard.damageBy(
+      before,
+      Vector(Edit.Made(change, Edit.Part.NewRow("the row", table, row))),
+      after
+    )
+    told(0, row) shouldBe None
+    told(1, row) shouldBe Some("the row")
+    told(0, row.copy(cells = row.cells.map((_, covered) => (true, covered)))) shouldBe
+      Some("the row")
+    told(0, row.moved(1)) shouldBe Some("the row")
+  }
+
+  /** What MediaWiki links behind the end of a link in the label depends on that. */
+  it should "tell of a link in the label of one that goes on over the cell" in {
+    val row = "<table><tr><td>[//e.org a</td><td>@</td><td>[//e.org b] c</td></tr></table>"
+    told(row, "@" -> "[[x]]") shouldBe Some("a link to the web")
+    told(row.replace("@", "[[x]]"), "[[x]]" -> "y") shouldBe Some("a link to the web")
+    told(row, "@" -> "x") shouldBe None
+  }
+
   it should "look at the line of a cell in HTML that the end of the page ends" in {
     told("<table><td>[//example.org b</td><td>one", "one" -> "x]") shouldBe
       Some("a link to the web")
@@ -306,6 +344,21 @@ class TableGuardSpec extends AnyFlatSpec with Matchers:
     told("{|\n| one\n|}\n\n pre", "one" -> "<blockquote>x</blockquote>") shouldBe None
     told("{|\n| <blockquote>one\n|}\n\n pre", "<blockquote>one" -> "x") shouldBe Some("a quotation")
     told("{|\n| <blockquote>one\n|}\n\n pre", "one" -> "x") shouldBe None
+  }
+
+  /** MediaWiki ends the list behind the line, and its `</li>` ends that item as well. */
+  it should "tell of a list whose line goes on to an item in HTML without its end" in {
+    val page = "<table><tr><td>\n@</td><td><li>b\nc</td></tr></table>"
+    told(page, "@" -> "* a") shouldBe Some("a list")
+    told(page.replace("@", "* a"), "* a" -> "x") shouldBe Some("a list")
+  }
+
+  /** MediaWiki looks for no tags in the line of a list. */
+  it should "not see a quotation that begins in the line of a list" in {
+    val page = "* <blockquote>\n<table><tr><td>@</td><td>b\n c</td></tr></table>"
+    told(page, "@" -> "<blockquote>x") shouldBe Some("a quotation")
+    told(page.replace("@", "<blockquote>x"), "<blockquote>x" -> "@") shouldBe Some("a quotation")
+    told(page, "@" -> "x") shouldBe None
   }
 
   /** MediaWiki ends a table by the indent of the last `{|` before its `|}`. */

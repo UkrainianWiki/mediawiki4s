@@ -5,9 +5,13 @@ import scala.annotation.tailrec
 import ChangedPlaces.*
 
 /** Where the places of a page stand after `changes`, which are in the order of the text and share
-  * no character. Each question is answered in a time that hardly grows with their number.
+  * no character. Those at `rows` put whole rows there, and nothing else. Each question is answered
+  * in a time that hardly grows with their number.
   */
-private[wikitext] final class ChangedPlaces(changes: Vector[Edit.Change]):
+private[wikitext] final class ChangedPlaces(
+    changes: Vector[Edit.Change],
+    rows: Set[Int] = Set.empty
+):
 
   private val starts = changes.map(_.span.start).toArray
   private val ends = changes.map(_.span.end).toArray
@@ -33,6 +37,11 @@ private[wikitext] final class ChangedPlaces(changes: Vector[Edit.Change]):
   /** `place` behind all that changes before it, and before what is put in right there. */
   def before(place: Int): Int =
     place + grown(math.min(countUpTo(ends, place), countUpTo(starts, place - 1)))
+
+  /** Whether rows are put in right at `place`: what ends there does not take them in, and what
+    * begins there stands behind them.
+    */
+  def hasRowsAt(place: Int): Boolean = rows(place)
 
   /** Whether `place` stands inside of a text that is replaced. */
   def isCut(place: Int): Boolean =
